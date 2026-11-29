@@ -1,5 +1,7 @@
 # Roadmap Step D — factory bank listening (2026-11-16)
 
+**Closed (owner, 2026-11-29).** The factory listening pass stands. A row-by-row matrix is optional for later HVSC-close tuning, not a reason to reopen this step.
+
 **Goal:** Validate the **24 core** C64-inspired factory presets against documented HVSC references; adjust patches from evidence, not duplicate IDs.
 
 ## Automated (this PR)

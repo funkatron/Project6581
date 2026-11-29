@@ -14,18 +14,18 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 
 | Step | Focus | Primary doc / section |
 | --- | --- | --- |
-| **A** | Desktop **Chromium** baseline (timing, layer/unison smoke, diagnostic export) | [desktop-chromium-qa.md](docs/desktop-chromium-qa.md), [Latency](#priority-reduce-keyboard-to-audio-latency) |
-| **B** | **Preset workflow** iPad verification + load-while-playing polish | [Priority 1](#priority-1-factory-presets-and-user-preset-management) |
-| **C** | **Arp + Game Arp** four-mode iPad verification | [Priority 2a](#priority-2a-composable-arpeggiator-and-game-arp) |
-| **D** | **Factory bank** listening pass (C64 references + audition) | [Priority 1 follow-up](#priority-1-follow-up-c64-game-inspired-factory-sounds) |
+| **A** | **Closed** (owner, 2026-11-29). Desktop **Chromium** baseline | [desktop-chromium-qa.md](docs/desktop-chromium-qa.md), [Latency](#priority-reduce-keyboard-to-audio-latency) |
+| **B** | **Closed** (owner, 2026-11-29). **Preset workflow** iPad verification | [Priority 1](#priority-1-factory-presets-and-user-preset-management) |
+| **C** | **Closed** (owner, 2026-11-29). **Arp + Game Arp** four-mode iPad verification | [Priority 2a](#priority-2a-composable-arpeggiator-and-game-arp) |
+| **D** | **Closed** (owner, 2026-11-29). **Factory bank** listening pass | [Priority 1 follow-up](#priority-1-follow-up-c64-game-inspired-factory-sounds) |
 | **E** | **Web MIDI** note input on desktop HTTPS | [Priority 3](#priority-3-midi-input-on-ipad-and-desktop) |
 | **F** | **PWA** shell (install, offline WASM/JS pairs, version indicator) | [Priority 4](#priority-4-package-project6581-as-an-application) |
 | **G** | **iPad MIDI** route decision (MIDI browser vs native shell) | Priority 3 + Priority 4 |
 | *later* | Western scale lock ([#130](https://github.com/funkatron/Project6581/pull/130)), master **FX** bus, **drum sequencer**, drum level boost, `.sid` player, visualization, audio-clock LFO migration | Sections below |
 
-**Active step:** *Owner choice* — **Step C** iPad composable arp verified ([#128](https://github.com/funkatron/Project6581/pull/128)); **Step D** factory bank listening verified on iPad (owner, 2026-11-17). **Step G** (iPad MIDI) and **Step F** (PWA) pinned by owner (2026-11-17); resume in [agents/roadmap-step-g-midi.md](agents/roadmap-step-g-midi.md).
+**Closed (owner, 2026-11-29):** Steps **A**, **B**, **C**, and **D**. The Chromium baseline, the iPad preset workflow (code in [#122](https://github.com/funkatron/Project6581/pull/122)), four-mode arp verification ([#128](https://github.com/funkatron/Project6581/pull/128)), and the factory-bank listening pass are finished. Broader latency measurements and extra factory patch prototypes stay in their own sections.
 
-**Deferred (owner, 2026-11-16):** Step **A** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) and Step **B** iPad load-while-playing / full preset workflow pass—may return before a release milestone. Step **B** code shipped in [#122](https://github.com/funkatron/Project6581/pull/122).
+**Active step:** *Owner choice.* **Step G** (iPad MIDI) and **Step F** (PWA) stay pinned (owner, 2026-11-17); resume in [agents/roadmap-step-g-midi.md](agents/roadmap-step-g-midi.md).
 
 **Deferred (owner, 2026-11-17):** Step **G** Launchkey 37 MK3 + Web MIDI Browser USB spike; Step **F** PWA (low upside vs Safari for current use).
 
@@ -70,12 +70,12 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 - [x] Create a small **Factory Presets** browser (Bass, Lead, Pluck, Pad and FX) with six original settings. Display unsaved edits clearly.
 - [x] Add a separate **My Presets** collection with **Save**, **Save As**, **Rename**, and **Delete**. Factory presets remain read-only.
 - [x] Save and restore **all sound and performance settings**: SID model, waveform, ADSR, pulse/PWM, filter, level, unison/polyphony/detune, all three LFOs, master BPM, regular Arp and Game Arp settings. Presets never contain held notes or latches' active note contents, and loading never automatically plays a note.
-- [x] Make loading predictable while a note is sounding: **panic only when** routing, voice budget, mode, per-engine enable, or chip model changes (`presetLoadRequiresSilence`); always reset arp/seq state; user message on load. Device pass deferred per owner.
+- [x] Make loading predictable while a note is sounding: **panic only when** routing, voice budget, mode, per-engine enable, or chip model changes (`presetLoadRequiresSilence`); always reset arp/seq state; user message on load. Device pass closed with Step **B** (owner, 2026-11-29).
 - [x] Persist user presets locally in browser storage with error reporting. Presets are **not** synchronized across devices.
 - [x] **Export** individual presets or a user bank as readable versioned JSON; **import** either with schema/range validation, actionable errors, and confirmation before replacing duplicate names.
 - [x] Use a simple **version 2** preset format including Game Arp Pattern rate, with no migration for earlier files. Validate imported content before modifying storage.
 - [x] Put preset actions at the top of the Sound tab, preserving keyboard access and avoiding an additional full-size editor.
-- [ ] Complete iPad Safari device verification for choose factory → edit → save → reload → export → import → play, including loading a different SID chip model. Unit tests cover validation, persistence, and JSON roundtrips.
+- [x] Complete iPad Safari device verification for choose factory → edit → save → reload → export → import → play, including loading a different SID chip model. Closed with Step **B** (owner, 2026-11-29). Unit tests cover validation, persistence, and JSON roundtrips.
 
 **Completion checks:** A new user can load a factory sound in one action. A returning user can save, retrieve, export, and import a custom sound without losing its important settings or needing a server account.
 
@@ -266,7 +266,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 ### Investigation
 
-- [ ] Complete **Step A:** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) on current production; file whether lag reproduces on Chromium or is Safari/session-specific. Agent CI smoke: [agents/roadmap-step-a-chromium.md](agents/roadmap-step-a-chromium.md).
+- [x] Complete **Step A:** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) on current production; file whether lag reproduces on Chromium or is Safari/session-specific. Closed by owner (2026-11-29). Agent CI smoke: [agents/roadmap-step-a-chromium.md](agents/roadmap-step-a-chromium.md). The measurements below stay open.
 - [ ] Measure touch/pointer event to SID register dispatch, AudioWorklet receipt, and first nonzero PCM sample separately.
 - [ ] Measure perceived and output latency on iPad Safari **and desktop Chromium**, including AudioContext `baseLatency` and `outputLatency` when available.
 - [x] Inspect AudioWorklet messaging: each note currently emits multiple register writes. PR #14 batches writes into one message per JavaScript turn.
