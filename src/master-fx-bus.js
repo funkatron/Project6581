@@ -29,11 +29,20 @@ export function createMasterFxBus(context,source){
  shaper.curve=distortionCurve(12);
  shaper.oversample='2x';
  const pre=stereoProcessor(context.createBiquadFilter());
- pre.type='lowpass';
- pre.Q.setValueAtTime(0.7,context.currentTime||0);
+ pre.type='highshelf';
+ pre.frequency.setValueAtTime(1400,context.currentTime||0);
+ pre.Q.setValueAtTime(1,context.currentTime||0);
+ const scoop=stereoProcessor(context.createBiquadFilter());
+ scoop.type='peaking';
+ scoop.frequency.setValueAtTime(700,context.currentTime||0);
+ scoop.Q.setValueAtTime(0.8,context.currentTime||0);
+ const presence=stereoProcessor(context.createBiquadFilter());
+ presence.type='highshelf';
+ presence.frequency.setValueAtTime(3200,context.currentTime||0);
+ presence.Q.setValueAtTime(1,context.currentTime||0);
  const tone=stereoProcessor(context.createBiquadFilter());
  tone.type='lowpass';
- tone.Q.setValueAtTime(0.7,context.currentTime||0);
+ tone.Q.setValueAtTime(0.707,context.currentTime||0);
  const dry=stereoGain(context);
  const wet=stereoGain(context);
  const makeup=stereoGain(context);
@@ -53,7 +62,9 @@ export function createMasterFxBus(context,source){
  source.connect(drive);
  drive.connect(pre);
  pre.connect(shaper);
- shaper.connect(tone);
+ shaper.connect(scoop);
+ scoop.connect(presence);
+ presence.connect(tone);
  tone.connect(level);
  level.connect(distWet);
  distDry.connect(sum);
@@ -82,7 +93,9 @@ export function createMasterFxBus(context,source){
   distDry.gain.setValueAtTime(shaped.dry,now);
   distWet.gain.setValueAtTime(shaped.wet,now);
   drive.gain.setValueAtTime(shaped.drive,now);
-  pre.frequency.setValueAtTime(shaped.pre,now);
+  pre.gain.setValueAtTime(shaped.edge,now);
+  scoop.gain.setValueAtTime(shaped.scoop,now);
+  presence.gain.setValueAtTime(shaped.presence,now);
   shaper.curve=distortionCurve(fx.distortion.drive);
   level.gain.setValueAtTime(shaped.level,now);
   tone.frequency.setValueAtTime(shaped.tone,now);
@@ -101,5 +114,5 @@ export function createMasterFxBus(context,source){
   echo.delayTime.setValueAtTime(echoed.time,now);
  }
  apply(null);
- return {output,apply,distDry,distWet,drive,level,sum,shaper,pre,tone,dry,wet,makeup,compressor,post,delayDry,delayWet,delaySend,feedback,echo};
+ return {output,apply,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,dry,wet,makeup,compressor,post,delayDry,delayWet,delaySend,feedback,echo};
 }

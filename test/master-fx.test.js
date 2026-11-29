@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCurve,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionProcess,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
 
 test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
@@ -44,57 +44,70 @@ test('a bypassed delay closes the send',()=>{
  assert.equal(params.feedback,0);
 });
 
-test('default drive folds a pulse instead of only making it louder',()=>{
- const params=distortionAudioParams({enabled:true,drive:12,tone:2000,mix:1,level:0});
+function bandEnergy(samples,highHz,lowHz,sampleRate,skip){
+ const highMix=1-Math.exp(-2*Math.PI*highHz/sampleRate);
+ const lowMix=1-Math.exp(-2*Math.PI*lowHz/sampleRate);
+ let highState=0;
+ let lowState=0;
+ let energy=0;
+ for(let i=0;i<samples.length;i++){
+  highState+=(samples[i]-highState)*highMix;
+  const high=samples[i]-highState;
+  lowState+=(high-lowState)*lowMix;
+  if(i<skip)continue;
+  energy+=lowState*lowState;
+ }
+ return energy;
+}
+
+test('default drive bites a pulse and lifts the top end',()=>{
+ const params=distortionAudioParams({enabled:true,drive:12,tone:14000,mix:1,level:0});
  assert.equal(params.drive,1);
  assert.equal(params.wet,1);
  assert.equal(params.dry,0);
- assert.ok(params.pre<1500);
- assert.ok(params.pre>400);
- assert.equal(params.tone,2000);
- const sr=44100;
- const mix=1-Math.exp(-2*Math.PI*params.pre/sr);
- const period=200;
- let state=0;
- const dry=[];
- const wet=[];
- for(let i=0;i<period*3;i++){
-  const x=i%period<period/2?0.25:-0.25;
-  state+=(x-state)*mix;
-  const y=distortionShape(state,12)*params.level;
-  if(i>=period){dry.push(x);wet.push(y)}
+ assert.ok(params.edge>14);
+ assert.ok(params.scoop<-14);
+ assert.ok(params.presence>10);
+ assert.equal(params.tone,14000);
+ assert.equal(defaultMasterFx().distortion.tone,14000);
+ const sampleRate=44100;
+ const period=Math.round(sampleRate/110);
+ const count=period*4;
+ const input=new Float32Array(count);
+ for(let i=0;i<input.length;i++){
+  input[i]=i%period<period/2?0.22:-0.22;
  }
- let input=0,output=0,dot=0;
- for(let i=0;i<dry.length;i++){
-  input+=dry[i]*dry[i];
-  output+=wet[i]*wet[i];
-  dot+=dry[i]*wet[i];
+ const processed=distortionProcess(input,12,14000,sampleRate);
+ const wet=new Float32Array(processed.length);
+ for(let i=0;i<processed.length;i++)wet[i]=processed[i]*params.level;
+ const highDry=bandEnergy(input,4000,18000,sampleRate,period);
+ const highWet=bandEnergy(wet,4000,18000,sampleRate,period);
+ const midDry=bandEnergy(input,400,1200,sampleRate,period);
+ const midWet=bandEnergy(wet,400,1200,sampleRate,period);
+ assert.ok(Math.sqrt(highWet/highDry)>3);
+ assert.ok(Math.sqrt(midWet/midDry)<0.85);
+ let dry=0;
+ let level=0;
+ for(let i=period;i<count;i++){
+  dry+=input[i]*input[i];
+  level+=wet[i]*wet[i];
  }
- const scale=dot/input;
- let error=0;
- for(let i=0;i<dry.length;i++){
-  const delta=wet[i]-dry[i]*scale;
-  error+=delta*delta;
- }
- assert.ok(error/output>0.1);
- const loudness=Math.sqrt(output/input);
+ const loudness=Math.sqrt(level/dry);
  assert.ok(loudness<1.15);
  assert.ok(loudness>0.85);
+ assert.ok(Math.abs(distortionCompensation(0)-1)<0.15);
 });
 
-test('the fold curve is quiet at zero drive and bends back on itself at the default',()=>{
+test('the clip is quiet at zero drive and asymmetric at the default',()=>{
  const clean=distortionCurve(0);
  assert.equal(clean[(clean.length-1)/2],0);
- assert.ok(Math.abs(clean[Math.round((clean.length-1)*0.6)]-Math.sin(0.2))<0.02);
- const folded=distortionCurve(12);
- assert.equal(folded[(folded.length-1)/2],0);
- let turns=0;
- for(let i=2;i<folded.length;i++){
-  const previous=folded[i-1]-folded[i-2];
-  const next=folded[i]-folded[i-1];
-  if(previous*next<0)turns++;
- }
- assert.ok(turns>8);
+ assert.ok(Math.abs(clean[Math.round((clean.length-1)*0.6)]-Math.tanh(0.2))<0.02);
+ const driven=distortionCurve(12);
+ assert.equal(driven[(driven.length-1)/2],0);
+ const up=distortionShape(0.05,12);
+ const down=distortionShape(-0.05,12);
+ assert.ok(up>0.8);
+ assert.ok(Math.abs(down)<up-0.2);
 });
 
 test('an enabled compressor uses the wet path and makeup gain',()=>{

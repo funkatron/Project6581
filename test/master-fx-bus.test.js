@@ -29,6 +29,7 @@ function filterNode(){
  const node={kind:'filter',type:'',channelCount:0,channelCountMode:'',connections:[]};
  node.frequency={setValueAtTime(value){node.frequency.value=value}};
  node.Q={setValueAtTime(value){node.Q.value=value}};
+ node.gain={setValueAtTime(value){node.gain.value=value}};
  node.connect=target=>node.connections.push(target);
  return node;
 }
@@ -74,6 +75,9 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.ok(source.connections.includes(bus.drive));
  assert.ok(bus.drive.connections.includes(bus.pre));
  assert.ok(bus.pre.connections.includes(bus.shaper));
+ assert.ok(bus.shaper.connections.includes(bus.scoop));
+ assert.ok(bus.scoop.connections.includes(bus.presence));
+ assert.ok(bus.presence.connections.includes(bus.tone));
  assert.ok(bus.sum.connections.includes(bus.dry));
  assert.ok(bus.sum.connections.includes(bus.compressor));
  bus.apply({
@@ -84,11 +88,15 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.distWet.gain.value,1);
  assert.equal(bus.tone.frequency.value,14000);
  assert.equal(bus.drive.gain.value,1);
- assert.ok(bus.pre.frequency.value>7000);
+ assert.ok(Math.abs(bus.pre.gain.value)<0.5);
+ assert.ok(Math.abs(bus.scoop.gain.value)<0.5);
  assert.equal(bus.dry.gain.value,0);
  assert.equal(bus.delayDry.gain.value,1);
- bus.apply({distortion:{enabled:true,drive:12,tone:5000,mix:1,level:0}});
- assert.ok(bus.pre.frequency.value<1500);
+ bus.apply({distortion:{enabled:true,drive:12,tone:14000,mix:1,level:0}});
+ assert.ok(bus.pre.gain.value>14);
+ assert.ok(bus.scoop.gain.value<-14);
+ assert.ok(bus.presence.gain.value>10);
+ assert.equal(bus.tone.frequency.value,14000);
  assert.equal(bus.drive.gain.value,1);
  bus.apply({delay:{enabled:true,sync:true,division:0.75,timeMs:375,feedback:0.4,mix:0.35}},120);
  assert.equal(bus.delayDry.gain.value,1);
