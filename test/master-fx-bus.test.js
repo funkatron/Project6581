@@ -34,6 +34,10 @@ function filterNode(){
  node.Q={setValueAtTime(value){node.Q.value=value}};
  node.gain={setValueAtTime(value){node.gain.value=value}};
  node.connect=target=>node.connections.push(target);
+ node.disconnect=target=>{
+  if(target===undefined){node.connections=[];return}
+  node.connections=node.connections.filter(item=>item!==target);
+ };
  return node;
 }
 
@@ -87,6 +91,12 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.ok(bus.modDry.connections.includes(bus.post));
  assert.ok(bus.post.connections.includes(bus.delayDry));
  assert.ok(bus.delayDry.connections.includes(bus.chainOut));
+ assert.equal(bus.chainOut.type,'highpass');
+ assert.equal(bus.chainOut.frequency.value,20);
+ assert.equal(bus.phaserDcL.type,'highpass');
+ assert.equal(bus.phaserDcL.frequency.value,20);
+ assert.equal(bus.flangerDcL.type,'highpass');
+ assert.equal(bus.phaserFollowL.gain.value,0);
  assert.ok(bus.chainOut.connections.includes(bus.compIn));
  assert.ok(bus.compIn.connections.includes(bus.dry));
  assert.ok(bus.compIn.connections.includes(bus.compressor));
