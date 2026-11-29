@@ -1,4 +1,4 @@
-import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,insertBusActive,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -24,12 +24,21 @@ function monoGain(context){
  return monoNode(context.createGain());
 }
 
+function linkOutput(output,destination){
+ let live=false;
+ return function set(next){
+  if(next===live)return;
+  live=next;
+  if(next)output.connect(destination);
+  else output.disconnect(destination);
+ };
+}
+
 /**
- * SID node -> distortion -> phaser/flanger -> delay -> compressor -> one output.
- * The compressor is last, so it levels the sweep and the echoes too.
- * The caller connects `output` to the speakers.
+ * Distortion, then the phaser, then the delay. The chain stays out of the
+ * graph until `chainOut` is connected, so a bypassed split bus does not run it.
  */
-export function createMasterFxBus(context,source){
+function createInsert(context){
  const now0=context.currentTime||0;
  const distDry=stereoGain(context);
  const distWet=stereoGain(context);
@@ -61,12 +70,6 @@ export function createMasterFxBus(context,source){
  const delayWet=stereoGain(context);
  const delaySend=stereoGain(context);
  const feedback=stereoGain(context);
- const compIn=stereoGain(context);
- const dry=stereoGain(context);
- const wet=stereoGain(context);
- const makeup=stereoGain(context);
- const output=stereoGain(context);
- const compressor=stereoProcessor(context.createDynamicsCompressor());
  const echo=stereoProcessor(context.createDelay(4));
  const delayTone=stereoProcessor(context.createBiquadFilter());
  delayTone.type='lowpass';
@@ -87,7 +90,6 @@ export function createMasterFxBus(context,source){
  rightSign.connect(phaseDepthR);
  rightSign.connect(flangeDepthR);
  lfo.start(now0);
-
  function scream(){
   const clip=monoNode(context.createWaveShaper());
   clip.curve=sweepScreamCurve();
@@ -139,9 +141,7 @@ export function createMasterFxBus(context,source){
  }
  const left=sweepChannel(0,phaseDepthL,flangeDepthL);
  const right=sweepChannel(1,phaseDepthR,flangeDepthR);
-
- source.connect(distDry);
- source.connect(drive);
+ const chainOut=stereoGain(context);
  drive.connect(pre);
  pre.connect(shaper);
  shaper.connect(scoop);
@@ -163,20 +163,12 @@ export function createMasterFxBus(context,source){
  echo.connect(delayTone);
  delayTone.connect(feedback);
  feedback.connect(echo);
- delayDry.connect(compIn);
- delayWet.connect(compIn);
- compIn.connect(dry);
- compIn.connect(compressor);
- compressor.connect(makeup);
- makeup.connect(wet);
- dry.connect(output);
- wet.connect(output);
- function apply(settings,bpm){
-  const fx=validateMasterFx(settings);
-  const shaped=distortionAudioParams(fx.distortion);
-  const swept=phaserAudioParams(fx.phaser);
-  const params=compressorAudioParams(fx.compressor);
-  const echoed=delayAudioParams(fx.delay,bpm);
+ delayDry.connect(chainOut);
+ delayWet.connect(chainOut);
+ function apply(block,bpm){
+  const shaped=distortionAudioParams(block.distortion);
+  const swept=phaserAudioParams(block.phaser);
+  const echoed=delayAudioParams(block.delay,bpm);
   const now=context.currentTime||0;
   distDry.gain.setValueAtTime(shaped.dry,now);
   distWet.gain.setValueAtTime(shaped.wet,now);
@@ -184,7 +176,7 @@ export function createMasterFxBus(context,source){
   pre.gain.setValueAtTime(shaped.edge,now);
   scoop.gain.setValueAtTime(shaped.scoop,now);
   presence.gain.setValueAtTime(shaped.presence,now);
-  shaper.curve=distortionCurve(fx.distortion.drive,8193,fx.distortion.voice);
+  shaper.curve=distortionCurve(block.distortion.drive,8193,block.distortion.voice);
   level.gain.setValueAtTime(shaped.level,now);
   tone.frequency.setValueAtTime(shaped.tone,now);
   modDry.gain.setValueAtTime(swept.dry,now);
@@ -208,6 +200,76 @@ export function createMasterFxBus(context,source){
   delaySend.gain.setValueAtTime(echoed.send,now);
   feedback.gain.setValueAtTime(echoed.feedback,now);
   echo.delayTime.setValueAtTime(echoed.time,now);
+ }
+ return {
+  apply,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,
+  modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
+  phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserStagesL:left.stages,
+  flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerL:left.delay,
+  delayDry,delayWet,delaySend,feedback,echo,chainOut
+ };
+}
+
+/**
+ * Both: the mixed SID output runs through one insert chain, then the compressor.
+ * Split: keys (SID 1–3) and drums (SID 4–6) each have that chain, then one compressor.
+ * The caller connects `output` to the speakers and the stem inputs when they exist.
+ */
+export function createMasterFxBus(context,source){
+ const both=createInsert(context);
+ const keys=createInsert(context);
+ const drums=createInsert(context);
+ const keysInput=stereoGain(context);
+ const drumsInput=stereoGain(context);
+ const keysWire=stereoGain(context);
+ const drumsWire=stereoGain(context);
+ const compIn=stereoGain(context);
+ const dry=stereoGain(context);
+ const wet=stereoGain(context);
+ const makeup=stereoGain(context);
+ const output=stereoGain(context);
+ const compressor=stereoProcessor(context.createDynamicsCompressor());
+ const joinBoth=linkOutput(both.chainOut,compIn);
+ const joinKeys=linkOutput(keys.chainOut,compIn);
+ const joinDrums=linkOutput(drums.chainOut,compIn);
+ source.connect(both.distDry);
+ source.connect(both.drive);
+ keysInput.connect(keys.distDry);
+ keysInput.connect(keys.drive);
+ keysInput.connect(keysWire);
+ drumsInput.connect(drums.distDry);
+ drumsInput.connect(drums.drive);
+ drumsInput.connect(drumsWire);
+ keysWire.connect(compIn);
+ drumsWire.connect(compIn);
+ compIn.connect(dry);
+ compIn.connect(compressor);
+ compressor.connect(makeup);
+ makeup.connect(wet);
+ dry.connect(output);
+ wet.connect(output);
+ let stemsAvailable=false;
+ let lastSettings=null;
+ let lastBpm;
+ function apply(settings,bpm){
+  lastSettings=settings;
+  lastBpm=bpm;
+  const fx=validateMasterFx(settings);
+  const params=compressorAudioParams(fx.compressor);
+  const now=context.currentTime||0;
+  const split=fx.bus==='split'&&stemsAvailable;
+  const keysBlock=fx.keys||{distortion:fx.distortion,delay:fx.delay,phaser:fx.phaser};
+  const drumsBlock=fx.drums||{distortion:fx.distortion,delay:fx.delay,phaser:fx.phaser};
+  both.apply(fx,bpm);
+  keys.apply(keysBlock,bpm);
+  drums.apply(drumsBlock,bpm);
+  joinBoth(!split);
+  const keysLive=split&&insertBusActive(keysBlock);
+  const drumsLive=split&&insertBusActive(drumsBlock);
+  joinKeys(keysLive);
+  joinDrums(drumsLive);
+  keysWire.gain.setValueAtTime(split&&!keysLive?1:0,now);
+  drumsWire.gain.setValueAtTime(split&&!drumsLive?1:0,now);
   dry.gain.setValueAtTime(params.dry,now);
   wet.gain.setValueAtTime(params.wet,now);
   compressor.threshold.setValueAtTime(params.threshold,now);
@@ -217,12 +279,22 @@ export function createMasterFxBus(context,source){
   compressor.release.setValueAtTime(params.release,now);
   makeup.gain.setValueAtTime(params.makeup,now);
  }
+ function setStemsAvailable(available){
+  const next=available===true;
+  if(next===stemsAvailable)return;
+  stemsAvailable=next;
+  apply(lastSettings,lastBpm);
+ }
  apply(null);
  return {
-  output,apply,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,
-  modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
-  phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserStagesL:left.stages,
-  flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerL:left.delay,
-  delayDry,delayWet,delaySend,feedback,echo,compIn,dry,wet,makeup,compressor
+  output,apply,setStemsAvailable,keysInput,drumsInput,keysWire,drumsWire,keys,drums,
+  compIn,dry,wet,makeup,compressor,chainOut:both.chainOut,
+  distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
+  shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
+  modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,
+  phaseDepthL:both.phaseDepthL,flangeDepthL:both.flangeDepthL,
+  phaserSendL:both.phaserSendL,phaserFbL:both.phaserFbL,phaserStagesL:both.phaserStagesL,
+  flangerSendL:both.flangerSendL,flangerFbL:both.flangerFbL,flangerL:both.flangerL,
+  delayDry:both.delayDry,delayWet:both.delayWet,delaySend:both.delaySend,feedback:both.feedback,echo:both.echo
  };
 }

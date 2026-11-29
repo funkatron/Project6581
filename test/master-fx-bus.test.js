@@ -6,7 +6,10 @@ function gainNode(){
  const node={kind:'gain',connections:[],channelCount:0,channelCountMode:'',channelInterpretation:''};
  node.gain={setValueAtTime(value){node.gain.value=value}};
  node.connect=target=>node.connections.push(target);
- node.disconnect=()=>{node.connections=[]};
+ node.disconnect=target=>{
+  if(target===undefined){node.connections=[];return}
+  node.connections=node.connections.filter(item=>item!==target);
+ };
  return node;
 }
 
@@ -83,7 +86,8 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.ok(bus.sum.connections.includes(bus.modDry));
  assert.ok(bus.modDry.connections.includes(bus.post));
  assert.ok(bus.post.connections.includes(bus.delayDry));
- assert.ok(bus.delayDry.connections.includes(bus.compIn));
+ assert.ok(bus.delayDry.connections.includes(bus.chainOut));
+ assert.ok(bus.chainOut.connections.includes(bus.compIn));
  assert.ok(bus.compIn.connections.includes(bus.dry));
  assert.ok(bus.compIn.connections.includes(bus.compressor));
  assert.ok(bus.dry.connections.includes(bus.output));
@@ -159,4 +163,43 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.phaserFbL.gain.value,0);
  assert.equal(bus.rightSign.gain.value,1);
  assert.equal(bus.flangeDepthL.gain.value,0.0025);
+});
+
+test('split gives each bus its own chain and a bypassed bus stays a wire',()=>{
+ const context={
+  currentTime:0,
+  createGain:()=>gainNode(),
+  createDynamicsCompressor:()=>compressorNode(),
+  createWaveShaper:()=>shaperNode(),
+  createBiquadFilter:()=>filterNode(),
+  createDelay:()=>delayNode(),
+  createOscillator:()=>oscNode(),
+  createChannelSplitter:()=>splitterNode(),
+  createChannelMerger:()=>mergerNode()
+ };
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(context,source);
+ bus.apply({bus:'split',distortion:{enabled:true,drive:12,tone:14000,presence:14,mix:1,level:0}});
+ assert.ok(bus.chainOut.connections.includes(bus.compIn));
+ assert.equal(bus.keysWire.gain.value,0);
+ bus.setStemsAvailable(true);
+ assert.ok(!bus.chainOut.connections.includes(bus.compIn));
+ assert.ok(bus.keys.chainOut.connections.includes(bus.compIn));
+ assert.ok(bus.drums.chainOut.connections.includes(bus.compIn));
+ assert.equal(bus.keysWire.gain.value,0);
+ assert.equal(bus.drumsWire.gain.value,0);
+ assert.equal(bus.dry.gain.value,1);
+ assert.ok(bus.compIn.connections.includes(bus.compressor));
+ bus.apply({bus:'split',drums:{distortion:{enabled:true,drive:12,tone:9000,presence:2,mix:1,level:0}}});
+ assert.equal(bus.keysWire.gain.value,1);
+ assert.ok(!bus.keys.chainOut.connections.includes(bus.compIn));
+ assert.equal(bus.drumsWire.gain.value,0);
+ assert.ok(bus.drums.chainOut.connections.includes(bus.compIn));
+ assert.equal(bus.drums.tone.frequency.value,9000);
+ assert.equal(bus.drums.presence.gain.value,2);
+ assert.equal(bus.tone.frequency.value,14000);
+ bus.setStemsAvailable(false);
+ assert.ok(bus.chainOut.connections.includes(bus.compIn));
+ assert.equal(bus.keysWire.gain.value,0);
+ assert.equal(bus.drumsWire.gain.value,0);
 });

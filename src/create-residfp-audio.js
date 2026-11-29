@@ -46,9 +46,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
     onProgress('Initializing SID audio processor…');
-    node=new AudioWorkletNode(context,'residfp-processor',{outputChannelCount:[2]});
+    node=new AudioWorkletNode(context,'residfp-processor',{numberOfOutputs:3,outputChannelCount:[2,2,2]});
     if(typeof createMasterFxBus==='function'){
       bus=createMasterFxBus(context,node);
+      node.connect(bus.keysInput,1);
+      node.connect(bus.drumsInput,2);
       bus.output.connect(context.destination);
     }else node.connect(context.destination);
     const ensureTap=()=>{
@@ -94,6 +96,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         return;
       }
       if(data?.type==='init-progress'){onProgress(data.message);return;}
+      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);return;}
       if(data?.type==='sequencer-support'){
         const support={...data,loadError:sequencerLoadError};
         eventLog?.add('sequencer-support',{contextId,available:support.available,ok:support.selfTest?.ok===true,

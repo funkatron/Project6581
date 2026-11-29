@@ -19,10 +19,13 @@ const DISTORTION_VOICE={
 
 export function defaultMasterFx(){
  return {
+  bus:'both',
   distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
   delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35},
-  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5}
+  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5},
+  keys:null,
+  drums:null
  };
 }
 
@@ -89,53 +92,109 @@ function sweepMode(value){
  throw new RangeError('phaser mode must be phaser or flanger');
 }
 
+function fxBusMode(value){
+ if(value===undefined||value===null)return 'both';
+ if(typeof value!=='string')throw new TypeError('fx bus must be both or split');
+ if(value==='both'||value==='split')return value;
+ throw new RangeError('fx bus must be both or split');
+}
+
+function validateDistortion(distortion){
+ const defaults=defaultMasterFx().distortion;
+ const voice=distortionVoice(distortion.voice);
+ return {
+  enabled:optionalBoolean(distortion,'enabled',defaults.enabled,'distortion enabled'),
+  voice,
+  drive:optionalNumber(distortion,'drive',defaults.drive,'distortion drive',0,24),
+  tone:optionalNumber(distortion,'tone',defaults.tone,'distortion tone',400,14000),
+  presence:optionalNumber(distortion,'presence',distortionPresenceDefault(voice),'distortion presence',0,24),
+  mix:optionalNumber(distortion,'mix',defaults.mix,'distortion mix',0,1),
+  level:optionalNumber(distortion,'level',defaults.level,'distortion level',-12,12)
+ };
+}
+
+function validateDelay(delay){
+ const defaults=defaultMasterFx().delay;
+ const division=delay.division===undefined?defaults.division:delayDivision(delay.division);
+ return {
+  enabled:optionalBoolean(delay,'enabled',defaults.enabled,'delay enabled'),
+  sync:optionalBoolean(delay,'sync',defaults.sync,'delay sync'),
+  division,
+  timeMs:optionalNumber(delay,'timeMs',defaults.timeMs,'delay time',20,2000),
+  feedback:optionalNumber(delay,'feedback',defaults.feedback,'delay feedback',0,0.85),
+  mix:optionalNumber(delay,'mix',defaults.mix,'delay mix',0,1)
+ };
+}
+
+function validatePhaser(phaser){
+ const defaults=defaultMasterFx().phaser;
+ return {
+  enabled:optionalBoolean(phaser,'enabled',defaults.enabled,'phaser enabled'),
+  mode:sweepMode(phaser.mode),
+  stereo:optionalBoolean(phaser,'stereo',defaults.stereo,'phaser stereo'),
+  rate:optionalNumber(phaser,'rate',defaults.rate,'phaser rate',0.05,8),
+  depth:optionalNumber(phaser,'depth',defaults.depth,'phaser depth',0,1),
+  feedback:optionalNumber(phaser,'feedback',defaults.feedback,'phaser feedback',0,1),
+  mix:optionalNumber(phaser,'mix',defaults.mix,'phaser mix',0,1)
+ };
+}
+
+function validateInsert(source, shared){
+ let distortion=shared.distortion;
+ let delay=shared.delay;
+ let phaser=shared.phaser;
+ if(source.distortion!==undefined&&source.distortion!==null)distortion=validateDistortion(object(source.distortion,'distortion'));
+ if(source.delay!==undefined&&source.delay!==null)delay=validateDelay(object(source.delay,'delay'));
+ if(source.phaser!==undefined&&source.phaser!==null)phaser=validatePhaser(object(source.phaser,'phaser'));
+ return {distortion,delay,phaser};
+}
+
+function copyInsert(insert){
+ return {
+  distortion:{...insert.distortion},
+  delay:{...insert.delay},
+  phaser:{...insert.phaser}
+ };
+}
+
+function busInsert(root,key,bus,shared){
+ const row=root[key];
+ if(row===undefined||row===null){
+  if(bus==='split')return copyInsert(shared);
+  return null;
+ }
+ return validateInsert(object(row,key),shared);
+}
+
+/** A split bus runs its chain when any insert is on. Otherwise it is a straight wire. */
+export function insertBusActive(block){
+ if(!block)return false;
+ if(block.distortion.enabled)return true;
+ if(block.delay.enabled)return true;
+ if(block.phaser.enabled)return true;
+ return false;
+}
+
 export function validateMasterFx(value){
  if(value===undefined||value===null)return defaultMasterFx();
  const root=object(value,'master fx');
- const distortionDefaults=defaultMasterFx().distortion;
  const compressorDefaults=defaultMasterFx().compressor;
- const delayDefaults=defaultMasterFx().delay;
- const distortion=effectRow(root,'distortion');
  const compressor=effectRow(root,'compressor');
- const delay=effectRow(root,'delay');
- const phaser=effectRow(root,'phaser');
- const division=delay.division===undefined?delayDefaults.division:delayDivision(delay.division);
- const voice=distortionVoice(distortion.voice);
- const mode=sweepMode(phaser.mode);
- const phaserDefaults=defaultMasterFx().phaser;
+ const bus=fxBusMode(root.bus);
+ const shared=validateInsert(root,defaultMasterFx());
  return {
-  distortion:{
-   enabled:optionalBoolean(distortion,'enabled',distortionDefaults.enabled,'distortion enabled'),
-   voice,
-   drive:optionalNumber(distortion,'drive',distortionDefaults.drive,'distortion drive',0,24),
-   tone:optionalNumber(distortion,'tone',distortionDefaults.tone,'distortion tone',400,14000),
-   presence:optionalNumber(distortion,'presence',distortionPresenceDefault(voice),'distortion presence',0,24),
-   mix:optionalNumber(distortion,'mix',distortionDefaults.mix,'distortion mix',0,1),
-   level:optionalNumber(distortion,'level',distortionDefaults.level,'distortion level',-12,12)
-  },
+  bus,
+  distortion:shared.distortion,
   compressor:{
    enabled:optionalBoolean(compressor,'enabled',compressorDefaults.enabled,'compressor enabled'),
    threshold:optionalNumber(compressor,'threshold',compressorDefaults.threshold,'compressor threshold',-60,0),
    ratio:optionalNumber(compressor,'ratio',compressorDefaults.ratio,'compressor ratio',1,20),
    makeup:optionalNumber(compressor,'makeup',compressorDefaults.makeup,'compressor makeup',0,24)
   },
-  delay:{
-   enabled:optionalBoolean(delay,'enabled',delayDefaults.enabled,'delay enabled'),
-   sync:optionalBoolean(delay,'sync',delayDefaults.sync,'delay sync'),
-   division,
-   timeMs:optionalNumber(delay,'timeMs',delayDefaults.timeMs,'delay time',20,2000),
-   feedback:optionalNumber(delay,'feedback',delayDefaults.feedback,'delay feedback',0,0.85),
-   mix:optionalNumber(delay,'mix',delayDefaults.mix,'delay mix',0,1)
-  },
-  phaser:{
-   enabled:optionalBoolean(phaser,'enabled',phaserDefaults.enabled,'phaser enabled'),
-   mode,
-   stereo:optionalBoolean(phaser,'stereo',phaserDefaults.stereo,'phaser stereo'),
-   rate:optionalNumber(phaser,'rate',phaserDefaults.rate,'phaser rate',0.05,8),
-   depth:optionalNumber(phaser,'depth',phaserDefaults.depth,'phaser depth',0,1),
-   feedback:optionalNumber(phaser,'feedback',phaserDefaults.feedback,'phaser feedback',0,1),
-   mix:optionalNumber(phaser,'mix',phaserDefaults.mix,'phaser mix',0,1)
-  }
+  delay:shared.delay,
+  phaser:shared.phaser,
+  keys:busInsert(root,'keys',bus,shared),
+  drums:busInsert(root,'drums',bus,shared)
  };
 }
 

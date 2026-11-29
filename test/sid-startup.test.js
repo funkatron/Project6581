@@ -175,7 +175,8 @@ test('worklet acknowledges each initialization stage and reports WASM rejection'
   WebAssembly:{instantiate:async()=>{if(reject)throw Error('bad WASM');return {instance:{exports:{memory:{},sid_init:()=>1,sid_write(){},sid_render(){},sid_pcm_ptr(){}}}}}},
   registerProcessor(_name,type){Processor=type}});
  vm.runInContext(source,scope);const processor=new Processor();await processor.load(new ArrayBuffer(0),6581);
- assert.deepEqual(messages.map(m=>m.type),[...Array(6).fill('init-progress'),'ready','sequencer-support']);
+ assert.deepEqual(messages.map(m=>m.type),[...Array(6).fill('init-progress'),'ready','fx-stems','sequencer-support']);
+ assert.equal(messages.find(message=>message.type==='fx-stems').available,false);
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1))),{type:'sequencer-support',available:false,selfTest:null},'probe module not added in this scope');
  assert.match(messages[1].message,/Instantiating/);assert.match(messages[4].message,/chip/);
  reject=true;await processor.load(new ArrayBuffer(0),6581);assert.equal(messages.at(-1).type,'error');assert.match(messages.at(-1).message,/bad WASM/);

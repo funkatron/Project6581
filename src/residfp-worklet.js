@@ -14,6 +14,24 @@ function sequencerSupport(){
 function zeroChipPeaks(){
   return Array.from({length:SID_CHIP_COUNT},()=>0);
 }
+function zeroBusOutput(output){
+  if(!output)return;
+  for(const channel of output)channel.fill(0);
+}
+function copyBusStem(output,exports,ptr,frames){
+  if(!output?.[0])return;
+  const memory=exports?.memory?.buffer;
+  const bytes=frames*8;
+  if(!memory||!Number.isInteger(ptr)||ptr<0||ptr+bytes>memory.byteLength){
+    zeroBusOutput(output);
+    return;
+  }
+  const pcm=new Float32Array(memory,ptr,frames*2);
+  for(let i=0;i<frames;i++){
+    output[0][i]=pcm[i*2];
+    if(output[1])output[1][i]=pcm[i*2+1];
+  }
+}
 class ReSidFpProcessor extends AudioWorkletProcessor {
   constructor(){
     super();
@@ -142,6 +160,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.exports=e;
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
+      this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
       this.port.postMessage(sequencerSupport());
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
   }
@@ -367,6 +386,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   process(_inputs,outputs){
     const channels=outputs[0];
     for(const channel of channels)channel.fill(0);
+    zeroBusOutput(outputs[1]);
+    zeroBusOutput(outputs[2]);
     if(this.mirrorStatusPending)this.flushMirrorStatus();
     const blockEnd=currentFrame+(channels[0]?.length??128);
     let drumSteps=[];
@@ -480,6 +501,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(channels[0])channels[0][i]=left;
       if(channels[1])channels[1][i]=right;
     }
+    copyBusStem(outputs[1],e,e.sid_keys_pcm_ptr?.(),frames);
+    copyBusStem(outputs[2],e,e.sid_drums_pcm_ptr?.(),frames);
     if(this.traceFirstRender){
       this.traceFirstRender=false;
       this.port.postMessage({type:'sid-first-render',audioFrame:currentFrame,frames,sampleRate});
