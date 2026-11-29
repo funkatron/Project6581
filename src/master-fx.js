@@ -6,7 +6,7 @@ export const DELAY_MAX_SECONDS=4;
 
 export function defaultMasterFx(){
  return {
-  distortion:{enabled:false,drive:12,tone:5000,mix:1,level:0},
+  distortion:{enabled:false,drive:12,tone:14000,mix:1,level:0},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
   delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35}
  };
@@ -87,54 +87,144 @@ export function validateMasterFx(value){
  };
 }
 
-/** How many times the wet path folds. Drive 0 is almost linear. */
-export function distortionFold(driveDb){
+/** How hard the clipper is pushed. Drive 0 stays near unity. */
+export function distortionClip(driveDb){
  const drive=10**(driveDb/20);
- return 1+(drive-1)*12;
+ return 1+(drive-1)*8;
 }
 
-/** Lowpass before the fold, in hertz. Higher drive rounds a pulse so the fold can change it. */
-export function distortionPreHz(driveDb){
- return 8000*Math.pow(450/8000,driveDb/16);
+/** High shelf into the clipper, in dB. This is what makes the edge bite. */
+export function distortionEdgeDb(driveDb){
+ return 20*(1-Math.exp(-driveDb/6));
 }
 
-/** One sample through the fold. An odd function, so a raw pulse is unchanged until it is rounded. */
-export function distortionShape(x,driveDb){
- return Math.sin(distortionFold(driveDb)*x);
+/** Mid cut after the clipper, in dB. The scoop is what lets the top end lead. */
+export function distortionScoopDb(driveDb){
+ return -22*(1-Math.exp(-driveDb/6));
+}
+
+/** High shelf after the scoop, in dB. */
+export function distortionPresenceDb(driveDb){
+ return 16*(1-Math.exp(-driveDb/6));
 }
 
 /**
- * Wet-path curve. The fold is baked in, because a gain before a gentle clip
+ * One sample through the clip. The positive side saturates sooner, so a pulse
+ * grows an edge instead of staying a symmetric square.
+ */
+export function distortionShape(x,driveDb){
+ const clip=distortionClip(driveDb);
+ const tilt=0.45*(clip-1)/clip;
+ let amount=1-tilt;
+ if(x>=0)amount=1+tilt;
+ return Math.tanh(x*clip*amount);
+}
+
+/**
+ * Wet-path curve. Drive lives here, because a gain before a gentle clip
  * comes back out as volume once the makeup undoes that gain.
  */
 export function distortionCurve(driveDb=12,length=8193){
  const curve=new Float32Array(length);
- const fold=distortionFold(driveDb);
  for(let i=0;i<length;i++){
   const x=(i/(length-1))*2-1;
-  curve[i]=Math.sin(fold*x);
+  curve[i]=distortionShape(x,driveDb);
  }
  return curve;
 }
 
-/** Gain that puts a medium pulse back near its dry loudness after the fold. */
+function biquadCoefficients(type,frequency,q,gainDb,sampleRate){
+ const a=10**(gainDb/40);
+ const w0=2*Math.PI*frequency/sampleRate;
+ const cos=Math.cos(w0);
+ const sin=Math.sin(w0);
+ let alpha=sin/(2*q);
+ let b0;
+ let b1;
+ let b2;
+ let a0;
+ let a1;
+ let a2;
+ if(type==='highshelf'){
+  alpha=sin/2*Math.sqrt((a+1/a)*(1/q-1)+2);
+  const beta=2*Math.sqrt(a)*alpha;
+  b0=a*((a+1)+(a-1)*cos+beta);
+  b1=-2*a*((a-1)+(a+1)*cos);
+  b2=a*((a+1)+(a-1)*cos-beta);
+  a0=(a+1)-(a-1)*cos+beta;
+  a1=2*((a-1)-(a+1)*cos);
+  a2=(a+1)-(a-1)*cos-beta;
+ }
+ else if(type==='peaking'){
+  b0=1+alpha*a;
+  b1=-2*cos;
+  b2=1-alpha*a;
+  a0=1+alpha/a;
+  a1=-2*cos;
+  a2=1-alpha/a;
+ }
+ else {
+  b0=(1-cos)/2;
+  b1=1-cos;
+  b2=(1-cos)/2;
+  a0=1+alpha;
+  a1=-2*cos;
+  a2=1-alpha;
+ }
+ return {b0:b0/a0,b1:b1/a0,b2:b2/a0,a1:a1/a0,a2:a2/a0};
+}
+
+function createBiquad(type,frequency,q,gainDb,sampleRate){
+ return {coeff:biquadCoefficients(type,frequency,q,gainDb,sampleRate),z1:0,z2:0};
+}
+
+function biquadStep(filter,x){
+ const coeff=filter.coeff;
+ const y=coeff.b0*x+filter.z1;
+ filter.z1=coeff.b1*x-coeff.a1*y+filter.z2;
+ filter.z2=coeff.b2*x-coeff.a2*y;
+ return y;
+}
+
+/**
+ * The wet path a pulse hears: bright shelf, asymmetric clip, mid scoop, then
+ * another high shelf, then the Tone lowpass. Used to keep the trim honest.
+ */
+export function distortionProcess(samples,driveDb,toneHz,sampleRate=44100){
+ const pre=createBiquad('highshelf',1400,1,distortionEdgeDb(driveDb),sampleRate);
+ const scoop=createBiquad('peaking',700,0.8,distortionScoopDb(driveDb),sampleRate);
+ const presence=createBiquad('highshelf',3200,1,distortionPresenceDb(driveDb),sampleRate);
+ const tone=createBiquad('lowpass',toneHz,0.707,0,sampleRate);
+ const out=new Float32Array(samples.length);
+ for(let i=0;i<samples.length;i++){
+  let y=biquadStep(pre,samples[i]);
+  y=distortionShape(y,driveDb);
+  y=biquadStep(scoop,y);
+  y=biquadStep(presence,y);
+  y=biquadStep(tone,y);
+  out[i]=y;
+ }
+ return out;
+}
+
+/** Gain that puts a medium pulse back near its dry loudness after the clip and the shelves. */
 export function distortionCompensation(driveDb){
  const sampleRate=44100;
- const mix=1-Math.exp(-2*Math.PI*distortionPreHz(driveDb)/sampleRate);
- const period=200;
- let state=0;
- let input=0;
- let output=0;
- for(let i=0;i<period*3;i++){
-  const x=i%period<period/2?0.25:-0.25;
-  state+=(x-state)*mix;
-  const y=distortionShape(state,driveDb);
-  if(i<period)continue;
-  input+=x*x;
-  output+=y*y;
+ const period=Math.round(sampleRate/110);
+ const count=period*4;
+ const input=new Float32Array(count);
+ for(let i=0;i<count;i++){
+  input[i]=i%period<period/2?0.22:-0.22;
  }
- if(output<1e-12)return 1;
- return Math.sqrt(input/output);
+ const output=distortionProcess(input,driveDb,14000,sampleRate);
+ let dry=0;
+ let wet=0;
+ for(let i=period;i<count;i++){
+  dry+=input[i]*input[i];
+  wet+=output[i]*output[i];
+ }
+ if(wet<1e-12)return 1;
+ return Math.sqrt(dry/wet);
 }
 
 /** Linear gain for a makeup level in decibels. */
@@ -164,21 +254,23 @@ export function compressorAudioParams(compressor){
 }
 
 /**
- * Dry/wet gains for the wavefolder.
- * The pre-gain stays at 1. Drive lives in the curve, and level trims after
- * compensation, so the effect is grit rather than a louder copy.
+ * Dry/wet gains for the clipper.
+ * The pre-gain stays at 1. Drive lives in the curve and the shelves, and level
+ * trims after compensation, so the effect is bite rather than a louder copy.
  * Disabled uses the dry wire and silences the wet path.
  */
 export function distortionAudioParams(distortion){
  const settings=validateMasterFx({distortion}).distortion;
  if(!settings.enabled){
-  return {dry:1,wet:0,drive:1,pre:8000,tone:settings.tone,level:1};
+  return {dry:1,wet:0,drive:1,edge:0,scoop:0,presence:0,tone:settings.tone,level:1};
  }
  return {
   dry:1-settings.mix,
   wet:settings.mix,
   drive:1,
-  pre:distortionPreHz(settings.drive),
+  edge:distortionEdgeDb(settings.drive),
+  scoop:distortionScoopDb(settings.drive),
+  presence:distortionPresenceDb(settings.drive),
   tone:settings.tone,
   level:makeupGain(settings.level)*distortionCompensation(settings.drive)
  };
