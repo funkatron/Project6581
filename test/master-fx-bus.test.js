@@ -69,10 +69,11 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.distDry.gain.value,1);
  assert.equal(bus.distWet.gain.value,0);
  assert.equal(bus.shaper.oversample,'2x');
- assert.equal(bus.shaper.curve.length,2049);
+ assert.equal(bus.shaper.curve.length,8193);
  assert.ok(source.connections.includes(bus.distDry));
  assert.ok(source.connections.includes(bus.drive));
- assert.ok(bus.drive.connections.includes(bus.shaper));
+ assert.ok(bus.drive.connections.includes(bus.pre));
+ assert.ok(bus.pre.connections.includes(bus.shaper));
  assert.ok(bus.sum.connections.includes(bus.dry));
  assert.ok(bus.sum.connections.includes(bus.compressor));
  bus.apply({
@@ -82,8 +83,13 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.distDry.gain.value,0);
  assert.equal(bus.distWet.gain.value,1);
  assert.equal(bus.tone.frequency.value,14000);
+ assert.equal(bus.drive.gain.value,1);
+ assert.ok(bus.pre.frequency.value>7000);
  assert.equal(bus.dry.gain.value,0);
  assert.equal(bus.delayDry.gain.value,1);
+ bus.apply({distortion:{enabled:true,drive:12,tone:5000,mix:1,level:0}});
+ assert.ok(bus.pre.frequency.value<1500);
+ assert.equal(bus.drive.gain.value,1);
  bus.apply({delay:{enabled:true,sync:true,division:0.75,timeMs:375,feedback:0.4,mix:0.35}},120);
  assert.equal(bus.delayDry.gain.value,1);
  assert.equal(bus.delayWet.gain.value,0.35);

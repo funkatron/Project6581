@@ -26,8 +26,11 @@ export function createMasterFxBus(context,source){
  const level=stereoGain(context);
  const sum=stereoGain(context);
  const shaper=stereoProcessor(context.createWaveShaper());
- shaper.curve=distortionCurve();
+ shaper.curve=distortionCurve(12);
  shaper.oversample='2x';
+ const pre=stereoProcessor(context.createBiquadFilter());
+ pre.type='lowpass';
+ pre.Q.setValueAtTime(0.7,context.currentTime||0);
  const tone=stereoProcessor(context.createBiquadFilter());
  tone.type='lowpass';
  tone.Q.setValueAtTime(0.7,context.currentTime||0);
@@ -48,7 +51,8 @@ export function createMasterFxBus(context,source){
  delayTone.Q.setValueAtTime(0.7,context.currentTime||0);
  source.connect(distDry);
  source.connect(drive);
- drive.connect(shaper);
+ drive.connect(pre);
+ pre.connect(shaper);
  shaper.connect(tone);
  tone.connect(level);
  level.connect(distWet);
@@ -78,6 +82,8 @@ export function createMasterFxBus(context,source){
   distDry.gain.setValueAtTime(shaped.dry,now);
   distWet.gain.setValueAtTime(shaped.wet,now);
   drive.gain.setValueAtTime(shaped.drive,now);
+  pre.frequency.setValueAtTime(shaped.pre,now);
+  shaper.curve=distortionCurve(fx.distortion.drive);
   level.gain.setValueAtTime(shaped.level,now);
   tone.frequency.setValueAtTime(shaped.tone,now);
   dry.gain.setValueAtTime(params.dry,now);
@@ -95,5 +101,5 @@ export function createMasterFxBus(context,source){
   echo.delayTime.setValueAtTime(echoed.time,now);
  }
  apply(null);
- return {output,apply,distDry,distWet,drive,level,sum,shaper,tone,dry,wet,makeup,compressor,post,delayDry,delayWet,delaySend,feedback,echo};
+ return {output,apply,distDry,distWet,drive,level,sum,shaper,pre,tone,dry,wet,makeup,compressor,post,delayDry,delayWet,delaySend,feedback,echo};
 }

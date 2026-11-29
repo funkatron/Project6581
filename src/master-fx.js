@@ -87,16 +87,54 @@ export function validateMasterFx(value){
  };
 }
 
-/** Soft-clip curve for the wet path. Ends are exactly -1 and 1. */
-export function distortionCurve(length=2049){
+/** How many times the wet path folds. Drive 0 is almost linear. */
+export function distortionFold(driveDb){
+ const drive=10**(driveDb/20);
+ return 1+(drive-1)*12;
+}
+
+/** Lowpass before the fold, in hertz. Higher drive rounds a pulse so the fold can change it. */
+export function distortionPreHz(driveDb){
+ return 8000*Math.pow(450/8000,driveDb/16);
+}
+
+/** One sample through the fold. An odd function, so a raw pulse is unchanged until it is rounded. */
+export function distortionShape(x,driveDb){
+ return Math.sin(distortionFold(driveDb)*x);
+}
+
+/**
+ * Wet-path curve. The fold is baked in, because a gain before a gentle clip
+ * comes back out as volume once the makeup undoes that gain.
+ */
+export function distortionCurve(driveDb=12,length=8193){
  const curve=new Float32Array(length);
- const amount=2.5;
- const norm=Math.tanh(amount);
+ const fold=distortionFold(driveDb);
  for(let i=0;i<length;i++){
   const x=(i/(length-1))*2-1;
-  curve[i]=Math.tanh(amount*x)/norm;
+  curve[i]=Math.sin(fold*x);
  }
  return curve;
+}
+
+/** Gain that puts a medium pulse back near its dry loudness after the fold. */
+export function distortionCompensation(driveDb){
+ const sampleRate=44100;
+ const mix=1-Math.exp(-2*Math.PI*distortionPreHz(driveDb)/sampleRate);
+ const period=200;
+ let state=0;
+ let input=0;
+ let output=0;
+ for(let i=0;i<period*3;i++){
+  const x=i%period<period/2?0.25:-0.25;
+  state+=(x-state)*mix;
+  const y=distortionShape(state,driveDb);
+  if(i<period)continue;
+  input+=x*x;
+  output+=y*y;
+ }
+ if(output<1e-12)return 1;
+ return Math.sqrt(input/output);
 }
 
 /** Linear gain for a makeup level in decibels. */
@@ -126,23 +164,23 @@ export function compressorAudioParams(compressor){
 }
 
 /**
- * Dry/wet gains for the waveshaper.
- * Drive raises the input, and the wet level is turned back down by the same amount
- * before the Level trim, so the effect adds grit more than volume.
+ * Dry/wet gains for the wavefolder.
+ * The pre-gain stays at 1. Drive lives in the curve, and level trims after
+ * compensation, so the effect is grit rather than a louder copy.
  * Disabled uses the dry wire and silences the wet path.
  */
 export function distortionAudioParams(distortion){
  const settings=validateMasterFx({distortion}).distortion;
  if(!settings.enabled){
-  return {dry:1,wet:0,drive:1,tone:settings.tone,level:1};
+  return {dry:1,wet:0,drive:1,pre:8000,tone:settings.tone,level:1};
  }
- const drive=makeupGain(settings.drive);
  return {
   dry:1-settings.mix,
   wet:settings.mix,
-  drive,
+  drive:1,
+  pre:distortionPreHz(settings.drive),
   tone:settings.tone,
-  level:makeupGain(settings.level)/drive
+  level:makeupGain(settings.level)*distortionCompensation(settings.drive)
  };
 }
 
