@@ -1,4 +1,4 @@
-import {compressorAudioParams,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {compressorAudioParams,distortionAudioParams,distortionCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -8,27 +8,58 @@ function stereoGain(context){
  return gain;
 }
 
+function stereoProcessor(node){
+ node.channelCount=2;
+ node.channelCountMode='explicit';
+ return node;
+}
+
 /**
- * SID node -> dry wire and compressor -> makeup -> wet, summed to one output.
+ * SID node -> distortion dry/wet -> compressor dry/wet -> one output.
+ * Distortion is first, so the compressor levels the driven mix.
  * The caller connects `output` to the speakers.
  */
 export function createMasterFxBus(context,source){
+ const distDry=stereoGain(context);
+ const distWet=stereoGain(context);
+ const drive=stereoGain(context);
+ const level=stereoGain(context);
+ const sum=stereoGain(context);
+ const shaper=stereoProcessor(context.createWaveShaper());
+ shaper.curve=distortionCurve();
+ shaper.oversample='2x';
+ const tone=stereoProcessor(context.createBiquadFilter());
+ tone.type='lowpass';
+ tone.Q.setValueAtTime(0.7,context.currentTime||0);
  const dry=stereoGain(context);
  const wet=stereoGain(context);
  const makeup=stereoGain(context);
  const output=stereoGain(context);
- const compressor=context.createDynamicsCompressor();
- compressor.channelCount=2;
- compressor.channelCountMode='explicit';
- source.connect(dry);
- source.connect(compressor);
+ const compressor=stereoProcessor(context.createDynamicsCompressor());
+ source.connect(distDry);
+ source.connect(drive);
+ drive.connect(shaper);
+ shaper.connect(tone);
+ tone.connect(level);
+ level.connect(distWet);
+ distDry.connect(sum);
+ distWet.connect(sum);
+ sum.connect(dry);
+ sum.connect(compressor);
  compressor.connect(makeup);
  makeup.connect(wet);
  dry.connect(output);
  wet.connect(output);
  function apply(settings){
-  const params=compressorAudioParams(validateMasterFx(settings).compressor);
+  const fx=validateMasterFx(settings);
+  const shaped=distortionAudioParams(fx.distortion);
+  const params=compressorAudioParams(fx.compressor);
   const now=context.currentTime||0;
+  distDry.gain.setValueAtTime(shaped.dry,now);
+  distWet.gain.setValueAtTime(shaped.wet,now);
+  drive.gain.setValueAtTime(shaped.drive,now);
+  level.gain.setValueAtTime(shaped.level,now);
+  tone.frequency.setValueAtTime(shaped.tone,now);
   dry.gain.setValueAtTime(params.dry,now);
   wet.gain.setValueAtTime(params.wet,now);
   compressor.threshold.setValueAtTime(params.threshold,now);
@@ -39,5 +70,5 @@ export function createMasterFxBus(context,source){
   makeup.gain.setValueAtTime(params.makeup,now);
  }
  apply(null);
- return {output,apply,dry,wet,makeup,compressor};
+ return {output,apply,distDry,distWet,drive,level,sum,shaper,tone,dry,wet,makeup,compressor};
 }

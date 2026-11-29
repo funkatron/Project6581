@@ -1,15 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,distortionAudioParams,distortionCurve,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
 
-test('a missing master FX block is a bypassed compressor',()=>{
+test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
  assert.deepEqual(fx,defaultMasterFx());
+ assert.equal(fx.distortion.enabled,false);
  assert.equal(fx.compressor.enabled,false);
+ const shaped=distortionAudioParams(fx.distortion);
+ assert.equal(shaped.dry,1);
+ assert.equal(shaped.wet,0);
  const params=compressorAudioParams(fx.compressor);
  assert.equal(params.dry,1);
  assert.equal(params.wet,0);
  assert.equal(params.ratio,1);
+});
+
+test('a compressor-only preset gains a bypassed distortion stage',()=>{
+ const fx=validateMasterFx({compressor:{enabled:true,threshold:-24,ratio:4,makeup:6}});
+ assert.equal(fx.distortion.enabled,false);
+ assert.equal(fx.compressor.enabled,true);
+});
+
+test('enabled distortion blends the waveshaper and turns the drive back down',()=>{
+ const fx=validateMasterFx({distortion:{enabled:true,drive:12,tone:2000,mix:0.5,level:0}});
+ const params=distortionAudioParams(fx.distortion);
+ const drive=10**(12/20);
+ assert.equal(params.dry,0.5);
+ assert.equal(params.wet,0.5);
+ assert.ok(Math.abs(params.drive-drive)<1e-9);
+ assert.ok(Math.abs(params.level-1/drive)<1e-9);
+ assert.equal(params.tone,2000);
+});
+
+test('the soft-clip curve is silent at the center and full scale at the ends',()=>{
+ const curve=distortionCurve();
+ assert.equal(curve[0],-1);
+ assert.equal(curve.at(-1),1);
+ assert.equal(curve[(curve.length-1)/2],0);
 });
 
 test('an enabled compressor uses the wet path and makeup gain',()=>{
@@ -20,6 +48,11 @@ test('an enabled compressor uses the wet path and makeup gain',()=>{
  assert.equal(params.threshold,-24);
  assert.equal(params.ratio,4);
  assert.ok(Math.abs(params.makeup-10**(6/20))<1e-9);
+});
+
+test('distortion settings outside the sliders are rejected',()=>{
+ assert.throws(()=>validateMasterFx({distortion:{enabled:true,drive:40,tone:5000,mix:1,level:0}}),RangeError);
+ assert.throws(()=>validateMasterFx({distortion:{enabled:true,drive:6,tone:5000,mix:2,level:0}}),RangeError);
 });
 
 test('compressor settings outside the sliders are rejected',()=>{

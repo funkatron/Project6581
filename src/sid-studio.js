@@ -1568,13 +1568,32 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
  $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
 }
+function formatSignedDb(value){
+ if(value<0)return value+' dB';
+ return '+'+value+' dB';
+}
+function formatToneHertz(hz){
+ if(hz>=1000)return (hz/1000).toFixed(1)+' kHz';
+ return hz+' Hz';
+}
 function formatMasterFxReadout(fx){
+ $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
+ $('fxDistortionToneValue').textContent=formatToneHertz(fx.distortion.tone);
+ $('fxDistortionMixValue').textContent=Math.round(fx.distortion.mix*100)+'%';
+ $('fxDistortionLevelValue').textContent=formatSignedDb(fx.distortion.level);
  $('fxCompressorThresholdValue').textContent=fx.compressor.threshold+' dB';
  $('fxCompressorRatioValue').textContent=fx.compressor.ratio+':1';
  $('fxCompressorMakeupValue').textContent='+'+fx.compressor.makeup+' dB';
 }
 function readMasterFxFromDom(){
  return validateMasterFx({
+  distortion:{
+   enabled:$('fxDistortionEnabled').checked,
+   drive:Number($('fxDistortionDrive').value),
+   tone:Number($('fxDistortionTone').value),
+   mix:Number($('fxDistortionMix').value)/100,
+   level:Number($('fxDistortionLevel').value)
+  },
   compressor:{
    enabled:$('fxCompressorEnabled').checked,
    threshold:Number($('fxCompressorThreshold').value),
@@ -1585,11 +1604,17 @@ function readMasterFxFromDom(){
 }
 function applyMasterFxToDom(fx){
  const next=validateMasterFx(fx);
+ setControlChecked($('fxDistortionEnabled'),next.distortion.enabled,{emitChange:false});
+ setControlValue($('fxDistortionDrive'),next.distortion.drive,{emitChange:false});
+ setControlValue($('fxDistortionTone'),next.distortion.tone,{emitChange:false});
+ setControlValue($('fxDistortionMix'),Math.round(next.distortion.mix*100),{emitChange:false});
+ setControlValue($('fxDistortionLevel'),next.distortion.level,{emitChange:false});
  setControlChecked($('fxCompressorEnabled'),next.compressor.enabled,{emitChange:false});
  setControlValue($('fxCompressorThreshold'),next.compressor.threshold,{emitChange:false});
  setControlValue($('fxCompressorRatio'),next.compressor.ratio,{emitChange:false});
  setControlValue($('fxCompressorMakeup'),next.compressor.makeup,{emitChange:false});
  formatMasterFxReadout(next);
+ setLayoutInert($('fxDistortionControls'),!next.distortion.enabled);
  setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
  if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next);
 }
@@ -1597,8 +1622,8 @@ function publishMasterFxFromDom(){
  applyMasterFxToDom(readMasterFxFromDom());
 }
 publishMasterFxFromDom();
-$('fxCompressorEnabled').addEventListener('change',publishMasterFxFromDom);
-for(const id of ['fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup']){
+for(const id of ['fxDistortionEnabled','fxCompressorEnabled'])$(id).addEventListener('change',publishMasterFxFromDom);
+for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup']){
  $(id).addEventListener('input',publishMasterFxFromDom);
 }
 async function applyPresetSettings(value){

@@ -19,12 +19,28 @@ function compressorNode(){
  return node;
 }
 
+function shaperNode(){
+ const node={kind:'shaper',curve:null,oversample:'',channelCount:0,channelCountMode:'',connections:[]};
+ node.connect=target=>node.connections.push(target);
+ return node;
+}
+
+function filterNode(){
+ const node={kind:'filter',type:'',channelCount:0,channelCountMode:'',connections:[]};
+ node.frequency={setValueAtTime(value){node.frequency.value=value}};
+ node.Q={setValueAtTime(value){node.Q.value=value}};
+ node.connect=target=>node.connections.push(target);
+ return node;
+}
+
 test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  const gains=[];
  const context={
   currentTime:0,
   createGain(){const node=gainNode();gains.push(node);return node},
-  createDynamicsCompressor:()=>compressorNode()
+  createDynamicsCompressor:()=>compressorNode(),
+  createWaveShaper:()=>shaperNode(),
+  createBiquadFilter:()=>filterNode()
  };
  const source={connections:[],connect(target){source.connections.push(target)}};
  const bus=createMasterFxBus(context,source);
@@ -39,4 +55,21 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.wet.gain.value,1);
  assert.equal(bus.compressor.threshold.value,-12);
  assert.equal(bus.compressor.ratio.value,8);
+ assert.equal(bus.distDry.gain.value,1);
+ assert.equal(bus.distWet.gain.value,0);
+ assert.equal(bus.shaper.oversample,'2x');
+ assert.equal(bus.shaper.curve.length,2049);
+ assert.ok(source.connections.includes(bus.distDry));
+ assert.ok(source.connections.includes(bus.drive));
+ assert.ok(bus.drive.connections.includes(bus.shaper));
+ assert.ok(bus.sum.connections.includes(bus.dry));
+ assert.ok(bus.sum.connections.includes(bus.compressor));
+ bus.apply({
+  distortion:{enabled:true,drive:0,tone:14000,mix:1,level:0},
+  compressor:{enabled:true,threshold:-12,ratio:8,makeup:0}
+ });
+ assert.equal(bus.distDry.gain.value,0);
+ assert.equal(bus.distWet.gain.value,1);
+ assert.equal(bus.tone.frequency.value,14000);
+ assert.equal(bus.dry.gain.value,0);
 });
