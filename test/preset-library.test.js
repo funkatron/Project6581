@@ -65,6 +65,9 @@ test('presetLoadRequiresSilence detects routing and voice budget changes',()=>{
  const driven=structuredClone(base);
  driven.sound.fx.distortion.enabled=true;
  assert.equal(presetLoadRequiresSilence(base,driven),false);
+ const echoed=structuredClone(base);
+ echoed.sound.fx.delay.enabled=true;
+ assert.equal(presetLoadRequiresSilence(base,echoed),false);
 });
 
 test('user preset can save and reload every sound and performance setting',()=>{
@@ -157,6 +160,7 @@ test('C64-inspired prototype bank covers four distinct categories without changi
  assert.equal(PRESET_VERSION,6);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.distortion.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.delay.enabled,false);
  assert.equal(FACTORY_PRESETS[0].id,STARTUP_FACTORY_PRESET_ID);
  assert.equal(FACTORY_PRESETS[0].settings.sound.engines[0].voice.pitchEnvelope.enabled,false);
 });
@@ -289,6 +293,7 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  assert.equal(PRESET_VERSION,6);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.distortion.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.delay.enabled,false);
 });
 
 test('octave presets use explicit Game Arp patterns and do not change global neutral reset',()=>{
@@ -371,6 +376,7 @@ test('local v5 bank migrates to v6 with the compressor bypassed',()=>{
  const items=readUserPresets(storage);
  assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
  assert.equal(items[0].settings.sound.fx.distortion.enabled,false);
+ assert.equal(items[0].settings.sound.fx.delay.enabled,false);
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V5),null);
  assert.equal(JSON.parse(storage.getItem(PRESET_STORAGE_KEY)).version,6);
 });

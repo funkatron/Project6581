@@ -1,4 +1,4 @@
-import {compressorAudioParams,distortionAudioParams,distortionCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -15,8 +15,8 @@ function stereoProcessor(node){
 }
 
 /**
- * SID node -> distortion dry/wet -> compressor dry/wet -> one output.
- * Distortion is first, so the compressor levels the driven mix.
+ * SID node -> distortion dry/wet -> compressor dry/wet -> delay -> one output.
+ * Distortion is first, so the compressor levels the driven mix, then the delay echoes it.
  * The caller connects `output` to the speakers.
  */
 export function createMasterFxBus(context,source){
@@ -37,8 +37,18 @@ export function createMasterFxBus(context,source){
  const dry=stereoGain(context);
  const wet=stereoGain(context);
  const makeup=stereoGain(context);
+ const post=stereoGain(context);
+ const delayDry=stereoGain(context);
+ const delayWet=stereoGain(context);
+ const delaySend=stereoGain(context);
+ const feedback=stereoGain(context);
  const output=stereoGain(context);
  const compressor=stereoProcessor(context.createDynamicsCompressor());
+ const echo=stereoProcessor(context.createDelay(4));
+ const delayTone=stereoProcessor(context.createBiquadFilter());
+ delayTone.type='lowpass';
+ delayTone.frequency.setValueAtTime(4000,context.currentTime||0);
+ delayTone.Q.setValueAtTime(0.7,context.currentTime||0);
  source.connect(distDry);
  source.connect(drive);
  drive.connect(pre);
@@ -52,12 +62,22 @@ export function createMasterFxBus(context,source){
  sum.connect(compressor);
  compressor.connect(makeup);
  makeup.connect(wet);
- dry.connect(output);
- wet.connect(output);
- function apply(settings){
+ dry.connect(post);
+ wet.connect(post);
+ post.connect(delayDry);
+ post.connect(delaySend);
+ delaySend.connect(echo);
+ echo.connect(delayWet);
+ echo.connect(delayTone);
+ delayTone.connect(feedback);
+ feedback.connect(echo);
+ delayDry.connect(output);
+ delayWet.connect(output);
+ function apply(settings,bpm){
   const fx=validateMasterFx(settings);
   const shaped=distortionAudioParams(fx.distortion);
   const params=compressorAudioParams(fx.compressor);
+  const echoed=delayAudioParams(fx.delay,bpm);
   const now=context.currentTime||0;
   distDry.gain.setValueAtTime(shaped.dry,now);
   distWet.gain.setValueAtTime(shaped.wet,now);
@@ -74,7 +94,12 @@ export function createMasterFxBus(context,source){
   compressor.attack.setValueAtTime(params.attack,now);
   compressor.release.setValueAtTime(params.release,now);
   makeup.gain.setValueAtTime(params.makeup,now);
+  delayDry.gain.setValueAtTime(echoed.dry,now);
+  delayWet.gain.setValueAtTime(echoed.wet,now);
+  delaySend.gain.setValueAtTime(echoed.send,now);
+  feedback.gain.setValueAtTime(echoed.feedback,now);
+  echo.delayTime.setValueAtTime(echoed.time,now);
  }
  apply(null);
- return {output,apply,distDry,distWet,drive,level,sum,shaper,pre,tone,dry,wet,makeup,compressor};
+ return {output,apply,distDry,distWet,drive,level,sum,shaper,pre,tone,dry,wet,makeup,compressor,post,delayDry,delayWet,delaySend,feedback,echo};
 }

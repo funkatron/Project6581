@@ -33,6 +33,13 @@ function filterNode(){
  return node;
 }
 
+function delayNode(){
+ const node={kind:'delay',channelCount:0,channelCountMode:'',connections:[]};
+ node.delayTime={setValueAtTime(value){node.delayTime.value=value}};
+ node.connect=target=>node.connections.push(target);
+ return node;
+}
+
 test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  const gains=[];
  const context={
@@ -40,7 +47,8 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
   createGain(){const node=gainNode();gains.push(node);return node},
   createDynamicsCompressor:()=>compressorNode(),
   createWaveShaper:()=>shaperNode(),
-  createBiquadFilter:()=>filterNode()
+  createBiquadFilter:()=>filterNode(),
+  createDelay:()=>delayNode()
  };
  const source={connections:[],connect(target){source.connections.push(target)}};
  const bus=createMasterFxBus(context,source);
@@ -48,8 +56,11 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.dry.gain.value,1);
  assert.equal(bus.wet.gain.value,0);
  assert.equal(bus.compressor.ratio.value,1);
- assert.ok(bus.dry.connections.includes(bus.output));
- assert.ok(bus.wet.connections.includes(bus.output));
+ assert.ok(bus.dry.connections.includes(bus.post));
+ assert.ok(bus.wet.connections.includes(bus.post));
+ assert.ok(bus.delayDry.connections.includes(bus.output));
+ assert.equal(bus.delayWet.gain.value,0);
+ assert.equal(bus.delaySend.gain.value,0);
  bus.apply({compressor:{enabled:true,threshold:-12,ratio:8,makeup:0}});
  assert.equal(bus.dry.gain.value,0);
  assert.equal(bus.wet.gain.value,1);
@@ -75,7 +86,14 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.drive.gain.value,1);
  assert.ok(bus.pre.frequency.value>7000);
  assert.equal(bus.dry.gain.value,0);
+ assert.equal(bus.delayDry.gain.value,1);
  bus.apply({distortion:{enabled:true,drive:12,tone:5000,mix:1,level:0}});
  assert.ok(bus.pre.frequency.value<1500);
  assert.equal(bus.drive.gain.value,1);
+ bus.apply({delay:{enabled:true,sync:true,division:0.75,timeMs:375,feedback:0.4,mix:0.35}},120);
+ assert.equal(bus.delayDry.gain.value,1);
+ assert.equal(bus.delayWet.gain.value,0.35);
+ assert.equal(bus.delaySend.gain.value,1);
+ assert.equal(bus.feedback.gain.value,0.4);
+ assert.ok(Math.abs(bus.echo.delayTime.value-0.375)<1e-9);
 });

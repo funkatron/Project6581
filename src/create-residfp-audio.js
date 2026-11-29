@@ -291,7 +291,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           port.postMessage({type:'record-stop'});
         });
       },
-      setMasterFx(settings){if(!closed&&bus)bus.apply(settings);},
+      setMasterFx(settings,bpm){if(!closed&&bus)bus.apply(settings,bpm);},
       output:bus?.output??null,
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;

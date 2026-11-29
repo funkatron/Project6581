@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,distortionAudioParams,distortionCurve,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCurve,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
 
 test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
@@ -16,10 +16,32 @@ test('a missing master FX block bypasses distortion and the compressor',()=>{
  assert.equal(params.ratio,1);
 });
 
-test('a compressor-only preset gains a bypassed distortion stage',()=>{
+test('a compressor-only preset gains bypassed distortion and delay',()=>{
  const fx=validateMasterFx({compressor:{enabled:true,threshold:-24,ratio:4,makeup:6}});
  assert.equal(fx.distortion.enabled,false);
+ assert.equal(fx.delay.enabled,false);
  assert.equal(fx.compressor.enabled,true);
+});
+
+test('synced delay follows the master tempo and keeps the dry sound',()=>{
+ const delay={enabled:true,sync:true,division:0.75,timeMs:375,feedback:0.4,mix:0.35};
+ const at120=delayAudioParams(delay,120);
+ assert.equal(at120.dry,1);
+ assert.equal(at120.wet,0.35);
+ assert.equal(at120.send,1);
+ assert.equal(at120.feedback,0.4);
+ assert.ok(Math.abs(at120.time-0.375)<1e-9);
+ assert.ok(Math.abs(delayTimeSeconds(delay,60)-0.75)<1e-9);
+ const free=delayAudioParams({...delay,sync:false,timeMs:500},120);
+ assert.equal(free.time,0.5);
+});
+
+test('a bypassed delay closes the send',()=>{
+ const params=delayAudioParams(defaultMasterFx().delay,120);
+ assert.equal(params.dry,1);
+ assert.equal(params.wet,0);
+ assert.equal(params.send,0);
+ assert.equal(params.feedback,0);
 });
 
 test('default drive folds a pulse instead of only making it louder',()=>{
@@ -88,6 +110,11 @@ test('an enabled compressor uses the wet path and makeup gain',()=>{
 test('distortion settings outside the sliders are rejected',()=>{
  assert.throws(()=>validateMasterFx({distortion:{enabled:true,drive:40,tone:5000,mix:1,level:0}}),RangeError);
  assert.throws(()=>validateMasterFx({distortion:{enabled:true,drive:6,tone:5000,mix:2,level:0}}),RangeError);
+});
+
+test('delay settings outside the note values are rejected',()=>{
+ assert.throws(()=>validateMasterFx({delay:{enabled:true,sync:true,division:3,timeMs:375,feedback:0.2,mix:0.2}}),RangeError);
+ assert.throws(()=>validateMasterFx({delay:{enabled:true,sync:false,division:0.75,timeMs:10,feedback:0.2,mix:0.2}}),RangeError);
 });
 
 test('compressor settings outside the sliders are rejected',()=>{
