@@ -2,13 +2,16 @@ import {SID_CHIP_COUNT} from './sid-engines.js?v=__BUILD_ID__';
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
+import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
-  let node=null,batcher=null,closed=false;
+  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false;
   const dispose=()=>{
     if(closed)return;
     closed=true;
     batcher?.close();
+    try{tap?.disconnect()}catch{}
+    try{bus?.output?.disconnect()}catch{}
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
   try {
@@ -32,12 +35,44 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       sequencerLoadError=String(error?.message??error);
       eventLog?.add('sequencer-modules-failed',{contextId,error:sequencerLoadError});
     }
+    let tapLoadError=null;
+    try{
+      await deadline(context.audioWorklet.addModule('./src/fx-tap-worklet.js?v='+version),'FX tap loading',5);
+    }catch(error){
+      tapLoadError=String(error?.message??error);
+      eventLog?.add('fx-tap-failed',{contextId,error:tapLoadError});
+    }
     onProgress('Preparing SID engine…');
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
     onProgress('Initializing SID audio processor…');
     node=new AudioWorkletNode(context,'residfp-processor',{outputChannelCount:[2]});
-    node.connect(context.destination);
+    if(typeof createMasterFxBus==='function'){
+      bus=createMasterFxBus(context,node);
+      bus.output.connect(context.destination);
+    }else node.connect(context.destination);
+    const ensureTap=()=>{
+      if(tap||tapLoadError||!bus)return tap;
+      try{
+        tap=new AudioWorkletNode(context,'fx-tap-processor',{numberOfInputs:1,numberOfOutputs:0,channelCount:2});
+      }catch(error){
+        tapLoadError=String(error?.message??error);
+        eventLog?.add('fx-tap-failed',{contextId,error:tapLoadError});
+        return null;
+      }
+      tap.port.onmessage=({data})=>{
+        if(closed)return;
+        if(data?.type==='record-chunk'){capture?.(data.samples);return}
+        if(data?.type==='record-stopped'){
+          try{bus?.output?.disconnect(tap)}catch{}
+          wavUsesTap=false;
+          capture=null;const done=stopResolve;stopResolve=null;stopReject=null;
+          done?.();return;
+        }
+        if(data?.type==='record-limit')onStatus(data);
+      };
+      return tap;
+    };
     eventLog?.add('sid-worklet-connected',{contextId,model});
     let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null;
     let probeId=0,lastProbeAt=-Infinity,timingEnabled=false;
@@ -234,7 +269,16 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       startWavCapture(onChunk){
         if(capture||stopResolve)throw new Error('A WAV capture is already active');
         if(typeof onChunk!=='function')throw new TypeError('Expected PCM callback');
-        capture=onChunk;node.port.postMessage({type:'record-start'});
+        capture=onChunk;
+        const sink=ensureTap();
+        if(sink&&bus){
+          wavUsesTap=true;
+          try{bus.output.disconnect(sink)}catch{}
+          bus.output.connect(sink);
+          sink.port.postMessage({type:'record-start'});
+          return;
+        }
+        node.port.postMessage({type:'record-start'});
       },
       startM4aMonitor(){node.port.postMessage({type:'record-monitor-start'})},
       stopM4aMonitor(){node.port.postMessage({type:'record-monitor-stop'})},
@@ -243,9 +287,12 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         if(stopResolve)return Promise.reject(new Error('WAV capture is already stopping'));
         return new Promise((resolve,reject)=>{
           stopResolve=resolve;stopReject=reject;
-          node.port.postMessage({type:'record-stop'});
+          const port=wavUsesTap&&tap?tap.port:node.port;
+          port.postMessage({type:'record-stop'});
         });
       },
+      setMasterFx(settings){if(!closed&&bus)bus.apply(settings);},
+      output:bus?.output??null,
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;
         reject?.(new Error('SID audio closed during WAV capture'));

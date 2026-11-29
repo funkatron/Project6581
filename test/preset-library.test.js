@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- PRESET_VERSION,PRESET_STORAGE_KEY,LEGACY_PRESET_STORAGE_KEY_V3,LEGACY_PRESET_STORAGE_KEY_V4,FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,LAYER_FACTORY_IDS,SHOWCASE_FACTORY_IDS,SFX_FACTORY_IDS,STARTUP_FACTORY_PRESET_ID,
+ PRESET_VERSION,PRESET_STORAGE_KEY,LEGACY_PRESET_STORAGE_KEY_V3,LEGACY_PRESET_STORAGE_KEY_V4,LEGACY_PRESET_STORAGE_KEY_V5,FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,LAYER_FACTORY_IDS,SHOWCASE_FACTORY_IDS,SFX_FACTORY_IDS,STARTUP_FACTORY_PRESET_ID,
  defaultPresetSettings,validatePresetSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,
  importPresetFile,presetLoadRequiresSilence,
 } from '../src/preset-library.js';
@@ -59,6 +59,9 @@ test('presetLoadRequiresSilence detects routing and voice budget changes',()=>{
  const voices=structuredClone(base);
  voices.sound.instrument.voiceCount=4;
  assert.equal(presetLoadRequiresSilence(base,voices),true);
+ const compressed=structuredClone(base);
+ compressed.sound.fx.compressor.enabled=true;
+ assert.equal(presetLoadRequiresSilence(base,compressed),false);
 });
 
 test('user preset can save and reload every sound and performance setting',()=>{
@@ -148,7 +151,8 @@ test('C64-inspired prototype bank covers four distinct categories without changi
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
  for(const id of [...legacy,...prototypes.map(([id])=>id)])
   assert.ok(FACTORY_PRESETS.some(p=>p.id===id),'legacy or prototype factory sound removed: '+id);
- assert.equal(PRESET_VERSION,5);
+ assert.equal(PRESET_VERSION,6);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].id,STARTUP_FACTORY_PRESET_ID);
  assert.equal(FACTORY_PRESETS[0].settings.sound.engines[0].voice.pitchEnvelope.enabled,false);
 });
@@ -278,7 +282,8 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  }
  for(const preset of FACTORY_PRESETS)
   assert.ok(FACTORY_GROUPS.includes(factoryGroup(preset.category)),preset.id+' has no browser group');
- assert.equal(PRESET_VERSION,5);
+ assert.equal(PRESET_VERSION,6);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
 });
 
 test('octave presets use explicit Game Arp patterns and do not change global neutral reset',()=>{
@@ -317,7 +322,7 @@ test('version 3 preset files import with default disabled pitch envelope',()=>{
  assert.equal(JSON.parse(exportPreset(imported)).version,PRESET_VERSION);
 });
 
-test('local v3 bank migrates to v5 storage on read',()=>{
+test('local v3 bank migrates to current storage on read',()=>{
  const storage=makeStorage();
  const base=defaultPresetSettings();
  const voice={...base.sound.engines[0].voice};
@@ -335,7 +340,7 @@ test('local v3 bank migrates to v5 storage on read',()=>{
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V3),null);
 });
 
-test('local v4 bank migrates to v5 storage on read',()=>{
+test('local v4 bank migrates to current storage on read',()=>{
  const storage=makeStorage();
  const base=defaultPresetSettings();
  const legacySound=legacyV4Sound(base);
@@ -347,6 +352,21 @@ test('local v4 bank migrates to v5 storage on read',()=>{
  assert.equal(items.length,1);
  assert.equal(items[0].settings.sound.engines.length,6);
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V4),null);
+ assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
+});
+
+test('local v5 bank migrates to v6 with the compressor bypassed',()=>{
+ const storage=makeStorage();
+ const base=defaultPresetSettings();
+ delete base.sound.fx;
+ storage.setItem(LEGACY_PRESET_STORAGE_KEY_V5,JSON.stringify({
+  version:5,
+  presets:[{id:'v5',name:'V5',settings:base}]
+ }));
+ const items=readUserPresets(storage);
+ assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
+ assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V5),null);
+ assert.equal(JSON.parse(storage.getItem(PRESET_STORAGE_KEY)).version,6);
 });
 
 test('four SID presets expand to kick, snare, and cymbal chips',()=>{

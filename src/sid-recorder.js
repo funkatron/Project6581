@@ -38,7 +38,8 @@ export function createSidRecorder(audio,{MediaRecorderClass=globalThis.MediaReco
     let recorder,monitorStarted=false;
     try{
      recorder=new MediaRecorderClass(destination.stream,{mimeType:availableM4a});
-     audio.node.connect(destination);
+     const source=audio.output||audio.node;
+     source.connect(destination);
      recorder.ondataavailable=event=>{
       if(!event.data?.size)return;
       encodedBytes+=event.data.size;
@@ -56,7 +57,7 @@ export function createSidRecorder(audio,{MediaRecorderClass=globalThis.MediaReco
     }catch(error){
      if(monitorStarted)audio.stopM4aMonitor();
      try{if(recorder?.state==='recording')recorder.stop()}catch{}
-     try{audio.node.disconnect(destination)}catch{}
+     try{(audio.output||audio.node).disconnect(destination)}catch{}
      for(const track of destination.stream.getTracks())track.stop();
      throw error;
     }
@@ -95,7 +96,7 @@ export function createSidRecorder(audio,{MediaRecorderClass=globalThis.MediaReco
     if(active.destination){
      audio.stopM4aMonitor();
      try{if(active.recorder?.state==='recording')active.recorder.stop()}catch{}
-     try{audio.node.disconnect(active.destination)}catch{}
+     try{(audio.output||audio.node).disconnect(active.destination)}catch{}
      for(const track of active.destination.stream.getTracks())track.stop();
     }
     session=null;

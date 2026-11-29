@@ -38,6 +38,8 @@ import {bindTransportDom} from "./transport-dom.js?v=__BUILD_ID__";
 import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__BUILD_ID__";
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
+import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
+import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
@@ -1240,6 +1242,7 @@ async function startSid({gesture=false}={}){
     timeout=setTimeout(()=>rejectReady(new Error('SID initialization timed out at: '+sidProgress+' (context: '+context.state+')')),12000);
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
+    if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom());
     audio.setKeyLatencyMeasureEnabled(true);
     audio.setTimingEnabled($('audioTimingDetails').open);
     audio.setEventLogging(sidEventLog.enabled);
@@ -1445,7 +1448,8 @@ function snapshotPresetSettings(){
    instrument:performanceInstrument.getState(),
    lfos:lfoState.map(lfo=>({...lfo})),
    drumLfo:validateDrumLfo(drumLfoState),
-   drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}}))
+   drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}})),
+   fx:readMasterFxFromDom()
   },
   performance:{
    masterBpm:Number($('masterBpm').value),
@@ -1559,9 +1563,43 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  }
  renderKeyboard();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
+ applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
  $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
+}
+function formatMasterFxReadout(fx){
+ $('fxCompressorThresholdValue').textContent=fx.compressor.threshold+' dB';
+ $('fxCompressorRatioValue').textContent=fx.compressor.ratio+':1';
+ $('fxCompressorMakeupValue').textContent='+'+fx.compressor.makeup+' dB';
+}
+function readMasterFxFromDom(){
+ return validateMasterFx({
+  compressor:{
+   enabled:$('fxCompressorEnabled').checked,
+   threshold:Number($('fxCompressorThreshold').value),
+   ratio:Number($('fxCompressorRatio').value),
+   makeup:Number($('fxCompressorMakeup').value)
+  }
+ });
+}
+function applyMasterFxToDom(fx){
+ const next=validateMasterFx(fx);
+ setControlChecked($('fxCompressorEnabled'),next.compressor.enabled,{emitChange:false});
+ setControlValue($('fxCompressorThreshold'),next.compressor.threshold,{emitChange:false});
+ setControlValue($('fxCompressorRatio'),next.compressor.ratio,{emitChange:false});
+ setControlValue($('fxCompressorMakeup'),next.compressor.makeup,{emitChange:false});
+ formatMasterFxReadout(next);
+ setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
+ if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next);
+}
+function publishMasterFxFromDom(){
+ applyMasterFxToDom(readMasterFxFromDom());
+}
+publishMasterFxFromDom();
+$('fxCompressorEnabled').addEventListener('change',publishMasterFxFromDom);
+for(const id of ['fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup']){
+ $(id).addEventListener('input',publishMasterFxFromDom);
 }
 async function applyPresetSettings(value){
  if(sidRecorder?.recording||recordBusy)throw new Error('Finish recording before loading a preset');
