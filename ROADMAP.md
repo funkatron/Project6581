@@ -375,7 +375,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Engineering notes:**
 
-- [x] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it). The compressor uses a parallel dry path so bypass adds no lookahead. Distortion is a parallel waveshaper ahead of it, so bypass also skips the shaper’s oversample delay. Drive is compensated before the Level trim. Speakers, WAV, and M4A use that bus (2026-11-29).
+- [x] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it). The compressor uses a parallel dry path so bypass adds no lookahead. Distortion is a parallel waveshaper ahead of it, so bypass also skips the shaper’s oversample delay. Drive folds the wave after a lowpass, so a pulse changes shape instead of only getting louder, and compensation holds the loudness near the dry signal. Speakers, WAV, and M4A use that bus (2026-11-29).
 - [x] Persist FX parameters in preset schema (version bump when shipped); factory presets ship sensible off/default states. Schema v6 stores `sound.fx`. A missing block is both effects bypassed. A saved preset with only the compressor gains a bypassed distortion stage on load (2026-11-29).
 - [ ] iPad-safe touch targets, bypass per effect, and level staging so FX do not routinely clip the master meter.
 - [ ] Regression tests for preset round-trip, bypass, and deterministic render smoke where feasible without golden-ear claims.
