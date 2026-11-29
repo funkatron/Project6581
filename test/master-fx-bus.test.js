@@ -95,7 +95,11 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  bus.apply({distortion:{enabled:true,drive:12,tone:14000,mix:1,level:0}});
  assert.ok(bus.pre.gain.value>14);
  assert.ok(bus.scoop.gain.value<-14);
- assert.ok(bus.presence.gain.value>10);
+ assert.equal(bus.presence.gain.value,14);
+ bus.apply({distortion:{enabled:true,voice:'fuzz',drive:12,tone:14000,presence:2,mix:1,level:0}});
+ assert.equal(bus.scoop.gain.value,0);
+ assert.equal(bus.presence.gain.value,2);
+ assert.ok(bus.pre.gain.value<8);
  assert.equal(bus.tone.frequency.value,14000);
  assert.equal(bus.drive.gain.value,1);
  bus.apply({delay:{enabled:true,sync:true,division:0.75,timeMs:375,feedback:0.4,mix:0.35}},120);

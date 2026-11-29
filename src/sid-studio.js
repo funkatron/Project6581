@@ -1,3 +1,4 @@
+import {distortionPresenceDefault} from './master-fx.js?v=__BUILD_ID__';
 import {createSidEventLog} from './sid-event-log.js?v=__BUILD_ID__';
 import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
 import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=__BUILD_ID__';
@@ -1579,6 +1580,7 @@ function formatToneHertz(hz){
 function formatMasterFxReadout(fx){
  $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
  $('fxDistortionToneValue').textContent=formatToneHertz(fx.distortion.tone);
+ $('fxDistortionPresenceValue').textContent=formatSignedDb(fx.distortion.presence);
  $('fxDistortionMixValue').textContent=Math.round(fx.distortion.mix*100)+'%';
  $('fxDistortionLevelValue').textContent=formatSignedDb(fx.distortion.level);
  $('fxCompressorThresholdValue').textContent=fx.compressor.threshold+' dB';
@@ -1597,8 +1599,10 @@ function readMasterFxFromDom(){
  return validateMasterFx({
   distortion:{
    enabled:$('fxDistortionEnabled').checked,
+   voice:$('fxDistortionVoice').value,
    drive:Number($('fxDistortionDrive').value),
    tone:Number($('fxDistortionTone').value),
+   presence:Number($('fxDistortionPresence').value),
    mix:Number($('fxDistortionMix').value)/100,
    level:Number($('fxDistortionLevel').value)
   },
@@ -1621,8 +1625,10 @@ function readMasterFxFromDom(){
 function applyMasterFxToDom(fx){
  const next=validateMasterFx(fx);
  setControlChecked($('fxDistortionEnabled'),next.distortion.enabled,{emitChange:false});
+ setControlValue($('fxDistortionVoice'),next.distortion.voice,{emitChange:false});
  setControlValue($('fxDistortionDrive'),next.distortion.drive,{emitChange:false});
  setControlValue($('fxDistortionTone'),next.distortion.tone,{emitChange:false});
+ setControlValue($('fxDistortionPresence'),next.distortion.presence,{emitChange:false});
  setControlValue($('fxDistortionMix'),Math.round(next.distortion.mix*100),{emitChange:false});
  setControlValue($('fxDistortionLevel'),next.distortion.level,{emitChange:false});
  setControlChecked($('fxCompressorEnabled'),next.compressor.enabled,{emitChange:false});
@@ -1648,7 +1654,11 @@ function publishMasterFxFromDom(){
 }
 publishMasterFxFromDom();
 for(const id of ['fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision'])$(id).addEventListener('change',publishMasterFxFromDom);
-for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix']){
+$('fxDistortionVoice').addEventListener('change',()=>{
+ setControlValue($('fxDistortionPresence'),distortionPresenceDefault($('fxDistortionVoice').value),{emitChange:false});
+ publishMasterFxFromDom();
+});
+for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionPresence','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix']){
  $(id).addEventListener('input',publishMasterFxFromDom);
 }
 async function applyPresetSettings(value){

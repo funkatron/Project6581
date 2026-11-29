@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionProcess,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
 
 test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
@@ -77,7 +77,7 @@ test('default drive bites a pulse and lifts the top end',()=>{
  for(let i=0;i<input.length;i++){
   input[i]=i%period<period/2?0.22:-0.22;
  }
- const processed=distortionProcess(input,12,14000,sampleRate);
+ const processed=distortionProcess(input,12,14000,params.presence,'metal',sampleRate);
  const wet=new Float32Array(processed.length);
  for(let i=0;i<processed.length;i++)wet[i]=processed[i]*params.level;
  const highDry=bandEnergy(input,4000,18000,sampleRate,period);
@@ -95,7 +95,7 @@ test('default drive bites a pulse and lifts the top end',()=>{
  const loudness=Math.sqrt(level/dry);
  assert.ok(loudness<1.15);
  assert.ok(loudness>0.85);
- assert.ok(Math.abs(distortionCompensation(0)-1)<0.15);
+ assert.ok(Math.abs(distortionCompensation(0,0,'metal')-1)<0.15);
 });
 
 test('the clip is quiet at zero drive and asymmetric at the default',()=>{
@@ -120,9 +120,57 @@ test('an enabled compressor uses the wet path and makeup gain',()=>{
  assert.ok(Math.abs(params.makeup-10**(6/20))<1e-9);
 });
 
+test('a saved distortion block gains Metal and its presence starting point',()=>{
+ const fx=validateMasterFx({distortion:{enabled:true,drive:12,tone:14000,mix:1,level:0}});
+ assert.equal(fx.distortion.voice,'metal');
+ assert.equal(fx.distortion.presence,14);
+ const crunch=validateMasterFx({distortion:{voice:'crunch',enabled:true,drive:12,tone:14000,mix:1,level:0}});
+ assert.equal(crunch.distortion.presence,distortionPresenceDefault('crunch'));
+ assert.equal(crunch.distortion.presence,6);
+});
+
+test('the three voices clip and scoop differently',()=>{
+ const metal=distortionScoopDb(12,'metal');
+ const crunch=distortionScoopDb(12,'crunch');
+ assert.ok(metal<-14);
+ assert.ok(crunch<0);
+ assert.ok(crunch>metal);
+ assert.equal(distortionScoopDb(12,'fuzz'),0);
+ assert.ok(distortionEdgeDb(12,'metal')>distortionEdgeDb(12,'crunch'));
+ assert.ok(distortionEdgeDb(12,'crunch')>distortionEdgeDb(12,'fuzz'));
+ const fuzzUp=distortionShape(0.2,12,'fuzz');
+ const fuzzDown=distortionShape(-0.2,12,'fuzz');
+ assert.ok(Math.abs(fuzzUp+fuzzDown)<0.02);
+});
+
+test('presence adds top end without changing the clip',()=>{
+ const sampleRate=44100;
+ const period=Math.round(sampleRate/110);
+ const count=period*4;
+ const input=new Float32Array(count);
+ for(let i=0;i<input.length;i++){
+  input[i]=i%period<period/2?0.22:-0.22;
+ }
+ const open=distortionProcess(input,12,14000,14,'metal',sampleRate);
+ const shut=distortionProcess(input,12,14000,0,'metal',sampleRate);
+ const openGain=distortionCompensation(12,14,'metal');
+ const shutGain=distortionCompensation(12,0,'metal');
+ const openWet=new Float32Array(open.length);
+ const shutWet=new Float32Array(shut.length);
+ for(let i=0;i<open.length;i++){
+  openWet[i]=open[i]*openGain;
+  shutWet[i]=shut[i]*shutGain;
+ }
+ const openHigh=bandEnergy(openWet,4000,18000,sampleRate,period);
+ const shutHigh=bandEnergy(shutWet,4000,18000,sampleRate,period);
+ assert.ok(Math.sqrt(openHigh/shutHigh)>1.4);
+});
+
 test('distortion settings outside the sliders are rejected',()=>{
  assert.throws(()=>validateMasterFx({distortion:{enabled:true,drive:40,tone:5000,mix:1,level:0}}),RangeError);
  assert.throws(()=>validateMasterFx({distortion:{enabled:true,drive:6,tone:5000,mix:2,level:0}}),RangeError);
+ assert.throws(()=>validateMasterFx({distortion:{voice:'wah',drive:6,tone:5000,mix:1,level:0}}),RangeError);
+ assert.throws(()=>validateMasterFx({distortion:{presence:30,drive:6,tone:5000,mix:1,level:0}}),RangeError);
 });
 
 test('delay settings outside the note values are rejected',()=>{
