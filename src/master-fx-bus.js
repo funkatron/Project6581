@@ -96,6 +96,15 @@ function createInsert(context){
   clip.oversample='none';
   return clip;
  }
+ // Positive feedback holds a DC latch after the input stops. Metal distortion
+ // feeds that latch a positive offset, and the master then sits above full scale.
+ function dcBlock(){
+  const filter=monoNode(context.createBiquadFilter());
+  filter.type='highpass';
+  filter.frequency.setValueAtTime(20,now0);
+  filter.Q.setValueAtTime(0.707,now0);
+  return filter;
+ }
  function allpass(){
   const filter=monoNode(context.createBiquadFilter());
   filter.type='allpass';
@@ -107,7 +116,10 @@ function createInsert(context){
   const phaserSend=monoGain(context);
   const phaserSum=monoGain(context);
   const phaserFb=monoGain(context);
+  const phaserFollow=monoGain(context);
+  phaserFollow.gain.setValueAtTime(0,now0);
   const phaserClip=scream();
+  const phaserDc=dcBlock();
   const stages=[];
   let stage=phaserSum;
   for(let i=0;i<4;i++){
@@ -119,29 +131,40 @@ function createInsert(context){
   }
   stage.connect(merger,0,outputIndex);
   stage.connect(phaserFb);
-  phaserFb.connect(phaserClip);
-  phaserClip.connect(phaserSum);
+  phaserFb.connect(phaserFollow);
+  phaserFollow.connect(phaserClip);
+  phaserClip.connect(phaserDc);
+  phaserDc.connect(phaserSum);
   const flangerSend=monoGain(context);
   const flangerSum=monoGain(context);
   const flangerFb=monoGain(context);
+  const flangerFollow=monoGain(context);
+  flangerFollow.gain.setValueAtTime(0,now0);
   const flangerClip=scream();
+  const flangerDc=dcBlock();
   const delay=monoNode(context.createDelay(0.02));
   delay.delayTime.setValueAtTime(SWEEP_FLANGER_BASE,now0);
   flangeDepth.connect(delay.delayTime);
   flangerSum.connect(delay);
   delay.connect(merger,0,outputIndex);
   delay.connect(flangerFb);
-  flangerFb.connect(flangerClip);
-  flangerClip.connect(flangerSum);
+  flangerFb.connect(flangerFollow);
+  flangerFollow.connect(flangerClip);
+  flangerClip.connect(flangerDc);
+  flangerDc.connect(flangerSum);
   splitter.connect(phaserSend,outputIndex);
   splitter.connect(flangerSend,outputIndex);
   phaserSend.connect(phaserSum);
   flangerSend.connect(flangerSum);
-  return {phaserSend,phaserFb,stages,flangerSend,flangerFb,delay};
+  return {phaserSend,phaserFb,phaserFollow,phaserDc,stages,flangerSend,flangerFb,flangerFollow,flangerDc,delay};
  }
  const left=sweepChannel(0,phaseDepthL,flangeDepthL);
  const right=sweepChannel(1,phaseDepthR,flangeDepthR);
- const chainOut=stereoGain(context);
+ // Last stop for offset from the clipper. 20 Hz leaves kicks alone and lets a latch drain.
+ const chainOut=stereoProcessor(context.createBiquadFilter());
+ chainOut.type='highpass';
+ chainOut.frequency.setValueAtTime(20,now0);
+ chainOut.Q.setValueAtTime(0.707,now0);
  drive.connect(pre);
  pre.connect(shaper);
  shaper.connect(scoop);
@@ -153,6 +176,35 @@ function createInsert(context){
  distWet.connect(sum);
  sum.connect(modDry);
  sum.connect(splitter);
+ // The scream follows the dry sound. When the notes stop, this envelope closes
+ // the loop so the feedback cannot keep singing on its own.
+ const envTap=monoGain(context);
+ const envRect=monoNode(context.createWaveShaper());
+ const envShape=new Float32Array(257);
+ for(let i=0;i<envShape.length;i++){
+  const x=(i/(envShape.length-1))*2-1;
+  envShape[i]=Math.abs(x);
+ }
+ envRect.curve=envShape;
+ envRect.oversample='none';
+ const envDrive=monoGain(context);
+ envDrive.gain.setValueAtTime(8,now0);
+ const envOpen=monoNode(context.createWaveShaper());
+ envOpen.curve=envShape;
+ envOpen.oversample='none';
+ const envSmooth=monoNode(context.createBiquadFilter());
+ envSmooth.type='lowpass';
+ envSmooth.frequency.setValueAtTime(4,now0);
+ envSmooth.Q.setValueAtTime(0.5,now0);
+ sum.connect(envTap);
+ envTap.connect(envRect);
+ envRect.connect(envDrive);
+ envDrive.connect(envOpen);
+ envOpen.connect(envSmooth);
+ envSmooth.connect(left.phaserFollow.gain);
+ envSmooth.connect(right.phaserFollow.gain);
+ envSmooth.connect(left.flangerFollow.gain);
+ envSmooth.connect(right.flangerFollow.gain);
  modDry.connect(post);
  merger.connect(modWet);
  modWet.connect(post);
@@ -204,8 +256,8 @@ function createInsert(context){
  return {
   apply,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,
   modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
-  phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserStagesL:left.stages,
-  flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerL:left.delay,
+  phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserFollowL:left.phaserFollow,phaserDcL:left.phaserDc,phaserStagesL:left.stages,
+  flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerDcL:left.flangerDc,flangerL:left.delay,
   delayDry,delayWet,delaySend,feedback,echo,chainOut
  };
 }
@@ -293,8 +345,8 @@ export function createMasterFxBus(context,source){
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
   modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,
   phaseDepthL:both.phaseDepthL,flangeDepthL:both.flangeDepthL,
-  phaserSendL:both.phaserSendL,phaserFbL:both.phaserFbL,phaserStagesL:both.phaserStagesL,
-  flangerSendL:both.flangerSendL,flangerFbL:both.flangerFbL,flangerL:both.flangerL,
+  phaserSendL:both.phaserSendL,phaserFbL:both.phaserFbL,phaserFollowL:both.phaserFollowL,phaserDcL:both.phaserDcL,phaserStagesL:both.phaserStagesL,
+  flangerSendL:both.flangerSendL,flangerFbL:both.flangerFbL,flangerDcL:both.flangerDcL,flangerL:both.flangerL,
   delayDry:both.delayDry,delayWet:both.delayWet,delaySend:both.delaySend,feedback:both.feedback,echo:both.echo
  };
 }
