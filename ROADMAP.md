@@ -369,13 +369,13 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 **First processors (owner priority):**
 
 - [x] **Compressor** — threshold, ratio, and makeup on the master bus, bypassed by default (2026-11-29). Phaser is still open. iPad listening is still open.
-- [x] **Distortion** — drive, tone, mix, and level on a bright scooped clip before the compressor, bypassed by default (2026-11-29). Default drive pushes the top end. This is the mixed output, separate from chip pulse width. iPad listening is still open.
+- [x] **Distortion** — voice, drive, tone, presence, mix, and level on a clip before the compressor, bypassed by default (2026-11-29). Metal, Crunch, and Fuzz share the bus. Presence is the 3 kHz bite and starts at each voice’s own setting. This is the mixed output, separate from chip pulse width. iPad listening is still open.
 - [x] **Delay** — tempo-synced echoes after the compressor, following master BPM, with feedback and mix. The dry sound stays full. Bypass closes the send (2026-11-29). iPad listening is still open.
 - [ ] **Phaser** — classic swept notch filter on the output bus.
 
 **Engineering notes:**
 
-- [x] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it). The compressor uses a parallel dry path so bypass adds no lookahead. Distortion is a parallel waveshaper ahead of it, so bypass also skips the shaper’s oversample delay. Drive is an asymmetric clip with a high shelf into it, a mid scoop, and a presence shelf, so a pulse gets a biting top end while compensation holds the loudness near the dry signal. Tone opens to 14 kHz by default. The delay follows that sum and tracks the master tempo while Sync is on. Speakers, WAV, and M4A use that bus (2026-11-29).
+- [x] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it). The compressor uses a parallel dry path so bypass adds no lookahead. Distortion is a parallel waveshaper ahead of it, so bypass also skips the shaper’s oversample delay. Drive is a clip with a high shelf into it and a mid scoop. Metal scoops deep and clips unevenly, Crunch eases both, and Fuzz clips evenly with the mids left in. Presence is its own 3 kHz shelf. Compensation holds the loudness near the dry signal. Tone opens to 14 kHz by default. The delay follows that sum and tracks the master tempo while Sync is on. Speakers, WAV, and M4A use that bus (2026-11-29).
 - [x] Persist FX parameters in preset schema (version bump when shipped); factory presets ship sensible off/default states. Schema v6 stores `sound.fx`. A missing block bypasses every effect. A saved preset that predates the delay gains a bypassed delay on load (2026-11-29).
 - [ ] iPad-safe touch targets, bypass per effect, and level staging so FX do not routinely clip the master meter.
 - [ ] Regression tests for preset round-trip, bypass, and deterministic render smoke where feasible without golden-ear claims.

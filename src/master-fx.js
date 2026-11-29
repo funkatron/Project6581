@@ -3,10 +3,17 @@
 
 export const DELAY_DIVISIONS=Object.freeze([2,1,0.75,0.5,0.375,0.25]);
 export const DELAY_MAX_SECONDS=4;
+export const DISTORTION_VOICES=Object.freeze(['metal','crunch','fuzz']);
+
+const DISTORTION_VOICE={
+ metal:{clip:8,tilt:0.45,edge:20,scoop:-22,presence:14},
+ crunch:{clip:3,tilt:0.2,edge:8,scoop:-8,presence:6},
+ fuzz:{clip:12,tilt:0,edge:4,scoop:0,presence:2}
+};
 
 export function defaultMasterFx(){
  return {
-  distortion:{enabled:false,drive:12,tone:14000,mix:1,level:0},
+  distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
   delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35}
  };
@@ -52,6 +59,20 @@ function delayDivision(value){
  throw new RangeError('delay division must be 1/2, 1/4, dotted 1/8, 1/8, dotted 1/16, or 1/16');
 }
 
+function distortionVoice(value){
+ if(value===undefined)return 'metal';
+ if(typeof value!=='string')throw new TypeError('distortion voice must be metal, crunch, or fuzz');
+ for(const option of DISTORTION_VOICES){
+  if(value===option)return option;
+ }
+ throw new RangeError('distortion voice must be metal, crunch, or fuzz');
+}
+
+/** Presence in dB when a voice is chosen and the knob has not been saved yet. */
+export function distortionPresenceDefault(voice){
+ return DISTORTION_VOICE[distortionVoice(voice)].presence;
+}
+
 export function validateMasterFx(value){
  if(value===undefined||value===null)return defaultMasterFx();
  const root=object(value,'master fx');
@@ -62,11 +83,14 @@ export function validateMasterFx(value){
  const compressor=effectRow(root,'compressor');
  const delay=effectRow(root,'delay');
  const division=delay.division===undefined?delayDefaults.division:delayDivision(delay.division);
+ const voice=distortionVoice(distortion.voice);
  return {
   distortion:{
    enabled:optionalBoolean(distortion,'enabled',distortionDefaults.enabled,'distortion enabled'),
+   voice,
    drive:optionalNumber(distortion,'drive',distortionDefaults.drive,'distortion drive',0,24),
    tone:optionalNumber(distortion,'tone',distortionDefaults.tone,'distortion tone',400,14000),
+   presence:optionalNumber(distortion,'presence',distortionPresenceDefault(voice),'distortion presence',0,24),
    mix:optionalNumber(distortion,'mix',distortionDefaults.mix,'distortion mix',0,1),
    level:optionalNumber(distortion,'level',distortionDefaults.level,'distortion level',-12,12)
   },
@@ -87,34 +111,37 @@ export function validateMasterFx(value){
  };
 }
 
+function driveOpened(driveDb){
+ return 1-Math.exp(-driveDb/6);
+}
+
+function voiceRecipe(voice){
+ return DISTORTION_VOICE[distortionVoice(voice)];
+}
+
 /** How hard the clipper is pushed. Drive 0 stays near unity. */
-export function distortionClip(driveDb){
+export function distortionClip(driveDb,voice){
  const drive=10**(driveDb/20);
- return 1+(drive-1)*8;
+ return 1+(drive-1)*voiceRecipe(voice).clip;
 }
 
 /** High shelf into the clipper, in dB. This is what makes the edge bite. */
-export function distortionEdgeDb(driveDb){
- return 20*(1-Math.exp(-driveDb/6));
+export function distortionEdgeDb(driveDb,voice){
+ return voiceRecipe(voice).edge*driveOpened(driveDb);
 }
 
 /** Mid cut after the clipper, in dB. The scoop is what lets the top end lead. */
-export function distortionScoopDb(driveDb){
- return -22*(1-Math.exp(-driveDb/6));
-}
-
-/** High shelf after the scoop, in dB. */
-export function distortionPresenceDb(driveDb){
- return 16*(1-Math.exp(-driveDb/6));
+export function distortionScoopDb(driveDb,voice){
+ return voiceRecipe(voice).scoop*driveOpened(driveDb);
 }
 
 /**
- * One sample through the clip. The positive side saturates sooner, so a pulse
- * grows an edge instead of staying a symmetric square.
+ * One sample through the clip. Metal saturates the positive side sooner.
+ * Fuzz stays even on both sides.
  */
-export function distortionShape(x,driveDb){
- const clip=distortionClip(driveDb);
- const tilt=0.45*(clip-1)/clip;
+export function distortionShape(x,driveDb,voice){
+ const clip=distortionClip(driveDb,voice);
+ const tilt=voiceRecipe(voice).tilt*(clip-1)/clip;
  let amount=1-tilt;
  if(x>=0)amount=1+tilt;
  return Math.tanh(x*clip*amount);
@@ -124,11 +151,11 @@ export function distortionShape(x,driveDb){
  * Wet-path curve. Drive lives here, because a gain before a gentle clip
  * comes back out as volume once the makeup undoes that gain.
  */
-export function distortionCurve(driveDb=12,length=8193){
+export function distortionCurve(driveDb=12,length=8193,voice){
  const curve=new Float32Array(length);
  for(let i=0;i<length;i++){
   const x=(i/(length-1))*2-1;
-  curve[i]=distortionShape(x,driveDb);
+  curve[i]=distortionShape(x,driveDb,voice);
  }
  return curve;
 }
@@ -187,18 +214,20 @@ function biquadStep(filter,x){
 }
 
 /**
- * The wet path a pulse hears: bright shelf, asymmetric clip, mid scoop, then
- * another high shelf, then the Tone lowpass. Used to keep the trim honest.
+ * The wet path a pulse hears: voice shelf, clip, mid scoop, the Presence
+ * shelf, then the Tone lowpass. Used to keep the trim honest.
  */
-export function distortionProcess(samples,driveDb,toneHz,sampleRate=44100){
- const pre=createBiquad('highshelf',1400,1,distortionEdgeDb(driveDb),sampleRate);
- const scoop=createBiquad('peaking',700,0.8,distortionScoopDb(driveDb),sampleRate);
- const presence=createBiquad('highshelf',3200,1,distortionPresenceDb(driveDb),sampleRate);
+export function distortionProcess(samples,driveDb,toneHz,presenceDb,voice,sampleRate=44100){
+ const resolved=distortionVoice(voice);
+ const shelf=presenceDb===undefined?distortionPresenceDefault(resolved):presenceDb;
+ const pre=createBiquad('highshelf',1400,1,distortionEdgeDb(driveDb,resolved),sampleRate);
+ const scoop=createBiquad('peaking',700,0.8,distortionScoopDb(driveDb,resolved),sampleRate);
+ const presence=createBiquad('highshelf',3200,1,shelf,sampleRate);
  const tone=createBiquad('lowpass',toneHz,0.707,0,sampleRate);
  const out=new Float32Array(samples.length);
  for(let i=0;i<samples.length;i++){
   let y=biquadStep(pre,samples[i]);
-  y=distortionShape(y,driveDb);
+  y=distortionShape(y,driveDb,resolved);
   y=biquadStep(scoop,y);
   y=biquadStep(presence,y);
   y=biquadStep(tone,y);
@@ -208,7 +237,7 @@ export function distortionProcess(samples,driveDb,toneHz,sampleRate=44100){
 }
 
 /** Gain that puts a medium pulse back near its dry loudness after the clip and the shelves. */
-export function distortionCompensation(driveDb){
+export function distortionCompensation(driveDb,presenceDb,voice){
  const sampleRate=44100;
  const period=Math.round(sampleRate/110);
  const count=period*4;
@@ -216,7 +245,7 @@ export function distortionCompensation(driveDb){
  for(let i=0;i<count;i++){
   input[i]=i%period<period/2?0.22:-0.22;
  }
- const output=distortionProcess(input,driveDb,14000,sampleRate);
+ const output=distortionProcess(input,driveDb,14000,presenceDb,voice,sampleRate);
  let dry=0;
  let wet=0;
  for(let i=period;i<count;i++){
@@ -268,11 +297,11 @@ export function distortionAudioParams(distortion){
   dry:1-settings.mix,
   wet:settings.mix,
   drive:1,
-  edge:distortionEdgeDb(settings.drive),
-  scoop:distortionScoopDb(settings.drive),
-  presence:distortionPresenceDb(settings.drive),
+  edge:distortionEdgeDb(settings.drive,settings.voice),
+  scoop:distortionScoopDb(settings.drive,settings.voice),
+  presence:settings.presence,
   tone:settings.tone,
-  level:makeupGain(settings.level)*distortionCompensation(settings.drive)
+  level:makeupGain(settings.level)*distortionCompensation(settings.drive,settings.presence,settings.voice)
  };
 }
 

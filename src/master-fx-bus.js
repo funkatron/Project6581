@@ -96,7 +96,7 @@ export function createMasterFxBus(context,source){
   pre.gain.setValueAtTime(shaped.edge,now);
   scoop.gain.setValueAtTime(shaped.scoop,now);
   presence.gain.setValueAtTime(shaped.presence,now);
-  shaper.curve=distortionCurve(fx.distortion.drive);
+  shaper.curve=distortionCurve(fx.distortion.drive,8193,fx.distortion.voice);
   level.gain.setValueAtTime(shaped.level,now);
   tone.frequency.setValueAtTime(shaped.tone,now);
   dry.gain.setValueAtTime(params.dry,now);
