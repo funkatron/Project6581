@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,phaserAudioParams,sweepFeedbackGain,sweepScreamCurve,validateMasterFx} from '../src/master-fx.js';
 
 test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
@@ -20,6 +20,7 @@ test('a compressor-only preset gains bypassed distortion and delay',()=>{
  const fx=validateMasterFx({compressor:{enabled:true,threshold:-24,ratio:4,makeup:6}});
  assert.equal(fx.distortion.enabled,false);
  assert.equal(fx.delay.enabled,false);
+ assert.equal(fx.phaser.enabled,false);
  assert.equal(fx.compressor.enabled,true);
 });
 
@@ -42,6 +43,48 @@ test('a bypassed delay closes the send',()=>{
  assert.equal(params.wet,0);
  assert.equal(params.send,0);
  assert.equal(params.feedback,0);
+});
+
+test('a bypassed phaser is a straight wire and an old preset gains one',()=>{
+ const params=phaserAudioParams(defaultMasterFx().phaser);
+ assert.equal(params.dry,1);
+ assert.equal(params.wet,0);
+ assert.equal(params.phaser,0);
+ assert.equal(params.flanger,0);
+ assert.equal(params.feedback,0);
+ const legacy=validateMasterFx({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0}});
+ assert.equal(legacy.phaser.enabled,false);
+ assert.equal(legacy.phaser.mode,'phaser');
+ assert.equal(legacy.phaser.stereo,false);
+});
+
+test('phaser and flanger share the knobs and stereo flips the right side',()=>{
+ const phase=phaserAudioParams({enabled:true,mode:'phaser',stereo:false,rate:0.5,depth:1,feedback:1,mix:0.4});
+ assert.equal(phase.dry,1);
+ assert.equal(phase.wet,0.4);
+ assert.equal(phase.phaser,1);
+ assert.equal(phase.flanger,0);
+ assert.equal(phase.feedback,sweepFeedbackGain(1));
+ assert.equal(phase.rightSign,1);
+ assert.equal(phase.phaseDepth,1100);
+ const flange=phaserAudioParams({enabled:true,mode:'flanger',stereo:true,rate:3,depth:0.5,feedback:0.8,mix:0.7});
+ assert.equal(flange.phaser,0);
+ assert.equal(flange.flanger,1);
+ assert.equal(flange.rightSign,-1);
+ assert.equal(flange.flangeDepth,0.00125);
+ assert.ok(Math.abs(flange.feedback-1.2)<1e-9);
+});
+
+test('the scream clip is quiet at zero and flattens before it runs away',()=>{
+ const curve=sweepScreamCurve();
+ assert.equal(curve[(curve.length-1)/2],0);
+ assert.ok(Math.abs(curve[curve.length-1]-Math.tanh(1))<1e-6);
+ assert.ok(curve[Math.round((curve.length-1)*0.75)]>0.4);
+});
+
+test('phaser settings outside the sliders are rejected',()=>{
+ assert.throws(()=>validateMasterFx({phaser:{mode:'chorus',enabled:true,stereo:false,rate:0.4,depth:0.5,feedback:0.2,mix:0.5}}),RangeError);
+ assert.throws(()=>validateMasterFx({phaser:{mode:'phaser',enabled:true,stereo:false,rate:0.4,depth:0.5,feedback:1.2,mix:0.5}}),RangeError);
 });
 
 function bandEnergy(samples,highHz,lowHz,sampleRate,skip){

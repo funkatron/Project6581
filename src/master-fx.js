@@ -4,6 +4,12 @@
 export const DELAY_DIVISIONS=Object.freeze([2,1,0.75,0.5,0.375,0.25]);
 export const DELAY_MAX_SECONDS=4;
 export const DISTORTION_VOICES=Object.freeze(['metal','crunch','fuzz']);
+export const SWEEP_MODES=Object.freeze(['phaser','flanger']);
+export const SWEEP_PHASER_CENTER=1400;
+export const SWEEP_PHASER_DEPTH=1100;
+export const SWEEP_FLANGER_BASE=0.004;
+export const SWEEP_FLANGER_DEPTH=0.0025;
+export const SWEEP_FEEDBACK_GAIN=1.5;
 
 const DISTORTION_VOICE={
  metal:{clip:8,tilt:0.45,edge:20,scoop:-22,presence:14},
@@ -15,7 +21,8 @@ export function defaultMasterFx(){
  return {
   distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
-  delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35}
+  delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35},
+  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5}
  };
 }
 
@@ -73,6 +80,15 @@ export function distortionPresenceDefault(voice){
  return DISTORTION_VOICE[distortionVoice(voice)].presence;
 }
 
+function sweepMode(value){
+ if(value===undefined)return 'phaser';
+ if(typeof value!=='string')throw new TypeError('phaser mode must be phaser or flanger');
+ for(const option of SWEEP_MODES){
+  if(value===option)return option;
+ }
+ throw new RangeError('phaser mode must be phaser or flanger');
+}
+
 export function validateMasterFx(value){
  if(value===undefined||value===null)return defaultMasterFx();
  const root=object(value,'master fx');
@@ -82,8 +98,11 @@ export function validateMasterFx(value){
  const distortion=effectRow(root,'distortion');
  const compressor=effectRow(root,'compressor');
  const delay=effectRow(root,'delay');
+ const phaser=effectRow(root,'phaser');
  const division=delay.division===undefined?delayDefaults.division:delayDivision(delay.division);
  const voice=distortionVoice(distortion.voice);
+ const mode=sweepMode(phaser.mode);
+ const phaserDefaults=defaultMasterFx().phaser;
  return {
   distortion:{
    enabled:optionalBoolean(distortion,'enabled',distortionDefaults.enabled,'distortion enabled'),
@@ -107,6 +126,15 @@ export function validateMasterFx(value){
    timeMs:optionalNumber(delay,'timeMs',delayDefaults.timeMs,'delay time',20,2000),
    feedback:optionalNumber(delay,'feedback',delayDefaults.feedback,'delay feedback',0,0.85),
    mix:optionalNumber(delay,'mix',delayDefaults.mix,'delay mix',0,1)
+  },
+  phaser:{
+   enabled:optionalBoolean(phaser,'enabled',phaserDefaults.enabled,'phaser enabled'),
+   mode,
+   stereo:optionalBoolean(phaser,'stereo',phaserDefaults.stereo,'phaser stereo'),
+   rate:optionalNumber(phaser,'rate',phaserDefaults.rate,'phaser rate',0.05,8),
+   depth:optionalNumber(phaser,'depth',phaserDefaults.depth,'phaser depth',0,1),
+   feedback:optionalNumber(phaser,'feedback',phaserDefaults.feedback,'phaser feedback',0,1),
+   mix:optionalNumber(phaser,'mix',phaserDefaults.mix,'phaser mix',0,1)
   }
  };
 }
@@ -323,6 +351,44 @@ export function delayAudioParams(delay,bpm){
  const time=delayTimeSeconds(settings,bpm);
  if(!settings.enabled)return {dry:1,wet:0,send:0,feedback:0,time};
  return {dry:1,wet:settings.mix,send:1,feedback:settings.feedback,time};
+}
+
+/** Soft clip in the sweep feedback loop. Slope is 1 through zero, then it flattens. */
+export function sweepScreamCurve(length=1025){
+ const curve=new Float32Array(length);
+ for(let i=0;i<length;i++){
+  const x=(i/(length-1))*2-1;
+  curve[i]=Math.tanh(x);
+ }
+ return curve;
+}
+
+/** Loop gain. The top of the knob is past unity, so the soft clip holds a scream. */
+export function sweepFeedbackGain(amount){
+ return amount*SWEEP_FEEDBACK_GAIN;
+}
+
+/**
+ * The dry sound stays full. Mix is the swept level.
+ * Disabled closes both circuits and the feedback so a scream can drain.
+ */
+export function phaserAudioParams(phaser){
+ const settings=validateMasterFx({phaser}).phaser;
+ const phaserOn=settings.enabled&&settings.mode==='phaser';
+ const flangerOn=settings.enabled&&settings.mode==='flanger';
+ let rightSign=1;
+ if(settings.stereo)rightSign=-1;
+ return {
+  dry:1,
+  wet:settings.enabled?settings.mix:0,
+  phaser:phaserOn?1:0,
+  flanger:flangerOn?1:0,
+  feedback:settings.enabled?sweepFeedbackGain(settings.feedback):0,
+  rate:settings.rate,
+  phaseDepth:settings.depth*SWEEP_PHASER_DEPTH,
+  flangeDepth:settings.depth*SWEEP_FLANGER_DEPTH,
+  rightSign
+ };
 }
 
 /** One stereo frame, already in -1..1, to a mono 16-bit sample. */

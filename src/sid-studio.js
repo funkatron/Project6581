@@ -1577,6 +1577,10 @@ function formatToneHertz(hz){
  if(hz>=1000)return (hz/1000).toFixed(1)+' kHz';
  return hz+' Hz';
 }
+function formatSweepRate(hz){
+ if(hz<1)return hz.toFixed(2)+' Hz';
+ return hz.toFixed(1)+' Hz';
+}
 function formatMasterFxReadout(fx){
  $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
  $('fxDistortionToneValue').textContent=formatToneHertz(fx.distortion.tone);
@@ -1589,6 +1593,10 @@ function formatMasterFxReadout(fx){
  $('fxDelayTimeValue').textContent=fx.delay.timeMs+' ms';
  $('fxDelayFeedbackValue').textContent=Math.round(fx.delay.feedback*100)+'%';
  $('fxDelayMixValue').textContent=Math.round(fx.delay.mix*100)+'%';
+ $('fxPhaserRateValue').textContent=formatSweepRate(fx.phaser.rate);
+ $('fxPhaserDepthValue').textContent=Math.round(fx.phaser.depth*100)+'%';
+ $('fxPhaserFeedbackValue').textContent=Math.round(fx.phaser.feedback*100)+'%';
+ $('fxPhaserMixValue').textContent=Math.round(fx.phaser.mix*100)+'%';
 }
 function masterFxBpm(){
  const bpm=Number($('masterBpm').value);
@@ -1619,6 +1627,15 @@ function readMasterFxFromDom(){
    timeMs:Number($('fxDelayTime').value),
    feedback:Number($('fxDelayFeedback').value)/100,
    mix:Number($('fxDelayMix').value)/100
+  },
+  phaser:{
+   enabled:$('fxPhaserEnabled').checked,
+   mode:$('fxPhaserMode').value,
+   stereo:$('fxPhaserStereo').checked,
+   rate:Number($('fxPhaserRate').value),
+   depth:Number($('fxPhaserDepth').value)/100,
+   feedback:Number($('fxPhaserFeedback').value)/100,
+   mix:Number($('fxPhaserMix').value)/100
   }
  });
 }
@@ -1641,24 +1658,32 @@ function applyMasterFxToDom(fx){
  setControlValue($('fxDelayTime'),next.delay.timeMs,{emitChange:false});
  setControlValue($('fxDelayFeedback'),Math.round(next.delay.feedback*100),{emitChange:false});
  setControlValue($('fxDelayMix'),Math.round(next.delay.mix*100),{emitChange:false});
+ setControlChecked($('fxPhaserEnabled'),next.phaser.enabled,{emitChange:false});
+ setControlValue($('fxPhaserMode'),next.phaser.mode,{emitChange:false});
+ setControlChecked($('fxPhaserStereo'),next.phaser.stereo,{emitChange:false});
+ setControlValue($('fxPhaserRate'),next.phaser.rate,{emitChange:false});
+ setControlValue($('fxPhaserDepth'),Math.round(next.phaser.depth*100),{emitChange:false});
+ setControlValue($('fxPhaserFeedback'),Math.round(next.phaser.feedback*100),{emitChange:false});
+ setControlValue($('fxPhaserMix'),Math.round(next.phaser.mix*100),{emitChange:false});
  formatMasterFxReadout(next);
  setLayoutInert($('fxDistortionControls'),!next.distortion.enabled);
  setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
  setLayoutInert($('fxDelayControls'),!next.delay.enabled);
  setLayoutInert($('fxDelayDivisionRow'),!next.delay.sync);
  setLayoutInert($('fxDelayTimeRow'),next.delay.sync);
+ setLayoutInert($('fxPhaserControls'),!next.phaser.enabled);
  if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next,masterFxBpm());
 }
 function publishMasterFxFromDom(){
  applyMasterFxToDom(readMasterFxFromDom());
 }
 publishMasterFxFromDom();
-for(const id of ['fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision'])$(id).addEventListener('change',publishMasterFxFromDom);
+for(const id of ['fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision','fxPhaserEnabled','fxPhaserMode','fxPhaserStereo'])$(id).addEventListener('change',publishMasterFxFromDom);
 $('fxDistortionVoice').addEventListener('change',()=>{
  setControlValue($('fxDistortionPresence'),distortionPresenceDefault($('fxDistortionVoice').value),{emitChange:false});
  publishMasterFxFromDom();
 });
-for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionPresence','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix']){
+for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionPresence','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix','fxPhaserRate','fxPhaserDepth','fxPhaserFeedback','fxPhaserMix']){
  $(id).addEventListener('input',publishMasterFxFromDom);
 }
 async function applyPresetSettings(value){
