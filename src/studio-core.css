@@ -67,6 +67,11 @@ input[type=checkbox]:checked::before{transform:translateX(17px)}
 .modulated-value[hidden]{display:none!important}
 .modulated-value::before{content:"→ ";opacity:.8}
 .lfo-panel{margin-top:4px}
+.fx-panel{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.fx-lead{margin:0;font-size:12px;line-height:1.35}
+.fx-enable{display:flex;align-items:center;gap:8px;min-height:42px;font-weight:700}
+.fx-compressor-controls{display:flex;flex-direction:column;gap:8px;min-height:132px}
+.fx-compressor-controls .param-track input[type=range]{width:100%}
 #lfoControls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .lfo-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;margin:0;padding:4px 5px;border:1px solid #34455a;border-radius:7px}
 .lfo-controls legend{font-size:11px;font-weight:650;padding:0 3px;grid-column:1/-1}

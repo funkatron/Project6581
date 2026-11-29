@@ -8,12 +8,14 @@ import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumK
 import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
 import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
-// Project6581 preset format v5: per-engine sound blocks and performance.routing (v4 imports upgrade).
-export const PRESET_VERSION=5;
-export const PRESET_STORAGE_KEY='project6581.user-presets.v5';
+import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+// Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
+export const PRESET_VERSION=6;
+export const PRESET_STORAGE_KEY='project6581.user-presets.v6';
+export const LEGACY_PRESET_STORAGE_KEY_V5='project6581.user-presets.v5';
 export const LEGACY_PRESET_STORAGE_KEY_V4='project6581.user-presets.v4';
 export const LEGACY_PRESET_STORAGE_KEY_V3='project6581.user-presets.v3';
-export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5]);
+export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6]);
 export const MAX_USER_PRESETS=100;
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
@@ -205,7 +207,8 @@ export function validatePresetSettings(value){
     };
    }),
    drumLfo:validateDrumLfo(sound.drumLfo),
-   drumBuses:validateDrumBusEngines(sound.drumBuses)
+   drumBuses:validateDrumBusEngines(sound.drumBuses),
+   fx:validateMasterFx(sound.fx)
   },
   performance:{
    masterBpm:integer(perf.masterBpm,'master BPM',40,240),
@@ -1058,6 +1061,14 @@ function readStoredPresetBank(storage,key,expectedVersion){
 export function readUserPresets(storage){
  let items=readStoredPresetBank(storage,PRESET_STORAGE_KEY,PRESET_VERSION);
  if(items!==null){unique(items);return items}
+ const v5=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V5,5);
+ if(v5!==null){
+  items=v5.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
+  unique(items);
+  writeUserPresets(storage,items);
+  storage.removeItem(LEGACY_PRESET_STORAGE_KEY_V5);
+  return items;
+ }
  const v4=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V4,4);
  if(v4!==null){
   items=v4.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
@@ -1098,7 +1109,7 @@ export function importPresetFile(raw){
  if(typeof raw!=='string'||raw.length>2*1024*1024)throw new RangeError('Preset file is too large');
  const file=object(JSON.parse(raw),'preset file');
  if(!IMPORTABLE_PRESET_VERSIONS.includes(file.version))
-  throw new RangeError('Unsupported preset version. Import v3, v4, or v5 JSON only; older formats are not supported.');
+  throw new RangeError('Unsupported preset version. Import v3, v4, v5, or v6 JSON only; older formats are not supported.');
  const rawPresets=file.type==='project6581-preset'?[file.preset]
   :file.type==='project6581-preset-bank'&&Array.isArray(file.presets)?file.presets:null;
  const presets=rawPresets?rawPresets.map(normalizeImportedPreset):null;

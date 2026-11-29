@@ -20,4 +20,4 @@
 3. Commit `package.json` if the version changed (the sync script refuses to run with uncommitted `package.json` edits).
 4. CI fails if `package.json` ≠ `resolve-version.mjs` output.
 
-Preset JSON **schema version** (v5) is separate from app semver.
+Preset JSON **schema version** (v6) is separate from app semver.

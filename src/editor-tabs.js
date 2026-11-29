@@ -1,5 +1,5 @@
-const TAB_BINDINGS=[['voice','tabVoice'],['play','tabPlay'],['drum','tabDrum'],['lfos','tabLfos']];
-const TAB_ID={voice:'tabVoice',play:'tabPlay',drum:'tabDrum',lfos:'tabLfos'};
+const TAB_BINDINGS=[['voice','tabVoice'],['play','tabPlay'],['drum','tabDrum'],['lfos','tabLfos'],['fx','tabFx']];
+const TAB_ID={voice:'tabVoice',play:'tabPlay',drum:'tabDrum',lfos:'tabLfos',fx:'tabFx'};
 
 export function activateEditorTab($,name){
  const id=TAB_ID[name];
