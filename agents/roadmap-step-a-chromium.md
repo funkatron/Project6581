@@ -9,7 +9,7 @@
 
 ## Manual (owner)
 
-- [ ] Run [desktop-chromium-qa.md](../docs/desktop-chromium-qa.md) on **GitHub Pages** in Chrome or Edge.
-- [ ] Note whether intermittent output lag (meters on time, sound late) reproduces on desktop or stays iPad/Safari-specific.
+- [x] Run [desktop-chromium-qa.md](../docs/desktop-chromium-qa.md) on **GitHub Pages** in Chrome or Edge. Closed by owner (2026-11-29).
+- [x] Note whether intermittent output lag (meters on time, sound late) reproduces on desktop or stays iPad/Safari-specific. Closed with Step **A** (owner, 2026-11-29). Broader latency measurements stay on the roadmap.
 
-Step **B** shipped ([#122](https://github.com/funkatron/Project6581/pull/122)). Step A checklist **deferred** by owner (2026-11-16); revisit before calling a release milestone if cross-browser latency or MIDI matters.
+Step **A** and Step **B** are **closed** (owner, 2026-11-29). Step **B** code shipped in [#122](https://github.com/funkatron/Project6581/pull/122).
