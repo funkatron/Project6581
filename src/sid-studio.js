@@ -1058,7 +1058,7 @@ function updateModulation({uiOnly=false}={}){
   if(engines[chip].voice.wave==='square')sidController.setPulse(0,live.pulse,chip);
  }
 }
-$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;$('masterBpmValue').textContent=String(n);updateModulation();if($('arpSync').checked)restartGenerators();});
+$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;$('masterBpmValue').textContent=String(n);updateModulation();publishMasterFxFromDom();if($('arpSync').checked)restartGenerators();});
 function syncArpLocalBpmLayout(){
  setLayoutInert(document.querySelector('.arp-local-bpm'),$('arpSync').checked);
 }
@@ -1242,7 +1242,7 @@ async function startSid({gesture=false}={}){
     timeout=setTimeout(()=>rejectReady(new Error('SID initialization timed out at: '+sidProgress+' (context: '+context.state+')')),12000);
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
-    if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom());
+    if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom(),masterFxBpm());
     audio.setKeyLatencyMeasureEnabled(true);
     audio.setTimingEnabled($('audioTimingDetails').open);
     audio.setEventLogging(sidEventLog.enabled);
@@ -1584,6 +1584,14 @@ function formatMasterFxReadout(fx){
  $('fxCompressorThresholdValue').textContent=fx.compressor.threshold+' dB';
  $('fxCompressorRatioValue').textContent=fx.compressor.ratio+':1';
  $('fxCompressorMakeupValue').textContent='+'+fx.compressor.makeup+' dB';
+ $('fxDelayTimeValue').textContent=fx.delay.timeMs+' ms';
+ $('fxDelayFeedbackValue').textContent=Math.round(fx.delay.feedback*100)+'%';
+ $('fxDelayMixValue').textContent=Math.round(fx.delay.mix*100)+'%';
+}
+function masterFxBpm(){
+ const bpm=Number($('masterBpm').value);
+ if(!Number.isFinite(bpm)||bpm<40||bpm>240)return 120;
+ return bpm;
 }
 function readMasterFxFromDom(){
  return validateMasterFx({
@@ -1599,6 +1607,14 @@ function readMasterFxFromDom(){
    threshold:Number($('fxCompressorThreshold').value),
    ratio:Number($('fxCompressorRatio').value),
    makeup:Number($('fxCompressorMakeup').value)
+  },
+  delay:{
+   enabled:$('fxDelayEnabled').checked,
+   sync:$('fxDelaySync').checked,
+   division:Number($('fxDelayDivision').value),
+   timeMs:Number($('fxDelayTime').value),
+   feedback:Number($('fxDelayFeedback').value)/100,
+   mix:Number($('fxDelayMix').value)/100
   }
  });
 }
@@ -1613,17 +1629,26 @@ function applyMasterFxToDom(fx){
  setControlValue($('fxCompressorThreshold'),next.compressor.threshold,{emitChange:false});
  setControlValue($('fxCompressorRatio'),next.compressor.ratio,{emitChange:false});
  setControlValue($('fxCompressorMakeup'),next.compressor.makeup,{emitChange:false});
+ setControlChecked($('fxDelayEnabled'),next.delay.enabled,{emitChange:false});
+ setControlChecked($('fxDelaySync'),next.delay.sync,{emitChange:false});
+ setControlValue($('fxDelayDivision'),next.delay.division,{emitChange:false});
+ setControlValue($('fxDelayTime'),next.delay.timeMs,{emitChange:false});
+ setControlValue($('fxDelayFeedback'),Math.round(next.delay.feedback*100),{emitChange:false});
+ setControlValue($('fxDelayMix'),Math.round(next.delay.mix*100),{emitChange:false});
  formatMasterFxReadout(next);
  setLayoutInert($('fxDistortionControls'),!next.distortion.enabled);
  setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
- if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next);
+ setLayoutInert($('fxDelayControls'),!next.delay.enabled);
+ setLayoutInert($('fxDelayDivisionRow'),!next.delay.sync);
+ setLayoutInert($('fxDelayTimeRow'),next.delay.sync);
+ if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next,masterFxBpm());
 }
 function publishMasterFxFromDom(){
  applyMasterFxToDom(readMasterFxFromDom());
 }
 publishMasterFxFromDom();
-for(const id of ['fxDistortionEnabled','fxCompressorEnabled'])$(id).addEventListener('change',publishMasterFxFromDom);
-for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup']){
+for(const id of ['fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision'])$(id).addEventListener('change',publishMasterFxFromDom);
+for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix']){
  $(id).addEventListener('input',publishMasterFxFromDom);
 }
 async function applyPresetSettings(value){
@@ -1745,6 +1770,7 @@ if(testHooksEnabled()){
    $('masterBpmValue').textContent=String(n);
    transportDom.readDom();
    updateModulation();
+   publishMasterFxFromDom();
    if($('arpSync').checked)restartGenerators();
   },
   capturePcmWav:captureTestHooksPcmWav,
