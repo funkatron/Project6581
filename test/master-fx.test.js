@@ -18,10 +18,37 @@ test('a missing master FX block bypasses distortion and the compressor',()=>{
 
 test('a compressor-only preset gains bypassed distortion and delay',()=>{
  const fx=validateMasterFx({compressor:{enabled:true,threshold:-24,ratio:4,makeup:6}});
+ assert.equal(fx.bus,'both');
+ assert.equal(fx.keys,null);
+ assert.equal(fx.drums,null);
  assert.equal(fx.distortion.enabled,false);
  assert.equal(fx.delay.enabled,false);
  assert.equal(fx.phaser.enabled,false);
  assert.equal(fx.compressor.enabled,true);
+});
+
+test('the first split copies the shared chain onto keys and drums',()=>{
+ const shared=validateMasterFx({distortion:{enabled:true,drive:6,tone:14000,presence:10,mix:0.8,level:1}});
+ assert.equal(shared.bus,'both');
+ assert.equal(shared.keys,null);
+ const split=validateMasterFx({...shared,bus:'split'});
+ assert.equal(split.keys.distortion.drive,6);
+ assert.equal(split.drums.distortion.enabled,true);
+ assert.equal(split.drums.phaser.mode,'phaser');
+ assert.equal(split.distortion.drive,6);
+});
+
+test('a drum bus keeps its own inserts and a bad bus name is rejected',()=>{
+ const fx=validateMasterFx({
+  bus:'split',
+  distortion:{enabled:false,drive:3,tone:14000,presence:14,mix:1,level:0},
+  drums:{distortion:{enabled:true,drive:18,tone:8000,presence:2,mix:1,level:-2}}
+ });
+ assert.equal(fx.drums.distortion.drive,18);
+ assert.equal(fx.drums.distortion.tone,8000);
+ assert.equal(fx.keys.distortion.drive,3);
+ assert.equal(fx.keys.distortion.enabled,false);
+ assert.throws(()=>validateMasterFx({bus:'aux'}),RangeError);
 });
 
 test('synced delay follows the master tempo and keeps the dry sound',()=>{
