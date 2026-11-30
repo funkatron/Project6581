@@ -70,6 +70,10 @@ export function sequencerSelfTest(){
   expect('drum kick gate',kick.commands.filter(c=>c.register===0x64).map(c=>c.value),[0x10,0x11]);
   expect('drum kick release',[kick.releaseAt,drums.releaseDue(1919).length,drums.releaseDue(1920).at(-1)],
    [1920,0,{type:'write',register:0x64,value:0x10}]);
+  const snare=drums.hit('sn',{note:38,level:70,voice:{wave:'noise',attack:0,decay:0.01,sustain:0,release:0.01}},
+   {busFilter:{cutoff:1273,resonance:93,volume:73,mode:'bandpass'},frame:1920});
+  expect('snare noise gate',snare.commands.filter(c=>c.register===0x84).at(-1)?.value,0x81);
+  expect('snare noise park',drums.releaseDue(3840).at(-1),{type:'write',register:0x84,value:0x08});
   // Worklet drums: with play:true, the shadow's first step (kick + closed hat) gates SID 4 and SID 6.
   const drumMirror={transport:state,
    drumLanes:{kick:{note:36,level:100,voice:{wave:'triangle',decay:0.01,release:0.01}},ch:{note:84,level:20,voice:{wave:'noise',decay:0.01,release:0.01}}},

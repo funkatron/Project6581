@@ -200,16 +200,16 @@ test('open hat on SID 6 evicts the closed hat on that chip',()=>{
 test('kick, snare, and cymbals gate SID 4, 5, and 6',()=>{
  const writes=[];
  const sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount:1,unisonCount:1,mode:'mono'});
- sid.noteOn(36,sound,{chipMask:[3],layerChip:3});
- sid.noteOn(38,sound,{chipMask:[4],layerChip:4});
- sid.noteOn(42,sound,{chipMask:[5],layerChip:5});
+ sid.noteOn(36,{...sound,wave:'triangle+noise'},{chipMask:[3],layerChip:3});
+ sid.noteOn(38,{...sound,wave:'noise'},{chipMask:[4],layerChip:4});
+ sid.noteOn(42,{...sound,wave:'noise'},{chipMask:[5],layerChip:5});
  const drumGateOns=gateOns(writes).map(([r])=>r);
  assert.deepEqual(drumGateOns,[100,132,164]);
  const offAt=writes.length;
  sid.panic();
  const released=gateOffs(writes.slice(offAt));
  assert.equal(released.length,3);
- assert.deepEqual(released.map(([,value])=>value),[0x08,0x08,0x08]);
+ assert.deepEqual(released.map(([register,value])=>[register,value]),[[100,0x90],[132,0x08],[164,0x08]]);
  const again=writes.length;
  sid.noteOn(38,{...sound,wave:'noise'},{chipMask:[4],layerChip:4});
  assert.equal(gateOns(writes.slice(again)).length,1);

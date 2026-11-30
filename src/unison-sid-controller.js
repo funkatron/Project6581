@@ -82,8 +82,9 @@ export class UnisonSidController {
   for(const slot of slots){
    this.onPitchStop(slot);
    const voice=this.voice(slot);
-   if(isDrumChip(Math.floor(slot/3)))this.chip(slot).holdOscillator(voice);
-   else this.chip(slot).noteOff(voice);
+   const chip=this.chip(slot);
+   if(isDrumChip(Math.floor(slot/3))&&chip.noiseOnly(voice))chip.holdOscillator(voice);
+   else chip.noteOff(voice);
   }
  }
  releaseLayerPoly(chip,note){

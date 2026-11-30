@@ -29,10 +29,16 @@ export class SidRegisters {
     this.controls[voice]=wave|1;this.reg(voice,4,wave);this.reg(voice,4,wave|1);
   }
   noteOff(voice){this.controls[voice]&=~1;this.reg(voice,4,this.controls[voice]);}
+  /** True when the sounding waveform is noise with no triangle, saw, or pulse. */
+  noiseOnly(voice){
+   const bits=this.controls[voice]&~1;
+   return (bits&WAVE_BITS.noise)!==0&&(bits&(WAVE_BITS.triangle|WAVE_BITS.sawtooth|WAVE_BITS.square))===0;
+  }
   /**
-   * Park a drum oscillator. Clearing only the gate leaves the noise waveform
-   * running, and the 8580 snare bandpass and hat highpass keep hissing. The
-   * test bit holds the oscillator at zero until the next note-on.
+   * Park a noise drum. Clearing only the gate leaves that waveform running,
+   * and the 8580 snare bandpass and hat highpass keep hissing. The test bit
+   * holds the oscillator at zero until the next note-on. A kick that still
+   * has a tone keeps its release.
    */
   holdOscillator(voice){this.controls[voice]=0x08;this.reg(voice,4,this.controls[voice]);}
   forceSilent(){
