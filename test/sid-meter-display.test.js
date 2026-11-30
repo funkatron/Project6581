@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
  METER_LOG_FLOOR,
+ METER_LOG_FLOOR_CHIP,
  METER_LOG_REFERENCE,
  METER_LOG_REFERENCE_MASTER,
  meterDisplayFraction,
@@ -11,20 +12,24 @@ import {
 
 test('log meter maps quiet and loud SID peaks across the strip', () => {
  assert.equal(meterDisplayFraction(0), 0);
- assert.equal(meterDisplayFraction(METER_LOG_FLOOR), 0);
+ assert.equal(meterDisplayFraction(METER_LOG_FLOOR_CHIP), 0);
  assert.equal(meterDisplayHeight(METER_LOG_REFERENCE), '100.0%');
  assert.equal(meterDisplayHeight(1), '100.0%');
 
+ const hiss = meterDisplayFraction(0.005);
  const quiet = meterDisplayFraction(0.03);
  const loud = meterDisplayFraction(0.12);
- assert.ok(quiet > 0.2 && quiet < 0.65, `quiet band ${quiet}`);
+ assert.ok(hiss > 0.15 && hiss < 0.3, `hiss band ${hiss}`);
+ assert.ok(quiet > 0.55 && quiet < 0.75, `quiet band ${quiet}`);
  assert.ok(loud > 0.88, `loud band ${loud}`);
  assert.ok(loud > quiet + 0.25);
+ assert.ok(meterDisplayFraction(METER_LOG_FLOOR) > hiss);
 });
 
 test('reference constants match documented calibration', () => {
  assert.ok(METER_LOG_REFERENCE > METER_LOG_FLOOR);
- assert.ok(METER_LOG_FLOOR < 0.02);
+ assert.ok(METER_LOG_FLOOR_CHIP < METER_LOG_FLOOR);
+ assert.ok(METER_LOG_FLOOR_CHIP > 0.001);
  assert.ok(METER_LOG_REFERENCE_MASTER < METER_LOG_REFERENCE);
 });
 
