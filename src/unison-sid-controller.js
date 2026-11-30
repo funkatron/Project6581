@@ -78,7 +78,15 @@ export class UnisonSidController {
   });
   return getter;
  }
- releaseSlots(slots){for(const slot of slots){this.onPitchStop(slot);this.chip(slot).noteOff(this.voice(slot))}}
+ releaseSlots(slots){
+  for(const slot of slots){
+   this.onPitchStop(slot);
+   const voice=this.voice(slot);
+   const chip=this.chip(slot);
+   if(isDrumChip(Math.floor(slot/3))&&chip.noiseOnly(voice))chip.holdOscillator(voice);
+   else chip.noteOff(voice);
+  }
+ }
  releaseLayerPoly(chip,note){
   const entry=this.layerPoly[chip].get(note);
   if(!entry)return;
