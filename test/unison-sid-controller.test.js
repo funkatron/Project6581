@@ -207,5 +207,10 @@ test('kick, snare, and cymbals gate SID 4, 5, and 6',()=>{
  assert.deepEqual(drumGateOns,[100,132,164]);
  const offAt=writes.length;
  sid.panic();
- assert.equal(gateOffs(writes.slice(offAt)).length,3);
+ const released=gateOffs(writes.slice(offAt));
+ assert.equal(released.length,3);
+ assert.deepEqual(released.map(([,value])=>value),[0x08,0x08,0x08]);
+ const again=writes.length;
+ sid.noteOn(38,{...sound,wave:'noise'},{chipMask:[4],layerChip:4});
+ assert.equal(gateOns(writes.slice(again)).length,1);
 });
