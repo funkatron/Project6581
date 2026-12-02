@@ -1,4 +1,4 @@
-import {validatePitchEnvelope} from './pitch-envelope.js?v=0.40.0+20261202T162127423Z';
+import {validatePitchEnvelope} from './pitch-envelope.js?v=0.40.1+20261202T164527506Z';
 
 /** Four-lane × sixteen-step drum grid. No DOM or WASM dependencies. */
 

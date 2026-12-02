@@ -1,8 +1,8 @@
-import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.40.0+20261202T162127423Z';
-import {setLayoutInert} from './ui-layout.js?v=0.40.0+20261202T162127423Z';
-import {drumLaneTimbre} from './drum-lane-trigger.js?v=0.40.0+20261202T162127423Z';
-import {applyDrumVoiceColorTokens} from './drum-voice-colors.js?v=0.40.0+20261202T162127423Z';
-import {DRUM_PITCH_OFFSET_SEMITONES} from './drum-step-sequencer.js?v=0.40.0+20261202T162127423Z';
+import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.40.1+20261202T164527506Z';
+import {setLayoutInert} from './ui-layout.js?v=0.40.1+20261202T164527506Z';
+import {drumLaneTimbre} from './drum-lane-trigger.js?v=0.40.1+20261202T164527506Z';
+import {applyDrumVoiceColorTokens} from './drum-voice-colors.js?v=0.40.1+20261202T164527506Z';
+import {DRUM_PITCH_OFFSET_SEMITONES} from './drum-step-sequencer.js?v=0.40.1+20261202T164527506Z';
 import {
   DRUM_BUS_LANES,
   DRUM_VOICE_ADSR_FIELDS,
@@ -11,7 +11,7 @@ import {
   drumBusShowsPulse,
   drumBusWaveLabel,
   drumFactoryPresetOptions,
-} from './drum-voice-ui-policy.js?v=0.40.0+20261202T162127423Z';
+} from './drum-voice-ui-policy.js?v=0.40.1+20261202T164527506Z';
 
 const BUS_TAB_BUS = Object.freeze(['kick', 'sn', 'hat']);
 

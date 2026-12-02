@@ -1,14 +1,14 @@
-import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=0.40.0+20261202T162127423Z';
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.40.0+20261202T162127423Z';
-import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=0.40.0+20261202T162127423Z';
+import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=0.40.1+20261202T164527506Z';
+import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.40.1+20261202T164527506Z';
+import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=0.40.1+20261202T164527506Z';
 const FACTORY_PITCH=pitchEnvelopeTemplates();
-import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.40.0+20261202T162127423Z';
-import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=0.40.0+20261202T162127423Z';
-import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=0.40.0+20261202T162127423Z';
-import {validateScaleSettings} from './western-scales.js?v=0.40.0+20261202T162127423Z';
-import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=0.40.0+20261202T162127423Z';
-import {validateVoiceWave} from './sid-waveform.js?v=0.40.0+20261202T162127423Z';
-import {validateMasterFx} from './master-fx.js?v=0.40.0+20261202T162127423Z';
+import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.40.1+20261202T164527506Z';
+import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=0.40.1+20261202T164527506Z';
+import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=0.40.1+20261202T164527506Z';
+import {validateScaleSettings} from './western-scales.js?v=0.40.1+20261202T164527506Z';
+import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=0.40.1+20261202T164527506Z';
+import {validateVoiceWave} from './sid-waveform.js?v=0.40.1+20261202T164527506Z';
+import {validateMasterFx} from './master-fx.js?v=0.40.1+20261202T164527506Z';
 // Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
 // bus "both" is one insert chain. "split" stores keys and drums inserts. A missing bus stays on both.
 export const PRESET_VERSION=6;

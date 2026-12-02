@@ -1,9 +1,9 @@
-import {createDrumPlayer} from './drum-player.js?v=0.40.0+20261202T162127423Z';
-import {drumStep} from './sequencer-steps.js?v=0.40.0+20261202T162127423Z';
-import {drumSequence,drumLaneAudible} from './transport-state.js?v=0.40.0+20261202T162127423Z';
-import {resolveDrumHitsOnStep} from './drum-voice-policy.js?v=0.40.0+20261202T162127423Z';
-import {drumBusIndexForLane} from './drum-bus-engines.js?v=0.40.0+20261202T162127423Z';
-import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.40.0+20261202T162127423Z';
+import {createDrumPlayer} from './drum-player.js?v=0.40.1+20261202T164527506Z';
+import {drumStep} from './sequencer-steps.js?v=0.40.1+20261202T164527506Z';
+import {drumSequence,drumLaneAudible} from './transport-state.js?v=0.40.1+20261202T164527506Z';
+import {resolveDrumHitsOnStep} from './drum-voice-policy.js?v=0.40.1+20261202T164527506Z';
+import {drumBusIndexForLane} from './drum-bus-engines.js?v=0.40.1+20261202T164527506Z';
+import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.40.1+20261202T164527506Z';
 
 // Step 3c-2 (worklet plays the drums): the worklet side of "Worklet drum timing".
 //

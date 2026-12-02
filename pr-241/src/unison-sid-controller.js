@@ -1,5 +1,5 @@
-import {SidRegisters} from './sid-registers.js?v=0.40.0+20261202T162127423Z';
-import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.40.0+20261202T162127423Z';
+import {SidRegisters} from './sid-registers.js?v=0.40.1+20261202T164527506Z';
+import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.40.1+20261202T164527506Z';
 
 // Up to nine melodic oscillators on SID 1–3.
 // SID 4–6 are monophonic drum chips (kick, snare, cymbals), each using voice 0.

@@ -1,12 +1,12 @@
 // UI v2 component gallery: `?ui=2&gallery=1`. One of each U1 component over its
 // own demo inputs (never the studio's), for touch, keyboard and VoiceOver checks
 // on iPad. The log line shows the input/change events a real handler would see.
-import {mountFader} from './fader.js?v=0.40.0+20261202T162127423Z';
-import {mountSwitch} from './switch.js?v=0.40.0+20261202T162127423Z';
-import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.40.0+20261202T162127423Z';
-import {mountReadout} from './readout.js?v=0.40.0+20261202T162127423Z';
-import {createModule,createGroup} from './module.js?v=0.40.0+20261202T162127423Z';
-import {createMeter} from './meter.js?v=0.40.0+20261202T162127423Z';
+import {mountFader} from './fader.js?v=0.40.1+20261202T164527506Z';
+import {mountSwitch} from './switch.js?v=0.40.1+20261202T164527506Z';
+import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.40.1+20261202T164527506Z';
+import {mountReadout} from './readout.js?v=0.40.1+20261202T164527506Z';
+import {createModule,createGroup} from './module.js?v=0.40.1+20261202T164527506Z';
+import {createMeter} from './meter.js?v=0.40.1+20261202T164527506Z';
 
 function range(doc,{id,min,max,step,value,name}){
  const input=doc.createElement('input');
@@ -121,9 +121,11 @@ export function mountUi2Gallery(doc=globalThis.document){
   'Mixolydian','Locrian','Harmonic minor','Melodic minor','Major pentatonic','Minor pentatonic'].map(s=>[s.toLowerCase().replace(/ /g,'-'),s]),'major'));
  const voices=watch(select(doc,'g2Voices',[1,2,3,4,5,6].map(n=>[String(n),String(n)]),'3'));
  col.append(scale);
- pickers.body.append(col,voices);
+ const model=watch(select(doc,'g2Model',[['6581','6581'],['8580','8580']],'6581'));
+ pickers.body.append(col,voices,model);
  mountReadout(scale,{label:'Scale',doc});
  mountReadout(voices,{label:'Voices',vertical:true,doc});
+ mountReadout(model,{label:'Model',name:'SID model',vertical:true,doc});
 
  // Hatch: an effect section turned off.
  const hatch=createModule({title:'Distortion',helpKey:'gallery-hatch',onHelp:help,doc});

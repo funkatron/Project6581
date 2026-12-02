@@ -2,7 +2,7 @@
 // The button (aria-pressed) is the accessible control; the checkbox stays in the
 // DOM, hidden, keeping its id, and is written through ui-control.js so its
 // `change` listeners run as in v1.
-import {setControlChecked} from '../ui-control.js?v=0.40.0+20261202T162127423Z';
+import {setControlChecked} from '../ui-control.js?v=0.40.1+20261202T164527506Z';
 
 export function mountLedToggle(checkbox,{label='',name=label,doc=globalThis.document}={}){
  const button=doc.createElement('button');

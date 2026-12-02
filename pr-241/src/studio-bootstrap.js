@@ -1,5 +1,5 @@
-import {startSidStudio} from './sid-studio.js?v=0.40.0+20261202T162127423Z';
-import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=0.40.0+20261202T162127423Z';
+import {startSidStudio} from './sid-studio.js?v=0.40.1+20261202T164527506Z';
+import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=0.40.1+20261202T164527506Z';
 
 export function bootSidStudio(){
  const version=uiVersion();
@@ -14,6 +14,6 @@ export function bootSidStudio(){
  }
  mountUiVersionPreference(id=>document.getElementById(id),{active:version});
  if(version===2&&ui2GalleryRequested()){
-  import('./ui2/gallery.js?v=0.40.0+20261202T162127423Z').then(module=>module.mountUi2Gallery(document));
+  import('./ui2/gallery.js?v=0.40.1+20261202T164527506Z').then(module=>module.mountUi2Gallery(document));
  }
 }
