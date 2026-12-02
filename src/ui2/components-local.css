@@ -23,6 +23,14 @@
 /* Switch on SYNTH: 36 px buttons centred in the 44 px pitch (tap area stays 44). */
 :root[data-ui="2"] .ss-switch--inset .ss-switch__opts{width:calc(36 * var(--u))}
 
+/* Narrow controls (44 px pitch): tighter tracking, plus a condensed face where
+   the system font has a width axis (SF on iPadOS/macOS). The vertical picker
+   also gives its value more room by shrinking the chevron gutter, so 4-character
+   values such as "6581" fit. */
+:root[data-ui="2"] :is(.ss-switch__opts button,.ss-led,.ss-fader__lab,.ss-switch__lab,.ss-readout--v .ss-readout__lab,.ss-readout--v .ss-readout__lcd){letter-spacing:0;font-stretch:condensed}
+:root[data-ui="2"] .ss-readout--v .ss-readout__lcd{font-size:calc(11 * var(--u));letter-spacing:-0.02em;padding:0 calc(13 * var(--u)) 0 calc(3 * var(--u));text-overflow:clip}
+:root[data-ui="2"] .ss-readout--v .ss-readout__lcd::after{right:calc(4 * var(--u));width:calc(5 * var(--u));height:calc(5 * var(--u));border-right-width:max(1px, calc(1.5 * var(--u)));border-bottom-width:max(1px, calc(1.5 * var(--u)))}
+
 /* Module header with the (?) help button; hatched body when an effect is off. */
 :root[data-ui="2"] .ss-module__head{display:flex;align-items:center;gap:var(--space-2);min-height:calc(26 * var(--u));padding-top:0;padding-bottom:0}
 :root[data-ui="2"] .ss-module__title{flex:1}

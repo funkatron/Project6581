@@ -121,9 +121,11 @@ export function mountUi2Gallery(doc=globalThis.document){
   'Mixolydian','Locrian','Harmonic minor','Melodic minor','Major pentatonic','Minor pentatonic'].map(s=>[s.toLowerCase().replace(/ /g,'-'),s]),'major'));
  const voices=watch(select(doc,'g2Voices',[1,2,3,4,5,6].map(n=>[String(n),String(n)]),'3'));
  col.append(scale);
- pickers.body.append(col,voices);
+ const model=watch(select(doc,'g2Model',[['6581','6581'],['8580','8580']],'6581'));
+ pickers.body.append(col,voices,model);
  mountReadout(scale,{label:'Scale',doc});
  mountReadout(voices,{label:'Voices',vertical:true,doc});
+ mountReadout(model,{label:'Model',name:'SID model',vertical:true,doc});
 
  // Hatch: an effect section turned off.
  const hatch=createModule({title:'Distortion',helpKey:'gallery-hatch',onHelp:help,doc});
