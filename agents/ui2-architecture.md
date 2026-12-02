@@ -2,7 +2,22 @@
 
 Rules for building the redesigned interface ("v2"). The designs are frozen landscape artboards (1366 × 1024) plus a design system with tokens and `ss-*` components. These are owned by the project owner, and links are in the PR descriptions. This file is the in-repo summary that agents need. The full plan with PR slices U0–U11 (interface) and E1–E7 (engine and format) is kept with the designs.
 
-**Status:** U0 (this groundwork) only. Nothing below exists in `src/` yet. U1 and later need the owner's go-ahead.
+**Status:** U0 and U1 built. U1 adds the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a component gallery at `?ui=2&gallery=1`. No page uses them yet: with the flag on, the app still shows v1 until U2.
+
+## U1 files
+
+| File | What it is |
+| --- | --- |
+| `src/ui-version.js` | Flag (A1): `uiVersion()`, `applyUiVersion()`, Prefs checkbox `#uiVersion2` |
+| `design/ui2/tokens.json`, `design/ui2/bundle.css` | Copies of the frozen design system export. Replace these, never the generated CSS |
+| `scripts/sync-ui2-tokens.mjs` | Writes `src/ui2/tokens.css` and `src/ui2/components.css` (scoped, px → `--u`); `--check` for CI-style use. A test fails if they are stale |
+| `src/ui2/components-local.css` | Hand-written v2 rules the bundle lacks (native overlay, cap position, band, hatch, meters, popover, gallery) |
+| `src/ui2/fader-math.js`, `fader.js` | Fader math (linear, log, db; relative drag; fine ¼) and the skin |
+| `src/ui2/switch.js`, `led-toggle.js`, `readout.js` | Switch, LED toggle and indicator, picker field with popover |
+| `src/ui2/module.js`, `meter.js` | Module/group/tint/hatch helpers; segmented meters on one shared rAF loop |
+| `src/ui2/gallery.js` | `?ui=2&gallery=1`, iPad feel checks only |
+
+**Token names:** v2 tokens sit on `:root`, so a design token whose name v1 already uses would change v1. The generator renames those (`RENAMED_TOKENS`: `--bar-h` → `--ss-bar-h`), and a test fails on any new clash.
 
 ## Ground rules
 
@@ -25,7 +40,8 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
   - Switch → `<select>` or radios
   - LED → checkbox
   - Readout/picker → `<select>`
-- The native control stays the focus target. The skin is `aria-hidden`.
+- **Fader:** the native range stays the focus and VoiceOver target, laid invisibly over the slot; the drawn parts are `aria-hidden`.
+- **Switch, LED, picker:** the skin is the accessible control (radiogroup, `aria-pressed` button, pop-up button), as the design system specifies. The native select or checkbox stays in the DOM with its id, visually hidden and `aria-hidden`, and every choice is written to it through `ui-control.js` so its `change` listeners run unchanged.
 - Unused v1 containers get `hidden`. They are not removed until the final cleanup PR.
 - [ui2-control-inventory.md](./ui2-control-inventory.md) lists every control a page must adopt. Regenerate it with `node scripts/ui-inventory.mjs` (needs Playwright, as `scripts/browser-smoke.mjs` does).
 - Before moving a control, check the inventory's "DOM-walking handlers" table. Handlers that use `closest()` or `parentElement` may need to find their element by id instead.

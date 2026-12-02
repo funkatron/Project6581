@@ -1,0 +1,101 @@
+/* SID Studio components — classes use tokens from tokens.css. Prefix: ss- */
+.ss-panel{background:var(--panel);border-radius:var(--radius-4);box-shadow:var(--shadow-panel);padding:var(--space-3);display:flex;flex-wrap:wrap;gap:var(--space-3);color:var(--ink);font-family:var(--font-sans)}
+
+/* Module + function block */
+.ss-module{border:1px solid var(--rule);padding:var(--space-2) var(--space-2) var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
+.ss-module__row{display:flex;gap:var(--space-2);align-items:flex-start}
+.ss-block{background:var(--block);color:var(--block-ink);font:700 11px/13px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;text-align:center;padding:10px 8px;min-width:96px;border-radius:var(--radius-1)}
+.ss-group{display:flex;flex-direction:column;gap:var(--space-1)}
+.ss-group__h{font:700 10px/12px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;text-align:center;color:var(--ink-muted);border-bottom:1px solid var(--tick);padding-bottom:3px}
+.ss-group__h--sid1{color:var(--sid1-ink)}.ss-group__h--sid2{color:var(--sid2-ink)}.ss-group__h--sid3{color:var(--sid3-ink)}
+.ss-run{display:flex}
+
+/* Fader */
+.ss-fader{width:var(--fader-pitch);display:flex;flex-direction:column;align-items:center;gap:3px;--stripe:var(--global)}
+.ss-fader--sid1{--stripe:var(--sid1)}.ss-fader--sid2{--stripe:var(--sid2)}.ss-fader--sid3{--stripe:var(--sid3)}
+.ss-fader__lab{font:700 10px/11px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;min-height:22px;display:flex;align-items:flex-end;text-align:center}
+.ss-fader__val{font:600 10px/12px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted);min-height:12px}
+.ss-fader__slot{position:relative;width:100%;height:var(--fader-track);touch-action:none;cursor:ns-resize;border-radius:4px}
+.ss-fader__slot::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:4px;margin-left:-2px;background:var(--control);border-radius:2px}
+.ss-fader__slot:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ss-fader__ticks{position:absolute;inset:6px 4px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.ss-fader__ticks i{display:flex;justify-content:space-between}
+.ss-fader__ticks i::before,.ss-fader__ticks i::after{content:"";width:9px;height:2px;background:var(--tick)}
+.ss-fader__band{position:absolute;left:50%;width:4px;margin-left:-2px;background:var(--mod-band);border-radius:2px;pointer-events:none}
+.ss-fader__cap{position:absolute;left:50%;width:var(--cap-w);height:var(--cap-h);margin:calc(var(--cap-h) / -2) 0 0 calc(var(--cap-w) / -2);border-radius:var(--radius-2);background:linear-gradient(#5d5650,#2e2a26);box-shadow:var(--shadow-cap);pointer-events:none}
+.ss-fader__cap::after{content:"";position:absolute;left:4px;right:4px;top:8px;height:2px;border-radius:1px;background:var(--stripe)}
+.ss-fader.is-active .ss-fader__cap{outline:2px solid var(--focus);outline-offset:1px}
+.ss-fader.is-current .ss-fader__lab{color:var(--accent)}
+
+/* Switch: 2–4 positions stacked, same pitch as faders */
+.ss-switch{width:var(--fader-pitch);display:flex;flex-direction:column;align-items:center;gap:3px}
+.ss-switch__lab{font:700 10px/11px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;text-align:center;min-height:22px;display:flex;align-items:flex-end}
+.ss-switch__opts{display:flex;flex-direction:column;gap:2px;width:100%}
+.ss-switch__opts button{min-height:26px;font:700 9px/10px var(--font-sans);letter-spacing:.03em;text-transform:uppercase;border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);border-radius:var(--radius-2);padding:0 2px;cursor:pointer}
+.ss-switch__opts button[aria-checked=true]{background:var(--control);color:var(--control-ink)}
+.ss-switch__opts button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+
+/* LED toggle */
+.ss-led{width:var(--fader-pitch);min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:none;border:0;color:var(--ink);font:700 9px/10px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.ss-led::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--led-off);box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+.ss-led[aria-pressed=true]::before{background:var(--led-on);box-shadow:0 0 8px var(--led-on)}
+.ss-led:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:var(--radius-2)}
+
+/* Top bar */
+.ss-topbar{height:var(--bar-h);background:var(--bar);color:var(--bar-ink);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-2);font-family:var(--font-sans)}
+.ss-iconbtn{width:44px;height:36px;border-radius:var(--radius-3);border:0;background:var(--control);color:var(--bar-ink);display:grid;place-items:center;cursor:pointer;font:700 12px/14px var(--font-sans)}
+.ss-iconbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+.ss-iconbtn[aria-pressed=true],.ss-iconbtn[aria-selected=true]{background:var(--accent);color:#fff}
+.ss-iconbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ss-preset{flex:1;min-width:0;max-width:520px;height:36px;display:flex;align-items:center;gap:var(--space-2);background:#00000040;border-radius:var(--radius-3);padding-right:var(--space-2)}
+.ss-preset__bank{background:var(--accent);color:#fff;font:700 12px/36px var(--font-sans);padding:0 12px;border-radius:var(--radius-3) 0 0 var(--radius-3);text-transform:uppercase;letter-spacing:.04em}
+.ss-preset__name{font:600 18px/22px var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-spacer{flex:1}
+
+/* Page switch (looks like bar buttons, behaves as tabs) */
+.ss-pages{display:flex;gap:0;background:#4d463f;border-radius:0 0 9px 9px;overflow:hidden;align-items:stretch;height:48px;padding:0}
+.ss-pages button{min-width:76px;height:48px;border:0;border-left:1px solid rgba(243,235,226,.2);border-radius:0;background:transparent;color:var(--bar-ink);font:700 14px/16px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;padding:0 10px}
+.ss-pages button:first-child{border-left:0}
+.ss-pages button[aria-selected=true]{background:var(--accent);color:#fff;border-left-color:transparent}
+.ss-pages button[aria-selected=true]+button{border-left-color:transparent}
+.ss-pages button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+
+/* Drawer */
+.ss-drawer{background:var(--panel-raised);border-top:2px solid var(--rule);height:var(--drawer-h);display:flex;flex-direction:column;font-family:var(--font-sans);color:var(--ink)}
+.ss-drawer__head{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-2);min-height:48px}
+.ss-drawer__body{flex:1;min-height:0;padding:0 var(--space-2) var(--space-2)}
+.ss-drawer__close{margin-left:auto;width:44px;height:36px;border:1px solid var(--control-edge);background:transparent;color:var(--ink);border-radius:var(--radius-3);cursor:pointer;font-size:18px}
+.ss-keys{display:flex;height:100%;position:relative}
+.ss-keys i{flex:1;background:#f6f1e8;border:1px solid #b9ae9e;border-radius:0 0 4px 4px;position:relative}
+.ss-keys b{position:absolute;top:0;width:5.2%;height:60%;background:#2c2824;border-radius:0 0 3px 3px;margin-left:-2.6%}
+
+/* Readout: base for picker fields (44px hit area) */
+.ss-readout{display:flex;align-items:center;gap:6px;height:44px;width:100%;background:none;border:0;padding:0;cursor:pointer;font-family:var(--font-sans);color:var(--ink)}
+.ss-readout__lab{font:700 10px/11px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;width:44px;text-align:right;flex:none}
+.ss-readout__lcd{flex:1;min-width:0;height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;padding:0 8px}
+.ss-readout:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.ss-bar-readout{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border:0;border-radius:var(--radius-3);background:#00000040;color:var(--bar-ink);font:700 12px/14px var(--font-sans);cursor:pointer}
+.ss-bar-readout b{font:600 14px/14px var(--font-mono);color:var(--readout-ink)}
+
+/* v2: module header band, separated SID groups, vertical readout */
+.ss-module{padding:0 8px 8px;gap:8px}
+.ss-module__head{margin:0 -8px;background:var(--block);color:var(--block-ink);font:700 11px/13px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;padding:6px 8px}
+.ss-groups{display:flex;gap:0}
+.ss-groups>.ss-group+.ss-group{border-left:1px solid var(--tick);margin-left:6px;padding-left:6px}
+.ss-group__h{border-bottom-width:3px;padding-bottom:4px}
+.ss-group__h--sid1{border-bottom-color:var(--sid1)}.ss-group__h--sid2{border-bottom-color:var(--sid2)}.ss-group__h--sid3{border-bottom-color:var(--sid3)}.ss-group__h--glob{border-bottom-color:var(--global)}
+.ss-readout--v{flex-direction:column;width:44px;height:auto;gap:2px;align-items:stretch}
+.ss-readout--v .ss-readout__lab{width:auto;text-align:center}
+.ss-readout--v .ss-readout__lcd{padding:0 4px;text-align:center}
+
+/* v4-v5: picker fields are buttons with a chevron; the LCD look is for read-only displays only */
+.ss-readout__lcd{position:relative;background:var(--panel-raised);color:var(--ink);border:1px solid var(--control-edge);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 12px/28px var(--font-sans);padding-right:22px}
+.ss-readout__lcd::after{content:"";position:absolute;right:8px;top:50%;width:6px;height:6px;margin-top:-5px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);opacity:.7}
+.ss-readout--v .ss-readout__lcd{padding-right:18px}
+.ss-readout--v .ss-readout__lcd::after{right:6px}
+.ss-readout:active .ss-readout__lcd{background:var(--control);color:var(--control-ink);box-shadow:none;transform:translateY(1px)}
+
+/* v6: LED toggles are buttons with an LED inside */
+.ss-led{width:var(--fader-pitch);height:44px;min-height:44px;border:1px solid var(--control-edge);background:var(--panel-raised);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.18);gap:4px}
+.ss-led::before{width:11px;height:11px}
+.ss-led:active{background:var(--control);color:var(--control-ink);box-shadow:none}
