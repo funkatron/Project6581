@@ -22,6 +22,19 @@ Record results in the PR description under **iPad (manual)**. Keep them apart fr
 - [ ] The "Best in landscape" note appears and can be dismissed (on a full-size iPad).
 - [ ] Rotating back restores full size without reloading, and playback continues.
 
+## Component gallery (U1)
+
+Open `?ui=2&gallery=1`. The gallery uses its own demo controls, not the studio's, and the log line under it shows the `input` and `change` events a real control would send.
+
+- [ ] Faders: one-finger drag is relative (the cap does not jump to your finger); a second finger on the screen slows the drag to ¼; double-tap resets (A, D, Cutoff, Detune, Level, Step, Drive); the disabled **Soon** fader does not move.
+- [ ] Cutoff (log): equal finger movement gives equal musical steps; the teal LFO band moves with the cap.
+- [ ] Switches (Wave, Type): tapping selects one position; the selected one is dark.
+- [ ] LEDs (On, Sync, Distortion On): tapping toggles; the Distortion body is hatched while its On is off.
+- [ ] Pickers (Scale, Voices): the list opens under the field, a tap chooses and closes, a tap outside closes without choosing.
+- [ ] Meters animate smoothly in the red → blue order, with no stutter while dragging a fader.
+- [ ] VoiceOver: each fader reads its value with units (e.g. "200ms"); switches read as radio buttons; LEDs as toggle buttons with their state; pickers as pop-up buttons with the current value.
+- [ ] Preferences → **New interface (preview)**: ticking it says "Reload to apply"; after reloading, the app looks the same as before (v2 pages arrive in later PRs).
+
 ## Page-specific
 
 | Page | Extra checks |
