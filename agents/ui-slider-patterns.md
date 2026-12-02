@@ -4,6 +4,8 @@ Owner guidance (2026-11-20): consider **vertical faders** or **pop-ups with vert
 
 Pair with [ui-stable-layout.md](./ui-stable-layout.md): opening a pop-over must not permanently resize sibling controls; reserve lane-head width or use overlay/focus trap.
 
+> **UI v2 (redesign, behind `?ui=2`):** the guidance below describes the **current (v1) interface**. In v2 every continuous control is a **vertical fader** (44 px pitch, relative drag, double-tap to reset), including SID engine parameters, drum lane levels and FX. This follows the owner's fader verdict of 2026-11-27 and the frozen designs. See [ui2-architecture.md](./ui2-architecture.md). Keep using this page for changes to v1 until v1 is removed.
+
 ---
 
 ## Decision guide
