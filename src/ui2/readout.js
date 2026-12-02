@@ -24,10 +24,11 @@ export function listTarget(key,index,count){
 /**
  * @param {object} options label, name, vertical; host puts the field elsewhere
  *   (the select stays where it is); hideNative:false leaves the select visible
- *   where it is (a page not yet rebuilt still shows it).
+ *   where it is (a page not yet rebuilt still shows it); display(option) → the
+ *   field's short text (the list and the spoken name keep the option text).
  */
 export function mountReadout(select,{label='',name=label,vertical=false,host=null,hideNative=true,
- doc=globalThis.document,win=globalThis.window}={}){
+ display=option=>option.textContent,doc=globalThis.document,win=globalThis.window}={}){
  const button=doc.createElement('button');
  button.type='button';
  button.className='ss-readout'+(vertical?' ss-readout--v':'');
@@ -42,14 +43,11 @@ export function mountReadout(select,{label='',name=label,vertical=false,host=nul
  lcd.setAttribute('aria-hidden','true');
  button.append(lab,lcd);
 
- const selectedText=()=>{
-  const option=[...select.options].find(o=>o.value===select.value);
-  return option?option.textContent:'';
- };
+ const selected=()=>[...select.options].find(o=>o.value===select.value)??null;
  const render=()=>{
-  const text=selectedText();
-  lcd.textContent=text;
-  button.setAttribute('aria-label',name+', '+text);
+  const option=selected();
+  lcd.textContent=option?display(option):'';
+  button.setAttribute('aria-label',name+', '+(option?option.textContent:''));
   button.disabled=select.disabled;
  };
 
@@ -63,6 +61,7 @@ export function mountReadout(select,{label='',name=label,vertical=false,host=nul
   if(focus)button.focus();
  };
  const choose=index=>{
+  if(select.options[index]?.disabled)return;
   setControlValue(select,select.options[index].value);
   render();
   close();
@@ -80,6 +79,7 @@ export function mountReadout(select,{label='',name=label,vertical=false,host=nul
    item.tabIndex=-1;
    item.textContent=option.textContent;
    item.setAttribute('aria-selected',option.value===select.value?'true':'false');
+   if(option.disabled)item.setAttribute('aria-disabled','true');
    item.addEventListener('click',()=>choose(index));
    item.addEventListener('keydown',event=>{
     if(event.key==='Enter'||event.key===' '){event.preventDefault?.();choose(index);return}

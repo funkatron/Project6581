@@ -4,10 +4,15 @@
 // `change` listeners run as in v1.
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
 
-export function mountLedToggle(checkbox,{label='',name=label,doc=globalThis.document}={}){
+/**
+ * @param {object} options label, name; className replaces the `ss-led` look;
+ *   events: what a tap fires on the checkbox (a v1 click fires input then change,
+ *   so pass ['input','change'] for a checkbox whose listener is on `input`).
+ */
+export function mountLedToggle(checkbox,{label='',name=label,className='ss-led',events=['change'],doc=globalThis.document}={}){
  const button=doc.createElement('button');
  button.type='button';
- button.className='ss-led';
+ button.className=className;
  button.textContent=label;
  if(name!==label)button.setAttribute('aria-label',name);
  const render=()=>{
@@ -16,7 +21,9 @@ export function mountLedToggle(checkbox,{label='',name=label,doc=globalThis.docu
  };
  button.addEventListener('click',()=>{
   if(checkbox.disabled)return;
-  setControlChecked(checkbox,!checkbox.checked);
+  if(setControlChecked(checkbox,!checkbox.checked,{emitChange:false})){
+   for(const type of events)checkbox.dispatchEvent(new Event(type,{bubbles:true}));
+  }
   render();
  });
  if(checkbox.parentNode)checkbox.parentNode.insertBefore(button,checkbox);

@@ -307,6 +307,8 @@ export function mountSidEnginePanels({
    melodic?.append(renderEngineCard(index));
   }
   renderDrumBusPanels();
+  // UI v2 (src/ui2/page-synth.js) re-adopts the new cards' controls on this event.
+  melodic?.dispatchEvent(new Event('sid-engines-rendered'));
  }
  function renderDrumBusPanels(){
   for(let bus=0;bus<DRUM_BUS_SID_LABELS.length;bus++){

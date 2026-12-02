@@ -14,11 +14,27 @@ export function arrowTarget(key,index,count){
  return -1;
 }
 
+const SVG_NS='http://www.w3.org/2000/svg';
+
+/** Stroke icon (24 × 12) for a switch position, as on the SYNTH board's Wave switch. */
+function waveIcon(doc,d){
+ const make=tag=>doc.createElementNS?doc.createElementNS(SVG_NS,tag):doc.createElement(tag);
+ const svg=make('svg');
+ svg.setAttribute('viewBox','0 0 24 12');
+ svg.setAttribute('class','ss-switch__icon');
+ svg.setAttribute('aria-hidden','true');
+ const path=make('path');
+ path.setAttribute('d',d);
+ svg.append(path);
+ return svg;
+}
+
 /**
  * @param {HTMLSelectElement} select existing select (moved into the skin, hidden)
- * @param {object} options label, labels (value → short text, defaults to option text), name for ARIA
+ * @param {object} options label, labels (value → short text, defaults to option text), name for ARIA,
+ *   icons (value → SVG path in a 24 × 12 box; the option text becomes the button's name)
  */
-export function mountSwitch(select,{label='',labels={},name=label,inset=false,doc=globalThis.document}={}){
+export function mountSwitch(select,{label='',labels={},icons={},name=label,inset=false,doc=globalThis.document}={}){
  const root=doc.createElement('div');
  root.className='ss-switch'+(inset?' ss-switch--inset':'');
  const lab=doc.createElement('span');
@@ -35,8 +51,14 @@ export function mountSwitch(select,{label='',labels={},name=label,inset=false,do
   const button=doc.createElement('button');
   button.type='button';
   button.setAttribute('role','radio');
-  button.textContent=labels[option.value]??option.textContent;
-  if(labels[option.value]&&labels[option.value]!==option.textContent)button.setAttribute('aria-label',option.textContent);
+  if(icons[option.value]){
+   button.append(waveIcon(doc,icons[option.value]));
+   button.setAttribute('aria-label',option.textContent);
+   button.title=option.textContent;
+  }else{
+   button.textContent=labels[option.value]??option.textContent;
+   if(labels[option.value]&&labels[option.value]!==option.textContent)button.setAttribute('aria-label',option.textContent);
+  }
   button.dataset.value=option.value;
   button.addEventListener('click',()=>choose(index));
   button.addEventListener('keydown',event=>{

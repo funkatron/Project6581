@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createFakeDocument,selectWith,recordEvents,fire} from './fixtures/ui2-fake-dom.mjs';
+import {mountSwitch} from '../src/ui2/switch.js';
+import {mountLedToggle} from '../src/ui2/led-toggle.js';
+import {mountReadout} from '../src/ui2/readout.js';
+import {WAVE_ICONS,ASSIGN_LABELS,formatSeconds,formatPercent,formatFraction,formatRate,formatCents,
+ synthFaderSpecs,envelopePoints,ENVELOPE_BOX,voiceSlots,voiceSlotsLabel} from '../src/ui2/synth-logic.js';
+import {defaultEngineSettings} from '../src/sid-engines.js';
+import {HELP_CONTENT} from '../src/ui-help-content.js';
+
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+
+test('SYNTH fader text matches the board: 5ms, 0.14s, 92%, 2.6 Hz, 24¢',()=>{
+ assert.equal(formatSeconds(0.005),'5ms');
+ assert.equal(formatSeconds(0.008),'8ms');
+ assert.equal(formatSeconds(0.14),'0.14s');
+ assert.equal(formatSeconds(0),'0ms');
+ assert.equal(formatFraction(0.92),'92%');
+ assert.equal(formatPercent(26),'26%');
+ assert.equal(formatRate(2.6),'2.6 Hz');
+ assert.equal(formatRate(1),'1 Hz');
+ assert.equal(formatCents(24),'24¢');
+ assert.equal(formatSeconds('x'),'—');
+});
+
+test('fader specs cover every oscillator and envelope range, with the init voice as default',()=>{
+ const voice=defaultEngineSettings().voice;
+ const specs=synthFaderSpecs();
+ assert.deepEqual(specs.oscillator.map(s=>s.prop),['pulse','pwmDepth','pwmRate']);
+ assert.deepEqual(specs.envelope.map(s=>s.prop),['attack','decay','sustain','release']);
+ for(const spec of [...specs.oscillator,...specs.envelope])assert.equal(spec.defaultValue,voice[spec.prop],spec.prop);
+ assert.ok(specs.oscillator.every(s=>s.pulseOnly),'PW, PWM and Rate apply to Pulse only');
+ assert.ok(specs.envelope.every(s=>!s.pulseOnly));
+});
+
+test('envelope shape: starts and ends on the floor, peaks at the top, sustain sets the plateau',()=>{
+ const pts=envelopePoints({attack:0.005,decay:0.14,sustain:0.92,release:0.2}).split(' ').map(p=>p.split(',').map(Number));
+ assert.equal(pts.length,5);
+ assert.deepEqual(pts[0],[ENVELOPE_BOX.left,ENVELOPE_BOX.bottom]);
+ assert.deepEqual(pts[4],[ENVELOPE_BOX.right,ENVELOPE_BOX.bottom]);
+ assert.equal(pts[1][1],ENVELOPE_BOX.top);
+ assert.equal(pts[2][1],pts[3][1]);
+ assert.ok(Math.abs(pts[2][1]-(39-0.92*31))<0.1);
+ for(let i=1;i<pts.length;i++)assert.ok(pts[i][0]>=pts[i-1][0],'x never runs backwards');
+ const slow=envelopePoints({attack:2,decay:3,sustain:0,release:4}).split(' ').map(p=>p.split(',').map(Number));
+ assert.ok(slow[1][0]>pts[1][0],'longer attack, wider segment');
+ assert.equal(slow[2][1],ENVELOPE_BOX.bottom,'sustain 0 sits on the floor');
+ assert.ok(slow[3][0]>=slow[2][0],'the sustain hold never goes negative');
+ const clamped=envelopePoints({attack:-1,decay:99,sustain:5,release:NaN});
+ assert.doesNotMatch(clamped,/NaN/);
+});
+
+test('active voices: oscillators fill SID by SID, as the allocator does',()=>{
+ assert.deepEqual(voiceSlots(1),[[true,false,false],[false,false,false],[false,false,false]]);
+ assert.deepEqual(voiceSlots(4),[[true,true,true],[true,false,false],[false,false,false]]);
+ assert.deepEqual(voiceSlots(9).flat().filter(Boolean).length,9);
+ assert.deepEqual(voiceSlots(42).flat().filter(Boolean).length,9);
+ assert.equal(voiceSlotsLabel(voiceSlots(4)),'Oscillators in use: SID 1 3 of 3, SID 2 1 of 3, SID 3 0 of 3');
+});
+
+test('Wave switch draws icons and keeps the option names for VoiceOver',()=>{
+ const doc=createFakeDocument();
+ const parent=doc.createElement('div');
+ const select=selectWith(doc,['triangle','sawtooth','square','noise'],'square');
+ select.options.forEach((o,i)=>{o.textContent=['Triangle','Sawtooth','Pulse','Noise'][i]});
+ parent.append(select);
+ const sw=mountSwitch(select,{label:'Wave',name:'SID 1 waveform',icons:WAVE_ICONS,inset:true,doc});
+ assert.ok(sw.element.classList.contains('ss-switch--inset'));
+ assert.deepEqual(sw.buttons.map(b=>b.getAttribute('aria-label')),['Triangle','Sawtooth','Pulse','Noise']);
+ for(const b of sw.buttons){
+  const icon=b.children[0];
+  assert.equal(icon.getAttribute('aria-hidden'),'true');
+  assert.equal(icon.children[0].getAttribute('d'),WAVE_ICONS[b.dataset.value]);
+ }
+ assert.equal(sw.buttons[2].getAttribute('aria-checked'),'true');
+ assert.deepEqual(Object.values(ASSIGN_LABELS),['Mono','Leg','Duo','Poly']);
+});
+
+test('engine LED fires input then change, like a v1 checkbox click (the card listens on input)',()=>{
+ const doc=createFakeDocument();
+ const parent=doc.createElement('div');
+ const box=doc.createElement('input');
+ box.type='checkbox';box.checked=true;box.dataset.prop='enabled';
+ parent.append(box);
+ const events=[];
+ for(const type of ['input','change'])box.addEventListener(type,()=>events.push(type+':'+box.checked));
+ const led=mountLedToggle(box,{name:'SID 1 engine',className:'ss-synth-on',events:['input','change'],doc});
+ assert.equal(led.element.className,'ss-synth-on');
+ assert.equal(led.element.getAttribute('aria-label'),'SID 1 engine');
+ fire(led.element,'click');
+ assert.deepEqual(events,['input:false','change:false']);
+ assert.equal(led.element.getAttribute('aria-pressed'),'false');
+});
+
+test('readout: short display text, full spoken name; disabled options cannot be chosen',()=>{
+ const doc=createFakeDocument();
+ const parent=doc.createElement('div');
+ doc.body.append(parent);
+ const select=selectWith(doc,['1','2','3'],'1');
+ select.options[2].disabled=true;
+ parent.append(select);
+ const events=recordEvents(select,['change']);
+ const field=mountReadout(select,{label:'Unison',name:'Unison',display:o=>'×'+o.value,doc,win:{innerHeight:1024}});
+ const lcd=field.element.children.find(c=>c.classList.contains('ss-readout__lcd'));
+ assert.equal(lcd.textContent,'×1');
+ assert.equal(field.element.getAttribute('aria-label'),'Unison, 1');
+ fire(field.element,'click');
+ const items=doc.body.find(c=>c.getAttribute('role')==='listbox').children;
+ assert.equal(items[2].getAttribute('aria-disabled'),'true');
+ fire(items[2],'click');
+ assert.equal(select.value,'1');
+ assert.deepEqual(events,[]);
+ fire(items[1],'click');
+ assert.deepEqual(events,['change:2']);
+ assert.equal(lcd.textContent,'×2');
+});
+
+test('SYNTH page adopts every U3a control, re-adopts after the cards are rebuilt, and is loaded in v2 only',()=>{
+ const page=read('src/ui2/page-synth.js');
+ for(const id of ['voiceAssign','detune','voiceCount','unisonCount','voiceCapacity'])assert.match(page,new RegExp("\\$\\('"+id+"'\\)"),id);
+ const specs=synthFaderSpecs();
+ for(const prop of ['enabled','wave'])assert.match(page,new RegExp("find\\('"+prop+"'\\)"),prop);
+ assert.match(page,/for\(const spec of specs\.oscillator\)adoptFader/);
+ assert.match(page,/for\(const spec of specs\.envelope\)adoptFader/);
+ assert.equal(specs.oscillator.length+specs.envelope.length,7);
+ assert.match(page,/select\[data-prop="model"\]/);
+ assert.match(page,/addEventListener\('sid-engines-rendered',adoptAll\)/);
+ assert.match(page,/panel\.insertBefore\(page,enginesHost\)/,'the row stays inside #voicePanel (unsaved * still works)');
+ assert.match(read('src/sid-engine-panels-ui.js'),/melodic\?\.dispatchEvent\(new Event\('sid-engines-rendered'\)\)/);
+ const boot=read('src/studio-bootstrap.js');
+ assert.ok(boot.indexOf("if(version!==2)return;")<boot.indexOf('page-synth.js'),'v1 never loads the page module');
+ assert.match(read('src/ui-version.js'),/\.\/src\/ui2\/pages\.css\?v=__BUILD_ID__/);
+ for(const key of ['voice-allocation','oscillators','envelopes'])assert.ok(HELP_CONTENT[key],key);
+});
