@@ -2,7 +2,19 @@
 
 Rules for building the redesigned interface ("v2"). The designs are frozen landscape artboards (1366 × 1024) plus a design system with tokens and `ss-*` components. These are owned by the project owner, and links are in the PR descriptions. This file is the in-repo summary that agents need. The full plan with PR slices U0–U11 (interface) and E1–E7 (engine and format) is kept with the designs.
 
-**Status:** U0 and U1 built. U1 adds the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a component gallery at `?ui=2&gallery=1`. No page uses them yet: with the flag on, the app still shows v1 until U2.
+**Status:** U0–U2 built. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
+
+## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
+
+- **Frame:** `main.ss-shell` is a 1366 × 1024 (× `--u`) grid: top bar, master meter, page area (`#workspace`, scrolls until its page is rebuilt), drawer (`#keyboardPanel`).
+- **Top bar** is a `div role="banner"`, not `<header>` (v1 styles every `main>header`). Adopted: `#preferencesOpen`, `#presetOpen` (PATCH chip, name, orange `*` from `onPresetState()`), `#presetPrev`/`#presetNext` (new in `index.html`, `hidden` in v1, wired in `preset-library-ui.js`), the `.tabbar` tablist and tabs, `#sidStart`, `#sidUnlock`, `#recordToggle`, `#panic`. New: Help (`openHelp('studio')`), Save (`#presetSave`, else `#presetSaveAs`), KEY and BPM readouts with popovers that write `#scaleKey`, `#scaleId`, `#scaleLock` in place and adopt `#masterBpm` as a fader.
+- **LFOs:** `#tabLfos` is hidden (clicking it selects SYNTH) and `#lfoPanel` is moved under `#voicePanel`. Consequence: LFO edits now count toward the preset's unsaved `*` (they are inside `#voicePanel`).
+- **Master meter:** 64 cells, mono, from `onMasterLevel()` in `master-loudness-meter-ui.js` (the engine reports one mixed peak; stereo needs engine data).
+- **Prefs** gains Engine (the `.statusbar` with `#sidLed`, `#sidEngineStatus`), Recording (`#recordFormat`) and About (the footer: build info, Diagnostics, Audio timing). `#recordStatus` and `#recordDownload` show as a small toast under the bar while they have content. An engine problem lights Prefs.
+- **Drawer bar:** `#generatorLeds` (restyled), FX toggle (before E5: off remembers the inserts that were on, on restores them; unavailable when nothing was on), Play (picker over `#keyboardRoute`, which stays visible on the v1 SYNTH panel), octave (`#octaveDown`, `#octaveLabel`, `#octaveUp`), Slim (`project6581.ui2-slim`), `#keyboardToggle`, keyboard help.
+- **Not yet:** Keys/Pads switch (U7) and the monitor view when the keyboard is hidden (U3). They are omitted, not shown disabled.
+- **Portrait:** the frame scales to fit; a "Best in landscape" note, dismissible at scale ≥ 0.75 (rounded). Playwright checks stay landscape-only.
+- Before adopting a control into a page in U3+, remember `preset-library-ui.js` marks the patch dirty only for events inside `#voicePanel`, `#playPanel` or `#masterBpm`.
 
 ## U1 files
 

@@ -7,6 +7,13 @@ export function normalizeMasterPeak(level){
  return Math.min(1,value);
 }
 
+const masterLevelListeners=new Set();
+/** UI v2 header meter: called with each master peak (0–1). Returns an unsubscribe. */
+export function onMasterLevel(listener){
+ masterLevelListeners.add(listener);
+ return ()=>masterLevelListeners.delete(listener);
+}
+
 export function mountMasterLoudnessMeter($){
  const root=$('masterLoudnessMeter');
  if(!root)return {update:()=>{}};
@@ -15,6 +22,7 @@ export function mountMasterLoudnessMeter($){
   const width=meterDisplayMasterWidth(normalizeMasterPeak(level));
   if(fill)fill.style.width=width;
   root.setAttribute('aria-label','Overall output level '+width);
+  if(masterLevelListeners.size){const peak=normalizeMasterPeak(level);for(const listener of masterLevelListeners)listener(peak)}
  }
  update(0);
  return {update};

@@ -1,5 +1,29 @@
 import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
+const presetStateListeners=new Set();
+/** UI v2 top bar: called after every render with {name, dirty, kind}. Returns an unsubscribe. */
+export function onPresetState(listener){
+ presetStateListeners.add(listener);
+ return ()=>presetStateListeners.delete(listener);
+}
+
+/** Presets in library order: factory by category group (as listed), then user presets. */
+export function orderedPresetKeys(factory,user,groups=FACTORY_GROUPS){
+ const rank=preset=>groups.indexOf(factoryGroup(preset.category));
+ return [
+  ...[...factory].sort((a,b)=>rank(a)-rank(b)).map(preset=>({kind:'factory',id:preset.id})),
+  ...user.map(preset=>({kind:'user',id:preset.id}))
+ ];
+}
+
+/** Previous (-1) or next (+1) preset, wrapping; with nothing selected, next is the first and previous the last. */
+export function stepPresetKey(order,selected,delta){
+ if(!order.length)return null;
+ const at=selected?order.findIndex(key=>key.kind===selected.kind&&key.id===selected.id):-1;
+ if(at<0)return delta<0?order[order.length-1]:order[0];
+ return order[(at+delta+order.length)%order.length];
+}
+
 // Dialog, save, rename, import, and export. Applying a sound and switching
 // the SID model stay with the studio, which owns the keyboard and the engine.
 export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,isLoading}){
@@ -77,6 +101,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   $('presetOpen').setAttribute('aria-label','Open preset library. '+name+(presetDirty?', unsaved changes':''));
   const description=p?name+(presetDirty?' · unsaved changes':''):'Current sound';
   presetMessage(message??(presetStorageError?'Local preset storage unavailable: '+presetStorageError:description));
+  for(const listener of presetStateListeners)listener({name,dirty:presetDirty,kind:selectedPreset?.kind??null});
  }
  function refreshDirty(){
   const preset=currentPreset();
@@ -131,6 +156,13 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    setPresetLoading(false);
   }
  }
+ // UI v2 top bar ▲ ▼ (hidden in v1): step through the library in list order.
+ function stepPreset(delta){
+  const key=stepPresetKey(orderedPresetKeys(FACTORY_PRESETS,userPresets),selectedPreset,delta);
+  if(key)void loadSelectedPreset(key.kind,key.id);
+ }
+ $('presetPrev')?.addEventListener('click',()=>stepPreset(-1));
+ $('presetNext')?.addEventListener('click',()=>stepPreset(1));
  for(const listId of ['factoryPresetList','userPresetList']){
   $(listId).addEventListener('click',event=>{
    const button=event.target.closest('button.preset-item');

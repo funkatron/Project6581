@@ -21,8 +21,13 @@ export function listTarget(key,index,count){
  return -1;
 }
 
-export function mountReadout(select,{label='',name=label,vertical=false,doc=globalThis.document,
- win=globalThis.window}={}){
+/**
+ * @param {object} options label, name, vertical; host puts the field elsewhere
+ *   (the select stays where it is); hideNative:false leaves the select visible
+ *   where it is (a page not yet rebuilt still shows it).
+ */
+export function mountReadout(select,{label='',name=label,vertical=false,host=null,hideNative=true,
+ doc=globalThis.document,win=globalThis.window}={}){
  const button=doc.createElement('button');
  button.type='button';
  button.className='ss-readout'+(vertical?' ss-readout--v':'');
@@ -101,10 +106,13 @@ export function mountReadout(select,{label='',name=label,vertical=false,doc=glob
  };
  button.addEventListener('click',()=>list?close():open());
 
- if(select.parentNode)select.parentNode.insertBefore(button,select);
- select.classList.add('ss-native-hidden');
- select.setAttribute('aria-hidden','true');
- select.tabIndex=-1;
+ if(host)host.append(button);
+ else if(select.parentNode)select.parentNode.insertBefore(button,select);
+ if(hideNative){
+  select.classList.add('ss-native-hidden');
+  select.setAttribute('aria-hidden','true');
+  select.tabIndex=-1;
+ }
  select.addEventListener('change',render);
  render();
  return {element:button,select,open,close,refresh:render,get isOpen(){return list!==null}};

@@ -13,7 +13,9 @@ export function bootSidStudio(){
   document.getElementById('sidEngineStatus').textContent='SID failed to start: '+detail;
  }
  mountUiVersionPreference(id=>document.getElementById(id),{active:version});
- if(version===2&&ui2GalleryRequested()){
+ if(version!==2)return;
+ import('./ui2/shell.js?v=__BUILD_ID__').then(module=>module.mountUi2Shell(document));
+ if(ui2GalleryRequested()){
   import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document));
  }
 }
