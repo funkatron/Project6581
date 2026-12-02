@@ -35,6 +35,19 @@ Open `?ui=2&gallery=1`. The gallery uses its own demo controls, not the studio's
 - [ ] VoiceOver: each fader reads its value with units (e.g. "200ms"); switches read as radio buttons; LEDs as toggle buttons with their state; pickers as pop-up buttons with the current value.
 - [ ] Preferences → **New interface (preview)**: ticking it says "Reload to apply"; after reloading, the app looks the same as before (v2 pages arrive in later PRs).
 
+## App shell (U2)
+
+Open `?ui=2`. Pages are still the current panels inside the new frame.
+
+- [ ] Top bar: Prefs, Help (opens "SID Studio"), Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load), ▲ ▼ load the previous/next preset (asks first if unsaved).
+- [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
+- [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
+- [ ] Rec and Panic work; recording status and the download link appear under the bar.
+- [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Prefs lights red when the engine needs a retry.
+- [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
+- [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
+- [ ] Master meter moves with the sound.
+
 ## Page-specific
 
 | Page | Extra checks |

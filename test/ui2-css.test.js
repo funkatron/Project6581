@@ -4,6 +4,18 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {generate,scalePx,scopeCss,SCOPE,RENAMED_TOKENS} from '../scripts/sync-ui2-tokens.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+/** Splits a selector list at top-level commas (not inside :is(), :not(), :has()…). */
+function splitSelectors(list){
+ const out=[];let depth=0,start=0;
+ for(let i=0;i<list.length;i++){
+  if(list[i]==='(')depth++;
+  else if(list[i]===')')depth--;
+  else if(list[i]===','&&depth===0){out.push(list.slice(start,i));start=i+1}
+ }
+ out.push(list.slice(start));
+ return out;
+}
+
 const ui2Css=readdirSync(new URL('../src/ui2/',import.meta.url)).filter(name=>name.endsWith('.css'));
 
 test('generated tokens.css and components.css match the design/ui2 sources',()=>{
@@ -28,7 +40,7 @@ test('every v2 rule is scoped under :root[data-ui="2"]',()=>{
   const css=read('src/ui2/'+name).replace(/\/\*[\s\S]*?\*\//g,'');
   assert.doesNotMatch(css,/@media|@supports|@layer/,name+': no at-rules, so every selector below is checked');
   for(const match of css.matchAll(/([^{}]+)\{[^{}]*\}/g)){
-   for(const selector of match[1].split(/,(?![^(]*\))/)){
+   for(const selector of splitSelectors(match[1])){
     assert.ok(selector.trim().startsWith(SCOPE),name+': unscoped selector '+selector.trim());
    }
   }

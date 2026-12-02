@@ -3,7 +3,8 @@
 // shared requestAnimationFrame loop, and a repaint only changes cell opacity:
 // no layout reads or writes, so meters stay off the audio path.
 
-export const METER_COLORS=['#e35a4f','#f3a23c','#f7d24f','#4bc067','#4a6fe3'];
+// Commodore badge colours, as on the design system's meters.
+export const METER_COLORS=['#d8262e','#ef7d22','#f6c623','#3ea44a','#2a6fb8'];
 export const UNLIT_OPACITY=0.2;
 
 /** Number of lit cells for a display level 0…1 (callers map dB or peaks to 0…1). */
