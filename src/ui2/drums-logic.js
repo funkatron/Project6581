@@ -78,3 +78,41 @@ export function cellLabel(lane,step,{hit,silentHat=false}={}){
 export function tempoNote({sync,masterBpm}){
  return sync?'Follows master tempo, '+masterBpm+' BPM':'Own tempo';
 }
+
+// ── U6 drum sound editor ─────────────────────────────────────────────────────
+
+/** Fader text and short labels for the drum voice ranges, keyed by the v1 row label. */
+export const DRUM_VOICE_FADERS=Object.freeze({
+ Attack:{label:'A',name:'Attack',format:v=>Number(v).toFixed(2)+'s'},
+ Decay:{label:'D',name:'Decay',format:v=>Number(v).toFixed(2)+'s'},
+ Sustain:{label:'S',name:'Sustain',format:v=>Math.round(Number(v)*100)+'%'},
+ Release:{label:'R',name:'Release',format:v=>Number(v).toFixed(2)+'s'},
+ 'Pulse width':{label:'PW',name:'Pulse width',format:v=>Math.round(Number(v))+'%'},
+ 'PWM depth':{label:'PWM',name:'PWM depth',format:v=>Math.round(Number(v))+'%'},
+ 'PWM rate (Hz)':{label:'Rate',name:'PWM rate',format:v=>Number(v).toFixed(1)+' Hz'}
+});
+
+/** Level shown for a drum SID: its chip peak, else the drum bus peak (as the v1 card meter). */
+export function drumSidPeak(spec,levels,busLevels){
+ const chipPeak=Number(levels?.[spec.chip]);
+ const busPeak=Number(busLevels?.[spec.bus]);
+ if(Number.isFinite(chipPeak)&&chipPeak>0)return chipPeak;
+ return Number.isFinite(busPeak)?busPeak:0;
+}
+
+/** Lanes the editor's Play buttons audition: one per SID, CH and OH on SID 6. */
+export function drumPlayLanes(bus){
+ return bus===2?[['ch','Play CH'],['oh','Play OH']]:[[bus===1?'sn':'kick','Play']];
+}
+
+/** Elements to make inert while the modal is open: everything under root except the keep path. */
+export function inertSiblings(root,keep){
+ const out=[];
+ if(!root||!keep||!root.contains?.(keep)||root===keep)return out;
+ for(const child of root.children){
+  if(child===keep)continue;
+  if(child.contains?.(keep))out.push(...inertSiblings(child,keep));
+  else out.push(child);
+ }
+ return out;
+}

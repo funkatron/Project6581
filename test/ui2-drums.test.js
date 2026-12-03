@@ -116,7 +116,7 @@ test('DRUMS page adopts every #drumPanel transport control and re-adopts after v
  assert.match(read('src/sid-engine-panels-ui.js'),/\$\('drumPanel'\)\?\.dispatchEvent\?\.\(new Event\('drum-sids-rendered'\)\)/);
  assert.match(read('src/drum-lfo-panel-ui.js'),/root\.dispatchEvent\?\.\(new Event\('drum-lfo-rendered'\)\)/);
  assert.match(page,/panel\.prepend\(page\)/,'everything stays inside #drumPanel');
- assert.match(page,/querySelector\('\.drum-edit-row'\)/,'the v1 bus editor stays reachable (Edit sound…) until U6');
+ assert.match(page,/editor=createDrumEditor\(/,'Edit sound… opens the drum sound editor (U6)');
  const boot=read('src/studio-bootstrap.js');
  assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-drums.js'));
 });

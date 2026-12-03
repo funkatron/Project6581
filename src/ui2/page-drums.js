@@ -9,7 +9,7 @@
 // - Drum SID M/S drive the lane M/S buttons (SID 6 = both hats). Pan adopts the
 //   SID card's range (re-adopted on `drum-sids-rendered`). LFO mirrors the
 //   drum LFO On switch (SID 4 only until per-SID drum LFOs exist).
-// - Edit sound… opens the v1 drum bus editor in a sheet until U6 replaces it.
+// - Edit sound… and the SID name open the drum sound editor (drum-editor-modal.js, U6).
 // Everything stays inside #drumPanel.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
@@ -21,6 +21,7 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
+import {createDrumEditor} from './drum-editor-modal.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_SIDS,LANE_NAMES,LANE_SHORT,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
@@ -153,15 +154,14 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   body.append(keys,pan,meterBox);
   const edit=button(doc,'ss-drums-btn ss-drums-edit','Edit sound…','Edit SID '+spec.sid+' '+spec.name+' sound');
   edit.setAttribute('aria-haspopup','dialog');
-  for(const opener of [title,edit])opener.addEventListener('click',()=>editor.open(spec.bus,opener));
+  for(const opener of [title,edit])opener.addEventListener('click',()=>editor?.open(spec.bus,opener));
   column.append(title,body,edit);
   sidsModule.body.append(column);
   return {spec,column,ms,lfo,pan,meter,panInput:null,panFader:null};
  });
  row.append(levels.element,sidsModule.element);
 
- // ── Interim sound editor: the v1 drum bus editor (tabs, voice, SID card, LFO) in a sheet ──
- const editor=createEditorSheet({doc,host:page,body:panel.querySelector('.drum-edit-row'),$});
+ let editor=null;
 
  // v1 containers whose controls moved (kept in the DOM, hidden).
  for(const node of [...panel.children])if(node!==page)retire(node);
@@ -299,46 +299,8 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
 
  adoptPans();
  adoptGrid();
+ // Drum sound editor (U6). Created after the page's listeners: on `drum-sids-rendered`
+ // the page re-adopts the pans first, then the editor borrows the open SID's pan.
+ editor=createDrumEditor({doc,win,$,onHelp,panel,panHost:bus=>sids[bus]?.pan??null,onClose:refresh});
  return {element:page,editor,refresh,sids};
-}
-
-/** Sheet over the DRUMS page holding the v1 bus editor (replaced by the U6 modal). */
-function createEditorSheet({doc,host,body,$}){
- const scrim=el(doc,'div','ss-pitchsheet__scrim');
- scrim.hidden=true;
- const sheet=el(doc,'section','ss-pitchsheet ss-drums-editor');
- sheet.setAttribute('role','dialog');
- sheet.setAttribute('aria-label','Drum sound');
- sheet.hidden=true;
- sheet.tabIndex=-1;
- const head=el(doc,'div','ss-module__head ss-pitchsheet__head');
- const close=button(doc,'ss-pitchsheet__close','','Close drum sound editor');
- close.textContent='✕';
- head.append(el(doc,'h2','ss-pitchsheet__title','Drum sound'),el(doc,'span','ss-pitchsheet__spacer'),close);
- const pane=el(doc,'div','ss-pitchsheet__body ss-drums-editor__body');
- if(body)pane.append(body);
- sheet.append(head,pane);
- host.append(scrim,sheet);
- let opener=null;
- const api={
-  open(bus,from){
-   opener=from??null;
-   $('drumBusTab'+bus)?.click();
-   scrim.hidden=false;
-   sheet.hidden=false;
-   sheet.focus?.();
-  },
-  close(){
-   if(sheet.hidden)return;
-   sheet.hidden=true;
-   scrim.hidden=true;
-   opener?.focus?.();
-   opener=null;
-  },
-  get isOpen(){return !sheet.hidden}
- };
- close.addEventListener('click',()=>api.close());
- scrim.addEventListener('click',()=>api.close());
- sheet.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();api.close()}});
- return api;
 }
