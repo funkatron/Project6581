@@ -23,7 +23,9 @@ export function bootSidStudio(){
   .then(()=>import('./ui2/page-drums.js?v=__BUILD_ID__'))
   .then(module=>module.mountDrumsPage(document))
   .then(()=>import('./ui2/drum-pads.js?v=__BUILD_ID__'))
-  .then(module=>module.mountDrumPads({doc:document,win:window}));
+  .then(module=>module.mountDrumPads({doc:document,win:window}))
+  .then(()=>import('./ui2/page-fx.js?v=__BUILD_ID__'))
+  .then(module=>module.mountFxPage(document));
  if(ui2GalleryRequested()){
   import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document));
  }
