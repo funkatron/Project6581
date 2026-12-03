@@ -113,6 +113,8 @@ export function mountDrumLfoPanel({$, drumLfoState, lfoTargetNames, syncedRates,
     if (sliderGrid.childElementCount) group.append(sliderGrid);
     root.append(group);
     bindHelp?.(root);
+    // UI v2 (src/ui2/page-drums.js) re-adopts the On switch on this event.
+    root.dispatchEvent?.(new Event('drum-lfo-rendered'));
   }
 
   renderDrumLfo();

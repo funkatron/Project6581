@@ -103,6 +103,20 @@ Open `?ui=2`, SEQ.
 - [ ] Reset steps (asks first) and Clear latch work. Edits mark `*`.
 - [ ] No timing difference compared with `?ui=1` while dragging step faders.
 
+## DRUMS (U5)
+
+Open `?ui=2`, DRUMS.
+
+- [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Groove import and export work.
+- [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
+- [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
+- [ ] Lane levels: each fader changes its lane; the LED goes dark when the lane is muted or soloed out.
+- [ ] Drum SIDs: M/S on SID 4 and SID 5 match the Kick and Snare lane M/S both ways; SID 6 M/S sets both hats and lights only when both are on.
+- [ ] Pan fader per SID moves the sound; the stereo meter moves during Preview.
+- [ ] LFO on SID 4 switches the drum LFO; SID 5 and SID 6 LFO are greyed out.
+- [ ] SID name or Edit sound… opens the current drum sound editor on that SID's tab (interim until U6); ✕, Esc or a tap outside closes it.
+- [ ] No timing difference compared with `?ui=1` during Preview while dragging lane levels and pan.
+
 ## Page-specific
 
 | Page | Extra checks |

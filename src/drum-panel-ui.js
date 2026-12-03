@@ -229,8 +229,10 @@ export function mountDrumPanel({
     }
   }
 
-  function syncCell(cell, on) {
+  function syncCell(cell, on, hit = on) {
     cell.dataset.on = on ? '1' : '0';
+    // The grid value itself (a lane at level 0 shows off but still plays); UI v2 reads it.
+    cell.dataset.hit = hit ? '1' : '0';
     cell.classList.toggle('is-on', on);
     cell.setAttribute('aria-pressed', String(on));
   }
@@ -332,7 +334,7 @@ export function mountDrumPanel({
         cell.dataset.lane = laneId;
         cell.dataset.step = String(step);
         const laneLevel = kit.lanes[laneId]?.level ?? 0;
-        syncCell(cell, on && laneLevel > 0);
+        syncCell(cell, on && laneLevel > 0, on);
         cell.setAttribute(
           'aria-label',
           (LANE_LABEL[laneId] ?? laneId) + ' step ' + (step + 1) + (on ? ', hit' : ', rest'),
@@ -366,6 +368,8 @@ export function mountDrumPanel({
     host.append(table);
     if (scroller && !scroller.contains(host)) scroller.append(host);
     syncMix();
+    // UI v2 (src/ui2/page-drums.js) re-adopts the new lane controls on this event.
+    host.dispatchEvent?.(new Event('drum-grid-rendered'));
   }
 
   render();
