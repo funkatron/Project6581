@@ -35,6 +35,13 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **P.Env readout** per SID in the Oscillators column opens the sheet on that SID.
 - With every control adopted, `#sidEngines` (the v1 cards) is retired; it still receives `render()` and fires `sid-engines-rendered`.
 - **Monitor** (board `Monitor`): when `#keyboard` is hidden (Hide keyboard, observed via `hidden`), the drawer keeps its height (`!important` over v1's 49 px) and shows a wide scope + 24-cell vertical meter per SID; octave and Slim are hidden in place. Fed by the same `onChipLevels` data as the Mix scopes.
+## U8 FX (`src/ui2/page-fx.js`, `fx-logic.js`, `pages.css`)
+
+- Input: `#fxInputKeys`, `#fxInputDrums` as tall LEDs; Bypass is a proxy (lit = both off; tap = both off, tap again restores) sharing `fxToggleState` with the drawer FX toggle. Decorative SVG join and arrows (`aria-hidden`).
+- Sections from `FX_SECTIONS`: On LEDs, readouts (Voice, Mode, Division), toggles (Stereo, Sync), faders over the `#fxPanel` ranges with text from `master-fx-format.js` (`MASTER_FX_RANGE_FORMATS`, also used by the v1 outputs). Delay Division/Time follow Sync with `setLayoutInert`.
+- Hatched body while a section's On is off or while bypassed. Limiter, post meters and the compressor Reduction readout are drawn disabled ("Coming soon", `inert`, names end ", not available yet") until E6/E7; the Limiter's dummy ranges are not connected to anything.
+- Preset loads write the native controls without events: the page refreshes every skin on `onPresetState` and on panel change/click (+ next frame).
+
 ## U7 drum pads (`src/ui2/drum-pads.js`, `pages.css`)
 
 - Keys / Pads switch centred in the drawer bar (`project6581.ui2-pads` in localStorage). Pads mode adds `.is-pads` to `#keyboardPanel`: `#keyboard` is hidden by CSS (never its `hidden` attribute, which drives the monitor view), play target and octave keep their space with `visibility:hidden`. The monitor view (`.is-collapsed`) wins over Pads.

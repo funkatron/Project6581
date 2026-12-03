@@ -137,6 +137,14 @@ Open `?ui=2`, DRUMS, Edit sound….
 - [ ] Mute or solo-out a lane: its pad says so and still plays.
 - [ ] Play target and octave are hidden with Pads; Hide keyboard still shows the monitor view.
 
+## FX (U8)
+
+- [ ] Input: Keys and Drums switch each bus; Bypass lights when both are off; tapping Bypass turns both off, tapping it again restores them. The drawer FX button follows.
+- [ ] Every effect's On, readouts (Voice, Mode, Division) and faders work by touch; values read as in v1.
+- [ ] Delay: Sync on shows Division, off shows Time; nothing else moves.
+- [ ] A section is hatched while off or bypassed. Limiter, Reduction and post meters are greyed with "Coming soon".
+- [ ] Load a preset with effects on: the FX page shows its settings.
+
 ## Page-specific
 
 | Page | Extra checks |

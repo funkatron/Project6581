@@ -41,6 +41,7 @@ import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
+import {formatSignedDb,formatToneHertz,formatSweepRate} from './master-fx-format.js?v=__BUILD_ID__';
 import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
@@ -1581,18 +1582,6 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  void syncEngineChipModels();
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
  $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
-}
-function formatSignedDb(value){
- if(value<0)return value+' dB';
- return '+'+value+' dB';
-}
-function formatToneHertz(hz){
- if(hz>=1000)return (hz/1000).toFixed(1)+' kHz';
- return hz+' Hz';
-}
-function formatSweepRate(hz){
- if(hz<1)return hz.toFixed(2)+' Hz';
- return hz.toFixed(1)+' Hz';
 }
 function formatMasterFxReadout(fx){
  $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
