@@ -72,11 +72,23 @@ Open `?ui=2`, SYNTH, second row.
 - [ ] Meters and scopes move smoothly during dense playback; no dropout compared with `?ui=1`.
 - [ ] VoiceOver: "SID 1 filter cutoff, 820 Hz"; Type reads Low-pass/Band-pass/High-pass; M/S read "Mute SID 1, toggle button" and their state.
 
+## SYNTH: LFOs and target picker (U3c)
+
+Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the page.
+
+- [ ] Per LFO: Wave, Rate, Depth, On and Sync change the modulation you hear. With Sync on, Rate steps through divisions (4/1 … 1/32).
+- [ ] The readout ("Cut · All") opens the picker beside it: Engines All/SID 1–3 and the target rows. Choosing an engine keeps it open; choosing a target closes it. Close, Esc and a tap outside also close it.
+- [ ] Pulse width / PWM rows appear only when a chosen SID is on Pulse.
+- [ ] The LFO header and the readout underline take the chosen SID's colour (All = blue).
+- [ ] Every fader an LFO reaches shows a band of its range in that colour; the band follows Depth, On, the target and the base value.
+- [ ] ▲ ▼ preset loads update all three LFOs; editing marks `*`.
+- [ ] VoiceOver: the picker is announced as a dialog; buttons read as toggle buttons with their state.
+
 ## Page-specific
 
 | Page | Extra checks |
 | --- | --- |
-| SYNTH | Slim keyboard (longer faders); keyboard hidden (monitor view); LFO target picker; pitch envelope sheet |
+| SYNTH | Slim keyboard (longer faders); keyboard hidden (monitor view); pitch envelope sheet |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
 | DRUMS | Lane mute/solo stays in sync with the Drum SIDs mute/solo; silent open-hat steps are hatched; pads drawer |
 | Drum sound editor | Opens as a modal; Panic works while it is open; Play CH and Play OH on SID 6; pulse controls appear only with Pulse |

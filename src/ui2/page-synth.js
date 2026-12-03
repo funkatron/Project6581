@@ -1,11 +1,11 @@
 // UI v2 SYNTH page: the Main board's top row (U3a: Voices, Oscillators,
-// Envelope generators) and second row (U3b: Filter, Mix), built from the
+// Envelope generators) and second row (U3b: Filter, Mix; U3c: LFOs), built from the
 // existing controls.
 // Every control is adopted (moved, same node, id and listeners), never copied.
 // The SID 1–3 cards are rebuilt by sid-engine-panels-ui.js on every preset
 // load; it fires `sid-engines-rendered` and this page re-adopts from the new
-// cards. The pitch envelope editor and the LFO panel stay below the rows
-// until U3c–U3d.
+// cards; lfo-panel-ui.js fires `lfo-panel-rendered` the same way for the LFOs
+// (U3c). The pitch envelope editor stays in the cards until U3d.
 // Everything stays inside #voicePanel, so edits still mark the patch unsaved.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -19,7 +19,11 @@ import {synthSidMute} from '../synth-sid-mute.js?v=__BUILD_ID__';
 import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFaderSpecs,
  envelopePoints,voiceSlots,voiceSlotsLabel,FILTER_LABELS,mixFaderSpecs,RESPONSE_BOX,SCOPE_BOX,
- filterResponsePoints,scopePoints} from './synth-logic.js?v=__BUILD_ID__';
+ filterResponsePoints,scopePoints,LFO_WAVE_ICONS,LFO_WAVE_NAMES,lfoEngineTint,lfoReadoutText,modulationBand,
+ LFO_TARGET_LABELS_LONG} from './synth-logic.js?v=__BUILD_ID__';
+import {createLfoPicker} from './lfo-picker.js?v=__BUILD_ID__';
+import {LFO_TARGETS} from '../lfo-modulation.js?v=__BUILD_ID__';
+import {setControlValue} from '../ui-control.js?v=__BUILD_ID__';
 
 export const SYNTH_CHIPS=[0,1,2];
 const SVG_NS='http://www.w3.org/2000/svg';
@@ -268,7 +272,12 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   column.mix.element.append(column.scope.element);
   mixGroups.append(column.mix.element);
  });
- row2.append(filterModule.element,mixModule.element);
+ // ── LFOs (U3c): one untinted column per LFO; header and band in the target SID's colour ──
+ const lfoModule=createModule({title:'LFOs',helpKey:'lfos',onHelp,doc});
+ lfoModule.element.classList.add('ss-synth-lfos');
+ const lfoGroups=el(doc,'div','ss-groups ss-synth-grow');
+ lfoModule.body.append(lfoGroups);
+ row2.append(filterModule.element,mixModule.element,lfoModule.element);
  const renderMuteSolo=({mute,solo,silenced})=>{
   SYNTH_CHIPS.forEach(chip=>{
    const {msButtons,mix}=columns[chip];
@@ -430,10 +439,120 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   renderVoices();
   return adopted;
  };
- let adopted=adoptAll();
- enginesHost.addEventListener('sid-engines-rendered',()=>{adopted=adoptAll()});
+ // ── LFO adoption: the v1 LFO panel rebuilds its fieldsets on preset load and Sync. ──
+ const lfoHost=$('lfoControls');
+ let lfoColumns=[];
+ const lfoState=()=>lfoColumns.map(c=>({enabled:c.on?.checked,depth:Number(c.depth?.value)/100,
+  target:c.target?.value,engines:c.engines?.value??'all'}));
+ const currentWaves=()=>SYNTH_CHIPS.map(chip=>enginesHost.querySelector('.sid-engine-card[data-engine="'+chip+'"]')?.querySelector('[data-prop="wave"]')
+  ??columns[chip].osc.run.querySelector('select[data-prop="wave"]'))
+  .map(select=>select?.value);
+ function adoptLfos(){
+  for(const column of lfoColumns)column.picker?.close({restoreFocus:false});
+  lfoGroups.replaceChildren();
+  const sets=lfoHost?[...lfoHost.querySelectorAll('fieldset.lfo-controls')]:[];
+  lfoColumns=sets.map((set,index)=>{
+   const n='LFO '+(index+1);
+   const q=label=>set.querySelector('[aria-label="'+n+' '+label+'"]');
+   const c={on:q('On'),sync:q('Sync'),wave:q('Wave'),target:q('Target'),engines:q('Engines'),
+    rateHz:q('Rate Hz'),rateDiv:q('Rate division'),depth:q('Depth')};
+   const group=el(doc,'div','ss-group ss-synth-lfo');
+   const head=el(doc,'div','ss-group__h',n);
+   const run=el(doc,'div','ss-run');
+   group.append(head,run);
+   if(c.wave){
+    for(const option of c.wave.options)option.textContent=LFO_WAVE_NAMES[option.value]??option.textContent;
+    run.append(mountSwitch(c.wave,{label:'Wave',name:n+' wave',icons:LFO_WAVE_ICONS,inset:true,doc}).element);
+   }
+   const tint=()=>lfoEngineTint(c.engines?.value);
+   if(c.rateHz){
+    c.rateFader=mountFader(c.rateHz,{label:'Rate',color:'global',format:v=>Number(v).toFixed(2)+' Hz',defaultValue:1,doc});
+    run.append(c.rateFader.element);
+   }else if(c.rateDiv){
+    // Synced rate is a select of divisions: a range proxy steps through its options.
+    const proxy=doc.createElement('input');
+    proxy.type='range';proxy.min='0';proxy.max=String(c.rateDiv.options.length-1);proxy.step='1';
+    proxy.value=String(Math.max(0,c.rateDiv.selectedIndex));
+    proxy.setAttribute('aria-label',n+' rate division');
+    const labelAt=i=>c.rateDiv.options[Number(i)]?.textContent??'';
+    const onProxy=()=>{const option=c.rateDiv.options[Number(proxy.value)];if(option&&option.value!==c.rateDiv.value)setControlValue(c.rateDiv,option.value)};
+    proxy.addEventListener('input',onProxy);
+    proxy.addEventListener('change',onProxy);
+    run.append(proxy);
+    c.rateFader=mountFader(proxy,{label:'Rate',color:'global',format:labelAt,doc});
+    run.append(c.rateFader.element);
+    c.rateDiv.classList.add('ss-native-hidden');
+   }
+   if(c.depth){
+    c.depthFader=mountFader(c.depth,{label:'Depth',color:'global',format:v=>Math.round(Number(v))+'%',defaultValue:0,doc});
+    run.append(c.depthFader.element);
+   }
+   const leds=el(doc,'div','ss-synth-lfo__leds');
+   if(c.on)leds.append(mountLedToggle(c.on,{label:'On',name:n+' on',doc}).element,c.on);
+   if(c.sync)leds.append(mountLedToggle(c.sync,{label:'Sync',name:n+' tempo sync',doc}).element,c.sync);
+   group.append(leds);
+   const to=el(doc,'div','ss-synth-lfo__to');
+   const readout=el(doc,'button','ss-readout ss-synth-lfo__readout');
+   readout.type='button';
+   readout.setAttribute('aria-haspopup','dialog');
+   readout.setAttribute('aria-expanded','false');
+   const lcd=el(doc,'span','ss-readout__lcd');
+   readout.append(lcd);
+   to.append(readout);
+   group.append(to);
+   // The native selects stay with the column, hidden; the picker writes them.
+   for(const select of [c.target,c.engines,c.rateDiv])if(select){select.classList.add('ss-native-hidden');select.setAttribute('aria-hidden','true');select.tabIndex=-1;group.append(select)}
+   c.picker=c.target&&c.engines?createLfoPicker({index,targetSelect:c.target,enginesSelect:c.engines,anchor:readout,waves:currentWaves,doc,win}):null;
+   readout.addEventListener('click',()=>c.picker?.isOpen?c.picker.close():c.picker?.open());
+   const renderColumn=()=>{
+    const t=tint();
+    head.className='ss-group__h ss-group__h--'+(t==='global'?'glob':t);
+    lcd.textContent=lfoReadoutText(c.target?.value,c.engines?.value);
+    lcd.style.setProperty('--tint','var(--'+t+')');
+    readout.setAttribute('aria-label',n+' target and engines: '+(LFO_TARGET_LABELS_LONG[c.target?.value]??c.target?.value)
+     +', '+(c.engines?.value==='all'?'all SIDs':'SID '+c.engines?.value));
+   };
+   for(const control of [c.target,c.engines])control?.addEventListener('change',()=>{renderColumn();c.picker?.render();updateBands()});
+   for(const control of [c.on,c.depth])for(const type of ['input','change'])control?.addEventListener(type,updateBands);
+   renderColumn();
+   lfoGroups.append(group);
+   return c;
+  });
+  // Every LFO control now lives in the row; the v1 panel (kept in the DOM) is hidden.
+  retire($('lfoPanel'));
+  updateBands();
+ }
 
- return {element:page,assign,detune,voiceCount,unison,stopLevels,stopMuteSolo,
+ /** LFO bands on every modulated SYNTH fader, in the LFO's engine colour. */
+ function updateBands(){
+  const lfos=lfoState();
+  const apply=(fader,target,chip)=>{
+   if(!fader)return;
+   const [min,max]=LFO_TARGETS[target]??[Number(fader.input.min),Number(fader.input.max)];
+   const band=modulationBand({base:fader.input.value,min,max,target,chip,lfos});
+   if(!band){fader.setBand(null,null);return}
+   fader.element.style.setProperty('--mod-band','var(--'+band.tint+')');
+   fader.setBand(band.lo,band.hi);
+  };
+  (adopted??[]).forEach((card,chip)=>{
+   if(!card)return;
+   for(const [target,fader] of Object.entries({...card.faders,...card.mixFaders}))apply(fader,target,chip);
+  });
+  apply(detune,'detune',null);
+ }
+
+ let adopted=adoptAll();
+ const bindBandInputs=()=>{
+  for(const card of adopted)if(card)for(const fader of Object.values({...card.faders,...card.mixFaders}))
+   for(const type of ['input','change'])fader.input.addEventListener(type,updateBands);
+ };
+ bindBandInputs();
+ for(const type of ['input','change'])detuneInput.addEventListener(type,updateBands);
+ enginesHost.addEventListener('sid-engines-rendered',()=>{adopted=adoptAll();bindBandInputs();updateBands()});
+ lfoHost?.addEventListener('lfo-panel-rendered',adoptLfos);
+ adoptLfos();
+
+ return {element:page,assign,detune,voiceCount,unison,stopLevels,stopMuteSolo,get lfos(){return lfoColumns},
   get columns(){return adopted},
   /** Re-adopts from the current cards (the render event does this automatically). */
   readopt(){adopted=adoptAll();return adopted}};
