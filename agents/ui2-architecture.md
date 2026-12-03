@@ -2,7 +2,7 @@
 
 Rules for building the redesigned interface ("v2"). The designs are frozen landscape artboards (1366 × 1024) plus a design system with tokens and `ss-*` components. These are owned by the project owner, and links are in the PR descriptions. This file is the in-repo summary that agents need. The full plan with PR slices U0–U11 (interface) and E1–E7 (engine and format) is kept with the designs.
 
-**Status:** U0–U3c and E8 merged; U3d (pitch envelope sheet, monitor) built. SYNTH is complete. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
+**Status:** U0–U3d and E8 merged (SYNTH complete); U4 (SEQ) built. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
 
 ## U3a SYNTH top row (`src/ui2/page-synth.js`, `synth-logic.js`, `pages.css`)
 
@@ -35,6 +35,12 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **P.Env readout** per SID in the Oscillators column opens the sheet on that SID.
 - With every control adopted, `#sidEngines` (the v1 cards) is retired; it still receives `render()` and fires `sid-engines-rendered`.
 - **Monitor** (board `Monitor`): when `#keyboard` is hidden (Hide keyboard, observed via `hidden`), the drawer keeps its height (`!important` over v1's 49 px) and shows a wide scope + 24-cell vertical meter per SID; octave and Slim are hidden in place. Fed by the same `onChipLevels` data as the Mix scopes.
+## U4 SEQ (`src/ui2/page-seq.js`, `pages.css`)
+
+- Root Arp (`#arpOn`, `#arpPattern`, `#arpRate`, `#arpGameTrigger`, `#arpRoute`) and Game Arp (`#seqRun`, `#seqStop`, `#gameArpOn`, `#arpSync`, `#gameArpStyle`, `#seqLength`, `#gameRate`, `#gameRoute`) as LEDs and readouts; Steps = the existing `#seqGrid` plus `#seqReset`, `#arpClear`, `#seqStatus`. Latch is on the drawer bar. Everything else in `#playPanel` is retired.
+- **Cells stay in `#seqGrid`**: `performance-play.js` highlights the playing step by `children[index]`. Each cell's pitch and length ranges get fader skins in place; the gate button gets the LED look. `renderSequenceSteps()` fires `seq-steps-rendered`; the page re-skins.
+- v1 writes Pattern/Steps without events (editing a step → Custom), so readouts refresh on any change/click in `#playPanel` and again on the next frame.
+- All 16 steps always show (owner): those beyond the Steps length (v1 `hidden`) are dimmed (`.is-inactive`) and `inert`; v1's `display:none!important` is overridden.
 
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
 
