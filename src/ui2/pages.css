@@ -363,3 +363,21 @@
 :root[data-ui="2"] .ss-dedit-lfonote[hidden]{display:none}
 :root[data-ui="2"] .ss-dedit .ss-readout--v .ss-readout__lcd{font-size:calc(13 * var(--u));letter-spacing:0;padding:0 calc(22 * var(--u)) 0 calc(8 * var(--u));text-overflow:ellipsis}
 :root[data-ui="2"] .ss-dedit .ss-readout--v .ss-readout__lcd::after{right:calc(10 * var(--u));width:calc(7 * var(--u));height:calc(7 * var(--u))}
+/* ── Drum pads (U7): Keys / Pads in the keyboard drawer ───────────────────── */
+:root[data-ui="2"] .ss-kp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;padding:calc(2 * var(--u));border-radius:calc(6 * var(--u));background:var(--control)}
+:root[data-ui="2"] .ss-kp__btn{height:calc(40 * var(--u));min-height:0;min-width:calc(80 * var(--u));margin:0;padding:0 calc(14 * var(--u));border:0;border-radius:calc(4 * var(--u));background:transparent;color:var(--control-ink);box-shadow:none;font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] .ss-kp__btn[aria-checked=true]{background:#4a443e}
+:root[data-ui="2"] .ss-kp__btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] .ss-shell-drawer.is-collapsed .ss-kp{visibility:hidden}
+:root[data-ui="2"] .ss-shell-drawer.is-pads>#keyboard{display:none}
+:root[data-ui="2"] .ss-shell-drawer.is-pads :is(.ss-shell-play,.ss-shell-octave){visibility:hidden}
+:root[data-ui="2"] .ss-pads{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(10 * var(--u));margin:0 var(--space-2) var(--space-2)}
+:root[data-ui="2"] .ss-pads[hidden]{display:none}
+:root[data-ui="2"] .ss-pad{--pad:var(--drum-kick);position:relative;overflow:hidden;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(8 * var(--u));border:1px solid var(--control-edge);border-radius:calc(6 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:root[data-ui="2"] .ss-pad--snare{--pad:var(--drum-snare)}
+:root[data-ui="2"] .ss-pad--hat{--pad:var(--drum-hat)}
+:root[data-ui="2"] .ss-pad::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(14 * var(--u));background:var(--pad)}
+:root[data-ui="2"] .ss-pad.is-pressed{background:var(--pad);color:#fff;border-color:var(--accent);box-shadow:0 0 0 calc(2 * var(--u)) var(--accent)}
+:root[data-ui="2"] .ss-pad:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+:root[data-ui="2"] .ss-pad__name{font:800 calc(22 * var(--u))/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase}
+:root[data-ui="2"] .ss-pad__sub{font:700 calc(11 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}

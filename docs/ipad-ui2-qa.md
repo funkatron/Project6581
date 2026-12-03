@@ -130,6 +130,13 @@ Open `?ui=2`, DRUMS, Edit sound….
 - [ ] Done and Esc close and return focus; Panic works while it is open; the page behind can't be touched.
 - [ ] Edited ADSR values stay where you put them after switching tabs (they used to shrink by the lane level).
 
+## Drum pads (U7)
+
+- [ ] Keys / Pads in the drawer bar switches between the keyboard and four pads; the choice is kept after reload.
+- [ ] Each pad plays its drum at once (compare with a key press: no extra delay).
+- [ ] Mute or solo-out a lane: its pad says so and still plays.
+- [ ] Play target and octave are hidden with Pads; Hide keyboard still shows the monitor view.
+
 ## Page-specific
 
 | Page | Extra checks |
