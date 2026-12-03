@@ -1,4 +1,4 @@
-import {pitchOffsetAt,validatePitchEnvelope} from './pitch-envelope.js?v=0.55.0+20261203T231514583Z';
+import {pitchOffsetAt,validatePitchEnvelope} from './pitch-envelope.js?v=0.55.1+20261203T232229679Z';
 
 // Worklet-side scheduling geometry. The caller supplies the audio frame clock;
 // no main-thread timers or performance.now() are involved.

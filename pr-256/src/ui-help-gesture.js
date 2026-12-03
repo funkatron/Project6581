@@ -1,4 +1,4 @@
-import {openHelp} from './ui-help-dialog.js?v=0.55.0+20261203T231514583Z';
+import {openHelp} from './ui-help-dialog.js?v=0.55.1+20261203T232229679Z';
 
 export function bindHelpGesture(element,{helpId,onTap=null,longMs=550,moveTolerance=10,$=id=>document.getElementById(id)}={}){
  if(!element||!helpId)return;

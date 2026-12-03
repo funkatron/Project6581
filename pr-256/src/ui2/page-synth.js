@@ -8,25 +8,25 @@
 // (U3c). U3d moves each card's pitch envelope editor into the PitchEnv sheet
 // (opened from the P.Env readout) and hides the emptied cards.
 // Everything stays inside #voicePanel, so edits still mark the patch unsaved.
-import {openHelp} from '../ui-help-dialog.js?v=0.55.0+20261203T231514583Z';
-import {mountFader} from './fader.js?v=0.55.0+20261203T231514583Z';
-import {mountSwitch} from './switch.js?v=0.55.0+20261203T231514583Z';
-import {mountReadout} from './readout.js?v=0.55.0+20261203T231514583Z';
-import {mountLedToggle} from './led-toggle.js?v=0.55.0+20261203T231514583Z';
-import {createModule,createGroup,tintBackground} from './module.js?v=0.55.0+20261203T231514583Z';
-import {createMeterLoop,litCells,cellColor,UNLIT_OPACITY} from './meter.js?v=0.55.0+20261203T231514583Z';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.55.0+20261203T231514583Z';
-import {synthSidMute} from '../synth-sid-mute.js?v=0.55.0+20261203T231514583Z';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.55.0+20261203T231514583Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.55.1+20261203T232229679Z';
+import {mountFader} from './fader.js?v=0.55.1+20261203T232229679Z';
+import {mountSwitch} from './switch.js?v=0.55.1+20261203T232229679Z';
+import {mountReadout} from './readout.js?v=0.55.1+20261203T232229679Z';
+import {mountLedToggle} from './led-toggle.js?v=0.55.1+20261203T232229679Z';
+import {createModule,createGroup,tintBackground} from './module.js?v=0.55.1+20261203T232229679Z';
+import {createMeterLoop,litCells,cellColor,UNLIT_OPACITY} from './meter.js?v=0.55.1+20261203T232229679Z';
+import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.55.1+20261203T232229679Z';
+import {synthSidMute} from '../synth-sid-mute.js?v=0.55.1+20261203T232229679Z';
+import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.55.1+20261203T232229679Z';
 import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFaderSpecs,
  envelopePoints,voiceSlots,voiceSlotsLabel,FILTER_LABELS,mixFaderSpecs,RESPONSE_BOX,SCOPE_BOX,
  filterResponsePoints,scopePoints,LFO_WAVE_ICONS,LFO_WAVE_NAMES,lfoEngineTint,lfoReadoutText,modulationBand,
- LFO_TARGET_LABELS_LONG} from './synth-logic.js?v=0.55.0+20261203T231514583Z';
-import {createLfoPicker} from './lfo-picker.js?v=0.55.0+20261203T231514583Z';
-import {createPitchSheet,pitchReadoutText,pitchSummary} from './pitch-sheet.js?v=0.55.0+20261203T231514583Z';
-import {mountMonitor} from './monitor.js?v=0.55.0+20261203T231514583Z';
-import {LFO_TARGETS} from '../lfo-modulation.js?v=0.55.0+20261203T231514583Z';
-import {setControlValue} from '../ui-control.js?v=0.55.0+20261203T231514583Z';
+ LFO_TARGET_LABELS_LONG} from './synth-logic.js?v=0.55.1+20261203T232229679Z';
+import {createLfoPicker} from './lfo-picker.js?v=0.55.1+20261203T232229679Z';
+import {createPitchSheet,pitchReadoutText,pitchSummary} from './pitch-sheet.js?v=0.55.1+20261203T232229679Z';
+import {mountMonitor} from './monitor.js?v=0.55.1+20261203T232229679Z';
+import {LFO_TARGETS} from '../lfo-modulation.js?v=0.55.1+20261203T232229679Z';
+import {setControlValue} from '../ui-control.js?v=0.55.1+20261203T232229679Z';
 
 export const SYNTH_CHIPS=[0,1,2];
 const SVG_NS='http://www.w3.org/2000/svg';

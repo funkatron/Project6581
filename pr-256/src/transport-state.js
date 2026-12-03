@@ -1,7 +1,7 @@
-import {stepMilliseconds} from './arp-composition.js?v=0.55.0+20261203T231514583Z';
-import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=0.55.0+20261203T231514583Z';
-import {defaultDrumSequence,validateDrumSequence,DRUM_STEP_COUNT,DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.55.0+20261203T231514583Z';
-import {normalizeScaleState,resolvePerformanceNote} from './western-scales.js?v=0.55.0+20261203T231514583Z';
+import {stepMilliseconds} from './arp-composition.js?v=0.55.1+20261203T232229679Z';
+import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=0.55.1+20261203T232229679Z';
+import {defaultDrumSequence,validateDrumSequence,DRUM_STEP_COUNT,DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.55.1+20261203T232229679Z';
+import {normalizeScaleState,resolvePerformanceNote} from './western-scales.js?v=0.55.1+20261203T232229679Z';
 
 // What the Root Arp, Game Arp and drum clocks play from, held as plain data:
 // tempo and step rates, Root Arp order and latch, the Game Arp phrase, the drum

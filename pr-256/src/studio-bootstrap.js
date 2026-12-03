@@ -1,5 +1,5 @@
-import {startSidStudio} from './sid-studio.js?v=0.55.0+20261203T231514583Z';
-import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=0.55.0+20261203T231514583Z';
+import {startSidStudio} from './sid-studio.js?v=0.55.1+20261203T232229679Z';
+import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=0.55.1+20261203T232229679Z';
 
 export function bootSidStudio(){
  const version=uiVersion();
@@ -14,19 +14,19 @@ export function bootSidStudio(){
  }
  mountUiVersionPreference(id=>document.getElementById(id),{active:version});
  if(version!==2)return;
- import('./ui2/shell.js?v=0.55.0+20261203T231514583Z')
+ import('./ui2/shell.js?v=0.55.1+20261203T232229679Z')
   .then(module=>module.mountUi2Shell(document))
-  .then(()=>import('./ui2/page-synth.js?v=0.55.0+20261203T231514583Z'))
+  .then(()=>import('./ui2/page-synth.js?v=0.55.1+20261203T232229679Z'))
   .then(module=>module.mountSynthPage(document))
-  .then(()=>import('./ui2/page-seq.js?v=0.55.0+20261203T231514583Z'))
+  .then(()=>import('./ui2/page-seq.js?v=0.55.1+20261203T232229679Z'))
   .then(module=>module.mountSeqPage(document))
-  .then(()=>import('./ui2/page-drums.js?v=0.55.0+20261203T231514583Z'))
+  .then(()=>import('./ui2/page-drums.js?v=0.55.1+20261203T232229679Z'))
   .then(module=>module.mountDrumsPage(document))
-  .then(()=>import('./ui2/drum-pads.js?v=0.55.0+20261203T231514583Z'))
+  .then(()=>import('./ui2/drum-pads.js?v=0.55.1+20261203T232229679Z'))
   .then(module=>module.mountDrumPads({doc:document,win:window}))
-  .then(()=>import('./ui2/page-fx.js?v=0.55.0+20261203T231514583Z'))
+  .then(()=>import('./ui2/page-fx.js?v=0.55.1+20261203T232229679Z'))
   .then(module=>module.mountFxPage(document));
  if(ui2GalleryRequested()){
-  import('./ui2/gallery.js?v=0.55.0+20261203T231514583Z').then(module=>module.mountUi2Gallery(document));
+  import('./ui2/gallery.js?v=0.55.1+20261203T232229679Z').then(module=>module.mountUi2Gallery(document));
  }
 }

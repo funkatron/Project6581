@@ -5,11 +5,11 @@ export const UI_VERSION_KEY='project6581.ui-version';
 
 /** The stylesheets v2 adds on top of the v1 ones, relative to index.html. */
 export const UI2_STYLESHEETS=[
- './src/ui2/tokens.css?v=0.55.0+20261203T231514583Z',
- './src/ui2/components.css?v=0.55.0+20261203T231514583Z',
- './src/ui2/components-local.css?v=0.55.0+20261203T231514583Z',
- './src/ui2/shell.css?v=0.55.0+20261203T231514583Z',
- './src/ui2/pages.css?v=0.55.0+20261203T231514583Z'
+ './src/ui2/tokens.css?v=0.55.1+20261203T232229679Z',
+ './src/ui2/components.css?v=0.55.1+20261203T232229679Z',
+ './src/ui2/components-local.css?v=0.55.1+20261203T232229679Z',
+ './src/ui2/shell.css?v=0.55.1+20261203T232229679Z',
+ './src/ui2/pages.css?v=0.55.1+20261203T232229679Z'
 ];
 
 /**

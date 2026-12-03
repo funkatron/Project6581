@@ -1,4 +1,4 @@
-import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=0.55.0+20261203T231514583Z';
+import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=0.55.1+20261203T232229679Z';
 
 function stereoGain(context){
  const gain=context.createGain();

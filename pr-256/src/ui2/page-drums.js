@@ -11,20 +11,20 @@
 //   drum LFO On switch (SID 4 only until per-SID drum LFOs exist).
 // - Edit sound… and the SID name open the drum sound editor (drum-editor-modal.js, U6).
 // Everything stays inside #drumPanel.
-import {openHelp} from '../ui-help-dialog.js?v=0.55.0+20261203T231514583Z';
-import {setControlChecked} from '../ui-control.js?v=0.55.0+20261203T231514583Z';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.55.0+20261203T231514583Z';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.55.0+20261203T231514583Z';
-import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.55.0+20261203T231514583Z';
-import {mountFader} from './fader.js?v=0.55.0+20261203T231514583Z';
-import {mountReadout} from './readout.js?v=0.55.0+20261203T231514583Z';
-import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.55.0+20261203T231514583Z';
-import {createModule,tintBackground} from './module.js?v=0.55.0+20261203T231514583Z';
-import {createMeter} from './meter.js?v=0.55.0+20261203T231514583Z';
-import {createDrumEditor} from './drum-editor-modal.js?v=0.55.0+20261203T231514583Z';
-import {formatPan} from './synth-logic.js?v=0.55.0+20261203T231514583Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.55.1+20261203T232229679Z';
+import {setControlChecked} from '../ui-control.js?v=0.55.1+20261203T232229679Z';
+import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.55.1+20261203T232229679Z';
+import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.55.1+20261203T232229679Z';
+import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.55.1+20261203T232229679Z';
+import {mountFader} from './fader.js?v=0.55.1+20261203T232229679Z';
+import {mountReadout} from './readout.js?v=0.55.1+20261203T232229679Z';
+import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.55.1+20261203T232229679Z';
+import {createModule,tintBackground} from './module.js?v=0.55.1+20261203T232229679Z';
+import {createMeter} from './meter.js?v=0.55.1+20261203T232229679Z';
+import {createDrumEditor} from './drum-editor-modal.js?v=0.55.1+20261203T232229679Z';
+import {formatPan} from './synth-logic.js?v=0.55.1+20261203T232229679Z';
 import {DRUM_SIDS,LANE_NAMES,LANE_SHORT,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
- silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=0.55.0+20261203T231514583Z';
+ silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=0.55.1+20261203T232229679Z';
 
 const LFO_LATER='needs per-SID drum LFOs (coming later)';
 

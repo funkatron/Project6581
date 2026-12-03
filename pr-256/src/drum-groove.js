@@ -1,11 +1,11 @@
-import {cleanPresetName, validateDrumEngineSlice, validateDrumLfo} from './preset-library.js?v=0.55.0+20261203T231514583Z';
+import {cleanPresetName, validateDrumEngineSlice, validateDrumLfo} from './preset-library.js?v=0.55.1+20261203T232229679Z';
 import {
   defaultDrumKit,
   defaultDrumSequence,
   validateDrumEngineBoost,
   validateDrumKit,
   validateDrumSequence,
-} from './drum-step-sequencer.js?v=0.55.0+20261203T231514583Z';
+} from './drum-step-sequencer.js?v=0.55.1+20261203T232229679Z';
 
 export const DRUM_GROOVE_FORMAT = '6581drum';
 export const DRUM_GROOVE_VERSION = 1;

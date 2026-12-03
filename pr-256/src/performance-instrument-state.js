@@ -1,5 +1,5 @@
-import {clampVoiceCount} from './sid-engines.js?v=0.55.0+20261203T231514583Z';
-import {setControlValue} from './ui-control.js?v=0.55.0+20261203T231514583Z';
+import {clampVoiceCount} from './sid-engines.js?v=0.55.1+20261203T232229679Z';
+import {setControlValue} from './ui-control.js?v=0.55.1+20261203T232229679Z';
 
 const ASSIGNMENTS=['mono','legato','duo','poly'];
 const FIELDS=['voiceCount','unisonCount','mode','detune'];

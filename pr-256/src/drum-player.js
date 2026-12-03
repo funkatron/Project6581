@@ -1,9 +1,9 @@
-import {createNoteWriter} from './note-writes.js?v=0.55.0+20261203T231514583Z';
-import {drumBusVolumeForLane,drumLaneLevelGain,drumReleaseMilliseconds} from './drum-lane-trigger.js?v=0.55.0+20261203T231514583Z';
-import {drumBusIndexForLane} from './drum-bus-engines.js?v=0.55.0+20261203T231514583Z';
-import {drumChipForBus} from './sid-engines.js?v=0.55.0+20261203T231514583Z';
-import {drumSlotFilterRegisters} from './drum-slot-filter.js?v=0.55.0+20261203T231514583Z';
-import {filterRegistersFromUi} from './sid-filter-ui.js?v=0.55.0+20261203T231514583Z';
+import {createNoteWriter} from './note-writes.js?v=0.55.1+20261203T232229679Z';
+import {drumBusVolumeForLane,drumLaneLevelGain,drumReleaseMilliseconds} from './drum-lane-trigger.js?v=0.55.1+20261203T232229679Z';
+import {drumBusIndexForLane} from './drum-bus-engines.js?v=0.55.1+20261203T232229679Z';
+import {drumChipForBus} from './sid-engines.js?v=0.55.1+20261203T232229679Z';
+import {drumSlotFilterRegisters} from './drum-slot-filter.js?v=0.55.1+20261203T232229679Z';
+import {filterRegistersFromUi} from './sid-filter-ui.js?v=0.55.1+20261203T232229679Z';
 
 // Step 3c-1 (worklet plays the drums): one drum hit as data in, register
 // commands out, so the AudioWorklet can play drum steps on its own clock.

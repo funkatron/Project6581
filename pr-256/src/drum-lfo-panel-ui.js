@@ -1,4 +1,4 @@
-import {LFO_WAVES} from './lfo-modulation.js?v=0.55.0+20261203T231514583Z';
+import {LFO_WAVES} from './lfo-modulation.js?v=0.55.1+20261203T232229679Z';
 
 /** SID 4 drum LFO targets (no global detune / PWM rate controls on this tab). */
 export const DRUM_LFO_TARGET_ORDER = [

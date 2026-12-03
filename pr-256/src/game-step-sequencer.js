@@ -1,5 +1,5 @@
 // One editable, sixteen-step Game Arp phrase. No browser or SID dependencies.
-import {GAME_PATTERNS} from './arp-composition.js?v=0.55.0+20261203T231514583Z';
+import {GAME_PATTERNS} from './arp-composition.js?v=0.55.1+20261203T232229679Z';
 export const STEP_LENGTHS=Object.freeze([4,8,16]);
 // A reset must be neutral: sixteen root notes, every gate on, no melody
 // or hidden rests. Only an explicitly edited or saved phrase has variations.
