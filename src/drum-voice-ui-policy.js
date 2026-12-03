@@ -22,6 +22,29 @@ export function drumBusWaveLabel(wave) {
   }
 }
 
+/** Drum editor waveform buttons: [wave part, label]. "Pulse" is `square` in code. */
+export const DRUM_WAVE_BUTTONS = Object.freeze([
+  ['triangle', 'Triangle'],
+  ['sawtooth', 'Sawtooth'],
+  ['square', 'Pulse'],
+  ['noise', 'Noise'],
+]);
+
+export function drumWaveParts(wave) {
+  return String(wave ?? '').split('+').map(part => part.trim()).filter(Boolean);
+}
+
+/**
+ * Turns one waveform on or off. Keeps the existing order and adds a new part at
+ * the end, so a noise-first mix stays noise-first (it plays as noise only, see
+ * sid-waveform.js). Returns null when the last waveform would go off.
+ */
+export function toggleDrumWavePart(wave, part) {
+  const parts = drumWaveParts(wave);
+  const next = parts.includes(part) ? parts.filter(p => p !== part) : [...parts, part];
+  return next.length ? next.join('+') : null;
+}
+
 export const DRUM_VOICE_ADSR_FIELDS = Object.freeze([
   ['attack', 'Attack', 0, 2, 0.01],
   ['decay', 'Decay', 0, 3, 0.01],

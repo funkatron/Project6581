@@ -11,6 +11,9 @@ import {
   drumBusShowsPulse,
   drumBusWaveLabel,
   drumFactoryPresetOptions,
+  DRUM_WAVE_BUTTONS,
+  drumWaveParts,
+  toggleDrumWavePart,
 } from './drum-voice-ui-policy.js?v=__BUILD_ID__';
 
 const BUS_TAB_BUS = Object.freeze(['kick', 'sn', 'hat']);
@@ -175,6 +178,32 @@ export function mountDrumSlotVoicePanels({
       laneRow.voice = {...(laneRow.voice ?? {}), [key]: raw};
       commitLane(bus, laneRow);
     };
+
+    // Waveform buttons: any non-empty mix (written as the lane's voice.wave).
+    const waves = document.createElement('div');
+    waves.className = 'drum-bus-waves';
+    waves.setAttribute('role', 'group');
+    waves.setAttribute('aria-label', bus.title + ' waveform');
+    const onParts = drumWaveParts(voice.wave);
+    for (const [part, label] of DRUM_WAVE_BUTTONS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'drum-wave-btn';
+      button.dataset.wave = part;
+      button.textContent = label;
+      const on = onParts.includes(part);
+      button.setAttribute('aria-pressed', String(on));
+      if (on && onParts.length === 1) button.title = 'At least one waveform stays on';
+      button.addEventListener('click', () => {
+        const current = effectiveLaneTimbre(factoryPresets, getDrumKit().lanes[bus.laneId]).voice.wave;
+        const next = toggleDrumWavePart(current, part);
+        if (!next) return;
+        commitVoice('wave', next);
+        onKitStructureChange?.();
+      });
+      waves.append(button);
+    }
+    meta.after(waves);
 
     for (const [prop, label, min, max, step] of DRUM_VOICE_ADSR_FIELDS) {
       const slider = appendSlider(

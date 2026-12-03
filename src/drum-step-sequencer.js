@@ -1,4 +1,5 @@
 import {validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
+import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 
 /** Four-lane × sixteen-step drum grid. No DOM or WASM dependencies. */
 
@@ -97,6 +98,22 @@ export function validateLanePitchOffset(value, laneId = 'lane') {
   return semitones;
 }
 
+const DRUM_WAVE_PARTS = Object.freeze(['triangle', 'sawtooth', 'square', 'noise']);
+
+/**
+ * A lane waveform override: a non-empty mix of triangle, sawtooth, square (Pulse)
+ * and noise, each at most once, joined with '+'. The order is kept: a noise-first
+ * mix plays as noise only (sid-waveform.js sidSafeWaveByte).
+ */
+export function validateDrumLaneWave(wave, id = 'lane') {
+  const text = Array.isArray(wave) ? wave.join('+') : String(wave ?? '').trim();
+  const parts = text.split('+').map((part) => part.trim());
+  if (!text || parts.some((part) => !DRUM_WAVE_PARTS.includes(part)) || new Set(parts).size !== parts.length) {
+    throw new RangeError('Drum lane ' + id + ' voice.wave must be a mix of triangle, sawtooth, square and noise');
+  }
+  return validateVoiceWave(parts.join('+'));
+}
+
 function validateLaneVoicePatch(patch, id) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw new TypeError('Drum lane ' + id + ' voice patch must be an object');
@@ -108,6 +125,7 @@ function validateLaneVoicePatch(patch, id) {
     if (!Number.isFinite(value)) throw new TypeError('Drum lane ' + id + ' voice.' + key + ' must be a number');
     out[key] = value;
   }
+  if (patch.wave !== undefined) out.wave = validateDrumLaneWave(patch.wave, id);
   if (patch.pitchEnvelope !== undefined) {
     out.pitchEnvelope = validatePitchEnvelope(patch.pitchEnvelope);
   }
