@@ -1,4 +1,4 @@
-import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,insertBusActive,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -36,7 +36,7 @@ function linkOutput(output,destination){
 
 /**
  * Distortion, then the phaser, then the delay. The chain stays out of the
- * graph until `chainOut` is connected, so a bypassed split bus does not run it.
+ * graph until `chainOut` is connected, so it does not run while bypassed.
  */
 function createInsert(context){
  const now0=context.currentTime||0;
@@ -262,38 +262,55 @@ function createInsert(context){
  };
 }
 
+/** Gains for the input routing: which signal enters the chain and which goes dry to the output. */
+export function fxInputRouting(input,stemsAvailable){
+ const keys=input?.keys!==false,drums=input?.drums!==false;
+ const route={mixChain:0,mixDry:0,keysChain:0,keysDry:0,drumsChain:0,drumsDry:0,chain:keys||drums};
+ if(!keys&&!drums)route.mixDry=1;
+ else if(keys&&drums||!stemsAvailable)route.mixChain=1;
+ else{
+  route.keysChain=keys?1:0;route.keysDry=keys?0:1;
+  route.drumsChain=drums?1:0;route.drumsDry=drums?0:1;
+ }
+ return route;
+}
+
 /**
- * Both: the mixed SID output runs through one insert chain, then the compressor.
- * Split: keys (SID 1–3) and drums (SID 4–6) each have that chain, then one compressor.
+ * One insert chain and the compressor. Input routing (`fx.input`):
+ * - Keys and Drums on: the mixed SID output runs through the chain.
+ * - One on (needs the keys and drums stems): that stem runs through the chain,
+ *   the other goes straight to the output. Without stems the mix runs through.
+ * - Both off (Bypass): the mixed output goes straight to the output, bit for bit.
  * The caller connects `output` to the speakers and the stem inputs when they exist.
  */
 export function createMasterFxBus(context,source){
  const both=createInsert(context);
- const keys=createInsert(context);
- const drums=createInsert(context);
+ const chainIn=stereoGain(context);
+ const mixChain=stereoGain(context);
+ const mixDry=stereoGain(context);
  const keysInput=stereoGain(context);
  const drumsInput=stereoGain(context);
- const keysWire=stereoGain(context);
- const drumsWire=stereoGain(context);
+ const keysChain=stereoGain(context);
+ const keysDry=stereoGain(context);
+ const drumsChain=stereoGain(context);
+ const drumsDry=stereoGain(context);
  const compIn=stereoGain(context);
  const dry=stereoGain(context);
  const wet=stereoGain(context);
  const makeup=stereoGain(context);
  const output=stereoGain(context);
  const compressor=stereoProcessor(context.createDynamicsCompressor());
- const joinBoth=linkOutput(both.chainOut,compIn);
- const joinKeys=linkOutput(keys.chainOut,compIn);
- const joinDrums=linkOutput(drums.chainOut,compIn);
- source.connect(both.distDry);
- source.connect(both.drive);
- keysInput.connect(keys.distDry);
- keysInput.connect(keys.drive);
- keysInput.connect(keysWire);
- drumsInput.connect(drums.distDry);
- drumsInput.connect(drums.drive);
- drumsInput.connect(drumsWire);
- keysWire.connect(compIn);
- drumsWire.connect(compIn);
+ const joinChain=linkOutput(both.chainOut,compIn);
+ source.connect(mixChain);
+ source.connect(mixDry);
+ keysInput.connect(keysChain);
+ keysInput.connect(keysDry);
+ drumsInput.connect(drumsChain);
+ drumsInput.connect(drumsDry);
+ for(const gate of [mixChain,keysChain,drumsChain])gate.connect(chainIn);
+ for(const gate of [mixDry,keysDry,drumsDry])gate.connect(output);
+ chainIn.connect(both.distDry);
+ chainIn.connect(both.drive);
  compIn.connect(dry);
  compIn.connect(compressor);
  compressor.connect(makeup);
@@ -309,19 +326,15 @@ export function createMasterFxBus(context,source){
   const fx=validateMasterFx(settings);
   const params=compressorAudioParams(fx.compressor);
   const now=context.currentTime||0;
-  const split=fx.bus==='split'&&stemsAvailable;
-  const keysBlock=fx.keys||{distortion:fx.distortion,delay:fx.delay,phaser:fx.phaser};
-  const drumsBlock=fx.drums||{distortion:fx.distortion,delay:fx.delay,phaser:fx.phaser};
+  const route=fxInputRouting(fx.input,stemsAvailable);
   both.apply(fx,bpm);
-  keys.apply(keysBlock,bpm);
-  drums.apply(drumsBlock,bpm);
-  joinBoth(!split);
-  const keysLive=split&&insertBusActive(keysBlock);
-  const drumsLive=split&&insertBusActive(drumsBlock);
-  joinKeys(keysLive);
-  joinDrums(drumsLive);
-  keysWire.gain.setValueAtTime(split&&!keysLive?1:0,now);
-  drumsWire.gain.setValueAtTime(split&&!drumsLive?1:0,now);
+  joinChain(route.chain);
+  mixChain.gain.setValueAtTime(route.mixChain,now);
+  mixDry.gain.setValueAtTime(route.mixDry,now);
+  keysChain.gain.setValueAtTime(route.keysChain,now);
+  keysDry.gain.setValueAtTime(route.keysDry,now);
+  drumsChain.gain.setValueAtTime(route.drumsChain,now);
+  drumsDry.gain.setValueAtTime(route.drumsDry,now);
   dry.gain.setValueAtTime(params.dry,now);
   wet.gain.setValueAtTime(params.wet,now);
   compressor.threshold.setValueAtTime(params.threshold,now);
@@ -339,7 +352,8 @@ export function createMasterFxBus(context,source){
  }
  apply(null);
  return {
-  output,apply,setStemsAvailable,keysInput,drumsInput,keysWire,drumsWire,keys,drums,
+  output,apply,setStemsAvailable,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+  bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
   compIn,dry,wet,makeup,compressor,chainOut:both.chainOut,
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,

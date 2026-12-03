@@ -1577,7 +1577,7 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  }
  renderKeyboard();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
- applyMasterFxToDom(next.sound.fx,{chooseView:true});
+ applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
  $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
@@ -1616,8 +1616,6 @@ function masterFxBpm(){
  if(!Number.isFinite(bpm)||bpm<40||bpm>240)return 120;
  return bpm;
 }
-let fxView='both';
-let fxMemory=null;
 function readInsertFromDom(){
  return {
   distortion:{
@@ -1648,89 +1646,60 @@ function readInsertFromDom(){
   }
  };
 }
-function shownInsert(fx){
- if(fxView==='keys'&&fx.keys)return fx.keys;
- if(fxView==='drums'&&fx.drums)return fx.drums;
- return fx;
-}
 function readMasterFxFromDom(){
- if(!fxMemory)fxMemory={bus:'both',keys:null,drums:null};
- const insert=readInsertFromDom();
- if(fxView==='keys')fxMemory.keys=insert;
- else if(fxView==='drums')fxMemory.drums=insert;
- else{
-  fxMemory.distortion=insert.distortion;
-  fxMemory.delay=insert.delay;
-  fxMemory.phaser=insert.phaser;
-  fxMemory.bus='both';
- }
- if(fxView!=='both')fxMemory.bus='split';
- fxMemory.compressor={
-  enabled:$('fxCompressorEnabled').checked,
-  threshold:Number($('fxCompressorThreshold').value),
-  ratio:Number($('fxCompressorRatio').value),
-  makeup:Number($('fxCompressorMakeup').value)
- };
- return validateMasterFx(fxMemory);
+ return validateMasterFx({
+  ...readInsertFromDom(),
+  input:{keys:$('fxInputKeys').checked,drums:$('fxInputDrums').checked},
+  compressor:{
+   enabled:$('fxCompressorEnabled').checked,
+   threshold:Number($('fxCompressorThreshold').value),
+   ratio:Number($('fxCompressorRatio').value),
+   makeup:Number($('fxCompressorMakeup').value)
+  }
+ });
 }
-function applyMasterFxToDom(fx,options){
+function applyMasterFxToDom(fx){
  const next=validateMasterFx(fx);
- if(options&&options.chooseView){
-  if(next.bus==='split')fxView='keys';
-  else fxView='both';
- }
- fxMemory=next;
- const shown=shownInsert(next);
- setControlValue($('fxBus'),fxView,{emitChange:false});
- setControlChecked($('fxDistortionEnabled'),shown.distortion.enabled,{emitChange:false});
- setControlValue($('fxDistortionVoice'),shown.distortion.voice,{emitChange:false});
- setControlValue($('fxDistortionDrive'),shown.distortion.drive,{emitChange:false});
- setControlValue($('fxDistortionTone'),shown.distortion.tone,{emitChange:false});
- setControlValue($('fxDistortionPresence'),shown.distortion.presence,{emitChange:false});
- setControlValue($('fxDistortionMix'),Math.round(shown.distortion.mix*100),{emitChange:false});
- setControlValue($('fxDistortionLevel'),shown.distortion.level,{emitChange:false});
+ setControlChecked($('fxInputKeys'),next.input.keys,{emitChange:false});
+ setControlChecked($('fxInputDrums'),next.input.drums,{emitChange:false});
+ setControlChecked($('fxDistortionEnabled'),next.distortion.enabled,{emitChange:false});
+ setControlValue($('fxDistortionVoice'),next.distortion.voice,{emitChange:false});
+ setControlValue($('fxDistortionDrive'),next.distortion.drive,{emitChange:false});
+ setControlValue($('fxDistortionTone'),next.distortion.tone,{emitChange:false});
+ setControlValue($('fxDistortionPresence'),next.distortion.presence,{emitChange:false});
+ setControlValue($('fxDistortionMix'),Math.round(next.distortion.mix*100),{emitChange:false});
+ setControlValue($('fxDistortionLevel'),next.distortion.level,{emitChange:false});
  setControlChecked($('fxCompressorEnabled'),next.compressor.enabled,{emitChange:false});
  setControlValue($('fxCompressorThreshold'),next.compressor.threshold,{emitChange:false});
  setControlValue($('fxCompressorRatio'),next.compressor.ratio,{emitChange:false});
  setControlValue($('fxCompressorMakeup'),next.compressor.makeup,{emitChange:false});
- setControlChecked($('fxDelayEnabled'),shown.delay.enabled,{emitChange:false});
- setControlChecked($('fxDelaySync'),shown.delay.sync,{emitChange:false});
- setControlValue($('fxDelayDivision'),shown.delay.division,{emitChange:false});
- setControlValue($('fxDelayTime'),shown.delay.timeMs,{emitChange:false});
- setControlValue($('fxDelayFeedback'),Math.round(shown.delay.feedback*100),{emitChange:false});
- setControlValue($('fxDelayMix'),Math.round(shown.delay.mix*100),{emitChange:false});
- setControlChecked($('fxPhaserEnabled'),shown.phaser.enabled,{emitChange:false});
- setControlValue($('fxPhaserMode'),shown.phaser.mode,{emitChange:false});
- setControlChecked($('fxPhaserStereo'),shown.phaser.stereo,{emitChange:false});
- setControlValue($('fxPhaserRate'),shown.phaser.rate,{emitChange:false});
- setControlValue($('fxPhaserDepth'),Math.round(shown.phaser.depth*100),{emitChange:false});
- setControlValue($('fxPhaserFeedback'),Math.round(shown.phaser.feedback*100),{emitChange:false});
- setControlValue($('fxPhaserMix'),Math.round(shown.phaser.mix*100),{emitChange:false});
- formatMasterFxReadout({distortion:shown.distortion,compressor:next.compressor,delay:shown.delay,phaser:shown.phaser});
- setLayoutInert($('fxDistortionControls'),!shown.distortion.enabled);
+ setControlChecked($('fxDelayEnabled'),next.delay.enabled,{emitChange:false});
+ setControlChecked($('fxDelaySync'),next.delay.sync,{emitChange:false});
+ setControlValue($('fxDelayDivision'),next.delay.division,{emitChange:false});
+ setControlValue($('fxDelayTime'),next.delay.timeMs,{emitChange:false});
+ setControlValue($('fxDelayFeedback'),Math.round(next.delay.feedback*100),{emitChange:false});
+ setControlValue($('fxDelayMix'),Math.round(next.delay.mix*100),{emitChange:false});
+ setControlChecked($('fxPhaserEnabled'),next.phaser.enabled,{emitChange:false});
+ setControlValue($('fxPhaserMode'),next.phaser.mode,{emitChange:false});
+ setControlChecked($('fxPhaserStereo'),next.phaser.stereo,{emitChange:false});
+ setControlValue($('fxPhaserRate'),next.phaser.rate,{emitChange:false});
+ setControlValue($('fxPhaserDepth'),Math.round(next.phaser.depth*100),{emitChange:false});
+ setControlValue($('fxPhaserFeedback'),Math.round(next.phaser.feedback*100),{emitChange:false});
+ setControlValue($('fxPhaserMix'),Math.round(next.phaser.mix*100),{emitChange:false});
+ formatMasterFxReadout(next);
+ setLayoutInert($('fxDistortionControls'),!next.distortion.enabled);
  setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
- setLayoutInert($('fxDelayControls'),!shown.delay.enabled);
- setLayoutInert($('fxDelayDivisionRow'),!shown.delay.sync);
- setLayoutInert($('fxDelayTimeRow'),shown.delay.sync);
- setLayoutInert($('fxPhaserControls'),!shown.phaser.enabled);
+ setLayoutInert($('fxDelayControls'),!next.delay.enabled);
+ setLayoutInert($('fxDelayDivisionRow'),!next.delay.sync);
+ setLayoutInert($('fxDelayTimeRow'),next.delay.sync);
+ setLayoutInert($('fxPhaserControls'),!next.phaser.enabled);
  if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next,masterFxBpm());
 }
 function publishMasterFxFromDom(){
  applyMasterFxToDom(readMasterFxFromDom());
 }
 publishMasterFxFromDom();
-$('fxBus').addEventListener('change',()=>{
- const next=$('fxBus').value;
- if(next==='keys'||next==='drums'){
-  fxView=next;
-  if(fxMemory)fxMemory.bus='split';
- }else{
-  fxView='both';
-  if(fxMemory)fxMemory.bus='both';
- }
- applyMasterFxToDom(fxMemory||readMasterFxFromDom());
-});
-for(const id of ['fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision','fxPhaserEnabled','fxPhaserMode','fxPhaserStereo'])$(id).addEventListener('change',publishMasterFxFromDom);
+for(const id of ['fxInputKeys','fxInputDrums','fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision','fxPhaserEnabled','fxPhaserMode','fxPhaserStereo'])$(id).addEventListener('change',publishMasterFxFromDom);
 $('fxDistortionVoice').addEventListener('change',()=>{
  setControlValue($('fxDistortionPresence'),distortionPresenceDefault($('fxDistortionVoice').value),{emitChange:false});
  publishMasterFxFromDom();

@@ -10,7 +10,8 @@ import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 // Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
-// bus "both" is one insert chain. "split" stores keys and drums inserts. A missing bus stays on both.
+// fx.input {keys,drums} chooses what runs through the one effects chain; a missing input has both on.
+// Old split patches (bus "split", keys/drums inserts) load as the shared chain from their top-level inserts.
 export const PRESET_VERSION=6;
 export const PRESET_STORAGE_KEY='project6581.user-presets.v6';
 export const LEGACY_PRESET_STORAGE_KEY_V5='project6581.user-presets.v5';

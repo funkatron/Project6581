@@ -24,15 +24,12 @@ test('KEY readout abbreviates scale names and speaks the full state',()=>{
   {key:'C♯',scale:'Har min',label:'Key and scale: C♯ harmonic minor, scale lock on'});
 });
 
-test('drawer FX toggle: off remembers the inserts that were on, on restores exactly those',()=>{
- const enabled={fxDistortionEnabled:true,fxPhaserEnabled:false,fxDelayEnabled:true,fxCompressorEnabled:false};
- const lit=fxToggleState(enabled);
- assert.equal(lit.lit,true);
- assert.deepEqual(lit.next.turnOff,['fxDistortionEnabled','fxDelayEnabled']);
- const off=fxToggleState({...enabled,fxDistortionEnabled:false,fxDelayEnabled:false},lit.next.remember);
- assert.deepEqual(off,{lit:false,available:true,next:{turnOn:['fxDistortionEnabled','fxDelayEnabled'],remember:[]}});
- const nothing=fxToggleState({fxDelayEnabled:false},[]);
- assert.equal(nothing.available,false,'nothing to restore: the toggle is unavailable, not a dead control');
+test('drawer FX toggle mirrors Bypass: off remembers Keys/Drums, on restores them (or both)',()=>{
+ const lit=fxToggleState({keys:true,drums:false});
+ assert.deepEqual(lit,{lit:true,available:true,next:{input:{keys:false,drums:false},remember:{keys:true,drums:false}}});
+ const off=fxToggleState({keys:false,drums:false},lit.next.remember);
+ assert.deepEqual(off,{lit:false,available:true,next:{input:{keys:true,drums:false},remember:null}});
+ assert.deepEqual(fxToggleState({keys:false,drums:false},null).next.input,{keys:true,drums:true},'nothing remembered: both on');
 });
 
 test('portrait note: none in landscape; dismissible at scale ≥ 0.75, persistent below',()=>{

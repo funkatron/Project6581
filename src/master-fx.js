@@ -19,13 +19,11 @@ const DISTORTION_VOICE={
 
 export function defaultMasterFx(){
  return {
-  bus:'both',
+  input:{keys:true,drums:true},
   distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
   delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35},
-  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5},
-  keys:null,
-  drums:null
+  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5}
  };
 }
 
@@ -92,11 +90,22 @@ function sweepMode(value){
  throw new RangeError('phaser mode must be phaser or flanger');
 }
 
-function fxBusMode(value){
- if(value===undefined||value===null)return 'both';
- if(typeof value!=='string')throw new TypeError('fx bus must be both or split');
- if(value==='both'||value==='split')return value;
- throw new RangeError('fx bus must be both or split');
+/**
+ * Which buses go through the effects: Keys (SID 1–3) and Drums (SID 4–6).
+ * Both off is Bypass. A missing input (every patch before E5) has both on.
+ */
+function validateInput(value){
+ if(value===undefined||value===null)return {keys:true,drums:true};
+ const row=object(value,'fx input');
+ return {
+  keys:optionalBoolean(row,'keys',true,'fx input keys'),
+  drums:optionalBoolean(row,'drums',true,'fx input drums')
+ };
+}
+
+/** True when neither bus goes through the effects. */
+export function fxBypassed(fx){
+ return !fx.input.keys&&!fx.input.drums;
 }
 
 function validateDistortion(distortion){
@@ -139,62 +148,28 @@ function validatePhaser(phaser){
  };
 }
 
-function validateInsert(source, shared){
- let distortion=shared.distortion;
- let delay=shared.delay;
- let phaser=shared.phaser;
- if(source.distortion!==undefined&&source.distortion!==null)distortion=validateDistortion(object(source.distortion,'distortion'));
- if(source.delay!==undefined&&source.delay!==null)delay=validateDelay(object(source.delay,'delay'));
- if(source.phaser!==undefined&&source.phaser!==null)phaser=validatePhaser(object(source.phaser,'phaser'));
- return {distortion,delay,phaser};
-}
-
-function copyInsert(insert){
- return {
-  distortion:{...insert.distortion},
-  delay:{...insert.delay},
-  phaser:{...insert.phaser}
- };
-}
-
-function busInsert(root,key,bus,shared){
- const row=root[key];
- if(row===undefined||row===null){
-  if(bus==='split')return copyInsert(shared);
-  return null;
- }
- return validateInsert(object(row,key),shared);
-}
-
-/** A split bus runs its chain when any insert is on. Otherwise it is a straight wire. */
-export function insertBusActive(block){
- if(!block)return false;
- if(block.distortion.enabled)return true;
- if(block.delay.enabled)return true;
- if(block.phaser.enabled)return true;
- return false;
-}
-
+/**
+ * Master FX: one shared chain (distortion, phaser, delay, compressor) and the
+ * input routing. Patches saved with the old split bus (`bus`, `keys`, `drums`)
+ * load as the shared chain from their top-level inserts; those keys are dropped.
+ */
 export function validateMasterFx(value){
  if(value===undefined||value===null)return defaultMasterFx();
  const root=object(value,'master fx');
- const compressorDefaults=defaultMasterFx().compressor;
+ const defaults=defaultMasterFx();
  const compressor=effectRow(root,'compressor');
- const bus=fxBusMode(root.bus);
- const shared=validateInsert(root,defaultMasterFx());
+ const pick=(key,validate)=>root[key]===undefined||root[key]===null?defaults[key]:validate(object(root[key],key));
  return {
-  bus,
-  distortion:shared.distortion,
+  input:validateInput(root.input),
+  distortion:pick('distortion',validateDistortion),
   compressor:{
-   enabled:optionalBoolean(compressor,'enabled',compressorDefaults.enabled,'compressor enabled'),
-   threshold:optionalNumber(compressor,'threshold',compressorDefaults.threshold,'compressor threshold',-60,0),
-   ratio:optionalNumber(compressor,'ratio',compressorDefaults.ratio,'compressor ratio',1,20),
-   makeup:optionalNumber(compressor,'makeup',compressorDefaults.makeup,'compressor makeup',0,24)
+   enabled:optionalBoolean(compressor,'enabled',defaults.compressor.enabled,'compressor enabled'),
+   threshold:optionalNumber(compressor,'threshold',defaults.compressor.threshold,'compressor threshold',-60,0),
+   ratio:optionalNumber(compressor,'ratio',defaults.compressor.ratio,'compressor ratio',1,20),
+   makeup:optionalNumber(compressor,'makeup',defaults.compressor.makeup,'compressor makeup',0,24)
   },
-  delay:shared.delay,
-  phaser:shared.phaser,
-  keys:busInsert(root,'keys',bus,shared),
-  drums:busInsert(root,'drums',bus,shared)
+  delay:pick('delay',validateDelay),
+  phaser:pick('phaser',validatePhaser)
  };
 }
 
