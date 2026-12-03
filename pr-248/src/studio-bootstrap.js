@@ -1,5 +1,5 @@
-import {startSidStudio} from './sid-studio.js?v=0.47.0+20261203T144022511Z';
-import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=0.47.0+20261203T144022511Z';
+import {startSidStudio} from './sid-studio.js?v=0.47.1+20261203T144743922Z';
+import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=0.47.1+20261203T144743922Z';
 
 export function bootSidStudio(){
  const version=uiVersion();
@@ -14,13 +14,13 @@ export function bootSidStudio(){
  }
  mountUiVersionPreference(id=>document.getElementById(id),{active:version});
  if(version!==2)return;
- import('./ui2/shell.js?v=0.47.0+20261203T144022511Z')
+ import('./ui2/shell.js?v=0.47.1+20261203T144743922Z')
   .then(module=>module.mountUi2Shell(document))
-  .then(()=>import('./ui2/page-synth.js?v=0.47.0+20261203T144022511Z'))
+  .then(()=>import('./ui2/page-synth.js?v=0.47.1+20261203T144743922Z'))
   .then(module=>module.mountSynthPage(document))
-  .then(()=>import('./ui2/page-seq.js?v=0.47.0+20261203T144022511Z'))
+  .then(()=>import('./ui2/page-seq.js?v=0.47.1+20261203T144743922Z'))
   .then(module=>module.mountSeqPage(document));
  if(ui2GalleryRequested()){
-  import('./ui2/gallery.js?v=0.47.0+20261203T144022511Z').then(module=>module.mountUi2Gallery(document));
+  import('./ui2/gallery.js?v=0.47.1+20261203T144743922Z').then(module=>module.mountUi2Gallery(document));
  }
 }

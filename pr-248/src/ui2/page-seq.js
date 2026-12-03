@@ -6,11 +6,11 @@
 // `seq-steps-rendered` when it rebuilds the cells (pattern change, preset
 // load, reset) and the page re-skins them. Everything stays inside #playPanel,
 // so edits still mark the patch unsaved.
-import {openHelp} from '../ui-help-dialog.js?v=0.47.0+20261203T144022511Z';
-import {mountFader} from './fader.js?v=0.47.0+20261203T144022511Z';
-import {mountReadout} from './readout.js?v=0.47.0+20261203T144022511Z';
-import {mountLedToggle} from './led-toggle.js?v=0.47.0+20261203T144022511Z';
-import {createModule} from './module.js?v=0.47.0+20261203T144022511Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.47.1+20261203T144743922Z';
+import {mountFader} from './fader.js?v=0.47.1+20261203T144743922Z';
+import {mountReadout} from './readout.js?v=0.47.1+20261203T144743922Z';
+import {mountLedToggle} from './led-toggle.js?v=0.47.1+20261203T144743922Z';
+import {createModule} from './module.js?v=0.47.1+20261203T144743922Z';
 
 /** Short field text for the arp readouts (the list keeps the full option text). */
 export function seqReadoutText(id,option){
@@ -133,8 +133,12 @@ export function mountSeqPage(doc=globalThis.document,{win=globalThis.window,onHe
     cell.querySelector('.seq-duration-value')?.classList.add('ss-retired');
     mountFader(length,{label:'Len',color:'global',format:v=>Math.round(Number(v))+'%',defaultValue:50,doc});
    }
+   // Steps beyond the Steps length (v1 hides them) stay on screen, dimmed and inactive.
+   const inactive=Boolean(cell.hidden);
+   cell.classList.toggle('is-inactive',inactive);
+   if(inactive)cell.setAttribute('inert','');else cell.removeAttribute('inert');
    cell.setAttribute('role','group');
-   cell.setAttribute('aria-label','Step '+(index+1));
+   cell.setAttribute('aria-label','Step '+(index+1)+(inactive?', not in use':''));
   }
   refreshReadouts();
  }

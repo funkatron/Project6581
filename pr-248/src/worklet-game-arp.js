@@ -1,5 +1,5 @@
-import {resolveGameRoot,selectRoot} from './arp-composition.js?v=0.47.0+20261203T144022511Z';
-import {arpStep,gameStep} from './sequencer-steps.js?v=0.47.0+20261203T144022511Z';
+import {resolveGameRoot,selectRoot} from './arp-composition.js?v=0.47.1+20261203T144743922Z';
+import {arpStep,gameStep} from './sequencer-steps.js?v=0.47.1+20261203T144743922Z';
 
 // Step G1 (Game Arp in the worklet): the Game Arp, and the Root Arp's root
 // picking while the Game Arp is on, as frame-clocked state for the AudioWorklet.

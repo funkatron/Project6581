@@ -1,7 +1,7 @@
-import {drumStep} from './sequencer-steps.js?v=0.47.0+20261203T144022511Z';
-import {drumSequence} from './transport-state.js?v=0.47.0+20261203T144022511Z';
-import {drumBpm} from './drum-lane-trigger.js?v=0.47.0+20261203T144022511Z';
-import {stepMilliseconds} from './arp-composition.js?v=0.47.0+20261203T144022511Z';
+import {drumStep} from './sequencer-steps.js?v=0.47.1+20261203T144743922Z';
+import {drumSequence} from './transport-state.js?v=0.47.1+20261203T144743922Z';
+import {drumBpm} from './drum-lane-trigger.js?v=0.47.1+20261203T144743922Z';
+import {stepMilliseconds} from './arp-composition.js?v=0.47.1+20261203T144743922Z';
 
 // Step 3b (worklet sequencing): a drum "shadow clock" in the worklet.
 //

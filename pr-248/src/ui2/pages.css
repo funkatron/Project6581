@@ -192,8 +192,9 @@
 :root[data-ui="2"] .ss-seq-steps .ss-module__body{flex-direction:column;align-items:stretch}
 :root[data-ui="2"] .ss-seq #seqGrid{display:flex;gap:0;grid-template-columns:none;min-width:0;width:auto;padding:0;overflow:visible}
 :root[data-ui="2"] .ss-seq .seq-step{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:calc(8 * var(--u));padding:calc(4 * var(--u)) 0 calc(2 * var(--u));margin:0;border:0;border-radius:calc(4 * var(--u));background:transparent;box-shadow:none;height:auto;min-height:0}
-/* A step beyond Steps is hidden in place so the others keep their width. */
-:root[data-ui="2"] .ss-seq .seq-step[hidden]{display:flex !important;visibility:hidden}
+/* Steps beyond the Steps length stay visible, dimmed and inactive (page-seq.js sets inert). */
+:root[data-ui="2"] .ss-seq .seq-step[hidden]{display:flex !important}
+:root[data-ui="2"] .ss-seq .seq-step.is-inactive{opacity:.35;filter:saturate(.3)}
 :root[data-ui="2"] .ss-seq .seq-step:nth-child(4n+1):not(:first-child){border-left:1px solid var(--tick);border-radius:0 calc(4 * var(--u)) calc(4 * var(--u)) 0}
 :root[data-ui="2"] .ss-seq .seq-step.is-playing{background:var(--panel-raised)}
 :root[data-ui="2"] .ss-seq .seq-number{font:800 calc(12 * var(--u))/1 var(--font-mono);color:var(--ink)}

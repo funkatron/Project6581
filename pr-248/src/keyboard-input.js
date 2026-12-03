@@ -1,6 +1,6 @@
-import {needsAudioResume} from './sid-note-gate.js?v=0.47.0+20261203T144022511Z';
-import {selectRoot} from './arp-composition.js?v=0.47.0+20261203T144022511Z';
-import {countHeldResolvingTo} from './western-scales.js?v=0.47.0+20261203T144022511Z';
+import {needsAudioResume} from './sid-note-gate.js?v=0.47.1+20261203T144743922Z';
+import {selectRoot} from './arp-composition.js?v=0.47.1+20261203T144743922Z';
+import {countHeldResolvingTo} from './western-scales.js?v=0.47.1+20261203T144743922Z';
 
 // Physical keys and the on-screen keyboard. The studio still owns play(), stop(),
 // and the arp clock; this module asks those to run.

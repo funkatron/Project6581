@@ -1,4 +1,4 @@
-import {meterDisplayWidth} from './sid-meter-display.js?v=0.47.0+20261203T144022511Z';
+import {meterDisplayWidth} from './sid-meter-display.js?v=0.47.1+20261203T144743922Z';
 
 const METER_LABELS = Object.freeze(['Kick', 'Snare', 'OH/CH']);
 

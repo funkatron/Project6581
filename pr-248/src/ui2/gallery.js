@@ -1,12 +1,12 @@
 // UI v2 component gallery: `?ui=2&gallery=1`. One of each U1 component over its
 // own demo inputs (never the studio's), for touch, keyboard and VoiceOver checks
 // on iPad. The log line shows the input/change events a real handler would see.
-import {mountFader} from './fader.js?v=0.47.0+20261203T144022511Z';
-import {mountSwitch} from './switch.js?v=0.47.0+20261203T144022511Z';
-import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.47.0+20261203T144022511Z';
-import {mountReadout} from './readout.js?v=0.47.0+20261203T144022511Z';
-import {createModule,createGroup} from './module.js?v=0.47.0+20261203T144022511Z';
-import {createMeter} from './meter.js?v=0.47.0+20261203T144022511Z';
+import {mountFader} from './fader.js?v=0.47.1+20261203T144743922Z';
+import {mountSwitch} from './switch.js?v=0.47.1+20261203T144743922Z';
+import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.47.1+20261203T144743922Z';
+import {mountReadout} from './readout.js?v=0.47.1+20261203T144743922Z';
+import {createModule,createGroup} from './module.js?v=0.47.1+20261203T144743922Z';
+import {createMeter} from './meter.js?v=0.47.1+20261203T144743922Z';
 
 function range(doc,{id,min,max,step,value,name}){
  const input=doc.createElement('input');
