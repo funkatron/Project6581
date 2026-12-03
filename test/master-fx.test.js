@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,fxBypassed,phaserAudioParams,sweepFeedbackGain,sweepScreamCurve,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepFeedbackGain,sweepScreamCurve,validateMasterFx} from '../src/master-fx.js';
 
 test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
@@ -19,7 +19,8 @@ test('a missing master FX block bypasses distortion and the compressor',()=>{
 test('a compressor-only preset gains bypassed distortion and delay, both inputs on',()=>{
  const fx=validateMasterFx({compressor:{enabled:true,threshold:-24,ratio:4,makeup:6}});
  assert.deepEqual(fx.input,{keys:true,drums:true});
- assert.deepEqual(Object.keys(fx).sort(),['compressor','delay','distortion','input','phaser']);
+ assert.deepEqual(Object.keys(fx).sort(),['compressor','delay','distortion','input','limiter','phaser']);
+ assert.equal(fx.limiter.enabled,false,'older patches gain a limiter that is off');
  assert.equal(fx.distortion.enabled,false);
  assert.equal(fx.delay.enabled,false);
  assert.equal(fx.phaser.enabled,false);
@@ -259,4 +260,35 @@ test('the WAV tap converts a stereo frame to one 16-bit sample',()=>{
  assert.equal(floatFrameToPcm16(1,-1),0);
  assert.equal(floatFrameToPcm16(1,1),32767);
  assert.equal(floatFrameToPcm16(-2,0),-32767);
+});
+
+test('limiter: defaults, ranges, audio params',()=>{
+ assert.deepEqual(defaultMasterFx().limiter,{enabled:false,input:0,ceiling:-0.3,release:120});
+ assert.deepEqual(validateMasterFx({limiter:{enabled:true,input:6}}).limiter,{enabled:true,input:6,ceiling:-0.3,release:120});
+ for(const bad of [{input:13},{input:-1},{ceiling:0.5},{ceiling:-13},{release:5},{release:2000},{enabled:'on'}])
+  assert.throws(()=>validateMasterFx({limiter:bad}),JSON.stringify(bad));
+ const off=limiterAudioParams({enabled:false});
+ assert.equal(off.dry,1);assert.equal(off.wet,0);
+ const on=limiterAudioParams({enabled:true,input:6,ceiling:-1,release:200});
+ assert.equal(on.dry,0);assert.equal(on.wet,1);
+ assert.ok(Math.abs(on.inputGain-10**(6/20))<1e-12);
+ assert.equal(on.threshold,-1);assert.equal(on.ratio,20);assert.equal(on.knee,0);assert.equal(on.release,0.2);
+ const again=validateMasterFx(JSON.parse(JSON.stringify(validateMasterFx({limiter:{enabled:true,ceiling:-2}}))));
+ assert.equal(again.limiter.ceiling,-2,'round trip');
+});
+
+test('limiter clip curve never goes above the ceiling and is unity below it',()=>{
+ for(const db of [-12,-6,-1,-0.3,0]){
+  const c=10**(db/20);
+  const curve=limiterCeilingCurve(c);
+  let max=0;
+  for(const v of curve)max=Math.max(max,Math.abs(v));
+  assert.ok(max<=c,db+' dB: peak '+max+' > '+c);
+  // Linear interpolation between points stays between them, so never above max either.
+  const mid=Math.floor(curve.length/2);
+  assert.equal(curve[mid],0);
+  const i=mid+Math.floor((curve.length-1)/2*c*0.5);
+  const x=i*2/(curve.length-1)-1;
+  assert.ok(Math.abs(curve[i]-x)<1e-6,'unity below the ceiling');
+ }
 });

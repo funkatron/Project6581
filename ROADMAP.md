@@ -373,6 +373,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] **Delay** — tempo-synced echoes after the compressor, following master BPM, with feedback and mix. The dry sound stays full. Bypass closes the send (2026-11-29). iPad listening is still open.
 - [x] **Phaser** — swept notches or a flanger, with stereo and feedback that can scream, after distortion and before the delay. The compressor stays last on the bus (2026-11-29). iPad listening is still open.
 - [x] **Buses** — Both keeps one insert chain on the whole mix. Split gives SID 1–3 and SID 4–6 their own distortion, phaser, and delay. The compressor stays last on the sum (2026-11-29). Replaced by input routing (2026-12-03): one chain, with Keys (SID 1–3) and Drums (SID 4–6) on or off; a bus that is off skips every effect, both off is Bypass. Old split patches load as the shared chain. iPad listening is still open.
+- [x] **Limiter** — last in the chain: input gain (0–12 dB), ceiling (−12–0 dB, default −0.3), release (10–1000 ms). A fast compressor pulls peaks to the ceiling and a hard clip at the ceiling catches overshoot, so the output never exceeds it. Off by default, so older patches sound the same (2026-12-03). iPad listening is still open.
 
 **Engineering notes:**
 

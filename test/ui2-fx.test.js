@@ -22,12 +22,12 @@ test('every #fxPanel control is on the FX page (no split option anywhere)',()=>{
  assert.ok(!/fxBus|split/i.test(fxPanel),'no bus select or split text in the FX panel');
 });
 
-test('sections run Distortion → Phaser → Delay → Compressor → Limiter; Limiter waits for the engine',()=>{
+test('sections run Distortion → Phaser → Delay → Compressor → Limiter; only Reduction waits for E7',()=>{
  assert.deepEqual(FX_SECTIONS.map(s=>s.title),['Distortion','Phaser','Delay','Compressor','Limiter']);
  const limiter=FX_SECTIONS.at(-1);
- assert.equal(limiter.later,true);
- assert.ok(limiter.faders.every(f=>f.later&&!f.id),'no live control behind the disabled Limiter');
- assert.equal(FX_SECTIONS.find(s=>s.key==='compressor').top.find(t=>t.label==='Reduction').kind,'later-readout');
+ assert.ok(!limiter.later,'the Limiter is live since E6');
+ assert.deepEqual(limiter.faders.map(f=>f.id),['fxLimiterInput','fxLimiterCeiling','fxLimiterRelease']);
+ for(const key of ['compressor','limiter'])assert.equal(FX_SECTIONS.find(s=>s.key===key).top.find(t=>t.label==='Reduction').kind,'later-readout');
 });
 
 test('fader text matches the v1 readouts (formatMasterFxReadout)',()=>{
@@ -44,8 +44,11 @@ test('fader text matches the v1 readouts (formatMasterFxReadout)',()=>{
  assert.equal(f.fxPhaserRate(0.4),formatSweepRate(0.4));
  assert.equal(f.fxDelayTime(375),'375 ms');
  assert.equal(f.fxDelayFeedback(35),'35%');
+ assert.equal(f.fxLimiterInput(0),'+0 dB');
+ assert.equal(f.fxLimiterCeiling(-0.3),'-0.3 dB');
+ assert.equal(f.fxLimiterRelease(120),'120 ms');
  // The v1 panel uses the same functions.
- assert.match(read('src/sid-studio.js'),/import \{formatSignedDb,formatToneHertz,formatSweepRate\} from '\.\/master-fx-format\.js\?v=__BUILD_ID__';/);
+ assert.match(read('src/sid-studio.js'),/import \{formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS\} from '\.\/master-fx-format\.js\?v=__BUILD_ID__';/);
 });
 
 test('Input: one state with the drawer FX toggle (Bypass lit = Keys and Drums off)',()=>{

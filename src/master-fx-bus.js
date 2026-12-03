@@ -1,4 +1,4 @@
-import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -300,6 +300,14 @@ export function createMasterFxBus(context,source){
  const makeup=stereoGain(context);
  const output=stereoGain(context);
  const compressor=stereoProcessor(context.createDynamicsCompressor());
+ // Limiter, last in the chain: input gain → fast compressor → hard clip at the ceiling.
+ const limitIn=stereoGain(context);
+ const limitDry=stereoGain(context);
+ const limitGain=stereoGain(context);
+ const limiter=stereoProcessor(context.createDynamicsCompressor());
+ const limitClip=context.createWaveShaper();
+ limitClip.oversample='none';
+ const limitWet=stereoGain(context);
  const joinChain=linkOutput(both.chainOut,compIn);
  source.connect(mixChain);
  source.connect(mixDry);
@@ -315,8 +323,16 @@ export function createMasterFxBus(context,source){
  compIn.connect(compressor);
  compressor.connect(makeup);
  makeup.connect(wet);
- dry.connect(output);
- wet.connect(output);
+ dry.connect(limitIn);
+ wet.connect(limitIn);
+ limitIn.connect(limitDry);
+ limitIn.connect(limitGain);
+ limitGain.connect(limiter);
+ limiter.connect(limitClip);
+ limitClip.connect(limitWet);
+ limitDry.connect(output);
+ limitWet.connect(output);
+ let lastCeiling=null;
  let stemsAvailable=false;
  let lastSettings=null;
  let lastBpm;
@@ -343,6 +359,19 @@ export function createMasterFxBus(context,source){
   compressor.attack.setValueAtTime(params.attack,now);
   compressor.release.setValueAtTime(params.release,now);
   makeup.gain.setValueAtTime(params.makeup,now);
+  const limit=limiterAudioParams(fx.limiter);
+  limitDry.gain.setValueAtTime(limit.dry,now);
+  limitWet.gain.setValueAtTime(limit.wet,now);
+  limitGain.gain.setValueAtTime(limit.inputGain,now);
+  limiter.threshold.setValueAtTime(limit.threshold,now);
+  limiter.ratio.setValueAtTime(limit.ratio,now);
+  limiter.knee.setValueAtTime(limit.knee,now);
+  limiter.attack.setValueAtTime(limit.attack,now);
+  limiter.release.setValueAtTime(limit.release,now);
+  if(limit.ceiling!==lastCeiling){
+   lastCeiling=limit.ceiling;
+   limitClip.curve=limiterCeilingCurve(limit.ceiling);
+  }
  }
  function setStemsAvailable(available){
   const next=available===true;
@@ -354,7 +383,7 @@ export function createMasterFxBus(context,source){
  return {
   output,apply,setStemsAvailable,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
-  compIn,dry,wet,makeup,compressor,chainOut:both.chainOut,
+  compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,chainOut:both.chainOut,
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
   modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,
