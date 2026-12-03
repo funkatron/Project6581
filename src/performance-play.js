@@ -95,6 +95,8 @@ export function mountPerformance({
   $('seqGrid').replaceChildren(fragment);
   $('seqLength').value=String(seqState.length);
   setActiveSeqStep(-1);
+  // UI v2 (src/ui2/page-seq.js) re-skins the new step controls on this event.
+  $('seqGrid').dispatchEvent?.(new Event('seq-steps-rendered'));
  }
  function modifiedStepPhrase(){
   $('gameArpStyle').value='custom';

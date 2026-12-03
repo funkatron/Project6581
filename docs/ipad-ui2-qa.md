@@ -92,6 +92,16 @@ Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the pag
 - [ ] Close, Esc and a tap on the dark area close the sheet; focus returns to P.Env. Edits mark `*`.
 - [ ] ▲ ▼ preset load with the sheet open: it shows the new preset's envelope.
 - [ ] Hide keyboard: the drawer shows the monitor (scope + level meter per SID) at full drawer height; octave and Slim are hidden. Show keyboard brings the keys back. No dropout when switching.
+## SEQ (U4)
+
+Open `?ui=2`, SEQ.
+
+- [ ] Root Arp: On, Order, Rate, Game trigger, Plays on change what you hear.
+- [ ] Game Arp: Preview / Stop, On, Sync, Pattern, Steps, Rate, Plays on.
+- [ ] Steps: Note and Len faders and the gate button per step; editing a step sets Pattern to Custom; steps beyond Steps are blank but keep their place.
+- [ ] During playback the playing step is highlighted; edits take effect on the next pass.
+- [ ] Reset steps (asks first) and Clear latch work. Edits mark `*`.
+- [ ] No timing difference compared with `?ui=1` while dragging step faders.
 
 ## Page-specific
 
