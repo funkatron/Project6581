@@ -215,6 +215,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       setPan(chip,pan){if(!closed&&node)node.port.postMessage({type:'set-pan',chip,pan:Math.round(pan)});},
       setChipGain(chip,gainDb){if(!closed&&node)node.port.postMessage({type:'set-chip-gain',chip,gainDb:Math.round(gainDb)});},
+      setChipMute(chip,muted){if(!closed&&node)node.port.postMessage({type:'set-chip-mute',chip,muted:Boolean(muted)});},
       setModulationConfig(config){if(!closed&&node)node.port.postMessage({type:'modulation-config',...config});},
       sendSequencerMirror(message){if(!closed&&node)node.port.postMessage(message);},
       // Step G3: generator control goes after any queued note ops, so the worklet applies them in order.
