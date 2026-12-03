@@ -9,7 +9,7 @@ import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TINTS=['sid1','sid2','sid3'];
-export const PITCH_SHAPE_LABELS={off:'Off',kick:'Kick drop',tom:'Tom fall',laser:'Laser rise',custom:'Custom'};
+export const PITCH_SHAPE_LABELS={off:'Off',kick:'Kick drop',tom:'Tom fall',laser:'Laser rise',snare:'Snare',custom:'Custom'};
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -26,7 +26,7 @@ export function pitchSummary(template,points){
 
 /** Short P.Env readout text: Off, Kick, Tom, Laser, Custom. */
 export function pitchReadoutText(template){
- return {off:'Off',kick:'Kick',tom:'Tom',laser:'Laser',custom:'Custom'}[template]??'Off';
+ return {off:'Off',kick:'Kick',tom:'Tom',laser:'Laser',snare:'Snare',custom:'Custom'}[template]??'Off';
 }
 
 export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=()=>{}}={}){

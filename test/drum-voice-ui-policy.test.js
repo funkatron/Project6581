@@ -13,10 +13,14 @@ test('drumBusShowsPulse only for square', () => {
   assert.equal(drumBusShowsPulse('noise'), false);
 });
 
-test('drumBusShowsPitchEnvelope follows enabled flag or melodic waves', () => {
+test('drumBusShowsPitchEnvelope: every bus with an envelope, noise included (E4)', () => {
   assert.equal(drumBusShowsPitchEnvelope({wave: 'noise', pitchEnvelope: {enabled: true}}), true);
-  assert.equal(drumBusShowsPitchEnvelope({wave: 'noise', pitchEnvelope: {enabled: false}}), false);
+  assert.equal(drumBusShowsPitchEnvelope({wave: 'noise', pitchEnvelope: {enabled: false}}), true);
   assert.equal(drumBusShowsPitchEnvelope({wave: 'triangle', pitchEnvelope: {enabled: false}}), true);
+  assert.equal(drumBusShowsPitchEnvelope({wave: 'noise'}), false);
+  for (const preset of drumFactoryPresetOptions(FACTORY_PRESETS)) {
+    assert.equal(drumBusShowsPitchEnvelope(preset.settings.sound.engines[0].voice), true, preset.id);
+  }
 });
 
 test('drumFactoryPresetOptions lists drum category presets', () => {
