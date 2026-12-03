@@ -280,8 +280,86 @@
 :root[data-ui="2"] .ss-drums-sid__meter .ss-meter{flex:1;min-height:0}
 :root[data-ui="2"] .ss-drums-sid__lr{display:flex;gap:calc(8 * var(--u));font:700 calc(9 * var(--u))/1 var(--font-sans);color:var(--ink-muted)}
 :root[data-ui="2"] #drumPanel .ss-drums-edit{width:100%}
-/* Interim sound editor sheet (v1 editor) until U6 */
 :root[data-ui="2"] .ss-drums{position:relative}
-:root[data-ui="2"] .ss-drums-editor__body{overflow:auto;padding:calc(10 * var(--u))}
-:root[data-ui="2"] .ss-drums-editor .ss-pitchsheet__close{font:700 calc(16 * var(--u))/1 var(--font-sans)}
-:root[data-ui="2"] .ss-drums-editor .drum-edit-row{display:block}
+/* ── Drum sound editor (U6): modal over DRUMS ─────────────────────────────── */
+:root[data-ui="2"] .ss-dedit-scrim{position:fixed;inset:0;z-index:60;background:rgba(28,22,18,.5)}
+:root[data-ui="2"] .ss-dedit{position:fixed;z-index:61;left:50%;top:calc(50% + 24 * var(--u));transform:translate(-50%,-50%);box-sizing:border-box;width:calc(1100 * var(--u));max-height:calc(100dvh - 80 * var(--u));overflow:auto;display:flex;flex-direction:column;gap:calc(16 * var(--u));padding:calc(16 * var(--u));background:var(--panel);color:var(--ink);font-family:var(--font-sans);border-radius:calc(12 * var(--u));box-shadow:0 calc(20 * var(--u)) calc(48 * var(--u)) rgba(0,0,0,.4)}
+:root[data-ui="2"] .ss-dedit[hidden],:root[data-ui="2"] .ss-dedit-scrim[hidden]{display:none}
+:root[data-ui="2"] .ss-dedit:focus{outline:none}
+:root[data-ui="2"].ss-dedit-open .ss-shell-bar{z-index:62}
+:root[data-ui="2"] .ss-shell-bar .ss-dedit-inert{opacity:.35}
+:root[data-ui="2"] .ss-dedit-head{display:flex;align-items:center;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dedit-tabs,:root[data-ui="2"] .ss-dedit-plays{display:flex;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dedit-spacer{flex:1}
+:root[data-ui="2"] :is(.ss-dedit-tab,.ss-dedit-btn,.ss-dedit-pill){height:calc(44 * var(--u));min-height:0;margin:0;padding:0 calc(12 * var(--u));border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] .ss-dedit-tab{border-bottom:calc(3 * var(--u)) solid var(--drum-kick)}
+:root[data-ui="2"] .ss-dedit-tab--snare{border-bottom-color:var(--drum-snare)}
+:root[data-ui="2"] .ss-dedit-tab--hat{border-bottom-color:var(--drum-hat)}
+:root[data-ui="2"] .ss-dedit-tab[aria-selected=true],:root[data-ui="2"] .ss-dedit-pill[aria-pressed=true]{background:var(--control);color:var(--control-ink);border-color:var(--control)}
+:root[data-ui="2"] :is(.ss-dedit-tab,.ss-dedit-btn,.ss-dedit-pill,.ss-dedit-wavebtn):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] .ss-dedit-row{display:flex;gap:calc(10 * var(--u));align-items:stretch}
+:root[data-ui="2"] .ss-dedit .ss-module{display:flex;flex-direction:column;min-width:0}
+:root[data-ui="2"] .ss-dedit .ss-module__body{flex:1;flex-wrap:nowrap;align-items:stretch;gap:calc(12 * var(--u))}
+:root[data-ui="2"] .ss-dedit-voice,:root[data-ui="2"] .ss-dedit-filter{flex:none}
+:root[data-ui="2"] .ss-dedit-output,:root[data-ui="2"] .ss-dedit-pitch{flex:1 1 auto}
+:root[data-ui="2"] .ss-dedit-lfo{flex:none;width:calc(234 * var(--u))}
+:root[data-ui="2"] .ss-dedit-field{display:flex;flex-direction:column;gap:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-dedit-field[hidden]{display:none}
+:root[data-ui="2"] .ss-dedit-field__lab{font:700 calc(10 * var(--u))/calc(12 * var(--u)) var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+:root[data-ui="2"] .ss-dedit-selects{display:flex;flex-direction:column;gap:calc(10 * var(--u));width:calc(150 * var(--u))}
+:root[data-ui="2"] .ss-dedit .ss-readout{height:calc(44 * var(--u))}
+:root[data-ui="2"] .ss-dedit .ss-readout__lab:empty{display:none}
+:root[data-ui="2"] .ss-dedit .ss-readout__lcd{flex:1;min-width:0;height:calc(44 * var(--u));line-height:calc(42 * var(--u));box-sizing:border-box;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-ui="2"] .ss-dedit-hatbtns{display:flex;flex-direction:column;gap:calc(6 * var(--u));margin:0}
+:root[data-ui="2"] .ss-dedit-pill{width:calc(44 * var(--u));padding:0}
+:root[data-ui="2"] .ss-dedit-wave .ss-dedit-field__slot>div{display:flex;flex-direction:column;gap:calc(6 * var(--u));margin:0}
+:root[data-ui="2"] .ss-dedit-wavebtn{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:none;cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] .ss-dedit-wavebtn[aria-pressed=true]{background:var(--control);color:var(--control-ink);border-color:var(--control)}
+:root[data-ui="2"] .ss-dedit-wavebtn .ss-switch__icon{width:calc(24 * var(--u));height:calc(12 * var(--u));fill:none;stroke:currentColor;stroke-width:1.6}
+:root[data-ui="2"] .ss-dedit-faders{display:flex;gap:0;align-items:stretch}
+:root[data-ui="2"] .ss-dedit-faders .ss-fader{--fader-track:calc(150 * var(--u))}
+:root[data-ui="2"] .ss-dedit-filter .ss-dedit-faders .ss-fader{--fader-track:calc(196 * var(--u))}
+:root[data-ui="2"] .ss-dedit-type .ss-switch__lab:empty{display:none}
+:root[data-ui="2"] .ss-dedit-outleft{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(12 * var(--u))}
+:root[data-ui="2"] .ss-dedit-outtop{display:flex;gap:calc(10 * var(--u));align-items:flex-end}
+:root[data-ui="2"] .ss-dedit-outtop .ss-dedit-field:last-child{width:calc(96 * var(--u))}
+:root[data-ui="2"] .ss-dedit-on .ss-led{width:calc(44 * var(--u))}
+:root[data-ui="2"] .ss-dedit-level{flex:1;min-height:0}
+:root[data-ui="2"] .ss-dedit-level .ss-dedit-field__slot{flex:1;display:flex;gap:calc(8 * var(--u));min-height:0}
+:root[data-ui="2"] .ss-dedit-lr{display:flex;flex-direction:column;justify-content:space-around;font:700 calc(10 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] .ss-dedit-level .ss-meter{flex:1;min-width:0;height:auto;gap:calc(8 * var(--u))}
+:root[data-ui="2"] .ss-dedit-level .ss-meter__ch{flex:1}
+:root[data-ui="2"] .ss-dedit-level .ss-meter__ch i{height:auto}
+:root[data-ui="2"] .ss-dedit-pan{display:flex}
+:root[data-ui="2"] .ss-dedit-pan .ss-fader{--fader-track:calc(196 * var(--u))}
+/* Pitch envelope: the v1 editor (graph, points) with readouts for its selects */
+:root[data-ui="2"] .ss-dedit-pitch .pitch-envelope-editor{flex:1;min-width:0;margin:0;padding:0;border:0;display:flex;gap:calc(10 * var(--u));align-items:flex-start;background:transparent}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-envelope-editor>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root[data-ui="2"] .ss-dedit-pitch label.pitch-template{min-height:0}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-custom{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(8 * var(--u)) calc(12 * var(--u))}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-custom[hidden]{display:none}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-custom-row{grid-column:1/-1;display:flex;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dedit-pitch .ss-readout-wrap{display:block;width:calc(140 * var(--u))}
+:root[data-ui="2"] .ss-dedit .ss-dedit-penv-ro{flex-direction:column;align-items:stretch;gap:calc(4 * var(--u));width:100%;height:auto}
+:root[data-ui="2"] .ss-dedit-penv-ro .ss-readout__lab{font:700 calc(10 * var(--u))/calc(12 * var(--u)) var(--font-sans);letter-spacing:.06em;text-transform:uppercase;text-align:left;width:auto}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-graph-frame{height:calc(170 * var(--u));min-width:0;background:var(--readout-bg);border:0;border-radius:calc(4 * var(--u));box-shadow:inset 0 1px 3px rgba(0,0,0,.8)}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-graph .pitch-curve{stroke:var(--readout-ink)}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-graph .pitch-zero{stroke:#5a3a30}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-inspector{display:flex;flex-direction:column;gap:calc(8 * var(--u));width:calc(110 * var(--u));color:var(--ink);font:700 calc(11 * var(--u))/1.2 var(--font-sans)}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-inspector label{display:flex;flex-direction:column;gap:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-inspector input{height:calc(40 * var(--u));min-height:0;box-sizing:border-box;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--readout-bg);color:var(--readout-ink);font:600 calc(14 * var(--u))/1 var(--font-mono)}
+:root[data-ui="2"] .ss-dedit-pitch .pitch-inspector button{height:calc(40 * var(--u));min-height:0;border-radius:calc(5 * var(--u));border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);font:700 calc(12 * var(--u))/1 var(--font-sans)}
+/* Drum LFO */
+:root[data-ui="2"] .ss-dedit-lfo .ss-module__body{flex-direction:column}
+:root[data-ui="2"] #drumLfoControls{margin:0;padding:0}
+:root[data-ui="2"] #drumLfoControls.is-disabled{opacity:.4}
+:root[data-ui="2"] .ss-dedit-lfoset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dedit-lforow{display:flex;gap:calc(6 * var(--u));align-items:stretch}
+:root[data-ui="2"] .ss-dedit-lforow .ss-fader{--fader-track:calc(130 * var(--u))}
+:root[data-ui="2"] .ss-dedit-lfoleds{display:flex;flex-direction:column;gap:calc(6 * var(--u));padding-top:calc(22 * var(--u))}
+:root[data-ui="2"] .ss-dedit-lfoleds .ss-led{width:calc(44 * var(--u))}
+:root[data-ui="2"] .ss-dedit-lforow--2{flex-direction:column}
+:root[data-ui="2"] .ss-dedit-lfonote{margin:0;font:600 calc(11 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted)}
+:root[data-ui="2"] .ss-dedit-lfonote[hidden]{display:none}
+:root[data-ui="2"] .ss-dedit .ss-readout--v .ss-readout__lcd{font-size:calc(13 * var(--u));letter-spacing:0;padding:0 calc(22 * var(--u)) 0 calc(8 * var(--u));text-overflow:ellipsis}
+:root[data-ui="2"] .ss-dedit .ss-readout--v .ss-readout__lcd::after{right:calc(10 * var(--u));width:calc(7 * var(--u));height:calc(7 * var(--u))}

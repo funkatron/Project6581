@@ -730,6 +730,11 @@ drumPanelUi=mountDrumPanel({
  onPatternChange:()=>refreshPresetDirty()
 });
 const drumBusMetersUi=mountDrumBusMeters({$,getLevels:()=>drumBusPeakLevels});
+// UI v2 drum sound editor Play buttons (src/ui2/drum-editor-modal.js).
+$('drumPanel')?.addEventListener('drum-audition',event=>{
+ const lane=event.detail?.lane;
+ if(['kick','sn','ch','oh'].includes(lane))auditionDrumLane(lane);
+});
 const workletDrumTiming=mountWorkletDrumTimingPref($,{
  getSupport:()=>audioTiming.sequencerModules,
  onChange:enabled=>{

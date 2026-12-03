@@ -31,10 +31,15 @@ function factoryPresetForLane(presets, lane) {
   return presets.find(preset => preset.id === lane.presetId) ?? null;
 }
 
+/**
+ * The lane's own sound for the editor: factory preset plus the lane overrides,
+ * before lane level scaling (playback scales sustain and decay by level; showing
+ * scaled values made every edit write a smaller value back).
+ */
 export function effectiveLaneTimbre(presets, lane) {
   const factory = factoryPresetForLane(presets, lane);
   if (!factory) throw new Error('Missing factory preset for lane');
-  const {voice, filter} = drumLaneTimbre(factory.settings, lane);
+  const {voice, filter} = drumLaneTimbre(factory.settings, {...lane, level: 100});
   return {voice, filter, presetName: factory.name, presetId: factory.id};
 }
 

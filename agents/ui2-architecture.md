@@ -48,7 +48,15 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **Lane levels:** the four `.drum-lane-level` ranges are moved out of the lane heads into faders on their bus tint. `drum-panel-ui.js` rebuilds the grid on preset/groove load and fires `drum-grid-rendered` on `#drumGrid`; the page re-adopts. LEDs are display only (`drumLaneAudible`).
 - **Silent open hat:** cells carry `data-hit` (grid value; `data-on` hides hits of level-0 lanes). `silentOpenHatSteps()` applies the playback rule (drop inaudible lanes, then `chooseHatLane`); a MutationObserver on `data-hit`/`aria-pressed` refreshes hatch, LEDs and SID M/S.
 - **Drum SIDs:** M/S are views of the lane flags (they click the lane M/S buttons; SID 6 = both hats, lit only when both). Pan adopts the SID card's `input[data-prop=pan]`; `renderDrumBusPanels()` fires `drum-sids-rendered` on `#drumPanel` (every bus tab change rebuilds the cards) and the page re-adopts. Meter: `onChipLevels(levels, busLevels)`, chip peak else bus peak, split by pan. LFO mirrors `Drum LFO On` in `#drumLfoControls` (`drum-lfo-rendered`); SID 5/6 LFO disabled until E1.
-- **Edit sound…** (and the SID name) opens `.drum-edit-row` (bus tabs, voice, SID card, LFO) in a sheet on that bus's tab. Interim until the U6 modal.
+- **Edit sound…** (and the SID name) opens the U6 drum sound editor on that SID.
+
+## U6 drum sound editor (`src/ui2/drum-editor-modal.js`, `pages.css`)
+
+- Modal appended to `<body>`: tabs SID 4/5/6 (each clicks the v1 `#drumBusTab{n}`), Play (SID 6: Play CH, Play OH; dispatch `drum-audition` on `#drumPanel`, `sid-studio.js` calls `auditionDrumLane`), Done. While open every element outside the Panic path is `inert` (`inertSiblings`); the top bar sits above the scrim so Panic works. Esc (document listener) and Done close and return focus.
+- Adopts from the active v1 bus card: Edit CH/OH buttons, Sound and Pitch offset selects (readouts), waveform buttons (icons), the ADSR/pulse ranges (faders), and the pitch envelope fieldset (its three selects as readouts; graph and inspector stay v1). From the SID card: model, filter mode (switch), cutoff/resonance/volume (faders), enabled (LED), boost. `drum-slot-voice-ui.js` rebuilds the cards on tab, CH/OH, wave and preset changes → `drum-sids-rendered` → re-adopt (only nodes still in the card are taken; adopted ones were moved out). Focus returns to the twin of a tapped wave or CH/OH button.
+- Pan: the DRUMS page fader for that SID, lent while open (`panHost`) and returned on close or tab change. The page is created first, so on `drum-sids-rendered` it re-adopts pans before the editor borrows.
+- Drum LFO: `#drumLfoControls` moves into the editor (keeps its id; the page's LFO button still finds `Drum LFO On`); re-skinned on `drum-lfo-rendered`. SID 5/6 tabs: hatched and `inert` with a note until E1.
+- `effectiveLaneTimbre` now returns the lane's stored sound (level 100): it used to include level scaling, so every edit wrote a smaller sustain/decay back.
 - `#drumPanel` is not in the preset dirty check (unchanged from v1).
 
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
