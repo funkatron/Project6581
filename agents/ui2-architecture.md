@@ -2,7 +2,7 @@
 
 Rules for building the redesigned interface ("v2"). The designs are frozen landscape artboards (1366 × 1024) plus a design system with tokens and `ss-*` components. These are owned by the project owner, and links are in the PR descriptions. This file is the in-repo summary that agents need. The full plan with PR slices U0–U11 (interface) and E1–E7 (engine and format) is kept with the designs.
 
-**Status:** U0–U3a merged; U3b (SYNTH Filter and Mix) built. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
+**Status:** U0–U3a merged; E8 (synth mute/solo), U3b (Filter and Mix) and U3c (LFOs) built, stacked. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
 
 ## U3a SYNTH top row (`src/ui2/page-synth.js`, `synth-logic.js`, `pages.css`)
 
@@ -21,6 +21,13 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **Levels:** `sid-engine-panels-ui.js` exports `onChipLevels(listener)`; `updateMeters()` calls listeners with the chip peaks. The page repaints scopes and meters on one `createMeterLoop()` frame, only when the lit count, the level step (0.05) or the shape changes.
 - **M/S** for SID 1–3 toggle `synthSidMute` (`src/synth-sid-mute.js`, E8 #245): live state, not saved; sid-studio sends the silenced set to the engine (`setChipMute`). A silenced column dims its scope.
 - The v1 cards now show only their title and the pitch envelope editor (U3d); the header meter is hidden.
+
+## U3c SYNTH LFOs (`page-synth.js`, `lfo-picker.js`, `synth-logic.js`)
+
+- **Adopted from `#lfoControls`** (v1 `lfo-panel-ui.js`), by aria-label per fieldset: `LFO n On|Sync` (LEDs), `Wave` (icon switch; option text set to wave names in v2), `Rate Hz` (fader) or `Rate division` (select: driven by a range **proxy** fader that steps through its options), `Depth` (fader), `Target` and `Engines` (hidden; written by the picker).
+- `lfo-panel-ui.js` fires `lfo-panel-rendered` on `#lfoControls` after every `renderLfos()` (preset load **and** Sync toggle, which swaps Rate Hz ↔ division); the page re-adopts. `#lfoPanel` is retired.
+- **Picker** (`lfo-picker.js`, board `Picker`): dialog beside the readout (flips left when there is no room). Engines buttons keep it open; a target closes it and returns focus. PWM rows show only when a chosen SID is on Pulse or a PWM target is already set (`showPulseTargets`).
+- **LFO band** on every modulated SYNTH fader: `modulationBand()` = base ± summed depth × half the target range (`LFO_TARGETS`), clamped, coloured by the first LFO's engines. Recomputed on LFO and base-value changes; static range, not the live position. sid-studio's v1 modulated-value text stays off for adopted controls (it finds them only inside v1 cards; `setModulationTrack` would re-parent an input, so keep it that way).
 
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
 

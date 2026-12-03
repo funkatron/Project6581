@@ -181,3 +181,60 @@ export function scopePoints({wave='triangle',pulse=50,level=0},box=SCOPE_BOX,poi
  }
  return out.join(' ');
 }
+
+// ── U3c: LFOs ────────────────────────────────────────────────────────────────
+
+export const LFO_WAVE_ICONS={
+ sine:'M1 6 C4 -2 8 -2 12 6 S20 14 23 6',
+ triangle:'M1 10 L6.5 2 L12 10 L17.5 2 L23 10',
+ sawtooth:'M1 10 L11 2 L11 10 L21 2 L21 10 L23 9',
+ square:'M1 10 L1 2 L12 2 L12 10 L23 10 L23 2',
+ 'sample-hold':'M1 9 H5 V3 H9 V7 H13 V2 H17 V10 H21 V5 H23'
+};
+export const LFO_WAVE_NAMES={sine:'Sine',triangle:'Triangle',sawtooth:'Sawtooth',square:'Square','sample-hold':'Sample and hold'};
+
+/** Picker rows (board `Picker`): label, then target values with button text. */
+export const LFO_TARGET_GROUPS=[
+ {label:'Oscillators',pulseOnly:true,targets:[['pulse','Pulse width'],['pwmDepth','PWM depth'],['pwmRate','PWM rate']]},
+ {label:'Envelope',targets:[['attack','Attack'],['decay','Decay'],['sustain','Sustain'],['release','Release']]},
+ {label:'Filter',targets:[['cutoff','Cutoff'],['resonance','Resonance']]},
+ {label:'Mix',targets:[['volume','Volume'],['pan','Pan']]},
+ {label:'Voices',targets:[['detune','Detune']]}
+];
+export const LFO_TARGET_SHORT={pulse:'PW',pwmDepth:'PWM',pwmRate:'PWM Rt',attack:'Att',decay:'Dec',sustain:'Sus',release:'Rel',
+ cutoff:'Cut',resonance:'Res',volume:'Vol',pan:'Pan',detune:'Det'};
+export const LFO_ENGINE_CHOICES=[['all','All'],['1','SID 1'],['2','SID 2'],['3','SID 3']];
+
+/** Colour token for an LFO's engines: All → global, SID n → sidN. */
+export function lfoEngineTint(engines){
+ return engines==='1'||engines==='2'||engines==='3'?'sid'+engines:'global';
+}
+/** Readout text, e.g. "PWM · S3" or "Cut · All". */
+export function lfoReadoutText(target,engines){
+ const short=LFO_TARGET_SHORT[target]??target;
+ return short+' · '+(engines==='all'||!engines?'All':'S'+engines);
+}
+/** PWM targets apply only to a SID on Pulse: shown when any chosen SID is on Pulse (or already selected). */
+export function showPulseTargets({engines,waves,target}){
+ if(target==='pulse'||target==='pwmDepth'||target==='pwmRate')return true;
+ const chips=engines==='all'||!engines?[0,1,2]:[Number(engines)-1];
+ return chips.some(chip=>waves[chip]==='square');
+}
+
+/**
+ * LFO modulation range on a fader, in value units: base ± the summed depth of
+ * every enabled LFO on that target and SID (chip null = a global control such
+ * as Detune), clamped to the control's range. Returns null when nothing
+ * modulates it. tint is the first matching LFO's engine colour.
+ */
+export function modulationBand({base,min,max,target,chip=null,lfos=[]}){
+ const hits=lfos.filter(lfo=>lfo.enabled&&Number(lfo.depth)>0&&lfo.target===target
+  &&(chip==null||lfo.engines==='all'||!lfo.engines||Number(lfo.engines)===chip+1));
+ if(!hits.length)return null;
+ const depth=hits.reduce((sum,lfo)=>sum+Math.min(1,Number(lfo.depth)),0);
+ const swing=depth*(max-min)/2;
+ const b=Number(base);
+ return {lo:Math.max(min,b-swing),hi:Math.min(max,b+swing),tint:lfoEngineTint(hits[0].engines??'all')};
+}
+export const LFO_TARGET_LABELS_LONG={pulse:'Pulse width',pwmDepth:'PWM depth',pwmRate:'PWM rate',attack:'Attack',decay:'Decay',
+ sustain:'Sustain',release:'Release',cutoff:'Cutoff',resonance:'Resonance',volume:'Volume',pan:'Pan',detune:'Detune'};

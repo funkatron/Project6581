@@ -127,7 +127,7 @@ test('SYNTH page adopts every U3a control, re-adopts after the cards are rebuilt
  assert.match(page,/for\(const spec of specs\.envelope\)adoptFader/);
  assert.equal(specs.oscillator.length+specs.envelope.length,7);
  assert.match(page,/select\[data-prop="model"\]/);
- assert.match(page,/addEventListener\('sid-engines-rendered',\(\)=>\{adopted=adoptAll\(\)\}\)/);
+ assert.match(page,/addEventListener\('sid-engines-rendered',\(\)=>\{adopted=adoptAll\(\);/);
  for(const prop of ['pan'])assert.ok(mixFaderSpecs().mix.some(s=>s.prop===prop));
  assert.match(page,/select\[data-filter="mode"\]/);
  assert.match(page,/for\(const spec of mixSpecs\.filter\)adoptMixFader/);
@@ -185,4 +185,90 @@ test('scope: flat at silence, full swing stays inside the box, pulse width sets 
  }
  const high=pulse=>ys(scopePoints({wave:'square',pulse,level:1})).filter(y=>y<SCOPE_BOX.mid).length;
  assert.ok(high(20)<high(80));
+});
+
+import {LFO_WAVE_ICONS,LFO_WAVE_NAMES,LFO_TARGET_GROUPS,lfoEngineTint,lfoReadoutText,showPulseTargets,modulationBand} from '../src/ui2/synth-logic.js';
+import {createLfoPicker,pickerPlacement} from '../src/ui2/lfo-picker.js';
+import {LFO_WAVES,LFO_TARGET_ORDER,LFO_TARGETS} from '../src/lfo-modulation.js';
+
+test('LFO helpers: every wave has an icon and name; the picker lists every LFO target once',()=>{
+ for(const wave of LFO_WAVES){assert.ok(LFO_WAVE_ICONS[wave],wave);assert.ok(LFO_WAVE_NAMES[wave],wave)}
+ const listed=LFO_TARGET_GROUPS.flatMap(g=>g.targets.map(([v])=>v));
+ assert.deepEqual([...listed].sort(),[...LFO_TARGET_ORDER].sort());
+ assert.equal(lfoReadoutText('pwmDepth','3'),'PWM · S3');
+ assert.equal(lfoReadoutText('cutoff','all'),'Cut · All');
+ assert.equal(lfoEngineTint('all'),'global');
+ assert.equal(lfoEngineTint('2'),'sid2');
+});
+
+test('PWM targets show only when a chosen SID is on Pulse (or one is already the target)',()=>{
+ const waves=['sawtooth','triangle','square'];
+ assert.equal(showPulseTargets({engines:'3',waves,target:'cutoff'}),true);
+ assert.equal(showPulseTargets({engines:'2',waves,target:'cutoff'}),false);
+ assert.equal(showPulseTargets({engines:'all',waves,target:'cutoff'}),true);
+ assert.equal(showPulseTargets({engines:'all',waves:['noise','noise','noise'],target:'cutoff'}),false);
+ assert.equal(showPulseTargets({engines:'2',waves,target:'pwmDepth'}),true);
+});
+
+test('modulation band: base ± summed depth on the matching SID, clamped, in the first LFO colour',()=>{
+ const [min,max]=LFO_TARGETS.cutoff;
+ const lfos=[
+  {enabled:true,depth:0.1,target:'cutoff',engines:'all'},
+  {enabled:true,depth:0.2,target:'cutoff',engines:'2'},
+  {enabled:false,depth:1,target:'cutoff',engines:'all'},
+  {enabled:true,depth:0.5,target:'pan',engines:'1'}
+ ];
+ const swing1=0.1*(max-min)/2;
+ assert.deepEqual(modulationBand({base:5000,min,max,target:'cutoff',chip:0,lfos}),{lo:5000-swing1,hi:5000+swing1,tint:'global'});
+ const b2=modulationBand({base:5000,min,max,target:'cutoff',chip:1,lfos});
+ assert.ok(Math.abs((b2.hi-b2.lo)-0.3*(max-min))<1e-6,'two LFOs add up on SID 2');
+ assert.deepEqual(modulationBand({base:9900,min,max,target:'cutoff',chip:2,lfos}).hi,max,'clamped');
+ assert.equal(modulationBand({base:0,min:-100,max:100,target:'pan',chip:1,lfos}),null,'pan LFO is on SID 1 only');
+ assert.equal(modulationBand({base:0,min:-100,max:100,target:'pan',chip:0,lfos}).tint,'sid1');
+ assert.equal(modulationBand({base:12,min:0,max:100,target:'detune',chip:null,lfos:[{enabled:true,depth:0.2,target:'detune',engines:'3'}]}).lo,2);
+});
+
+test('picker placement: right of the readout, bottoms aligned; flips left and stays on screen',()=>{
+ assert.deepEqual(pickerPlacement({left:100,right:194,top:600,bottom:640},{width:500,height:300},{width:1366,height:1024}),{left:210,top:340});
+ assert.deepEqual(pickerPlacement({left:1000,right:1094,top:600,bottom:640},{width:500,height:300},{width:1366,height:1024}),{left:484,top:340});
+ assert.deepEqual(pickerPlacement({left:100,right:194,top:10,bottom:50},{width:500,height:300},{width:1366,height:1024}).top,8);
+});
+
+test('picker: engine and target buttons write the native selects (one change each); target closes and returns focus',()=>{
+ const doc=createFakeDocument();
+ const host=doc.createElement('div');doc.body.append(host);
+ const target=selectWith(doc,['cutoff','resonance','pulse','pwmDepth'],'cutoff');
+ const engines=selectWith(doc,['all','1','2','3'],'all');
+ const anchor=doc.createElement('button');host.append(target,engines,anchor);
+ const tEvents=recordEvents(target,['change']),eEvents=recordEvents(engines,['change']);
+ const picker=createLfoPicker({index:0,targetSelect:target,enginesSelect:engines,anchor,waves:()=>['sawtooth','sawtooth','square'],doc,win:{innerWidth:1366,innerHeight:1024}});
+ picker.open();
+ assert.equal(picker.isOpen,true);
+ assert.equal(anchor.getAttribute('aria-expanded'),'true');
+ const dialog=doc.body.find(c=>c.getAttribute('role')==='dialog');
+ assert.equal(dialog.getAttribute('aria-label'),'LFO 1 target');
+ const btn=text=>{const all=[];const walk=n=>{for(const c of n.children){if(c.tagName==='BUTTON')all.push(c);walk(c)}};walk(dialog);return all.find(b=>b.textContent===text)};
+ const rowOf=text=>btn(text).parentNode.parentNode;
+ assert.equal(rowOf('PWM depth').hidden,false,'All includes SID 3 on Pulse');
+ fire(btn('SID 2'),'click');
+ assert.equal(engines.value,'2');
+ assert.deepEqual(eEvents,['change:2']);
+ assert.equal(rowOf('PWM depth').hidden,true,'SID 2 on saw: PWM targets hidden');
+ assert.equal(btn('SID 2').getAttribute('aria-pressed'),'true');
+ assert.equal(picker.isOpen,true,'choosing engines keeps the picker open');
+ fire(btn('Resonance'),'click');
+ assert.equal(target.value,'resonance');
+ assert.deepEqual(tEvents,['change:resonance']);
+ assert.equal(picker.isOpen,false);
+ assert.equal(doc.activeElement,anchor);
+ assert.equal(anchor.getAttribute('aria-expanded'),'false');
+});
+
+test('LFOs adopt from the v1 panel and re-adopt when it re-renders (preset load, Sync)',()=>{
+ const page=read('src/ui2/page-synth.js');
+ for(const label of ['On','Sync','Wave','Target','Engines','Rate Hz','Rate division','Depth'])assert.match(page,new RegExp("q\\('"+label+"'\\)"),label);
+ assert.match(page,/lfoHost\?\.addEventListener\('lfo-panel-rendered',adoptLfos\)/);
+ assert.match(read('src/lfo-panel-ui.js'),/root\.dispatchEvent\(new Event\('lfo-panel-rendered'\)\)/);
+ assert.match(page,/retire\(\$\('lfoPanel'\)\)/);
+ assert.ok(HELP_CONTENT.lfos);
 });
