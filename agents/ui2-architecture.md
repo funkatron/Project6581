@@ -35,6 +35,11 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **P.Env readout** per SID in the Oscillators column opens the sheet on that SID.
 - With every control adopted, `#sidEngines` (the v1 cards) is retired; it still receives `render()` and fires `sid-engines-rendered`.
 - **Monitor** (board `Monitor`): when `#keyboard` is hidden (Hide keyboard, observed via `hidden`), the drawer keeps its height (`!important` over v1's 49 px) and shows a wide scope + 24-cell vertical meter per SID; octave and Slim are hidden in place. Fed by the same `onChipLevels` data as the Mix scopes.
+## U7 drum pads (`src/ui2/drum-pads.js`, `pages.css`)
+
+- Keys / Pads switch centred in the drawer bar (`project6581.ui2-pads` in localStorage). Pads mode adds `.is-pads` to `#keyboardPanel`: `#keyboard` is hidden by CSS (never its `hidden` attribute, which drives the monitor view), play target and octave keep their space with `visibility:hidden`. The monitor view (`.is-collapsed`) wins over Pads.
+- A pad dispatches `drum-audition` on `#drumPanel` on `pointerdown` (keyboard activation via `click` with `detail===0`); `sid-studio.js` calls `auditionDrumLane`, so a muted lane still plays. Sub-labels read the lane M/S buttons (`padText`).
+
 ## U4 SEQ (`src/ui2/page-seq.js`, `pages.css`)
 
 - Root Arp (`#arpOn`, `#arpPattern`, `#arpRate`, `#arpGameTrigger`, `#arpRoute`) and Game Arp (`#seqRun`, `#seqStop`, `#gameArpOn`, `#arpSync`, `#gameArpStyle`, `#seqLength`, `#gameRate`, `#gameRoute`) as LEDs and readouts; Steps = the existing `#seqGrid` plus `#seqReset`, `#arpClear`, `#seqStatus`. Latch is on the drawer bar. Everything else in `#playPanel` is retired.
