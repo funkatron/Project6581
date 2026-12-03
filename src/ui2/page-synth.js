@@ -5,7 +5,8 @@
 // The SID 1–3 cards are rebuilt by sid-engine-panels-ui.js on every preset
 // load; it fires `sid-engines-rendered` and this page re-adopts from the new
 // cards; lfo-panel-ui.js fires `lfo-panel-rendered` the same way for the LFOs
-// (U3c). The pitch envelope editor stays in the cards until U3d.
+// (U3c). U3d moves each card's pitch envelope editor into the PitchEnv sheet
+// (opened from the P.Env readout) and hides the emptied cards.
 // Everything stays inside #voicePanel, so edits still mark the patch unsaved.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -22,6 +23,8 @@ import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFa
  filterResponsePoints,scopePoints,LFO_WAVE_ICONS,LFO_WAVE_NAMES,lfoEngineTint,lfoReadoutText,modulationBand,
  LFO_TARGET_LABELS_LONG} from './synth-logic.js?v=__BUILD_ID__';
 import {createLfoPicker} from './lfo-picker.js?v=__BUILD_ID__';
+import {createPitchSheet,pitchReadoutText,pitchSummary} from './pitch-sheet.js?v=__BUILD_ID__';
+import {mountMonitor} from './monitor.js?v=__BUILD_ID__';
 import {LFO_TARGETS} from '../lfo-modulation.js?v=__BUILD_ID__';
 import {setControlValue} from '../ui-control.js?v=__BUILD_ID__';
 
@@ -278,6 +281,26 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  const lfoGroups=el(doc,'div','ss-groups ss-synth-grow');
  lfoModule.body.append(lfoGroups);
  row2.append(filterModule.element,mixModule.element,lfoModule.element);
+ // ── Pitch envelope sheet (U3d) and the monitor view when the keyboard is hidden ──
+ const pitchReadouts=[];
+ const renderPitchReadouts=()=>pitchReadouts.forEach((r,chip)=>{
+  const template=sheet.templateSelect(chip)?.value??'off';
+  r.lcd.textContent=pitchReadoutText(template);
+  r.button.setAttribute('aria-label',engineName(chip)+' pitch envelope: '+pitchSummary(template,sheet.points(chip)));
+ });
+ const sheet=createPitchSheet({doc,host:page,onHelp,onChange:()=>renderPitchReadouts()});
+ SYNTH_CHIPS.forEach(chip=>{
+  const button=el(doc,'button','ss-readout ss-synth-penv');
+  button.type='button';
+  button.setAttribute('aria-haspopup','dialog');
+  const lab=el(doc,'span','ss-readout__lab','P.Env');
+  lab.setAttribute('aria-hidden','true');
+  const lcd=el(doc,'span','ss-readout__lcd','Off');
+  button.append(lab,lcd);
+  button.addEventListener('click',()=>sheet.open(chip,button));
+  pitchReadouts[chip]={button,lcd};
+ });
+ const monitor=mountMonitor({doc,drawer:$('keyboardPanel'),keyboard:$('keyboard'),loop:meterLoop,win});
  const renderMuteSolo=({mute,solo,silenced})=>{
   SYNTH_CHIPS.forEach(chip=>{
    const {msButtons,mix}=columns[chip];
@@ -359,6 +382,8 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
    mountReadout(model,{label:'Model',name:name+' chip model',host:column.ro,
     display:option=>option.value,doc,win});
   }
+  column.ro.append(pitchReadouts[chip].button);
+  sheet.adopt(chip,card.querySelector('fieldset.pitch-envelope-editor'));
 
   // Filter: Type switch, Cutoff (log), Resonance; the response follows them.
   column.filter.run.replaceChildren();
@@ -395,7 +420,11 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
    mixFaders[key]?.input.addEventListener('change',renderResponse);
   }
   renderResponse();
-  const syncScopeShape=()=>column.scope.set({wave:wave?.value,pulse:faders.pulse?.input.value});
+  const syncScopeShape=()=>{
+   const shape={wave:wave?.value,pulse:faders.pulse?.input.value};
+   column.scope.set(shape);
+   monitor?.columns[chip].set(shape);
+  };
   wave?.addEventListener('change',syncScopeShape);
   faders.pulse?.input.addEventListener('input',syncScopeShape);
   faders.pulse?.input.addEventListener('change',syncScopeShape);
@@ -431,12 +460,16 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
    const pan=Number(adopted?.[chip]?.mixFaders?.pan?.input.value)||0;
    const {left,right}=chipPanStereoPeaks(peak,pan);
    columns[chip].scope.set({level:peak,left,right});
+   monitor?.columns[chip].set({level:peak});
   });
  });
 
  const adoptAll=()=>{
   const adopted=SYNTH_CHIPS.map(adoptCard);
   renderVoices();
+  renderPitchReadouts();
+  // Every card control now lives in the SYNTH rows or the pitch sheet.
+  retire(enginesHost);
   return adopted;
  };
  // ── LFO adoption: the v1 LFO panel rebuilds its fieldsets on preset load and Sync. ──
@@ -552,7 +585,7 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  lfoHost?.addEventListener('lfo-panel-rendered',adoptLfos);
  adoptLfos();
 
- return {element:page,assign,detune,voiceCount,unison,stopLevels,stopMuteSolo,get lfos(){return lfoColumns},
+ return {element:page,assign,detune,voiceCount,unison,stopLevels,stopMuteSolo,sheet,monitor,get lfos(){return lfoColumns},
   get columns(){return adopted},
   /** Re-adopts from the current cards (the render event does this automatically). */
   readopt(){adopted=adoptAll();return adopted}};

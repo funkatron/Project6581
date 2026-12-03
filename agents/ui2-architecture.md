@@ -2,7 +2,7 @@
 
 Rules for building the redesigned interface ("v2"). The designs are frozen landscape artboards (1366 × 1024) plus a design system with tokens and `ss-*` components. These are owned by the project owner, and links are in the PR descriptions. This file is the in-repo summary that agents need. The full plan with PR slices U0–U11 (interface) and E1–E7 (engine and format) is kept with the designs.
 
-**Status:** U0–U3a merged; E8 (synth mute/solo), U3b (Filter and Mix) and U3c (LFOs) built, stacked. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
+**Status:** U0–U3c and E8 merged; U3d (pitch envelope sheet, monitor) built. SYNTH is complete. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
 
 ## U3a SYNTH top row (`src/ui2/page-synth.js`, `synth-logic.js`, `pages.css`)
 
@@ -28,6 +28,13 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - `lfo-panel-ui.js` fires `lfo-panel-rendered` on `#lfoControls` after every `renderLfos()` (preset load **and** Sync toggle, which swaps Rate Hz ↔ division); the page re-adopts. `#lfoPanel` is retired.
 - **Picker** (`lfo-picker.js`, board `Picker`): dialog beside the readout (flips left when there is no room). Engines buttons keep it open; a target closes it and returns focus. PWM rows show only when a chosen SID is on Pulse or a PWM target is already set (`showPulseTargets`).
 - **LFO band** on every modulated SYNTH fader: `modulationBand()` = base ± summed depth × half the target range (`LFO_TARGETS`), clamped, coloured by the first LFO's engines. Recomputed on LFO and base-value changes; static range, not the live position. sid-studio's v1 modulated-value text stays off for adopted controls (it finds them only inside v1 cards; `setModulationTrack` would re-parent an input, so keep it that way).
+
+## U3d pitch envelope sheet and monitor (`pitch-sheet.js`, `monitor.js`)
+
+- **Sheet** (board `PitchEnv`): inside the SYNTH page (so inside `#voicePanel`), over a scrim; non-modal (Esc, Close, scrim). SID 1–3 tabs. It adopts each card's `fieldset.pitch-envelope-editor` (v1 `pitch-envelope-editor.js`: graph, handles, inspector unchanged) and skins its Shape/Interpolation/End selects as switches. The v1 editor writes its selects without events while dragging, so the sheet refreshes on input/change/pointerup/click. Keep select references on the pane: the switches move them out of the editor.
+- **P.Env readout** per SID in the Oscillators column opens the sheet on that SID.
+- With every control adopted, `#sidEngines` (the v1 cards) is retired; it still receives `render()` and fires `sid-engines-rendered`.
+- **Monitor** (board `Monitor`): when `#keyboard` is hidden (Hide keyboard, observed via `hidden`), the drawer keeps its height (`!important` over v1's 49 px) and shows a wide scope + 24-cell vertical meter per SID; octave and Slim are hidden in place. Fed by the same `onChipLevels` data as the Mix scopes.
 
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
 

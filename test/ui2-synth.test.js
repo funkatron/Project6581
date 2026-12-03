@@ -272,3 +272,32 @@ test('LFOs adopt from the v1 panel and re-adopt when it re-renders (preset load,
  assert.match(page,/retire\(\$\('lfoPanel'\)\)/);
  assert.ok(HELP_CONTENT.lfos);
 });
+
+import {pitchSummary,pitchReadoutText,PITCH_SHAPE_LABELS} from '../src/ui2/pitch-sheet.js';
+import {MONITOR_SCOPE_BOX,MONITOR_CELLS} from '../src/ui2/monitor.js';
+
+test('pitch envelope sheet: shape labels match the v1 editor options; summary and readout text',()=>{
+ const editor=read('src/pitch-envelope-editor.js');
+ for(const [value,label] of Object.entries(PITCH_SHAPE_LABELS))assert.match(editor,new RegExp('<option value="'+value+'">'+label+'</option>'),value);
+ assert.equal(pitchSummary('custom',5),'Custom · 5 pts');
+ assert.equal(pitchSummary('kick',2),'Kick drop');
+ assert.equal(pitchSummary(undefined,0),'Off');
+ assert.deepEqual(['off','kick','tom','laser','custom','x'].map(pitchReadoutText),['Off','Kick','Tom','Laser','Custom','Off']);
+});
+
+test('U3d: the sheet adopts each card editor, P.Env opens it, cards are retired, monitor follows the keyboard',()=>{
+ const page=read('src/ui2/page-synth.js');
+ assert.match(page,/sheet\.adopt\(chip,card\.querySelector\('fieldset\.pitch-envelope-editor'\)\)/);
+ assert.match(page,/button\.addEventListener\('click',\(\)=>sheet\.open\(chip,button\)\)/);
+ assert.match(page,/createPitchSheet\(\{doc,host:page,/,'the sheet sits inside the SYNTH page, inside #voicePanel (unsaved * still works)');
+ assert.match(page,/retire\(enginesHost\)/);
+ assert.match(page,/mountMonitor\(\{doc,drawer:\$\('keyboardPanel'\),keyboard:\$\('keyboard'\)/);
+ const sheet=read('src/ui2/pitch-sheet.js');
+ for(const sel of ['[data-pitch-template]','[data-pitch-interp]','[data-pitch-end]'])assert.ok(sheet.includes("editor.querySelector('"+sel+"')"),sel);
+ assert.match(sheet,/event\.key==='Escape'&&!sheet\.hidden/);
+ const monitor=read('src/ui2/monitor.js');
+ assert.match(monitor,/attributeFilter:\['hidden'\]/);
+ assert.equal(MONITOR_CELLS,24);
+ assert.equal(MONITOR_SCOPE_BOX.width,300);
+ assert.match(read('src/ui2/pages.css'),/\.ss-shell-drawer\.is-collapsed\.has-monitor\{height:calc\(300 \* var\(--u\)\) !important/);
+});

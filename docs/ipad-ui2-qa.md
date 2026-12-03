@@ -84,11 +84,20 @@ Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the pag
 - [ ] ▲ ▼ preset loads update all three LFOs; editing marks `*`.
 - [ ] VoiceOver: the picker is announced as a dialog; buttons read as toggle buttons with their state.
 
+## SYNTH: pitch envelope sheet and monitor (U3d)
+
+- [ ] P.Env (Oscillators, next to Model) shows each SID's shape and opens the pitch envelope sheet on that SID.
+- [ ] Sheet: SID 1–3 tabs; Shape Off / Kick drop / Tom fall / Laser rise / Custom changes the sound; Curve and End work for Custom (dimmed otherwise).
+- [ ] Custom graph: tap to add, drag a point, Time/Pitch boxes and Remove; the sound follows.
+- [ ] Close, Esc and a tap on the dark area close the sheet; focus returns to P.Env. Edits mark `*`.
+- [ ] ▲ ▼ preset load with the sheet open: it shows the new preset's envelope.
+- [ ] Hide keyboard: the drawer shows the monitor (scope + level meter per SID) at full drawer height; octave and Slim are hidden. Show keyboard brings the keys back. No dropout when switching.
+
 ## Page-specific
 
 | Page | Extra checks |
 | --- | --- |
-| SYNTH | Slim keyboard (longer faders); keyboard hidden (monitor view); pitch envelope sheet |
+| SYNTH | Slim keyboard (longer faders) |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
 | DRUMS | Lane mute/solo stays in sync with the Drum SIDs mute/solo; silent open-hat steps are hatched; pads drawer |
 | Drum sound editor | Opens as a modal; Panic works while it is open; Play CH and Play OH on SID 6; pulse controls appear only with Pulse |
