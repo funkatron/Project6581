@@ -35,13 +35,15 @@ export function drumWaveParts(wave) {
 }
 
 /**
- * Turns one waveform on or off. Keeps the existing order and adds a new part at
- * the end, so a noise-first mix stays noise-first (it plays as noise only, see
- * sid-waveform.js). Returns null when the last waveform would go off.
+ * Turns one waveform on or off and returns the mix in button order (tones
+ * first, noise last), so every pressed button plays: a noise-first spec would
+ * play as noise only (sid-waveform.js sidSafeWaveByte). Null when the last
+ * waveform would go off.
  */
 export function toggleDrumWavePart(wave, part) {
   const parts = drumWaveParts(wave);
-  const next = parts.includes(part) ? parts.filter(p => p !== part) : [...parts, part];
+  const on = new Set(parts.includes(part) ? parts.filter(p => p !== part) : [...parts, part]);
+  const next = DRUM_WAVE_BUTTONS.map(([p]) => p).filter(p => on.has(p));
   return next.length ? next.join('+') : null;
 }
 

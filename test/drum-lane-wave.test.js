@@ -40,15 +40,17 @@ test('preset round trip keeps the lane wave',()=>{
  assert.equal(again.lanes.kick.voice.wave,'triangle+square');
 });
 
-test('waveform buttons: Pulse is square; toggles keep order, add at the end, never empty',()=>{
+test('waveform buttons: Pulse is square; the mix is written tones first, never empty',()=>{
  assert.deepEqual(DRUM_WAVE_BUTTONS.map(([part])=>part),['triangle','sawtooth','square','noise']);
  assert.equal(DRUM_WAVE_BUTTONS.find(([part])=>part==='square')[1],'Pulse');
- assert.equal(toggleDrumWavePart('triangle+noise','square'),'triangle+noise+square');
+ assert.equal(toggleDrumWavePart('triangle+noise','square'),'triangle+square+noise');
  assert.equal(toggleDrumWavePart('triangle+noise','triangle'),'noise');
  assert.equal(toggleDrumWavePart('noise','noise'),null);
  assert.equal(drumBusShowsPulse(toggleDrumWavePart('noise','square')),true);
- // Adding a tone to a noise lane keeps it noise-first, which plays as noise only (6581 safety).
- assert.equal(sidSafeWaveByte(toggleDrumWavePart('noise','triangle')),WAVE_BITS.noise);
+ // Adding a tone to a noise lane puts the tone first, so both play (a noise-first spec plays noise only).
+ assert.equal(toggleDrumWavePart('noise','triangle'),'triangle+noise');
+ assert.equal(sidSafeWaveByte(toggleDrumWavePart('noise','triangle')),WAVE_BITS.triangle|WAVE_BITS.noise);
+ assert.equal(toggleDrumWavePart('noise+triangle','sawtooth'),'triangle+sawtooth+noise','an old noise-first mix is reordered on its first edit');
 });
 
 test('the drum editor writes voice.wave from the buttons and re-renders',()=>{
