@@ -38,6 +38,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   syncEnginePans(){},
   workletMirror:{reset(){},revision:0,digestAt:()=>null},
   syncEngineChipGains(){},
+  syncSynthSidMutes(){},
   performanceInstrument:{getState:()=>({voiceCount:1,unisonCount:1,mode:'mono',detune:12}),detune:12,unisonCount:1,syncDetuneDisplay(){}},
   setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id),
   sidAudio:null,sidContext:null,sidController:null,sidRecorder:null,activeSidModel:null,sidStarting:false,

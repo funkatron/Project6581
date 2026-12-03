@@ -1,4 +1,5 @@
 import {distortionPresenceDefault} from './master-fx.js?v=__BUILD_ID__';
+import {synthSidMute} from './synth-sid-mute.js?v=__BUILD_ID__';
 import {createSidEventLog} from './sid-event-log.js?v=__BUILD_ID__';
 import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
 import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=__BUILD_ID__';
@@ -224,6 +225,11 @@ function syncEngineChipGains(){
   sidAudio?.setChipGain?.(chip,db);
  }
 }
+/** Synth SID mute/solo (live state, not in presets) → engine. Re-sent when audio starts. */
+function syncSynthSidMutes(silenced=synthSidMute.get().silenced){
+ silenced.forEach((muted,chip)=>sidAudio?.setChipMute?.(chip,muted));
+}
+synthSidMute.subscribe(({silenced})=>syncSynthSidMutes(silenced));
 async function syncEngineChipModels(){
  if(!sidAudio?.setChipModel)return;
  // createReSidFpAudio tracks one in-flight setChipModel at a time.
@@ -1265,6 +1271,7 @@ async function startSid({gesture=false}={}){
     sidEventLog.add('sid-ready',{contextId:attempt,model:activeSidModel});
     syncEnginePans();
     syncEngineChipGains();
+    syncSynthSidMutes();
     await syncEngineChipModels();
     updateModulation();
     // LFO runs on the audio clock in the worklet; no main-thread modulation timer.

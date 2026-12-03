@@ -83,6 +83,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.gainDb))
           this.exports?.sid_set_chip_gain?.(data.chip,Math.round(data.gainDb));
       }
+      else if(data?.type==='set-chip-mute'){
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT)
+          this.exports?.sid_set_chip_mute?.(data.chip,data.muted?1:0);
+      }
       else if(data?.type==='sequencer-mirror')this.applySequencerMirror(data);
       else if(data?.type==='sequencer-shadow')this.applySequencerShadow(data);
       else if(data?.type==='modulation-config'){

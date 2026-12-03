@@ -20,6 +20,8 @@ float stem_keys[8192];
 float stem_drums[8192];
 std::array<float, kChipCount> chip_pan{};
 std::array<float, kChipCount> chip_gain{};
+// Mute/solo for the synth SIDs (UI state, not saved in presets): 0 = muted, 1 = audible.
+std::array<float, kChipCount> chip_mute_gain{};
 std::array<float, kChipCount> chip_peak{};
 int init_stage = 0;
 char init_error[256] = "";
@@ -55,6 +57,7 @@ int sid_init(int model, int sample_rate) {
       chip->write(0x18,0x0f);
     }
     chip_gain.fill(1.f);
+    chip_mute_gain.fill(1.f);
     for (int drum = 3; drum < kChipCount; ++drum) chip_gain[drum] = gain_from_db(6);
     init_stage = 6;
     return 1;
@@ -87,6 +90,10 @@ void sid_set_chip_gain(int chip, int gainDb) {
   if (chip < 0 || chip >= kChipCount) return;
   chip_gain[chip] = gain_from_db(gainDb);
 }
+void sid_set_chip_mute(int chip, int muted) {
+  if (chip < 0 || chip >= kChipCount) return;
+  chip_mute_gain[chip] = muted ? 0.f : 1.f;
+}
 void sid_write(int reg, int value) {
   if(reg<0)return;
   const int index=reg/0x20, local=reg%0x20;
@@ -105,7 +112,7 @@ int sid_render(int frames) {
     chip->clock(scratch, frames);
     float blockPeak = 0.f;
     const auto [leftGain, rightGain] = pan_gains(chip_pan[index]);
-    const float busGain = chip_gain[index];
+    const float busGain = chip_gain[index] * chip_mute_gain[index];
     constexpr float kBusDivisor = static_cast<float>(kChipCount);
     int32_t* busL = index < 3 ? keys_acc_l : drums_acc_l;
     int32_t* busR = index < 3 ? keys_acc_r : drums_acc_r;
