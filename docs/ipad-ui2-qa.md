@@ -98,7 +98,7 @@ Open `?ui=2`, SEQ.
 
 - [ ] Root Arp: On, Order, Rate, Game trigger, Plays on change what you hear.
 - [ ] Game Arp: Preview / Stop, On, Sync, Pattern, Steps, Rate, Plays on.
-- [ ] Steps: Note and Len faders and the gate button per step; editing a step sets Pattern to Custom; steps beyond Steps are blank but keep their place.
+- [ ] Steps: Note and Len faders and the gate button per step; editing a step sets Pattern to Custom; all 16 steps always show; those beyond Steps are dimmed and can't be touched.
 - [ ] During playback the playing step is highlighted; edits take effect on the next pass.
 - [ ] Reset steps (asks first) and Clear latch work. Edits mark `*`.
 - [ ] No timing difference compared with `?ui=1` while dragging step faders.

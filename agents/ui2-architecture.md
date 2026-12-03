@@ -40,7 +40,7 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - Root Arp (`#arpOn`, `#arpPattern`, `#arpRate`, `#arpGameTrigger`, `#arpRoute`) and Game Arp (`#seqRun`, `#seqStop`, `#gameArpOn`, `#arpSync`, `#gameArpStyle`, `#seqLength`, `#gameRate`, `#gameRoute`) as LEDs and readouts; Steps = the existing `#seqGrid` plus `#seqReset`, `#arpClear`, `#seqStatus`. Latch is on the drawer bar. Everything else in `#playPanel` is retired.
 - **Cells stay in `#seqGrid`**: `performance-play.js` highlights the playing step by `children[index]`. Each cell's pitch and length ranges get fader skins in place; the gate button gets the LED look. `renderSequenceSteps()` fires `seq-steps-rendered`; the page re-skins.
 - v1 writes Pattern/Steps without events (editing a step → Custom), so readouts refresh on any change/click in `#playPanel` and again on the next frame.
-- Steps beyond the Steps length are `visibility:hidden` (v1's `display:none!important` is overridden) so columns keep their width.
+- All 16 steps always show (owner): those beyond the Steps length (v1 `hidden`) are dimmed (`.is-inactive`) and `inert`; v1's `display:none!important` is overridden.
 
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
 

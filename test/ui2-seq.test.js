@@ -24,5 +24,7 @@ test('SEQ page adopts every #playPanel control and re-skins the steps after each
  assert.match(page,/panel\.prepend\(page\)/,'inside #playPanel: edits still mark the patch unsaved');
  const boot=read('src/studio-bootstrap.js');
  assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-seq.js'));
- assert.match(read('src/ui2/pages.css'),/\.ss-seq \.seq-step\[hidden\]\{display:flex !important;visibility:hidden\}/,'steps beyond Steps keep their place');
+ assert.match(read('src/ui2/pages.css'),/\.ss-seq \.seq-step\[hidden\]\{display:flex !important\}/,'all 16 steps stay on screen');
+ assert.match(read('src/ui2/pages.css'),/\.ss-seq \.seq-step\.is-inactive\{opacity:\.35/);
+ assert.match(page,/if\(inactive\)cell\.setAttribute\('inert',''\);else cell\.removeAttribute\('inert'\)/,'inactive steps cannot be touched or focused');
 });

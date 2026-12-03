@@ -133,8 +133,12 @@ export function mountSeqPage(doc=globalThis.document,{win=globalThis.window,onHe
     cell.querySelector('.seq-duration-value')?.classList.add('ss-retired');
     mountFader(length,{label:'Len',color:'global',format:v=>Math.round(Number(v))+'%',defaultValue:50,doc});
    }
+   // Steps beyond the Steps length (v1 hides them) stay on screen, dimmed and inactive.
+   const inactive=Boolean(cell.hidden);
+   cell.classList.toggle('is-inactive',inactive);
+   if(inactive)cell.setAttribute('inert','');else cell.removeAttribute('inert');
    cell.setAttribute('role','group');
-   cell.setAttribute('aria-label','Step '+(index+1));
+   cell.setAttribute('aria-label','Step '+(index+1)+(inactive?', not in use':''));
   }
   refreshReadouts();
  }
