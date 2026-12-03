@@ -48,7 +48,7 @@ export function pitchEnvelopesEqual(a,b){
 
 export function detectPitchTemplate(envelope,templates=pitchEnvelopeTemplates()){
  if(!envelope.enabled)return 'off';
- for(const id of ['kick','tom','laser']){
+ for(const id of ['kick','tom','laser','snare']){
   if(pitchEnvelopesEqual(envelope,templates[id]))return id;
  }
  return 'custom';
@@ -73,7 +73,7 @@ export function mountPitchEnvelopeEditor(parent,{getEnvelope,applyEnvelope,maxPo
   '<legend>Pitch envelope</legend>'+
   '<label class="pitch-template">Shape <select data-pitch-template aria-label="Pitch envelope shape">'+
    '<option value="off">Off</option><option value="kick">Kick drop</option><option value="tom">Tom fall</option>'+
-   '<option value="laser">Laser rise</option><option value="custom">Custom</option></select></label>'+
+   '<option value="laser">Laser rise</option><option value="snare">Snare</option><option value="custom">Custom</option></select></label>'+
   '<div class="pitch-custom" data-pitch-custom hidden>'+
    '<div class="pitch-custom-row"><label>Interpolation <select data-pitch-interp><option value="linear">Linear</option>'+
     '<option value="curve">Curve</option></select></label>'+

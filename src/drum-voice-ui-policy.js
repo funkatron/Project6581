@@ -6,12 +6,9 @@ export function drumBusShowsPulse(wave) {
   return text === 'square' || text.split('+').includes('square');
 }
 
+/** Every drum bus shows its pitch envelope, noise sounds included (it moves the noise clock). */
 export function drumBusShowsPitchEnvelope(voice) {
-  if (!voice?.pitchEnvelope) return false;
-  if (voice.pitchEnvelope.enabled) return true;
-  const wave = String(voice.wave ?? '');
-  if (wave.includes('triangle') || wave.includes('sawtooth') || wave.includes('square')) return true;
-  return wave === 'triangle' || wave === 'sawtooth' || wave === 'square';
+  return Boolean(voice?.pitchEnvelope);
 }
 
 export function drumBusWaveLabel(wave) {
