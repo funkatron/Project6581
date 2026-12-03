@@ -11,6 +11,8 @@ import {
   drumBusShowsPulse,
   drumBusWaveLabel,
   drumFactoryPresetOptions,
+  drumBusEditLane,
+  DRUM_HAT_EDIT_LANES,
   DRUM_WAVE_BUTTONS,
   drumWaveParts,
   toggleDrumWavePart,
@@ -53,6 +55,8 @@ export function mountDrumSlotVoicePanels({
 
   const drumPresets = drumFactoryPresetOptions(factoryPresets);
   let activeBusIndex = 0;
+  // Hat bus (SID 6): which hat lane the editor reads and writes.
+  let hatEditLane = 'ch';
 
   function appendSlider(parent, labelText, value, min, max, step, formatFn) {
     const row = document.createElement('div');
@@ -80,15 +84,18 @@ export function mountDrumSlotVoicePanels({
     return {row, input, output};
   }
 
-  function commitLane(bus, laneRow) {
+  function commitLane(laneId, laneRow) {
     const nextKit = getDrumKit();
-    const lanes = {...nextKit.lanes, [bus.laneId]: laneRow};
+    const lanes = {...nextKit.lanes, [laneId]: laneRow};
     setDrumKit({...nextKit, lanes});
   }
 
   function renderBus(bus) {
     const kit = getDrumKit();
-    const lane = kit.lanes[bus.laneId];
+    // Sound, waveform, ADSR, pulse and pitch envelope belong to the edited lane;
+    // pitch offset, pan, filter, model, boost and LFO are shared by the chip.
+    const laneId = drumBusEditLane(bus, hatEditLane);
+    const lane = kit.lanes[laneId];
     const {voice, presetId} = effectiveLaneTimbre(factoryPresets, lane);
     const card = document.createElement('article');
     card.className = 'drum-bus-card panel';
@@ -139,15 +146,41 @@ export function mountDrumSlotVoicePanels({
       option.textContent = formatPitchOffsetLabel(step);
       pitchSelect.append(option);
     }
-    const kitLane = getDrumKit().lanes[bus.laneId];
+    const kitLane = getDrumKit().lanes[laneId];
     pitchSelect.value = String(kitLane.pitchOffsetSemitones ?? 0);
     pitchLabel.append(pitchSelect);
 
-    card.append(title, presetLabel, pitchLabel, meta);
+    card.append(title);
+    if (bus.slot === 2) {
+      // Edit CH / OH: which hat lane the controls below read and write.
+      const pick = document.createElement('div');
+      pick.className = 'drum-hat-edit';
+      pick.setAttribute('role', 'group');
+      pick.setAttribute('aria-label', 'Edit closed or open hat');
+      pick.append('Edit ');
+      for (const [hat, text, name] of DRUM_HAT_EDIT_LANES) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'drum-hat-edit-btn';
+        button.dataset.hat = hat;
+        button.textContent = text;
+        button.setAttribute('aria-label', 'Edit ' + name);
+        button.setAttribute('aria-pressed', String(hat === laneId));
+        button.addEventListener('click', () => {
+          if (hatEditLane === hat) return;
+          hatEditLane = hat;
+          render();
+          $('drumBusPanel2')?.querySelector('.drum-hat-edit-btn[data-hat="' + hat + '"]')?.focus?.();
+        });
+        pick.append(button);
+      }
+      card.append(pick);
+    }
+    card.append(presetLabel, pitchLabel, meta);
 
     pitchSelect.addEventListener('change', () => {
       const semitones = Number(pitchSelect.value);
-      if (bus.laneId === 'ch') {
+      if (bus.slot === 2) {
         const kitNow = getDrumKit();
         const lanes = {
           ...kitNow.lanes,
@@ -156,17 +189,17 @@ export function mountDrumSlotVoicePanels({
         };
         setDrumKit({...kitNow, lanes});
       } else {
-        const laneRow = {...getDrumKit().lanes[bus.laneId], pitchOffsetSemitones: semitones};
-        commitLane(bus, laneRow);
+        const laneRow = {...getDrumKit().lanes[laneId], pitchOffsetSemitones: semitones};
+        commitLane(laneId, laneRow);
       }
       onKitStructureChange?.();
     });
 
     presetSelect.addEventListener('change', () => {
-      const laneRow = {...getDrumKit().lanes[bus.laneId], presetId: presetSelect.value};
+      const laneRow = {...getDrumKit().lanes[laneId], presetId: presetSelect.value};
       delete laneRow.voice;
       delete laneRow.filter;
-      commitLane(bus, laneRow);
+      commitLane(laneId, laneRow);
       onKitStructureChange?.();
     });
 
@@ -174,9 +207,9 @@ export function mountDrumSlotVoicePanels({
     grid.className = 'drum-bus-controls';
 
     const commitVoice = (key, raw) => {
-      const laneRow = {...getDrumKit().lanes[bus.laneId]};
+      const laneRow = {...getDrumKit().lanes[laneId]};
       laneRow.voice = {...(laneRow.voice ?? {}), [key]: raw};
-      commitLane(bus, laneRow);
+      commitLane(laneId, laneRow);
     };
 
     // Waveform buttons: any non-empty mix (written as the lane's voice.wave).
@@ -195,7 +228,7 @@ export function mountDrumSlotVoicePanels({
       button.setAttribute('aria-pressed', String(on));
       if (on && onParts.length === 1) button.title = 'At least one waveform stays on';
       button.addEventListener('click', () => {
-        const current = effectiveLaneTimbre(factoryPresets, getDrumKit().lanes[bus.laneId]).voice.wave;
+        const current = effectiveLaneTimbre(factoryPresets, getDrumKit().lanes[laneId]).voice.wave;
         const next = toggleDrumWavePart(current, part);
         if (!next) return;
         commitVoice('wave', next);
@@ -251,11 +284,11 @@ export function mountDrumSlotVoicePanels({
       pitchHost.append(pitchHeading);
       const priorEnabled = Boolean(voice.pitchEnvelope?.enabled);
       mountPitchEnvelopeEditor(pitchHost, {
-        getEnvelope: () => effectiveLaneTimbre(factoryPresets, getDrumKit().lanes[bus.laneId]).voice.pitchEnvelope,
+        getEnvelope: () => effectiveLaneTimbre(factoryPresets, getDrumKit().lanes[laneId]).voice.pitchEnvelope,
         applyEnvelope: envelope => {
-          const laneRow = {...getDrumKit().lanes[bus.laneId]};
+          const laneRow = {...getDrumKit().lanes[laneId]};
           laneRow.voice = {...(laneRow.voice ?? {}), pitchEnvelope: envelope};
-          commitLane(bus, laneRow);
+          commitLane(laneId, laneRow);
           if (Boolean(envelope?.enabled) !== priorEnabled) onKitStructureChange?.();
         },
       });
@@ -324,5 +357,16 @@ export function mountDrumSlotVoicePanels({
   }
 
   render();
-  return {render, syncFromKit: render, selectBus, getActiveBusIndex: () => activeBusIndex};
+  return {
+    render,
+    syncFromKit: render,
+    selectBus,
+    getActiveBusIndex: () => activeBusIndex,
+    getHatEditLane: () => hatEditLane,
+    setHatEditLane(lane) {
+      if (lane !== 'ch' && lane !== 'oh') return;
+      hatEditLane = lane;
+      render();
+    },
+  };
 }

@@ -60,6 +60,9 @@ main>header #presetOpen{max-width:min(140px,28vw)}
 .drum-bus-title{font-size:12px;margin:0 0 4px;display:flex;align-items:center;gap:6px}
 .drum-bus-preset{display:block;font-size:12px;margin:0 0 4px}
 .drum-bus-meta,.drum-bus-note{font-size:11px;color:#4d524b;margin:0 0 6px}
+.drum-hat-edit{display:flex;align-items:center;gap:4px;margin:0 0 8px;font-size:12px;font-weight:700}
+.drum-hat-edit-btn{min-height:36px;min-width:44px;padding:0 10px;border-radius:5px;border:1px solid #c9bdb3;background:#f3ebe2;color:#2a2622;font-size:12px;font-weight:700;cursor:pointer}
+.drum-hat-edit-btn[aria-pressed="true"]{background:var(--drum-voice-hat);border-color:var(--drum-voice-hat);color:#fff}
 .drum-bus-waves{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
 .drum-wave-btn{min-height:36px;padding:0 10px;border-radius:5px;border:1px solid #c9bdb3;background:#f3ebe2;color:#2a2622;font-size:12px;font-weight:700;cursor:pointer}
 .drum-wave-btn[aria-pressed="true"]{background:var(--drum-chrome);border-color:var(--drum-chrome);color:#fff}

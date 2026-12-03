@@ -67,6 +67,18 @@ export const DRUM_BUS_LANES = Object.freeze([
   {slot: 2, title: 'Hat bus', laneId: 'ch', helpId: 'drum-bus-hat'},
 ]);
 
+/** Hat bus (SID 6) lanes the editor can edit: [lane, button text, name]. */
+export const DRUM_HAT_EDIT_LANES = Object.freeze([
+  ['ch', 'CH', 'closed hat'],
+  ['oh', 'OH', 'open hat'],
+]);
+
+/** Kit lane a bus editor reads and writes: the bus lane, or the chosen hat on SID 6. */
+export function drumBusEditLane(bus, hatLane = 'ch') {
+  if (bus?.slot === 2) return hatLane === 'oh' ? 'oh' : 'ch';
+  return bus?.laneId ?? 'kick';
+}
+
 export function drumFactoryPresetOptions(presets) {
   return (presets ?? []).filter(preset => preset?.category === 'Drums');
 }
