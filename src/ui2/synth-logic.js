@@ -95,3 +95,89 @@ export function voiceSlotsLabel(slots){
  const parts=slots.map((voices,chip)=>'SID '+(chip+1)+' '+voices.filter(Boolean).length+' of 3');
  return 'Oscillators in use: '+parts.join(', ');
 }
+
+// ── U3b: Filter and Mix ──────────────────────────────────────────────────────
+
+export const FILTER_LABELS={lowpass:'LP',bandpass:'BP',highpass:'HP'};
+
+/** Cutoff text as on the board: 820 Hz, 2.2k, 7.4k. */
+export function formatHz(value){
+ const n=Math.round(Number(value));
+ if(!Number.isFinite(n))return '—';
+ if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,'')+'k';
+ return n+' Hz';
+}
+/** Pan text: L44, C, R12. */
+export function formatPan(value){
+ const n=Math.round(Number(value));
+ if(!Number.isFinite(n))return '—';
+ if(n===0)return 'C';
+ return (n<0?'L':'R')+Math.abs(n);
+}
+
+/** Filter and Mix faders per SID; defaults from the factory init engine. */
+export function mixFaderSpecs(engine=defaultEngineSettings()){
+ return {
+  filter:[
+   {key:'cutoff',label:'Cut',name:'filter cutoff',format:formatHz,curve:'log',defaultValue:engine.filter.cutoff},
+   {key:'resonance',label:'Res',name:'filter resonance',format:formatPercent,defaultValue:engine.filter.resonance}
+  ],
+  mix:[
+   {prop:'pan',label:'Pan',name:'pan',format:formatPan,defaultValue:engine.pan},
+   {key:'volume',label:'Vol',name:'volume',format:formatPercent,defaultValue:engine.filter.volume}
+  ]
+ };
+}
+
+/** Display boxes (viewBox units) for the Filter response and the Mix scope + meter. */
+export const RESPONSE_BOX={width:132,height:84,left:4,right:128,top:6,bottom:80,zeroDb:34,dbScale:1.2,minHz:50,maxHz:10000};
+export const SCOPE_BOX={width:132,height:84,left:4,right:128,mid:37,swing:24,meterTop:69,meterRow:6,meterCellH:4,cells:16};
+
+/**
+ * Two-pole response for the SID filter type, on a log axis over the Cutoff
+ * fader's range (50 Hz – 10 kHz). Resonance 0–100 raises Q. A picture of the
+ * settings, not a measurement of the chip.
+ */
+export function filterResponsePoints({mode='lowpass',cutoff=1000,resonance=0},box=RESPONSE_BOX,points=61){
+ const fc=Math.max(box.minHz,Math.min(box.maxHz,Number(cutoff)||box.minHz));
+ const q=0.6+Math.max(0,Math.min(100,Number(resonance)||0))/100*3.4;
+ const span=Math.log(box.maxHz/box.minHz);
+ const out=[];
+ for(let i=0;i<points;i++){
+  const t=i/(points-1);
+  const f=box.minHz*Math.exp(t*span);
+  const r=f/fc;
+  const den=Math.sqrt((1-r*r)**2+(r/q)**2);
+  const num=mode==='highpass'?r*r:mode==='bandpass'?r/q:1;
+  const db=20*Math.log10(Math.max(1e-6,num/den));
+  const y=Math.max(box.top,Math.min(box.bottom,box.zeroDb-db*box.dbScale));
+  const x=box.left+t*(box.right-box.left);
+  out.push((Math.round(x*10)/10)+','+(Math.round(y*10)/10));
+ }
+ return out.join(' ');
+}
+
+/**
+ * Scope line for the Mix display: the selected wave's shape (pulse width for
+ * Pulse) at the SID's current output level (0…1). The engine sends levels, not
+ * samples, so the shape comes from the settings and the height from the level.
+ */
+export function scopePoints({wave='triangle',pulse=50,level=0},box=SCOPE_BOX,points=81,cycles=3.5){
+ const amp=Math.max(0,Math.min(1,Number(level)||0))*box.swing;
+ const duty=Math.max(0.05,Math.min(0.95,(Number(pulse)||50)/100));
+ let seed=0x2a;
+ const out=[];
+ for(let i=0;i<points;i++){
+  const t=i/(points-1);
+  const phase=(t*cycles)%1;
+  let v;
+  if(wave==='square')v=phase<duty?1:-1;
+  else if(wave==='sawtooth')v=phase*2-1;
+  else if(wave==='noise'){seed=(seed*1103515245+12345)&0x7fffffff;v=(seed/0x7fffffff)*2-1}
+  else v=phase<0.5?phase*4-1:3-phase*4;
+  const x=box.left+t*(box.right-box.left);
+  const y=box.mid-v*amp;
+  out.push((Math.round(x*10)/10)+','+(Math.round(y*10)/10));
+ }
+ return out.join(' ');
+}

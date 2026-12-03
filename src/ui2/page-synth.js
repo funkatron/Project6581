@@ -1,10 +1,11 @@
-// UI v2 SYNTH page, first slice (U3a): the board's top row — Voices,
-// Oscillators and Envelope generators — built from the existing controls.
+// UI v2 SYNTH page: the Main board's top row (U3a: Voices, Oscillators,
+// Envelope generators) and second row (U3b: Filter, Mix), built from the
+// existing controls.
 // Every control is adopted (moved, same node, id and listeners), never copied.
 // The SID 1–3 cards are rebuilt by sid-engine-panels-ui.js on every preset
 // load; it fires `sid-engines-rendered` and this page re-adopts from the new
-// cards. Controls not yet rebuilt (pan, filter, volume, pitch envelope, LFOs)
-// stay in the v1 cards below the new row until U3b–U3d.
+// cards. The pitch envelope editor and the LFO panel stay below the rows
+// until U3c–U3d.
 // Everything stays inside #voicePanel, so edits still mark the patch unsaved.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -12,8 +13,13 @@ import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule,createGroup,tintBackground} from './module.js?v=__BUILD_ID__';
+import {createMeterLoop,litCells,cellColor,UNLIT_OPACITY} from './meter.js?v=__BUILD_ID__';
+import {onChipLevels} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
+import {synthSidMute} from '../synth-sid-mute.js?v=__BUILD_ID__';
+import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFaderSpecs,
- envelopePoints,voiceSlots,voiceSlotsLabel} from './synth-logic.js?v=__BUILD_ID__';
+ envelopePoints,voiceSlots,voiceSlotsLabel,FILTER_LABELS,mixFaderSpecs,RESPONSE_BOX,SCOPE_BOX,
+ filterResponsePoints,scopePoints} from './synth-logic.js?v=__BUILD_ID__';
 
 export const SYNTH_CHIPS=[0,1,2];
 const SVG_NS='http://www.w3.org/2000/svg';
@@ -75,8 +81,60 @@ function envelopeShape(doc,chip){
  return {element:box,render};
 }
 
+/** Readout-style picture box (Filter response, Mix scope) with its corner label. */
+function displayBox(doc,{label,caption,box,grid=box.height}){
+ const root=el(doc,'div','ss-synth-display');
+ root.setAttribute('role','img');
+ const art=svg(doc,'svg',{viewBox:'0 0 '+box.width+' '+box.height,'aria-hidden':'true'});
+ for(const x of [33,66,99])art.append(svg(doc,'line',{x1:x,y1:0,x2:x,y2:grid,class:'ss-synth-display__grid'}));
+ const line=svg(doc,'polyline',{class:'ss-synth-display__line',points:''});
+ art.append(line);
+ const tag=el(doc,'span','ss-synth-display__tag',caption);
+ tag.setAttribute('aria-hidden','true');
+ root.append(art,tag);
+ root.setAttribute('aria-label',label);
+ return {element:root,art,line};
+}
+
+/** Mix display: scope line plus a 16-cell L/R meter, repainted on the shared meter frame. */
+function mixDisplay(doc,chip,loop){
+ const view=displayBox(doc,{label:engineName(chip)+' output',caption:'SCOPE',box:SCOPE_BOX,grid:66});
+ const rows=[0,1].map(row=>Array.from({length:SCOPE_BOX.cells},(_,i)=>{
+  const step=(SCOPE_BOX.right-SCOPE_BOX.left)/SCOPE_BOX.cells;
+  const cell=svg(doc,'rect',{x:(SCOPE_BOX.left+i*step).toFixed(1),y:SCOPE_BOX.meterTop+row*SCOPE_BOX.meterRow,
+   width:(step-2).toFixed(1),height:SCOPE_BOX.meterCellH,fill:cellColor(i,SCOPE_BOX.cells),opacity:UNLIT_OPACITY});
+  view.art.append(cell);
+  return cell;
+ }));
+ const shown={lit:[0,0],amp:-1,shape:''};
+ const target={lit:[0,0],amp:0,shape:'',wave:'triangle',pulse:50};
+ const display={element:view.element,
+  set({wave,pulse,level,left,right}){
+   if(wave!==undefined)target.wave=wave;
+   if(pulse!==undefined)target.pulse=pulse;
+   if(level!==undefined)target.amp=Math.round(meterDisplayFraction(level)*20)/20;
+   if(left!==undefined)target.lit=[litCells(meterDisplayFraction(left),SCOPE_BOX.cells),litCells(meterDisplayFraction(right),SCOPE_BOX.cells)];
+   target.shape=target.wave+':'+target.pulse;
+   if(target.amp!==shown.amp||target.shape!==shown.shape||target.lit[0]!==shown.lit[0]||target.lit[1]!==shown.lit[1])loop.request(display);
+  },
+  paint(){
+   if(target.amp!==shown.amp||target.shape!==shown.shape){
+    view.line.setAttribute('points',scopePoints({wave:target.wave,pulse:target.pulse,level:target.amp}));
+    shown.amp=target.amp;shown.shape=target.shape;
+   }
+   rows.forEach((cells,row)=>{
+    const next=target.lit[row];
+    if(next===shown.lit[row])return;
+    cells.forEach((cell,i)=>cell.setAttribute('opacity',i<next?'1':String(UNLIT_OPACITY)));
+    shown.lit[row]=next;
+   });
+   view.element.setAttribute('aria-label',engineName(chip)+' output: level left '+shown.lit[0]+' of 16, right '+shown.lit[1]+' of 16');
+  }};
+ return display;
+}
+
 /**
- * Builds the row and adopts the controls. Returns null when there is nothing to
+ * Builds the rows and adopts the controls. Returns null when there is nothing to
  * build (no #voicePanel, or already mounted).
  */
 export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp}={}){
@@ -172,6 +230,56 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
 
  row.append(voicesModule.element,oscModule.element,envModule.element);
 
+ // ── Filter and Mix (second row) ───────────────────────────────────────────
+ const mixSpecs=mixFaderSpecs();
+ const meterLoop=createMeterLoop({raf:win?.requestAnimationFrame?.bind(win)});
+ const row2=el(doc,'div','ss-synth-row');
+ page.append(row2);
+ const filterModule=createModule({title:'Filter',helpKey:'filter',onHelp,doc});
+ filterModule.element.classList.add('ss-synth-filter');
+ const filterGroups=el(doc,'div','ss-groups');
+ filterModule.body.append(filterGroups);
+ const mixModule=createModule({title:'Mix',helpKey:'mix',onHelp,doc});
+ mixModule.element.classList.add('ss-synth-mix');
+ const mixGroups=el(doc,'div','ss-groups');
+ mixModule.body.append(mixGroups);
+ SYNTH_CHIPS.forEach(chip=>{
+  const column=columns[chip];
+  column.filter=sidGroup(doc,chip,{title:engineName(chip)});
+  column.response=displayBox(doc,{label:engineName(chip)+' filter response',caption:'RESPONSE',box:RESPONSE_BOX});
+  column.filter.element.append(column.response.element);
+  filterGroups.append(column.filter.element);
+  column.mix=sidGroup(doc,chip,{title:engineName(chip)});
+  // Mute/solo (live state, not saved in presets): synth-sid-mute.js; solo is scoped to SID 1–3.
+  const ms=el(doc,'div','ss-synth-ms');
+  const msButtons={};
+  for(const [text,what,kind] of [['M','Mute','mute'],['S','Solo','solo']]){
+   const button=el(doc,'button','ss-synth-ms__btn ss-synth-ms__btn--'+kind,text);
+   button.type='button';
+   button.setAttribute('aria-label',what+' '+engineName(chip));
+   button.setAttribute('aria-pressed','false');
+   button.addEventListener('click',()=>kind==='mute'?synthSidMute.toggleMute(chip):synthSidMute.toggleSolo(chip));
+   ms.append(button);
+   msButtons[kind]=button;
+  }
+  column.msButtons=msButtons;
+  column.ms=ms;
+  column.scope=mixDisplay(doc,chip,meterLoop);
+  column.mix.element.append(column.scope.element);
+  mixGroups.append(column.mix.element);
+ });
+ row2.append(filterModule.element,mixModule.element);
+ const renderMuteSolo=({mute,solo,silenced})=>{
+  SYNTH_CHIPS.forEach(chip=>{
+   const {msButtons,mix}=columns[chip];
+   msButtons.mute.setAttribute('aria-pressed',String(mute[chip]));
+   msButtons.solo.setAttribute('aria-pressed',String(solo[chip]));
+   mix.element.classList.toggle('is-silenced',silenced[chip]);
+  });
+ };
+ const stopMuteSolo=synthSidMute.subscribe(renderMuteSolo);
+ renderMuteSolo(synthSidMute.get());
+
  // v1 containers whose controls now live in the row (kept in the DOM, hidden).
  retire(panel.querySelector(':scope>h2'));
  retire(panel.querySelector('.voice-allocation'));
@@ -243,9 +351,51 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
     display:option=>option.value,doc,win});
   }
 
-  // The v1 card keeps pan, filter, volume and the pitch envelope until U3b/U3d.
+  // Filter: Type switch, Cutoff (log), Resonance; the response follows them.
+  column.filter.run.replaceChildren();
+  column.mix.run.replaceChildren();
+  const findFilter=key=>card.querySelector('[data-filter="'+key+'"]');
+  const mode=card.querySelector('select[data-filter="mode"]');
+  if(mode){
+   retire(mode.closest?.('label'));
+   const sw=mountSwitch(mode,{label:'Type',name:name+' filter type',labels:FILTER_LABELS,doc});
+   column.filter.run.append(sw.element);
+  }
+  const mixFaders={};
+  const adoptMixFader=(spec,run)=>{
+   const input=spec.prop?find(spec.prop):findFilter(spec.key);
+   if(!input)return;
+   retire(input.closest?.('.param-row'));
+   const fader=mountFader(input,{label:spec.label,color,curve:spec.curve??'linear',format:spec.format,defaultValue:spec.defaultValue,doc});
+   input.setAttribute('aria-label',name+' '+spec.name);
+   run.append(fader.element);
+   mixFaders[spec.prop??spec.key]=fader;
+  };
+  for(const spec of mixSpecs.filter)adoptMixFader(spec,column.filter.run);
+  column.mix.run.append(column.ms);
+  for(const spec of mixSpecs.mix)adoptMixFader(spec,column.mix.run);
+  const renderResponse=()=>{
+   const values={mode:mode?.value,cutoff:mixFaders.cutoff?.input.value,resonance:mixFaders.resonance?.input.value};
+   column.response.line.setAttribute('points',filterResponsePoints(values));
+   column.response.element.setAttribute('aria-label',name+' filter response: '+(mode?.selectedOptions?.[0]?.textContent??values.mode)
+    +', cutoff '+mixSpecs.filter[0].format(values.cutoff)+', resonance '+mixSpecs.filter[1].format(values.resonance));
+  };
+  mode?.addEventListener('change',renderResponse);
+  for(const key of ['cutoff','resonance']){
+   mixFaders[key]?.input.addEventListener('input',renderResponse);
+   mixFaders[key]?.input.addEventListener('change',renderResponse);
+  }
+  renderResponse();
+  const syncScopeShape=()=>column.scope.set({wave:wave?.value,pulse:faders.pulse?.input.value});
+  wave?.addEventListener('change',syncScopeShape);
+  faders.pulse?.input.addEventListener('input',syncScopeShape);
+  faders.pulse?.input.addEventListener('change',syncScopeShape);
+  syncScopeShape();
+
+  // Left of the row: only the pitch envelope editor (U3d) and the card title stay visible.
   retire(card.querySelector('.sid-engine-voice-heading'));
   retire(card.querySelector('.voice-toggles'));
+  retire(card.querySelector('.sid-engine-header .sid-rainbow-meter'));
 
   const renderShape=()=>{
    const values={};
@@ -262,18 +412,28 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
    input?.addEventListener('change',renderShape);
   }
   renderShape();
-  return {faders};
+  return {faders,mixFaders};
  }
+
+ // Live level: scope height from the SID's peak, L/R split by its pan.
+ const stopLevels=onChipLevels(levels=>{
+  SYNTH_CHIPS.forEach(chip=>{
+   const peak=Number(levels?.[chip])||0;
+   const pan=Number(adopted?.[chip]?.mixFaders?.pan?.input.value)||0;
+   const {left,right}=chipPanStereoPeaks(peak,pan);
+   columns[chip].scope.set({level:peak,left,right});
+  });
+ });
 
  const adoptAll=()=>{
   const adopted=SYNTH_CHIPS.map(adoptCard);
   renderVoices();
   return adopted;
  };
- enginesHost.addEventListener('sid-engines-rendered',adoptAll);
  let adopted=adoptAll();
+ enginesHost.addEventListener('sid-engines-rendered',()=>{adopted=adoptAll()});
 
- return {element:page,assign,detune,voiceCount,unison,
+ return {element:page,assign,detune,voiceCount,unison,stopLevels,stopMuteSolo,
   get columns(){return adopted},
   /** Re-adopts from the current cards (the render event does this automatically). */
   readopt(){adopted=adoptAll();return adopted}};

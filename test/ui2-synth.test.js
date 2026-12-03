@@ -6,7 +6,8 @@ import {mountSwitch} from '../src/ui2/switch.js';
 import {mountLedToggle} from '../src/ui2/led-toggle.js';
 import {mountReadout} from '../src/ui2/readout.js';
 import {WAVE_ICONS,ASSIGN_LABELS,formatSeconds,formatPercent,formatFraction,formatRate,formatCents,
- synthFaderSpecs,envelopePoints,ENVELOPE_BOX,voiceSlots,voiceSlotsLabel} from '../src/ui2/synth-logic.js';
+ synthFaderSpecs,envelopePoints,ENVELOPE_BOX,voiceSlots,voiceSlotsLabel,FILTER_LABELS,formatHz,formatPan,
+ mixFaderSpecs,filterResponsePoints,RESPONSE_BOX,scopePoints,SCOPE_BOX} from '../src/ui2/synth-logic.js';
 import {defaultEngineSettings} from '../src/sid-engines.js';
 import {HELP_CONTENT} from '../src/ui-help-content.js';
 
@@ -126,11 +127,62 @@ test('SYNTH page adopts every U3a control, re-adopts after the cards are rebuilt
  assert.match(page,/for\(const spec of specs\.envelope\)adoptFader/);
  assert.equal(specs.oscillator.length+specs.envelope.length,7);
  assert.match(page,/select\[data-prop="model"\]/);
- assert.match(page,/addEventListener\('sid-engines-rendered',adoptAll\)/);
+ assert.match(page,/addEventListener\('sid-engines-rendered',\(\)=>\{adopted=adoptAll\(\)\}\)/);
+ for(const prop of ['pan'])assert.ok(mixFaderSpecs().mix.some(s=>s.prop===prop));
+ assert.match(page,/select\[data-filter="mode"\]/);
+ assert.match(page,/for\(const spec of mixSpecs\.filter\)adoptMixFader/);
+ assert.match(page,/for\(const spec of mixSpecs\.mix\)adoptMixFader/);
+ assert.match(page,/onChipLevels\(/);
+ assert.match(page,/synthSidMute\.toggleMute\(chip\)/);
+ assert.match(page,/synthSidMute\.toggleSolo\(chip\)/);
+ assert.match(page,/synthSidMute\.subscribe\(renderMuteSolo\)/);
+ assert.match(read('src/sid-engine-panels-ui.js'),/for\(const listener of chipLevelListeners\)listener\(levels\)/);
  assert.match(page,/panel\.insertBefore\(page,enginesHost\)/,'the row stays inside #voicePanel (unsaved * still works)');
  assert.match(read('src/sid-engine-panels-ui.js'),/melodic\?\.dispatchEvent\(new Event\('sid-engines-rendered'\)\)/);
  const boot=read('src/studio-bootstrap.js');
  assert.ok(boot.indexOf("if(version!==2)return;")<boot.indexOf('page-synth.js'),'v1 never loads the page module');
  assert.match(read('src/ui-version.js'),/\.\/src\/ui2\/pages\.css\?v=__BUILD_ID__/);
- for(const key of ['voice-allocation','oscillators','envelopes'])assert.ok(HELP_CONTENT[key],key);
+ for(const key of ['voice-allocation','oscillators','envelopes','filter','mix'])assert.ok(HELP_CONTENT[key],key);
+});
+
+test('Filter and Mix text matches the board: 820 Hz, 2.2k, L44, C',()=>{
+ assert.equal(formatHz(820),'820 Hz');
+ assert.equal(formatHz(2200),'2.2k');
+ assert.equal(formatHz(10000),'10k');
+ assert.equal(formatPan(-44),'L44');
+ assert.equal(formatPan(0),'C');
+ assert.equal(formatPan(12),'R12');
+ assert.deepEqual(FILTER_LABELS,{lowpass:'LP',bandpass:'BP',highpass:'HP'});
+ const engine=defaultEngineSettings();
+ const specs=mixFaderSpecs();
+ assert.deepEqual(specs.filter.map(s=>[s.key,s.defaultValue,s.curve??'linear']),[['cutoff',engine.filter.cutoff,'log'],['resonance',engine.filter.resonance,'linear']]);
+ assert.deepEqual(specs.mix.map(s=>[s.prop??s.key,s.defaultValue]),[['pan',engine.pan],['volume',engine.filter.volume]]);
+});
+
+test('filter response: LP falls above the cutoff, HP rises, BP peaks; resonance lifts the knee',()=>{
+ const ys=points=>points.split(' ').map(p=>Number(p.split(',')[1]));
+ const lp=ys(filterResponsePoints({mode:'lowpass',cutoff:820,resonance:0}));
+ const hp=ys(filterResponsePoints({mode:'highpass',cutoff:820,resonance:0}));
+ const bp=ys(filterResponsePoints({mode:'bandpass',cutoff:820,resonance:0}));
+ assert.equal(lp.length,61);
+ assert.ok(lp[0]<lp[60],'low-pass: louder (higher up) at the low end');
+ assert.ok(hp[0]>hp[60],'high-pass: louder at the high end');
+ const peak=bp.indexOf(Math.min(...bp));
+ assert.ok(peak>0&&peak<60,'band-pass peaks inside the range');
+ for(const y of [...lp,...hp,...bp])assert.ok(y>=RESPONSE_BOX.top&&y<=RESPONSE_BOX.bottom);
+ const flat=Math.min(...ys(filterResponsePoints({mode:'lowpass',cutoff:820,resonance:0})));
+ const res=Math.min(...ys(filterResponsePoints({mode:'lowpass',cutoff:820,resonance:100})));
+ assert.ok(res<flat,'resonance raises the peak');
+});
+
+test('scope: flat at silence, full swing stays inside the box, pulse width sets the duty',()=>{
+ const ys=points=>points.split(' ').map(p=>Number(p.split(',')[1]));
+ assert.ok(ys(scopePoints({wave:'sawtooth',level:0})).every(y=>y===SCOPE_BOX.mid));
+ for(const wave of ['triangle','sawtooth','square','noise']){
+  const y=ys(scopePoints({wave,level:1}));
+  assert.equal(y.length,81);
+  assert.ok(y.every(v=>v>=SCOPE_BOX.mid-SCOPE_BOX.swing&&v<=SCOPE_BOX.mid+SCOPE_BOX.swing),wave);
+ }
+ const high=pulse=>ys(scopePoints({wave:'square',pulse,level:1})).filter(y=>y<SCOPE_BOX.mid).length;
+ assert.ok(high(20)<high(80));
 });
