@@ -42,6 +42,15 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - v1 writes Pattern/Steps without events (editing a step → Custom), so readouts refresh on any change/click in `#playPanel` and again on the next frame.
 - All 16 steps always show (owner): those beyond the Steps length (v1 `hidden`) are dimmed (`.is-inactive`) and `inert`; v1's `display:none!important` is overridden.
 
+## U5 DRUMS (`src/ui2/page-drums.js`, `drums-logic.js`, `pages.css`)
+
+- **Pattern:** transport (`#drumSeqRun`, `#drumSeqStop`, `#drumSync` LED, `#drumRate` readout, tempo slot = "Follows master tempo" note or `#drumBpm`/`#drumBpmValue` when Sync is off, `#drumStatus`) and groove (`#drumGrooveImportBtn`, `#drumGrooveExport`, `#drumGrooveFile`). The grid is v1's `#drumGrid` restyled in place: cells keep tap, help gesture and playhead; lane heads keep the M/S buttons; the rail becomes the SID tab (4, 5, one tall SID 6).
+- **Lane levels:** the four `.drum-lane-level` ranges are moved out of the lane heads into faders on their bus tint. `drum-panel-ui.js` rebuilds the grid on preset/groove load and fires `drum-grid-rendered` on `#drumGrid`; the page re-adopts. LEDs are display only (`drumLaneAudible`).
+- **Silent open hat:** cells carry `data-hit` (grid value; `data-on` hides hits of level-0 lanes). `silentOpenHatSteps()` applies the playback rule (drop inaudible lanes, then `chooseHatLane`); a MutationObserver on `data-hit`/`aria-pressed` refreshes hatch, LEDs and SID M/S.
+- **Drum SIDs:** M/S are views of the lane flags (they click the lane M/S buttons; SID 6 = both hats, lit only when both). Pan adopts the SID card's `input[data-prop=pan]`; `renderDrumBusPanels()` fires `drum-sids-rendered` on `#drumPanel` (every bus tab change rebuilds the cards) and the page re-adopts. Meter: `onChipLevels(levels, busLevels)`, chip peak else bus peak, split by pan. LFO mirrors `Drum LFO On` in `#drumLfoControls` (`drum-lfo-rendered`); SID 5/6 LFO disabled until E1.
+- **Edit sound…** (and the SID name) opens `.drum-edit-row` (bus tabs, voice, SID card, LFO) in a sheet on that bus's tab. Interim until the U6 modal.
+- `#drumPanel` is not in the preset dirty check (unchanged from v1).
+
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
 
 - **Frame:** `main.ss-shell` is a 1366 × 1024 (× `--u`) grid: top bar, master meter, page area (`#workspace`, scrolls until its page is rebuilt), drawer (`#keyboardPanel`).

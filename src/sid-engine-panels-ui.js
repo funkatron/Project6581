@@ -13,7 +13,7 @@ export function querySidEngineCard(chip){
 const DRUM_BUS_SID_LABELS=['Kick','Snare','Cymbals'];
 
 const chipLevelListeners=new Set();
-/** UI v2 SYNTH Mix meters: called with the chip peak array on each meter update. Returns an unsubscribe. */
+/** UI v2 Mix and drum SID meters: called with the chip peaks and drum bus peaks on each meter update. Returns an unsubscribe. */
 export function onChipLevels(listener){
  chipLevelListeners.add(listener);
  return ()=>chipLevelListeners.delete(listener);
@@ -323,10 +323,12 @@ export function mountSidEnginePanels({
    if(!host)continue;
    host.replaceChildren(renderEngineCard(drumChipForBus(bus)));
   }
+  // UI v2 (src/ui2/page-drums.js) re-adopts the drum SID pans on this event.
+  $('drumPanel')?.dispatchEvent?.(new Event('drum-sids-rendered'));
  }
  function updateMeters(levels,busLevels){
-  if(chipLevelListeners.size&&levels)for(const listener of chipLevelListeners)listener(levels);
   const busMeterLevels=busLevels??getDrumBusMeterLevels?.();
+  if(chipLevelListeners.size&&levels)for(const listener of chipLevelListeners)listener(levels,busMeterLevels);
   document.querySelectorAll('.sid-engine-card[data-drum-bus]').forEach(card=>{
    const chip=Number(card.dataset.engine);
    const bus=Number(card.dataset.drumBus);

@@ -136,7 +136,7 @@ test('SYNTH page adopts every U3a control, re-adopts after the cards are rebuilt
  assert.match(page,/synthSidMute\.toggleMute\(chip\)/);
  assert.match(page,/synthSidMute\.toggleSolo\(chip\)/);
  assert.match(page,/synthSidMute\.subscribe\(renderMuteSolo\)/);
- assert.match(read('src/sid-engine-panels-ui.js'),/for\(const listener of chipLevelListeners\)listener\(levels\)/);
+ assert.match(read('src/sid-engine-panels-ui.js'),/for\(const listener of chipLevelListeners\)listener\(levels,busMeterLevels\)/);
  assert.match(page,/panel\.insertBefore\(page,enginesHost\)/,'the row stays inside #voicePanel (unsaved * still works)');
  assert.match(read('src/sid-engine-panels-ui.js'),/melodic\?\.dispatchEvent\(new Event\('sid-engines-rendered'\)\)/);
  const boot=read('src/studio-bootstrap.js');

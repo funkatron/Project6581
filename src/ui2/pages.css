@@ -203,3 +203,85 @@
 :root[data-ui="2"] .ss-seq .ss-seq-gate{width:calc(44 * var(--u));height:calc(36 * var(--u));min-height:0;padding:0;font-size:calc(9 * var(--u))}
 :root[data-ui="2"] .ss-seq-foot{display:flex;justify-content:flex-start;align-items:center;gap:calc(8 * var(--u));margin-top:calc(6 * var(--u))}
 :root[data-ui="2"] .ss-seq-status{margin:0 0 0 auto;font:600 calc(12 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted);max-width:calc(620 * var(--u));text-align:right}
+/* ── DRUMS (U5): Pattern over Lane levels · Drum SIDs ───────────────────────── */
+:root[data-ui="2"] #drumPanel.drum-panel{margin:calc(-12 * var(--u)) calc(-12 * var(--u)) 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;max-height:none;display:block;height:calc(100% + 12 * var(--u))}
+:root[data-ui="2"] #drumPanel[hidden]{display:none}
+:root[data-ui="2"] .ss-drums{box-sizing:border-box;height:100%;min-height:calc(560 * var(--u));flex-direction:column;flex-wrap:nowrap;gap:calc(12 * var(--u));padding:calc(10 * var(--u)) calc(6 * var(--u)) calc(12 * var(--u));border-radius:0;box-shadow:none}
+:root[data-ui="2"] .ss-drums .ss-module__body{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+:root[data-ui="2"] .ss-drums-transport{display:flex;align-items:center;gap:calc(8 * var(--u));margin-bottom:calc(6 * var(--u))}
+:root[data-ui="2"] #drumPanel .ss-drums-btn{height:calc(44 * var(--u));min-height:0;margin:0;padding:0 calc(12 * var(--u));border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);border-radius:calc(4 * var(--u));box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] #drumPanel .ss-drums-btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-ui="2"] #drumPanel .ss-drums-btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] .ss-drums-transport .ss-led{width:calc(44 * var(--u));flex:none}
+:root[data-ui="2"] .ss-drums-rate{flex:none;width:calc(124 * var(--u));height:calc(44 * var(--u))}
+:root[data-ui="2"] .ss-drums-rate .ss-readout__lcd{flex:1;min-width:0;white-space:nowrap}
+:root[data-ui="2"] .ss-drums-tempo{flex:none;width:calc(200 * var(--u));display:flex;align-items:center;font:600 calc(12 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted)}
+:root[data-ui="2"] .ss-drums-tempo [hidden]{display:none !important}
+:root[data-ui="2"] .ss-drums-tempo__bpm{display:flex;align-items:center;gap:calc(6 * var(--u));width:100%;margin:0}
+:root[data-ui="2"] .ss-drums-tempo__lab{font:700 calc(10 * var(--u))/1 var(--font-sans);letter-spacing:.06em;color:var(--ink)}
+:root[data-ui="2"] .ss-drums-tempo__bpm input[type=range]{flex:1;min-width:0;width:auto;margin:0;accent-color:var(--accent)}
+:root[data-ui="2"] .ss-drums-tempo__bpm output{font:600 calc(11 * var(--u))/1 var(--font-mono);color:var(--ink);min-width:calc(26 * var(--u));text-align:right}
+:root[data-ui="2"] .ss-drums-hatkey{flex:none;display:flex;align-items:center;gap:calc(8 * var(--u));font:600 calc(12 * var(--u))/1 var(--font-sans);color:var(--ink-muted);visibility:hidden}
+:root[data-ui="2"] .ss-drums-hatkey.is-shown{visibility:visible}
+:root[data-ui="2"] .ss-drums-hatkey__swatch{background:repeating-linear-gradient(135deg,var(--drum-hat) 0 calc(3 * var(--u)),var(--panel) calc(3 * var(--u)) calc(7 * var(--u)))}
+:root[data-ui="2"] .ss-drums-hatkey__swatch{display:block;width:calc(24 * var(--u));height:calc(24 * var(--u));border:1px solid var(--drum-hat);border-radius:calc(3 * var(--u))}
+:root[data-ui="2"] #drumPanel .ss-drums-status{flex:0 1 auto;min-width:0;margin:0;padding:0;font:600 calc(11 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+:root[data-ui="2"] .ss-drums-spacer{flex:1 1 0}
+/* Pattern grid: v1 cells and lane heads, restyled. */
+:root[data-ui="2"] #drumPanel .drum-grid-scroller{overflow:visible;padding:0;margin:0;border:0;background:transparent;max-width:none}
+:root[data-ui="2"] #drumPanel .drum-grid{min-width:0;padding:0}
+:root[data-ui="2"] #drumPanel .drum-grid-table{grid-template-columns:calc(212 * var(--u)) repeat(16,minmax(0,1fr));gap:calc(4 * var(--u));min-width:0}
+:root[data-ui="2"] #drumPanel .drum-grid-corner{background:transparent}
+:root[data-ui="2"] #drumPanel .drum-step-num{font:800 calc(11 * var(--u))/1 var(--font-mono);color:var(--ink);text-align:center;padding:0 0 calc(2 * var(--u));background:transparent;border:0}
+:root[data-ui="2"] #drumPanel .drum-step-num.is-playing{color:var(--block);outline:0;background:transparent}
+:root[data-ui="2"] #drumPanel .drum-step-num:nth-child(5n+1):not(:nth-child(1)),:root[data-ui="2"] #drumPanel .drum-cell:is([data-step="4"],[data-step="8"],[data-step="12"]){margin-left:calc(6 * var(--u))}
+:root[data-ui="2"] #drumPanel .drum-lane-head{min-width:0;min-height:calc(44 * var(--u));padding:0;gap:0;border:0;border-radius:calc(3 * var(--u));overflow:hidden;align-items:stretch}
+:root[data-ui="2"] #drumPanel .drum-lane-head--hat-stack{min-height:calc(92 * var(--u))}
+:root[data-ui="2"] #drumPanel .drum-lane-rail.ss-drums-tab{width:calc(20 * var(--u));border-radius:0;display:flex;align-items:center;justify-content:center;color:var(--block-ink);font:800 calc(10 * var(--u))/1 var(--font-mono);letter-spacing:.1em}
+:root[data-ui="2"] #drumPanel .drum-lane-head--hat-stack .ss-drums-tab{writing-mode:vertical-rl;transform:rotate(180deg)}
+:root[data-ui="2"] #drumPanel .drum-lane-hat-stack{flex:1;display:flex;flex-direction:column;gap:calc(4 * var(--u))}
+:root[data-ui="2"] #drumPanel .drum-lane-mixer-row{flex:1;display:flex;align-items:center;gap:calc(6 * var(--u));padding:0 0 0 calc(6 * var(--u));min-height:calc(44 * var(--u));background:transparent}
+:root[data-ui="2"] #drumPanel .drum-lane-label{flex:1;min-width:0;font:800 calc(12 * var(--u))/1.1 var(--font-sans);letter-spacing:.02em;text-transform:uppercase;color:var(--ink);opacity:1}
+:root[data-ui="2"] #drumPanel .drum-lane-ms{display:flex;gap:calc(6 * var(--u))}
+:root[data-ui="2"] #drumPanel .drum-lane-ms-btn,:root[data-ui="2"] .ss-drums-ms{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;min-width:0;margin:0;padding:0;border-radius:calc(4 * var(--u));border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);font:800 calc(13 * var(--u))/1 var(--font-sans);box-shadow:0 1px 0 rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] #drumPanel :is(.drum-lane-ms-btn--mute,.ss-drums-ms--mute)[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--block-ink)}
+:root[data-ui="2"] #drumPanel :is(.drum-lane-ms-btn--solo,.ss-drums-ms--solo)[aria-pressed=true]{background:var(--sid2);border-color:var(--sid2);color:var(--ink)}
+:root[data-ui="2"] #drumPanel :is(.drum-lane-ms-btn,.ss-drums-ms):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] #drumPanel .drum-cell{min-width:0;min-height:calc(44 * var(--u));margin:0;padding:0;border-radius:calc(3 * var(--u));border:1px solid var(--tick);background:var(--panel-raised);box-shadow:none}
+:root[data-ui="2"] #drumPanel .drum-cell.is-on{box-shadow:none}
+:root[data-ui="2"] #drumPanel .drum-cell.is-on[data-lane="kick"]{background:var(--drum-kick);border-color:var(--drum-kick)}
+:root[data-ui="2"] #drumPanel .drum-cell.is-on[data-lane="sn"]{background:var(--drum-snare);border-color:var(--drum-snare)}
+:root[data-ui="2"] #drumPanel .drum-cell.is-on:is([data-lane="ch"],[data-lane="oh"]){background:var(--drum-hat);border-color:var(--drum-hat)}
+:root[data-ui="2"] #drumPanel .drum-cell.is-silent{opacity:.45}
+:root[data-ui="2"] #drumPanel .drum-cell.is-on.is-hat-silent{background:repeating-linear-gradient(135deg,var(--drum-hat) 0 calc(3 * var(--u)),var(--panel) calc(3 * var(--u)) calc(7 * var(--u)));border-color:var(--drum-hat)}
+:root[data-ui="2"] #drumPanel .drum-cell.is-playing{outline:max(1px, calc(2 * var(--u))) solid var(--accent);outline-offset:0}
+:root[data-ui="2"] #drumPanel .drum-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* Bottom row */
+:root[data-ui="2"] .ss-drums-row{flex:1 1 auto;min-height:0;display:flex;gap:calc(8 * var(--u));align-items:stretch}
+:root[data-ui="2"] .ss-drums-row>.ss-module{display:flex;flex-direction:column;min-height:0}
+:root[data-ui="2"] .ss-drums-row .ss-module__body{flex:1;min-height:0;flex-direction:row;gap:calc(6 * var(--u))}
+:root[data-ui="2"] .ss-drums-levels{flex:0 0 auto}
+:root[data-ui="2"] .ss-drums-sids{flex:1 1 auto;min-width:0}
+:root[data-ui="2"] .ss-drums-levelgroup{display:flex;gap:calc(6 * var(--u));padding:calc(4 * var(--u)) calc(2 * var(--u)) calc(8 * var(--u));border-radius:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-drums-level{display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u))}
+:root[data-ui="2"] .ss-drums-level__fader{flex:1;min-height:0;display:flex}
+:root[data-ui="2"] .ss-drums-level .ss-fader,:root[data-ui="2"] .ss-drums-sid__pan .ss-fader{height:100%}
+:root[data-ui="2"] .ss-drums-level .ss-fader__slot,:root[data-ui="2"] .ss-drums-sid__pan .ss-fader__slot{flex:1;height:auto;min-height:calc(80 * var(--u))}
+:root[data-ui="2"] .ss-drums-sid{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:calc(8 * var(--u));padding:calc(4 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));border-radius:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-drums-sid__name{margin:0;padding:calc(2 * var(--u)) 0 calc(4 * var(--u));min-height:calc(24 * var(--u));border:0;border-bottom:calc(3 * var(--u)) solid var(--drum-kick);border-radius:0;background:transparent;box-shadow:none;color:var(--ink-muted);font:700 calc(10 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] .ss-drums-sid--snare .ss-drums-sid__name{border-bottom-color:var(--drum-snare)}
+:root[data-ui="2"] .ss-drums-sid--hat .ss-drums-sid__name{border-bottom-color:var(--drum-hat)}
+:root[data-ui="2"] .ss-drums-sid__name:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] .ss-drums-sid__body{flex:1;min-height:0;display:flex;justify-content:center;align-items:stretch;gap:calc(12 * var(--u))}
+:root[data-ui="2"] .ss-drums-sid__keys{display:flex;flex-direction:column;justify-content:center;gap:calc(6 * var(--u))}
+:root[data-ui="2"] .ss-drums-sid__keys .ss-led{width:calc(44 * var(--u))}
+:root[data-ui="2"] .ss-drums-sid__pan{display:flex}
+:root[data-ui="2"] .ss-drums-sid__meter{display:flex;flex-direction:column;align-items:center;gap:calc(3 * var(--u));padding-top:calc(22 * var(--u))}
+:root[data-ui="2"] .ss-drums-sid__meter .ss-meter{flex:1;min-height:0}
+:root[data-ui="2"] .ss-drums-sid__lr{display:flex;gap:calc(8 * var(--u));font:700 calc(9 * var(--u))/1 var(--font-sans);color:var(--ink-muted)}
+:root[data-ui="2"] #drumPanel .ss-drums-edit{width:100%}
+/* Interim sound editor sheet (v1 editor) until U6 */
+:root[data-ui="2"] .ss-drums{position:relative}
+:root[data-ui="2"] .ss-drums-editor__body{overflow:auto;padding:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-drums-editor .ss-pitchsheet__close{font:700 calc(16 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] .ss-drums-editor .drum-edit-row{display:block}
