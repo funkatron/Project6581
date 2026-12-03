@@ -17,7 +17,7 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule} from './module.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
-import {fxBypassState,FX_SECTIONS,LATER} from './fx-logic.js?v=__BUILD_ID__';
+import {fxBypassState,FX_SECTIONS} from './fx-logic.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 
@@ -36,27 +36,36 @@ function button(doc,className,text,label){
 function svg(doc,tag){
  return doc.createElementNS?doc.createElementNS(SVG_NS,tag):doc.createElement(tag);
 }
-/** Decorative orange arrow between sections. */
+function line(doc,x1,y1,x2,y2){
+ const l=svg(doc,'line');
+ for(const [k,v] of Object.entries({x1,y1,x2,y2}))l.setAttribute(k,String(v));
+ return l;
+}
+function poly(doc,tag,points){
+ const p=svg(doc,tag);
+ p.setAttribute('points',points);
+ return p;
+}
+/** Decorative orange arrow between sections (board: 24 × 20, 3 px line, filled head). */
 function arrow(doc){
  const s=svg(doc,'svg');
  s.setAttribute('class','ss-fx-arrow');
- s.setAttribute('viewBox','0 0 24 16');
+ s.setAttribute('viewBox','0 0 24 20');
  s.setAttribute('aria-hidden','true');
- const path=svg(doc,'path');
- path.setAttribute('d','M0 8H16M14 3L22 8L14 13Z');
- s.append(path);
+ s.append(line(doc,0,10,20,10),poly(doc,'polygon','14,2 24,10 14,18'));
  return s;
 }
-/** Decorative bracket joining Keys and Drums into the chain. */
+/**
+ * Decorative join from the Keys and Drums centres (±60 from the row centre)
+ * into the chain, then the arrow head (board: the 24 px gap after Input).
+ */
 function join(doc){
  const s=svg(doc,'svg');
  s.setAttribute('class','ss-fx-join');
- s.setAttribute('viewBox','0 0 20 120');
- s.setAttribute('preserveAspectRatio','none');
+ s.setAttribute('viewBox','0 0 24 136');
  s.setAttribute('aria-hidden','true');
- const path=svg(doc,'path');
- path.setAttribute('d','M0 2H8V118H0M8 60H18');
- s.append(path);
+ s.append(poly(doc,'polyline','0,8 8,8 12,68'),poly(doc,'polyline','0,128 8,128 12,68'),
+  line(doc,12,68,20,68),poly(doc,'polygon','14,60 24,68 14,76'));
  return s;
 }
 function postMeter(doc,title){
@@ -106,14 +115,16 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   if(!setControlChecked(drums,next.input.drums,{emitChange:true}))drums?.dispatchEvent(new Event('change',{bubbles:true}));
   refresh();
  });
- const joinBox=el(doc,'div','ss-fx-joinbox');
- joinBox.append(join(doc));
- input.body.append(inputs,joinBox,bypass);
+ // Keys and Drums sit on the row centre (±60) so the join meets them; Bypass hangs below.
+ const bypassBox=el(doc,'div','ss-fx-bypassbox');
+ bypassBox.append(bypass);
+ inputs.append(bypassBox);
+ input.body.append(inputs);
  page.append(input.element);
 
  // ── Effect sections ──
- for(const spec of FX_SECTIONS){
-  page.append(arrow(doc));
+ FX_SECTIONS.forEach((spec,index)=>{
+  page.append(index===0?join(doc):arrow(doc));
   const module=createModule({title:spec.title,helpKey:'master-fx',onHelp,doc});
   module.element.classList.add('ss-fx-sec','ss-fx-sec--'+spec.key);
   page.append(module.element);
@@ -176,7 +187,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   }
   if(spec.later)module.element.setAttribute('inert','');
   sections[spec.key]={module,spec};
- }
+ });
  // v1 rows and labels whose controls moved (kept in the DOM, hidden).
  for(const node of [...panel.children]){
   node.classList.add('ss-retired');
