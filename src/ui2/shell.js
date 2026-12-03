@@ -13,7 +13,7 @@ import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert} from './shell-logic.js?v=__BUILD_ID__';
 
-export const FX_INSERTS=['fxDistortionEnabled','fxPhaserEnabled','fxDelayEnabled','fxCompressorEnabled'];
+export const FX_INPUTS=['fxInputKeys','fxInputDrums'];
 export const SLIM_KEY='project6581.ui2-slim';
 
 function el(doc,tag,className='',text=''){
@@ -288,22 +288,24 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
 
  const fxBtn=el(doc,'button','ss-led ss-shell-fx','FX');
  fxBtn.type='button';fxBtn.id='ui2FxToggle';
- let remembered=[];
- const fxEnabled=()=>Object.fromEntries(FX_INSERTS.filter(id=>$(id)).map(id=>[id,$(id).checked]));
+ // Mirrors the FX page Bypass: lit while Keys or Drums goes through the effects.
+ let remembered=null;
+ const fxInput=()=>({keys:$('fxInputKeys')?.checked===true,drums:$('fxInputDrums')?.checked===true});
  const renderFx=()=>{
-  const state=fxToggleState(fxEnabled(),remembered);
+  const state=fxToggleState(fxInput(),remembered);
   fxBtn.setAttribute('aria-pressed',String(state.lit));
-  fxBtn.disabled=!state.available;
-  fxBtn.setAttribute('aria-label',state.lit?'Master effects on':state.available?'Master effects bypassed':'Master effects off: turn an effect on in FX');
+  fxBtn.disabled=!$('fxInputKeys')||!$('fxInputDrums');
+  fxBtn.setAttribute('aria-label',state.lit?'Master effects on':'Master effects bypassed');
  };
  fxBtn.addEventListener('click',()=>{
-  const {next}=fxToggleState(fxEnabled(),remembered);
+  const {next}=fxToggleState(fxInput(),remembered);
   remembered=next.remember;
-  for(const id of next.turnOff??[])setControlChecked($(id),false);
-  for(const id of next.turnOn??[])setControlChecked($(id),true);
+  // One change event is enough: the studio reads both inputs together.
+  setControlChecked($('fxInputKeys'),next.input.keys,{emitChange:false});
+  setControlChecked($('fxInputDrums'),next.input.drums,{emitChange:true})||$('fxInputDrums')?.dispatchEvent(new Event('change',{bubbles:true}));
   renderFx();
  });
- for(const id of FX_INSERTS)$(id)?.addEventListener('change',()=>{if($(id).checked)remembered=[];renderFx()});
+ for(const id of FX_INPUTS)$(id)?.addEventListener('change',()=>{if($(id).checked)remembered=null;renderFx()});
  renderFx();
 
  const playHost=el(doc,'div','ss-shell-play');

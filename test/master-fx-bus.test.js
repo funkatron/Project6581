@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMasterFxBus} from '../src/master-fx-bus.js';
+import {createMasterFxBus,fxInputRouting} from '../src/master-fx-bus.js';
 
 function gainNode(){
  const node={kind:'gain',connections:[],channelCount:0,channelCountMode:'',channelInterpretation:''};
@@ -119,8 +119,10 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.distWet.gain.value,0);
  assert.equal(bus.shaper.oversample,'2x');
  assert.equal(bus.shaper.curve.length,8193);
- assert.ok(source.connections.includes(bus.distDry));
- assert.ok(source.connections.includes(bus.drive));
+ assert.ok(source.connections.includes(bus.mixChain));
+ assert.ok(bus.mixChain.connections.includes(bus.chainIn));
+ assert.ok(bus.chainIn.connections.includes(bus.distDry));
+ assert.ok(bus.chainIn.connections.includes(bus.drive));
  assert.ok(bus.drive.connections.includes(bus.pre));
  assert.ok(bus.pre.connections.includes(bus.shaper));
  assert.ok(bus.shaper.connections.includes(bus.scoop));
@@ -175,8 +177,8 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.flangeDepthL.gain.value,0.0025);
 });
 
-test('split gives each bus its own chain and a bypassed bus stays a wire',()=>{
- const context={
+function fakeContext(){
+ return {
   currentTime:0,
   createGain:()=>gainNode(),
   createDynamicsCompressor:()=>compressorNode(),
@@ -187,29 +189,53 @@ test('split gives each bus its own chain and a bypassed bus stays a wire',()=>{
   createChannelSplitter:()=>splitterNode(),
   createChannelMerger:()=>mergerNode()
  };
+}
+
+test('input routing: what enters the chain and what goes straight to the output',()=>{
+ const off={mixChain:0,mixDry:0,keysChain:0,keysDry:0,drumsChain:0,drumsDry:0};
+ assert.deepEqual(fxInputRouting({keys:true,drums:true},true),{...off,mixChain:1,chain:true});
+ assert.deepEqual(fxInputRouting({keys:false,drums:false},true),{...off,mixDry:1,chain:false});
+ assert.deepEqual(fxInputRouting({keys:true,drums:false},true),{...off,keysChain:1,drumsDry:1,chain:true});
+ assert.deepEqual(fxInputRouting({keys:false,drums:true},true),{...off,drumsChain:1,keysDry:1,chain:true});
+ // Without the keys and drums stems one bus can't be split out: the mix runs through.
+ assert.deepEqual(fxInputRouting({keys:true,drums:false},false),{...off,mixChain:1,chain:true});
+ assert.deepEqual(fxInputRouting(undefined,false),{...off,mixChain:1,chain:true});
+});
+
+test('Bypass (both inputs off) is a straight wire: the mix reaches the output unchanged',()=>{
  const source={connections:[],connect(target){source.connections.push(target)}};
- const bus=createMasterFxBus(context,source);
- bus.apply({bus:'split',distortion:{enabled:true,drive:12,tone:14000,presence:14,mix:1,level:0}});
+ const bus=createMasterFxBus(fakeContext(),source);
+ bus.apply({input:{keys:false,drums:false},distortion:{enabled:true,drive:12,tone:9000,mix:1,level:0},
+  compressor:{enabled:true,threshold:-30,ratio:10,makeup:6}});
+ assert.equal(bus.bypassed(),true);
+ // One path: source → mixDry (gain 1) → output (gain untouched). Every other path is silent or unplugged.
+ assert.ok(source.connections.includes(bus.mixDry));
+ assert.ok(bus.mixDry.connections.includes(bus.output));
+ assert.equal(bus.mixDry.gain.value,1);
+ assert.equal(bus.output.gain.value,undefined);
+ for(const gate of [bus.mixChain,bus.keysChain,bus.keysDry,bus.drumsChain,bus.drumsDry])assert.equal(gate.gain.value,0);
+ assert.ok(!bus.chainOut.connections.includes(bus.compIn),'the chain and compressor are out of the path');
+ bus.apply({input:{keys:true,drums:true}});
+ assert.equal(bus.mixDry.gain.value,0);
+ assert.equal(bus.mixChain.gain.value,1);
  assert.ok(bus.chainOut.connections.includes(bus.compIn));
- assert.equal(bus.keysWire.gain.value,0);
+});
+
+test('one input on: that stem runs through the chain, the other goes dry (needs stems)',()=>{
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(fakeContext(),source);
+ bus.apply({input:{keys:false,drums:true}});
+ assert.equal(bus.mixChain.gain.value,1,'no stems yet: the mix runs through');
  bus.setStemsAvailable(true);
- assert.ok(!bus.chainOut.connections.includes(bus.compIn));
- assert.ok(bus.keys.chainOut.connections.includes(bus.compIn));
- assert.ok(bus.drums.chainOut.connections.includes(bus.compIn));
- assert.equal(bus.keysWire.gain.value,0);
- assert.equal(bus.drumsWire.gain.value,0);
- assert.equal(bus.dry.gain.value,1);
- assert.ok(bus.compIn.connections.includes(bus.compressor));
- bus.apply({bus:'split',drums:{distortion:{enabled:true,drive:12,tone:9000,presence:2,mix:1,level:0}}});
- assert.equal(bus.keysWire.gain.value,1);
- assert.ok(!bus.keys.chainOut.connections.includes(bus.compIn));
- assert.equal(bus.drumsWire.gain.value,0);
- assert.ok(bus.drums.chainOut.connections.includes(bus.compIn));
- assert.equal(bus.drums.tone.frequency.value,9000);
- assert.equal(bus.drums.presence.gain.value,2);
- assert.equal(bus.tone.frequency.value,14000);
+ assert.equal(bus.mixChain.gain.value,0);
+ assert.equal(bus.drumsChain.gain.value,1);
+ assert.equal(bus.keysDry.gain.value,1);
+ assert.equal(bus.keysChain.gain.value,0);
+ assert.equal(bus.drumsDry.gain.value,0);
+ assert.ok(bus.keysInput.connections.includes(bus.keysChain)&&bus.keysInput.connections.includes(bus.keysDry));
+ assert.ok(bus.keysDry.connections.includes(bus.output));
+ assert.ok(bus.drumsChain.connections.includes(bus.chainIn));
  bus.setStemsAvailable(false);
- assert.ok(bus.chainOut.connections.includes(bus.compIn));
- assert.equal(bus.keysWire.gain.value,0);
- assert.equal(bus.drumsWire.gain.value,0);
+ assert.equal(bus.mixChain.gain.value,1);
+ assert.equal(bus.keysDry.gain.value,0);
 });

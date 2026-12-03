@@ -71,7 +71,7 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **LFOs:** `#tabLfos` is hidden (clicking it selects SYNTH) and `#lfoPanel` is moved under `#voicePanel`. Consequence: LFO edits now count toward the preset's unsaved `*` (they are inside `#voicePanel`).
 - **Master meter:** 64 cells, mono, from `onMasterLevel()` in `master-loudness-meter-ui.js` (the engine reports one mixed peak; stereo needs engine data).
 - **Prefs** gains Engine (the `.statusbar` with `#sidLed`, `#sidEngineStatus`), Recording (`#recordFormat`) and About (the footer: build info, Diagnostics, Audio timing). `#recordStatus` and `#recordDownload` show as a small toast under the bar while they have content. An engine problem lights Prefs.
-- **Drawer bar:** `#generatorLeds` (restyled), FX toggle (before E5: off remembers the inserts that were on, on restores them; unavailable when nothing was on), Play (picker over `#keyboardRoute`, which stays visible on the v1 SYNTH panel), octave (`#octaveDown`, `#octaveLabel`, `#octaveUp`), Slim (`project6581.ui2-slim`), `#keyboardToggle`, keyboard help.
+- **Drawer bar:** `#generatorLeds` (restyled), FX toggle (since E5 it mirrors Bypass: lit while `#fxInputKeys` or `#fxInputDrums` is on; off remembers which were on, on restores them or both), Play (picker over `#keyboardRoute`, which stays visible on the v1 SYNTH panel), octave (`#octaveDown`, `#octaveLabel`, `#octaveUp`), Slim (`project6581.ui2-slim`), `#keyboardToggle`, keyboard help.
 - **Not yet:** Keys/Pads switch (U7) and the monitor view when the keyboard is hidden (U3). They are omitted, not shown disabled.
 - **Portrait:** the frame scales to fit; a "Best in landscape" note, dismissible at scale ≥ 0.75 (rounded). Playwright checks stay landscape-only.
 - Before adopting a control into a page in U3+, remember `preset-library-ui.js` marks the patch dirty only for events inside `#voicePanel`, `#playPanel` or `#masterBpm`.
@@ -150,7 +150,7 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 ## Owner decisions (2026-12-02)
 - Fader double-tap resets to the default. Controls with no default ignore it.
 - Before the engine supports them, the FX Limiter, post-effect meters and Reduction readouts are shown **disabled** with a "Coming soon" hint. This is a deliberate exception to the no-dead-controls rule.
-- The split FX bus is dropped in an engine PR. Old split patches load as one shared chain.
+- The split FX bus was dropped in E5: one chain with `fx.input {keys,drums}` (`#fxInputKeys`, `#fxInputDrums`). Old split patches load as the shared chain.
 - UI PRs behind the flag use a **minor** (feat) version bump. U0 is docs and tooling, so it is a patch.
 
 ## Verification

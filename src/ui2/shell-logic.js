@@ -20,15 +20,15 @@ export function keyReadout({keyName,scaleName,lock}){
 }
 
 /**
- * Drawer FX toggle before the FX routing change (E5): lit while any insert is on.
- * Turning it off remembers which inserts were on; turning it on restores them.
- * With nothing on and nothing remembered there is nothing to restore.
+ * Drawer FX toggle (after E5 it mirrors the FX page Bypass): lit while Keys or
+ * Drums goes through the effects. Turning it off (Bypass) remembers which were
+ * on; turning it on restores them, or both when nothing was remembered.
  */
-export function fxToggleState(enabled,remembered=[]){
- const on=Object.keys(enabled).filter(id=>enabled[id]);
- if(on.length)return {lit:true,available:true,next:{turnOff:on,remember:on}};
- const restore=remembered.filter(id=>id in enabled);
- return {lit:false,available:restore.length>0,next:{turnOn:restore,remember:[]}};
+export function fxToggleState(input,remembered=null){
+ const keys=input?.keys===true,drums=input?.drums===true;
+ if(keys||drums)return {lit:true,available:true,next:{input:{keys:false,drums:false},remember:{keys,drums}}};
+ const restore=remembered&&(remembered.keys||remembered.drums)?{keys:remembered.keys===true,drums:remembered.drums===true}:{keys:true,drums:true};
+ return {lit:false,available:true,next:{input:restore,remember:null}};
 }
 
 /** Scale factor of the 1366 × 1024 design in this viewport (same rule as --u in tokens.css). */

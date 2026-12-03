@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,phaserAudioParams,sweepFeedbackGain,sweepScreamCurve,validateMasterFx} from '../src/master-fx.js';
+import {compressorAudioParams,defaultMasterFx,delayAudioParams,delayTimeSeconds,distortionAudioParams,distortionCompensation,distortionCurve,distortionEdgeDb,distortionPresenceDefault,distortionProcess,distortionScoopDb,distortionShape,floatFrameToPcm16,fxBypassed,phaserAudioParams,sweepFeedbackGain,sweepScreamCurve,validateMasterFx} from '../src/master-fx.js';
 
 test('a missing master FX block bypasses distortion and the compressor',()=>{
  const fx=validateMasterFx(undefined);
@@ -16,39 +16,41 @@ test('a missing master FX block bypasses distortion and the compressor',()=>{
  assert.equal(params.ratio,1);
 });
 
-test('a compressor-only preset gains bypassed distortion and delay',()=>{
+test('a compressor-only preset gains bypassed distortion and delay, both inputs on',()=>{
  const fx=validateMasterFx({compressor:{enabled:true,threshold:-24,ratio:4,makeup:6}});
- assert.equal(fx.bus,'both');
- assert.equal(fx.keys,null);
- assert.equal(fx.drums,null);
+ assert.deepEqual(fx.input,{keys:true,drums:true});
+ assert.deepEqual(Object.keys(fx).sort(),['compressor','delay','distortion','input','phaser']);
  assert.equal(fx.distortion.enabled,false);
  assert.equal(fx.delay.enabled,false);
  assert.equal(fx.phaser.enabled,false);
  assert.equal(fx.compressor.enabled,true);
 });
 
-test('the first split copies the shared chain onto keys and drums',()=>{
- const shared=validateMasterFx({distortion:{enabled:true,drive:6,tone:14000,presence:10,mix:0.8,level:1}});
- assert.equal(shared.bus,'both');
- assert.equal(shared.keys,null);
- const split=validateMasterFx({...shared,bus:'split'});
- assert.equal(split.keys.distortion.drive,6);
- assert.equal(split.drums.distortion.enabled,true);
- assert.equal(split.drums.phaser.mode,'phaser');
- assert.equal(split.distortion.drive,6);
-});
-
-test('a drum bus keeps its own inserts and a bad bus name is rejected',()=>{
+test('an old split patch loads as the one shared chain from its top-level inserts',()=>{
  const fx=validateMasterFx({
   bus:'split',
   distortion:{enabled:false,drive:3,tone:14000,presence:14,mix:1,level:0},
-  drums:{distortion:{enabled:true,drive:18,tone:8000,presence:2,mix:1,level:-2}}
+  keys:{distortion:{enabled:true,drive:9,tone:9000,presence:2,mix:1,level:0}},
+  drums:{distortion:{enabled:true,drive:18,tone:8000,presence:2,mix:1,level:-2}},
+  compressor:{enabled:true,threshold:-20,ratio:3,makeup:2}
  });
- assert.equal(fx.drums.distortion.drive,18);
- assert.equal(fx.drums.distortion.tone,8000);
- assert.equal(fx.keys.distortion.drive,3);
- assert.equal(fx.keys.distortion.enabled,false);
- assert.throws(()=>validateMasterFx({bus:'aux'}),RangeError);
+ assert.deepEqual(fx.input,{keys:true,drums:true});
+ assert.equal(fx.distortion.enabled,false);
+ assert.equal(fx.distortion.drive,3);
+ assert.equal(fx.compressor.ratio,3);
+ assert.ok(!('bus' in fx)&&!('keys' in fx)&&!('drums' in fx));
+ // Any old bus name is ignored now that there is one chain.
+ assert.deepEqual(validateMasterFx({bus:'aux'}),defaultMasterFx());
+});
+
+test('fx input: per bus on/off, both off is Bypass; bad values are rejected',()=>{
+ assert.deepEqual(validateMasterFx({input:{keys:false}}).input,{keys:false,drums:true});
+ assert.equal(fxBypassed(validateMasterFx({input:{keys:false,drums:false}})),true);
+ assert.equal(fxBypassed(validateMasterFx({})),false);
+ assert.throws(()=>validateMasterFx({input:{keys:'yes'}}),TypeError);
+ assert.throws(()=>validateMasterFx({input:true}),TypeError);
+ const again=validateMasterFx(JSON.parse(JSON.stringify(validateMasterFx({input:{keys:true,drums:false}}))));
+ assert.deepEqual(again.input,{keys:true,drums:false},'round trip');
 });
 
 test('synced delay follows the master tempo and keeps the dry sound',()=>{

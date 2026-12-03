@@ -69,7 +69,7 @@ input[type=checkbox]:checked::before{transform:translateX(17px)}
 .lfo-panel{margin-top:4px}
 .fx-panel{display:flex;flex-direction:column;gap:10px;align-items:stretch}
 .fx-panel h2{display:flex;align-items:center;gap:8px}
-.fx-bus{margin-left:auto;min-height:30px;max-width:140px;padding:2px 8px;font-size:12px}
+.fx-input{display:flex;gap:16px}
 .fx-lead{margin:0;font-size:12px;line-height:1.35}
 .fx-enable{display:flex;align-items:center;gap:8px;min-height:42px;font-weight:700}
 .fx-compressor-controls,.fx-distortion-controls,.fx-delay-controls,.fx-phaser-controls{display:flex;flex-direction:column;gap:8px}
