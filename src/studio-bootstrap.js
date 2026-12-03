@@ -14,7 +14,10 @@ export function bootSidStudio(){
  }
  mountUiVersionPreference(id=>document.getElementById(id),{active:version});
  if(version!==2)return;
- import('./ui2/shell.js?v=__BUILD_ID__').then(module=>module.mountUi2Shell(document));
+ import('./ui2/shell.js?v=__BUILD_ID__')
+  .then(module=>module.mountUi2Shell(document))
+  .then(()=>import('./ui2/page-synth.js?v=__BUILD_ID__'))
+  .then(module=>module.mountSynthPage(document));
  if(ui2GalleryRequested()){
   import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document));
  }

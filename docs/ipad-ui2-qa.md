@@ -48,6 +48,18 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
 - [ ] Master meter moves with the sound.
 
+## SYNTH: Voices, Oscillators, Envelopes (U3a)
+
+Open `?ui=2`, SYNTH. The top row is new; pan, filter, volume, pitch envelope and LFOs are still the current controls below it (U3b–U3d).
+
+- [ ] Voices: Assign Mono/Leg/Duo/Poly, Detune (dimmed at Unison 1), Voices and Unison pickers (Unison values above Voices are greyed out). Active voices lights one dot per oscillator in use (allocation, not live notes).
+- [ ] Oscillators, per SID: the header light turns that SID off and on (you hear it stop and start); Wave buttons change the sound; PW, PWM and Rate are dimmed unless Pulse is chosen; Model picks 6581/8580.
+- [ ] Envelope generators: A, D, S, R per SID change the sound and the shape under them follows. The Envelope module ends level with Oscillators.
+- [ ] Double-tap resets a fader (PW 50%, PWM 0%, Rate 1 Hz, A 2ms, D 0.12s, S 80%, R 0.12s, Detune 12¢).
+- [ ] Load several presets with ▲ ▼: every control in the row shows the new preset's values, and editing still marks `*`.
+- [ ] Play a factory patch while dragging each fader type: no zipper noise or lag compared with `?ui=1`.
+- [ ] VoiceOver: faders read "SID 1 attack, 5ms" style values; Wave reads the wave names; the header light reads "SID 1 engine, toggle button, selected".
+
 ## Page-specific
 
 | Page | Extra checks |

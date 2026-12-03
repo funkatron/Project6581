@@ -1,0 +1,66 @@
+/* UI v2 page layouts (U3+). Hand-written; every rule is scoped to v2 and every
+   length scales with --u (1366 × 1024 design). */
+
+/* v1 containers whose controls moved into a v2 layout stay in the DOM, hidden.
+   !important because v1 display rules on .panel, header and grids beat [hidden]. */
+:root[data-ui="2"] .ss-retired{display:none !important}
+
+/* ── SYNTH (U3a): Voices · Oscillators · Envelope generators ───────────────── */
+:root[data-ui="2"] #voicePanel.voice-panel{margin:calc(-12 * var(--u)) calc(-12 * var(--u)) 0;padding:0;overflow:visible;max-height:none;border:0;border-radius:0;background:transparent;box-shadow:none}
+:root[data-ui="2"] .ss-synth{box-sizing:border-box;flex-direction:column;flex-wrap:nowrap;gap:calc(12 * var(--u));padding:calc(10 * var(--u)) calc(6 * var(--u)) calc(12 * var(--u));border-radius:0;box-shadow:none}
+:root[data-ui="2"] .ss-synth-row{display:flex;gap:calc(8 * var(--u));align-items:stretch}
+:root[data-ui="2"] .ss-synth .ss-module{box-sizing:border-box;min-width:0}
+:root[data-ui="2"] .ss-synth .ss-module__body{flex:1;align-items:stretch}
+:root[data-ui="2"] .ss-synth .ss-groups{flex:1}
+:root[data-ui="2"] .ss-synth .ss-groups .ss-group{gap:calc(8 * var(--u))}
+:root[data-ui="2"] .ss-synth .ss-run{gap:0}
+
+/* Tinted SID columns: 4 px inside the tint, 5 px between columns, no rule. */
+:root[data-ui="2"] .ss-synth-group{border-radius:calc(4 * var(--u));padding:0 calc(4 * var(--u))}
+:root[data-ui="2"] .ss-groups>.ss-synth-group+.ss-synth-group{border-left:0;margin-left:calc(5 * var(--u));padding-left:calc(4 * var(--u))}
+
+/* Voices: Assign, Detune, the Voices/Unison readouts; Active voices under them. */
+:root[data-ui="2"] .ss-synth-voices{flex:1 1 auto}
+:root[data-ui="2"] .ss-synth-osc,:root[data-ui="2"] .ss-synth-env{flex:none}
+:root[data-ui="2"] .ss-synth-grow>.ss-group{flex:1 1 0}
+:root[data-ui="2"] .ss-synth-voices__run{display:flex;gap:calc(8 * var(--u));justify-content:space-evenly}
+:root[data-ui="2"] .ss-synth-voices__ro{display:flex;flex-direction:column;gap:calc(10 * var(--u));padding-top:calc(25 * var(--u))}
+:root[data-ui="2"] .ss-synth-active{display:flex;flex-direction:column;gap:calc(4 * var(--u));padding:calc(6 * var(--u)) calc(10 * var(--u));background:var(--panel-raised);border-radius:calc(6 * var(--u))}
+:root[data-ui="2"] .ss-synth-active__title{font:700 calc(9 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);text-align:center}
+:root[data-ui="2"] .ss-synth-active__row{display:flex;align-items:center;justify-content:space-between;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-synth-active__name{width:calc(36 * var(--u));font:700 calc(10 * var(--u))/1 var(--font-sans);letter-spacing:.04em}
+:root[data-ui="2"] .ss-synth-active__name--sid1{color:var(--sid1-ink)}
+:root[data-ui="2"] .ss-synth-active__name--sid2{color:var(--sid2-ink)}
+:root[data-ui="2"] .ss-synth-active__name--sid3{color:var(--sid3-ink)}
+:root[data-ui="2"] .ss-synth-active__dots{display:flex;gap:calc(8 * var(--u))}
+:root[data-ui="2"] .ss-synth-active__dot{width:calc(14 * var(--u));height:calc(14 * var(--u));border-radius:50%;opacity:.25;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+:root[data-ui="2"] .ss-synth-active__dot--sid1{background:var(--sid1);--glow:var(--sid1)}
+:root[data-ui="2"] .ss-synth-active__dot--sid2{background:var(--sid2);--glow:var(--sid2)}
+:root[data-ui="2"] .ss-synth-active__dot--sid3{background:var(--sid3);--glow:var(--sid3)}
+:root[data-ui="2"] .ss-synth-active__dot.is-lit{opacity:1;box-shadow:0 0 calc(7 * var(--u)) var(--glow)}
+
+/* Oscillator header: the SID on/off light ("SID 1 · ON"), full column width. */
+:root[data-ui="2"] .ss-synth-onhead{padding:0 0 calc(2 * var(--u))}
+:root[data-ui="2"] .ss-synth-on{display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));width:100%;height:calc(30 * var(--u));min-height:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] .ss-synth-on:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+:root[data-ui="2"] .ss-synth-on__lamp{width:calc(13 * var(--u));height:calc(13 * var(--u));border-radius:50%;background:var(--led-off);box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+:root[data-ui="2"] .ss-synth-on[aria-pressed=true] .ss-synth-on__lamp{background:var(--led-on);box-shadow:0 0 calc(7 * var(--u)) var(--led-on)}
+
+/* Wave switch: icon buttons, 36 px wide, centred in the 44 px pitch. */
+:root[data-ui="2"] .ss-synth .ss-switch--inset .ss-switch__opts{align-items:center}
+:root[data-ui="2"] .ss-synth .ss-switch--inset .ss-switch__opts button{width:calc(36 * var(--u))}
+:root[data-ui="2"] .ss-switch__icon{display:block;width:calc(24 * var(--u));height:calc(12 * var(--u));margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+
+/* Model picker under the oscillator faders. */
+:root[data-ui="2"] .ss-synth-ro{display:flex;gap:calc(8 * var(--u))}
+:root[data-ui="2"] .ss-synth-ro .ss-readout{min-width:0;flex:1 1 0;gap:calc(2 * var(--u));flex-direction:column;align-items:stretch;height:auto}
+:root[data-ui="2"] .ss-synth-ro .ss-readout__lab{width:auto;text-align:left}
+:root[data-ui="2"] .ss-synth-ro .ss-readout__lcd{padding-left:calc(5 * var(--u));padding-right:calc(16 * var(--u));text-align:left}
+:root[data-ui="2"] .ss-synth-ro .ss-readout__lcd::after{right:calc(5 * var(--u))}
+
+/* Envelope shape under A/D/S/R (59 px), pushed to the bottom so the module ends level with Oscillators. */
+:root[data-ui="2"] .ss-synth-env .ss-group{justify-content:space-between}
+:root[data-ui="2"] .ss-synth-envshape{position:relative;width:calc(176 * var(--u));height:calc(59 * var(--u));margin-top:auto;background:var(--readout-bg);border-radius:calc(2 * var(--u));box-shadow:inset 0 1px 3px rgba(0,0,0,.8);overflow:hidden}
+:root[data-ui="2"] .ss-synth-envshape svg{display:block;width:100%;height:100%}
+:root[data-ui="2"] .ss-synth-envshape__grid{stroke:#3a2620;stroke-width:1}
+:root[data-ui="2"] .ss-synth-envshape__line{fill:none;stroke:var(--readout-ink);stroke-width:2;stroke-linejoin:round}

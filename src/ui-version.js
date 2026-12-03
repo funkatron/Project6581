@@ -8,7 +8,8 @@ export const UI2_STYLESHEETS=[
  './src/ui2/tokens.css?v=__BUILD_ID__',
  './src/ui2/components.css?v=__BUILD_ID__',
  './src/ui2/components-local.css?v=__BUILD_ID__',
- './src/ui2/shell.css?v=__BUILD_ID__'
+ './src/ui2/shell.css?v=__BUILD_ID__',
+ './src/ui2/pages.css?v=__BUILD_ID__'
 ];
 
 /**
