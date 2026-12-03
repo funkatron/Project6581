@@ -24,8 +24,8 @@ import {mountDrumGrooveIo} from "./drum-groove-ui.js?v=__BUILD_ID__";
 import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=__BUILD_ID__";
 import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
-import {DRUM_BUS_LANES,drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
-import {defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
+import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
+import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
 import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
 import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
 import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
@@ -288,8 +288,9 @@ function refreshDrumTuningUi(){
  drumSlotVoiceUi?.render();
  enginePanelsUi?.renderDrumBusPanels?.();
 }
+/** Waves of every drum lane (both hats on SID 6), for the drum LFO target list. */
 function drumBusWaveforms(){
- return DRUM_BUS_LANES.map(bus=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[bus.laneId]).voice.wave);
+ return DRUM_LANE_IDS.map(laneId=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[laneId]).voice.wave);
 }
 const {renderLfos}=mountLfoPanel({$,lfoState,lfoTargets:LFO_TARGET_ORDER,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,onChange:()=>{updateModulation();syncModulationUiLoop()}});
 mountEditorTabs({$});
