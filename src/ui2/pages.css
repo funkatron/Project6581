@@ -64,3 +64,19 @@
 :root[data-ui="2"] .ss-synth-envshape svg{display:block;width:100%;height:100%}
 :root[data-ui="2"] .ss-synth-envshape__grid{stroke:#3a2620;stroke-width:1}
 :root[data-ui="2"] .ss-synth-envshape__line{fill:none;stroke:var(--readout-ink);stroke-width:2;stroke-linejoin:round}
+
+/* ── SYNTH (U3b): Filter · Mix ─────────────────────────────────────────────── */
+:root[data-ui="2"] .ss-synth-filter,:root[data-ui="2"] .ss-synth-mix{flex:none}
+:root[data-ui="2"] .ss-synth-filter .ss-group,:root[data-ui="2"] .ss-synth-mix .ss-group{justify-content:space-between}
+:root[data-ui="2"] .ss-synth-display{position:relative;width:calc(132 * var(--u));height:calc(84 * var(--u));margin:auto auto 0;background:var(--readout-bg);border-radius:calc(2 * var(--u));box-shadow:inset 0 1px 3px rgba(0,0,0,.8);overflow:hidden}
+:root[data-ui="2"] .ss-synth-display svg{display:block;width:100%;height:100%}
+:root[data-ui="2"] .ss-synth-display__grid{stroke:#3a2620;stroke-width:1}
+:root[data-ui="2"] .ss-synth-display__line{fill:none;stroke:var(--readout-ink);stroke-width:1.8;stroke-linejoin:round}
+:root[data-ui="2"] .ss-synth-display__tag{position:absolute;left:calc(6 * var(--u));top:calc(4 * var(--u));font:600 calc(9 * var(--u))/1 var(--font-mono);color:#c4553b;letter-spacing:.04em}
+:root[data-ui="2"] .ss-synth-ms{display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u));width:calc(44 * var(--u));padding-top:calc(40 * var(--u))}
+:root[data-ui="2"] .ss-synth-ms__btn{width:calc(36 * var(--u));height:calc(32 * var(--u));min-height:0;margin:0;padding:0;border-radius:calc(4 * var(--u));border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);font:800 calc(12 * var(--u))/1 var(--font-sans);box-shadow:none}
+:root[data-ui="2"] .ss-synth-ms__btn{cursor:pointer;touch-action:manipulation}
+:root[data-ui="2"] .ss-synth-ms__btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] .ss-synth-ms__btn--mute[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--block-ink)}
+:root[data-ui="2"] .ss-synth-ms__btn--solo[aria-pressed=true]{background:var(--sid2);border-color:var(--sid2);color:var(--ink)}
+:root[data-ui="2"] .ss-synth-mix .ss-synth-group.is-silenced .ss-synth-display{opacity:.45}

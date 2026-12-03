@@ -2,7 +2,7 @@
 
 Rules for building the redesigned interface ("v2"). The designs are frozen landscape artboards (1366 × 1024) plus a design system with tokens and `ss-*` components. These are owned by the project owner, and links are in the PR descriptions. This file is the in-repo summary that agents need. The full plan with PR slices U0–U11 (interface) and E1–E7 (engine and format) is kept with the designs.
 
-**Status:** U0–U2 built; U3a (SYNTH top row) built. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
+**Status:** U0–U3a merged; U3b (SYNTH Filter and Mix) built. U1 added the flag, tokens and components (`src/ui-version.js`, `src/ui2/`) and a gallery at `?ui=2&gallery=1`. U2 adds the app shell: with `?ui=2` the app has the v2 top bar, master meter, page area and keyboard drawer bar; the pages inside are still the v1 panels until U3–U8.
 
 ## U3a SYNTH top row (`src/ui2/page-synth.js`, `synth-logic.js`, `pages.css`)
 
@@ -13,6 +13,14 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **Still in the v1 cards** until U3b/U3d: pan, volume, cutoff, resonance, filter mode, the meter and the pitch envelope editor. `.play-target` and `.scale-controls` are hidden (Play is on the drawer bar, KEY on the top bar).
 - **Modulation display:** sid-studio finds a modulated control inside its card (`querySidEngineCard`, `closest('.param-row')`). Adopted controls are no longer there, so their LFO "effective value" text and track are not shown in v2 until U3c adds the fader LFO band. No sound change.
 - `.ss-retired` hides a v1 container whose controls moved (kept in the DOM; `!important` because v1 display rules beat `[hidden]`).
+
+## U3b SYNTH second row: Filter · Mix (same files)
+
+- **Filter, per SID:** `select[data-filter=mode]` (switch LP/BP/HP), `input[data-filter=cutoff]` (fader, `curve:'log'`), `input[data-filter=resonance]`. A RESPONSE picture (two-pole curve of the settings over 50 Hz – 10 kHz; not a measurement) follows them.
+- **Mix, per SID:** `[data-prop=pan]`, `input[data-filter=volume]` (faders). SCOPE: the selected wave's shape at the SID's live level, with a 16-cell L/R meter split by pan (`chipPanStereoPeaks`). The engine sends per-chip peaks, not samples.
+- **Levels:** `sid-engine-panels-ui.js` exports `onChipLevels(listener)`; `updateMeters()` calls listeners with the chip peaks. The page repaints scopes and meters on one `createMeterLoop()` frame, only when the lit count, the level step (0.05) or the shape changes.
+- **M/S** for SID 1–3 toggle `synthSidMute` (`src/synth-sid-mute.js`, E8 #245): live state, not saved; sid-studio sends the silenced set to the engine (`setChipMute`). A silenced column dims its scope.
+- The v1 cards now show only their title and the pitch envelope editor (U3d); the header meter is hidden.
 
 ## U2 shell (`src/ui2/shell.js`, `shell-logic.js`, `shell.css`)
 

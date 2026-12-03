@@ -50,7 +50,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 
 ## SYNTH: Voices, Oscillators, Envelopes (U3a)
 
-Open `?ui=2`, SYNTH. The top row is new; pan, filter, volume, pitch envelope and LFOs are still the current controls below it (U3b–U3d).
+Open `?ui=2`, SYNTH. The top row is new; the pitch envelope and LFOs are still the current controls below the new rows (U3c–U3d).
 
 - [ ] Voices: Assign Mono/Leg/Duo/Poly, Detune (dimmed at Unison 1), Voices and Unison pickers (Unison values above Voices are greyed out). Active voices lights one dot per oscillator in use (allocation, not live notes).
 - [ ] Oscillators, per SID: the header light turns that SID off and on (you hear it stop and start); Wave buttons change the sound; PW, PWM and Rate are dimmed unless Pulse is chosen; Model picks 6581/8580.
@@ -59,6 +59,18 @@ Open `?ui=2`, SYNTH. The top row is new; pan, filter, volume, pitch envelope and
 - [ ] Load several presets with ▲ ▼: every control in the row shows the new preset's values, and editing still marks `*`.
 - [ ] Play a factory patch while dragging each fader type: no zipper noise or lag compared with `?ui=1`.
 - [ ] VoiceOver: faders read "SID 1 attack, 5ms" style values; Wave reads the wave names; the header light reads "SID 1 engine, toggle button, selected".
+
+## SYNTH: Filter and Mix (U3b)
+
+Open `?ui=2`, SYNTH, second row.
+
+- [ ] Filter, per SID: Type LP/BP/HP, Cut and Res change the sound; the RESPONSE picture follows all three. Cut moves in even steps across the octaves (log fader).
+- [ ] Mix, per SID: Pan moves the SID left/right; Vol sets its level. The SCOPE shows the selected wave and grows with the sound; the meter under it splits left/right with the pan.
+- [ ] M mutes that SID (scope/meter go flat); S solos it (the other synth SIDs go silent, drums keep playing); mute wins over solo; preset loads keep M/S, reload clears it (needs E8, #245).
+- [ ] Double-tap resets Cut 7k, Res 10%, Pan C, Vol 55%.
+- [ ] ▲ ▼ preset loads update every Filter and Mix control; editing marks `*`.
+- [ ] Meters and scopes move smoothly during dense playback; no dropout compared with `?ui=1`.
+- [ ] VoiceOver: "SID 1 filter cutoff, 820 Hz"; Type reads Low-pass/Band-pass/High-pass; M/S read "Mute SID 1, toggle button" and their state.
 
 ## Page-specific
 
@@ -74,4 +86,5 @@ Open `?ui=2`, SYNTH. The top row is new; pan, filter, volume, pitch envelope and
 
 | Date | PR | iPad / iPadOS | Result | Notes |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | #243 (U3a) | iPad (owner) | Pass | "Everything works great"; U2 App shell items also passed |
 | | | | | |
