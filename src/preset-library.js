@@ -58,9 +58,11 @@ function defaultEngineBank(){
  return createDefaultEngines(6581);
 }
 const DRUM_LFO_TARGETS=LFO_TARGET_ORDER.filter(t=>t!=='detune'&&t!=='pwmDepth'&&t!=='pwmRate');
-export function validateDrumLfo(lfo){
+/** One drum SID's LFO (SID 4, 5 or 6). `engines` records which SID it modulates. */
+export function validateDrumLfo(lfo,sid=4){
+ const engines=String(DRUM_LFO_SIDS.includes(sid)?sid:4);
  if(lfo===undefined||lfo===null){
-  return {enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:0,engines:'4'};
+  return {enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:0,engines};
  }
  const row=object(lfo,'drumLfo');
  return {
@@ -71,8 +73,24 @@ export function validateDrumLfo(lfo){
   depth:numeric(row.depth,'drum LFO depth',0,1),
   target:choice(row.target,'drum LFO target',DRUM_LFO_TARGETS),
   phase:numeric(row.phase,'drum LFO phase',-1e6,1e6),seed:numeric(row.seed,'drum LFO seed',-1e6,1e6),
-  engines:'4'
+  engines
  };
+}
+
+export const DRUM_LFO_SIDS=Object.freeze([4,5,6]);
+
+/**
+ * Drum LFOs, one per drum SID (4, 5, 6). Before E1 there was one `drumLfo`
+ * and it modulated all three drum chips (lfo-modulation.js scope '4'), so a
+ * patch or groove that has only `drumLfo` loads it on all three: same sound.
+ * Neither: all three off.
+ */
+export function validateDrumLfos(list,legacy){
+ if(list!==undefined&&list!==null){
+  if(!Array.isArray(list)||list.length!==DRUM_LFO_SIDS.length)throw new RangeError('drumLfos must list SID 4, 5 and 6');
+  return DRUM_LFO_SIDS.map((sid,i)=>validateDrumLfo(list[i],sid));
+ }
+ return DRUM_LFO_SIDS.map(sid=>validateDrumLfo(legacy??null,sid));
 }
 export function defaultPresetSettings(){
  return validatePresetSettings({
@@ -80,7 +98,7 @@ export function defaultPresetSettings(){
    engines:defaultEngineBank(),
    instrument:{voiceCount:1,unisonCount:1,mode:'mono',detune:12},
    lfos:Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:i,engines:'all'})),
-   drumLfo:validateDrumLfo(null)
+   drumLfos:validateDrumLfos(null)
   },
   performance:{
    masterBpm:120,
@@ -208,7 +226,7 @@ export function validatePresetSettings(value){
      engines:choice(lfo.engines??'all','LFO engines',['all','1','2','3'])
     };
    }),
-   drumLfo:validateDrumLfo(sound.drumLfo),
+   drumLfos:validateDrumLfos(sound.drumLfos,sound.drumLfo),
    drumBuses:validateDrumBusEngines(sound.drumBuses),
    fx:validateMasterFx(sound.fx)
   },
@@ -291,7 +309,8 @@ function factory(id,name,category,patch={}){
   });
  }
  if(patch.lfos)patch.lfos.forEach((lfo,i)=>Object.assign(settings.sound.lfos[i],lfo));
- if(patch.drumLfo)Object.assign(settings.sound.drumLfo,validateDrumLfo({...settings.sound.drumLfo,...patch.drumLfo}));
+ if(patch.drumLfo)settings.sound.drumLfos=settings.sound.drumLfos.map((row,i)=>validateDrumLfo({...row,...patch.drumLfo},DRUM_LFO_SIDS[i]));
+ if(Array.isArray(patch.drumLfos))settings.sound.drumLfos=settings.sound.drumLfos.map((row,i)=>patch.drumLfos[i]?validateDrumLfo({...row,...patch.drumLfos[i]},DRUM_LFO_SIDS[i]):row);
  if(patch.performance){
   if(patch.performance.masterBpm)settings.performance.masterBpm=patch.performance.masterBpm;
   if(patch.performance.arp)Object.assign(settings.performance.arp,patch.performance.arp);

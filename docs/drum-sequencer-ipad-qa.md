@@ -43,8 +43,8 @@ See [ipad-safari-automation-map.md](ipad-safari-automation-map.md) for CI covera
 
 ## Drum LFO (D3c)
 
-- [ ] Enable **Drum LFO** on DRUM SEQ; cutoff or volume motion affects **SID 4** hits and card, not engines 1–3.
-- [ ] Save preset, reload — `sound.drumLfo` returns with the same motion.
+- [ ] Enable the drum LFO for one SID; cutoff or volume motion affects only that SID, not the other drum SIDs or engines 1–3.
+- [ ] Save preset, reload — `sound.drumLfos` returns each SID's motion. An old preset with `sound.drumLfo` moves all three drum SIDs.
 
 ## Worklet drum timing (Prefs, on by default since 0.28)
 

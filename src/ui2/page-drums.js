@@ -7,8 +7,8 @@
 // - Silent open hat steps are display only, from the playback rule
 //   (drums-logic.js silentOpenHatSteps).
 // - Drum SID M/S drive the lane M/S buttons (SID 6 = both hats). Pan adopts the
-//   SID card's range (re-adopted on `drum-sids-rendered`). LFO mirrors the
-//   drum LFO On switch (SID 4 only until per-SID drum LFOs exist).
+//   SID card's range (re-adopted on `drum-sids-rendered`). LFO mirrors that
+//   SID's drum LFO On switch (#drumLfoOn0–2, E1).
 // - Edit sound… and the SID name open the drum sound editor (drum-editor-modal.js, U6).
 // Everything stays inside #drumPanel.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
@@ -26,7 +26,6 @@ import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_SIDS,LANE_NAMES,LANE_SHORT,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
 
-const LFO_LATER='needs per-SID drum LFOs (coming later)';
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -135,14 +134,8 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   }
   const lfo=button(doc,'ss-led ss-drums-lfo','LFO');
   lfo.setAttribute('aria-pressed','false');
-  if(spec.sid!==4){
-   lfo.disabled=true;
-   lfo.title='LFO on SID '+spec.sid+' '+LFO_LATER;
-   lfo.setAttribute('aria-label','LFO, SID '+spec.sid+', not available yet: '+LFO_LATER);
-  }else{
-   lfo.setAttribute('aria-label','LFO, SID 4 Kick');
-   lfo.addEventListener('click',toggleLfo);
-  }
+  lfo.setAttribute('aria-label','LFO, SID '+spec.sid+' '+spec.name);
+  lfo.addEventListener('click',()=>toggleLfo(spec.bus));
   keys.append(lfo);
   const pan=el(doc,'div','ss-drums-sid__pan');
   const meterBox=el(doc,'div','ss-drums-sid__meter');
@@ -185,9 +178,9 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   for(const lane of sidToggleLanes(readMix(),spec.lanes,kind))msButton(lane,kind)?.click();
   refresh();
  }
- const lfoOn=()=>$('drumLfoControls')?.querySelector('input[type=checkbox][aria-label="Drum LFO On"]')??null;
- function toggleLfo(){
-  const box=lfoOn();
+ const lfoOn=bus=>$('drumLfoOn'+bus);
+ function toggleLfo(bus){
+  const box=lfoOn(bus);
   if(!box)return;
   if(setControlChecked(box,!box.checked,{emitChange:false}))box.dispatchEvent(new Event('change',{bubbles:true}));
   refreshLfo();
@@ -228,10 +221,11 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   bpmBox.hidden=following;
  }
  function refreshLfo(){
-  const box=lfoOn();
-  const lfo=sids[0].lfo;
-  lfo.disabled=!box;
-  lfo.setAttribute('aria-pressed',String(Boolean(box?.checked)));
+  for(const sid of sids){
+   const box=lfoOn(sid.spec.bus);
+   sid.lfo.disabled=!box;
+   sid.lfo.setAttribute('aria-pressed',String(Boolean(box?.checked)));
+  }
  }
 
  // ── Adoption of rebuilt v1 controls ──────────────────────────────────────────

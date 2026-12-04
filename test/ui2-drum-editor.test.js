@@ -73,13 +73,14 @@ test('pan is the DRUMS page fader, lent to the editor and returned on close',()=
  assert.match(read('src/ui2/page-drums.js'),/panHost:bus=>sids\[bus\]\?\.pan\?\?null/);
 });
 
-test('Play auditions through the studio; SID 5/6 drum LFO stays disabled until per-SID LFOs',()=>{
+test('Play auditions through the studio; the LFO module follows the selected SID (E1)',()=>{
  const studio=read('src/sid-studio.js');
  assert.match(studio,/\$\('drumPanel'\)\?\.addEventListener\('drum-audition',event=>\{/);
  assert.match(studio,/if\(\['kick','sn','ch','oh'\]\.includes\(lane\)\)auditionDrumLane\(lane\);/);
  const src=read('src/ui2/drum-editor-modal.js');
- assert.match(src,/const live=active===0;\n  lfo\.setHatched\(!live\);/);
- assert.match(src,/if\(live\)lfoHost\.removeAttribute\('inert'\);else lfoHost\.setAttribute\('inert',''\);/);
+ assert.match(src,/on=\$\('drumLfoOn'\+active\)/);
+ assert.match(src,/lfoTitle\.textContent='Drum LFO · SID '\+DRUM_SIDS\[active\]\.sid/);
+ assert.doesNotMatch(src,/setHatched|LFO_LATER/);
 });
 
 test('the editor shows the lane stored ADSR, not the level-scaled playback values',async()=>{

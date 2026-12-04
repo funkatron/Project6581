@@ -84,7 +84,7 @@ Legend:
 | Drum-only preview, parallel keyboard | Manual | [drum-sequencer-ipad-qa.md](drum-sequencer-ipad-qa.md) |
 | Long-press cell help | Partial | `ui-help-gesture` + `drum-panel-ui.js`; gesture Manual |
 | SID 4 boost headroom | Manual | — |
-| Drum LFO audible on SID 4 | Partial | `test/lfo-modulation.test.js`, preset validate; audio Manual |
+| Drum LFOs audible per drum SID (4–6) | Partial | `test/lfo-modulation.test.js`, preset validate; audio Manual |
 
 ## Layout and tabs
 

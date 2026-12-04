@@ -113,7 +113,7 @@ Open `?ui=2`, DRUMS.
 - [ ] Lane levels: each fader changes its lane; the LED goes dark when the lane is muted or soloed out.
 - [ ] Drum SIDs: M/S on SID 4 and SID 5 match the Kick and Snare lane M/S both ways; SID 6 M/S sets both hats and lights only when both are on.
 - [ ] Pan fader per SID moves the sound; the stereo meter moves during Preview.
-- [ ] LFO on SID 4 switches the drum LFO; SID 5 and SID 6 LFO are greyed out.
+- [ ] LFO on each SID card switches that SID's own drum LFO (SID 4, 5 and 6 independently).
 - [ ] SID name or Edit sound… opens the drum sound editor on that SID's tab.
 - [ ] No timing difference compared with `?ui=1` during Preview while dragging lane levels and pan.
 
@@ -126,7 +126,7 @@ Open `?ui=2`, DRUMS, Edit sound….
 - [ ] SID 6: Edit CH / OH switches what Voice and Pitch envelope edit.
 - [ ] Bus filter: LP/BP/HP, Cut, Res, Vol. Output: On, Boost, Pan (same value as the DRUMS page), level meter during Preview.
 - [ ] Pitch envelope: Shape, Curve, End; drag points in the graph.
-- [ ] Drum LFO works on SID 4; greyed on SID 5 and 6.
+- [ ] Drum LFO module follows the SID tab (title shows the SID); each SID keeps its own settings.
 - [ ] Done and Esc close and return focus; Panic works while it is open; the page behind can't be touched.
 - [ ] Edited ADSR values stay where you put them after switching tabs (they used to shrink by the lane level).
 
