@@ -8,15 +8,15 @@ Build and dependency checklist: [sid-lab-tools.md](sid-lab-tools.md). Upstream v
 
 ## CLI-first workflow
 
-Run `node scripts/sid-lab.mjs inspect path/to/tune.sid` to inspect a SID header; add `--json` for machine-readable metadata. Run `node scripts/sid-lab.mjs analyze path/to/events.json` to summarize timestamped register writes, or add `--json` for structured output. The analyzer accepts an array of `{cycle, chip, register, value}` objects, with zero-based chip and register indices. **There is not yet a bundled player that produces these traces.** The `notes` command also segments gate-on/off intervals. All commands reuse browser-independent modules, which the eventual GUI can import directly.
+Run `node scripts/sid-lab.mjs inspect path/to/tune.sid` to inspect a SID header; add `--json` for machine-readable metadata. Run `node scripts/sid-lab.mjs analyze path/to/events.json` to summarize timestamped register writes, or add `--json` for structured output. The analyzer accepts an array of `{cycle, chip, register, value}` objects, with zero-based chip and register indices. The optional native backend now produces these traces; build it with `bash scripts/build-sid-lab-capture.sh`. The `notes` command also segments gate-on/off intervals. All commands reuse browser-independent modules, which the eventual GUI can import directly.
 
 ## External playback protocol (Node CLI)
 
-`node scripts/sid-lab.mjs capture tune.sid --backend /absolute/path/to/trusted-player --json > trace.json` delegates to a separately installed executable. The CLI sends one JSON object on stdin with `schemaVersion`, `subtune`, `maxCycles`, `maxEvents`, and `sidBase64`. The executable must return `{ "events": [{ "cycle": 0, "chip": 0, "register": 4, "value": 33 }] }` on stdout. The CLI validates this trace; the `analyze` and `notes` commands accept the resulting envelope. The process adapter has a wall-clock timeout and output-size limit. This protocol is **not itself a SID emulator**, and no compatible third-party executable has been integrated or verified yet. Only point it at a trusted binary; subprocess isolation does not make arbitrary native executables safe.
+`node scripts/sid-lab.mjs capture tune.sid --backend /absolute/path/to/trusted-player --json > trace.json` delegates to a separately installed executable. The CLI sends one JSON object on stdin with `schemaVersion`, `subtune`, `maxCycles`, `maxEvents`, and `sidBase64`. The executable must return `{ "events": [{ "cycle": 0, "chip": 0, "register": 4, "value": 33 }] }` on stdout. The CLI validates this trace; the `analyze` and `notes` commands accept the resulting envelope. The process adapter has a wall-clock timeout and output-size limit. This protocol is **not itself a SID emulator**, and the instrumented native libsidplayfp executable has passed the original fixture in CI (run 44935448873). Only point it at a trusted binary; subprocess isolation does not make arbitrary native executables safe.
 
 ## Reusing the existing reSIDfp engine
 
-The new pure module `src/features/sid-instrument-lab/render-residfp-offline.js` instantiates the existing `dist/residfp.wasm` independently of the live AudioWorklet. It replays captured register events using `sid_write` and `sid_render`, reads interleaved stereo PCM via `sid_pcm_ptr`, and returns mono Int16 samples for the existing WAV encoder. This is a **headless renderer**, not a 6510 tune player. It currently supports PAL clock only, matching the bridge's hardcoded 985248 Hz clock. Write scheduling is quantized to audio frames, not cycle-exact. Voice filtering retains chip-wide filter writes but cannot guarantee a perfect isolated stem because SID voices share circuitry and may use sync/ring modulation. A conditional real-WASM audio smoke test runs when `dist/residfp.wasm` is present; otherwise it skips. Actual tune playback remains outstanding.
+The new pure module `src/features/sid-instrument-lab/render-residfp-offline.js` instantiates the existing `dist/residfp.wasm` independently of the live AudioWorklet. It replays captured register events using `sid_write` and `sid_render`, reads interleaved stereo PCM via `sid_pcm_ptr`, and returns mono Int16 samples for the existing WAV encoder. This is a **headless renderer**, not a 6510 tune player. It currently supports PAL clock only, matching the bridge's hardcoded 985248 Hz clock. Write scheduling is quantized to audio frames, not cycle-exact. Voice filtering retains chip-wide filter writes but cannot guarantee a perfect isolated stem because SID voices share circuitry and may use sync/ring modulation. A conditional real-WASM audio smoke test runs when `dist/residfp.wasm` is present; otherwise it skips. Native fixture playback is verified; commercial tune playback and end-to-end WAV replay remain outstanding.
 
 ## CLI WAV export
 
@@ -28,7 +28,14 @@ The new pure module `src/features/sid-instrument-lab/render-residfp-offline.js` 
 
 ## Goal
 
-Provide an independent, touch-first Project6581 workspace to inspect .sid music, isolate SID voices, capture timed register activity, and export audio and reusable instrument definitions. This is an internal feature, not a separate application.
+Provide an independent, touch-first Project6581 workspace to inspect .sid music, isolate SID voices, capture timed register activity, and export audio and reusable instrument definitions. This is a standalone sub-application in the same repository and distribution, approved by the owner on 2026-12-04.
+
+## Sub-application boundaries
+
+- Target a dedicated `/Project6581/lab/` entry point, with independent UI, state, playback transport and audio lifecycle.
+- Share pure SID utilities, reSIDfp and WAV encoding where practical; do not import the synthesizer application bootstrap or live audio state.
+- Defer direct preset transfer and deep synthesizer integration. File-based interchange can be designed later.
+- Complete the native capture-to-WAV proof before browser playback and UI work. A browser-compatible isolated playback backend remains a separate milestone.
 
 ## Architectural boundaries
 
