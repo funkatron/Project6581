@@ -142,7 +142,8 @@ Open `?ui=2`, DRUMS, Edit sound….
 - [ ] Input: Keys and Drums switch each bus; Bypass lights when both are off; tapping Bypass turns both off, tapping it again restores them. The drawer FX button follows.
 - [ ] Every effect's On, readouts (Voice, Mode, Division) and faders work by touch; values read as in v1.
 - [ ] Delay: Sync on shows Division, off shows Time; nothing else moves.
-- [ ] A section is hatched while off or bypassed. Reduction and post meters are greyed with "Coming soon".
+- [ ] A section is hatched while off or bypassed.
+- [ ] Post meters move after each effect during playback (all still with Bypass); Reduction shows the compressor and limiter working (e.g. −3.2 dB).
 - [ ] Limiter: On, Input, Ceil, Rel; loud playing with Input up never gets louder than the ceiling.
 - [ ] Load a preset with effects on: the FX page shows its settings.
 

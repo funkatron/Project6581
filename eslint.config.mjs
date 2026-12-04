@@ -26,5 +26,6 @@ export default [
  {ignores:['dist/**','node_modules/**','tmp/**','docs/**']},
  {files:['src/**/*.js'],languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:globals(browser)},rules},
  {files:['src/residfp-worklet.js','src/sid-audio-worklet.js','src/fx-tap-worklet.js'],languageOptions:{sourceType:'script',globals:globals([...browser,...worklet])}},
+ {files:['src/fx-meter-worklet.js'],languageOptions:{sourceType:'module',globals:globals([...browser,...worklet])}},
  {files:['test/**/*.{js,mjs}','scripts/**/*.mjs'],languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:globals([...browser,...node])},rules},
 ];
