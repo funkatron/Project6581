@@ -10,7 +10,7 @@ for (const engine of engines) {
   if (!({ chromium, webkit })[engine]) throw new Error('Unsupported browser: ' + engine);
   const browser = await ({ chromium, webkit })[engine].launch({ headless: true });
   try {
-    const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: engine === 'webkit' });
+    const context = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true, isMobile: engine === 'webkit' });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -19,22 +19,18 @@ for (const engine of engines) {
     page.on('console', message => { if (message.type() === 'error') console.log(engine + ' console error: ' + message.text()); });
     console.log(engine + ' browser launched');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.locator('#tabLfos').click();
-    assert.equal(await page.locator('#workspace').getAttribute('data-tab'), 'lfos');
-    assert.equal(await page.locator('#tabLfos').getAttribute('aria-selected'), 'true');
-    assert.equal(await page.locator('#lfoPanel').isVisible(), true);
-    assert.equal(await page.locator('#voicePanel').isVisible(), false);
-    assert.equal(await page.locator('#playPanel').isVisible(), false);
-    assert.equal(await page.locator('#keyboard').isVisible(), true);
+    // U11: the redesigned interface only. LFOs are part of SYNTH; there is no LFOs tab.
+    assert.equal(await page.locator('html').getAttribute('data-ui'), '2');
+    assert.equal(await page.locator('#tabLfos').count(), 0);
     await page.locator('#tabPlay').click();
+    assert.equal(await page.locator('#tabPlay').getAttribute('aria-selected'), 'true');
     assert.equal(await page.locator('#playPanel').isVisible(), true);
     assert.equal(await page.locator('#voicePanel').isVisible(), false);
-    assert.equal(await page.locator('#lfoPanel').isVisible(), false);
     assert.equal(await page.locator('#keyboard').isVisible(), true);
     await page.locator('#tabVoice').click();
     assert.equal(await page.locator('#voicePanel').isVisible(), true);
     assert.equal(await page.locator('#playPanel').isVisible(), false);
-    assert.equal(await page.locator('#lfoPanel').isVisible(), false);
+    assert.ok(await page.locator('#voicePanel').getByText('LFO 1', { exact: true }).first().isVisible(), 'LFOs show on SYNTH');
     await page.waitForFunction(()=>document.querySelectorAll('#keyboard .key').length>=12,
       null,{timeout:20000});
     assert.equal(await page.locator('#keyboard').isVisible(), true);
@@ -122,7 +118,11 @@ for (const engine of engines) {
       const wasmBefore = await wasmFetches();
       console.log(engine + ' switching SID to ' + model + '; WASM fetches before=' + wasmBefore);
       const started = Date.now();
-      await engineModelSelect().selectOption(String(model));
+      // The native select is skinned (hidden) in the redesigned interface: set it the way its picker does.
+      await engineModelSelect().evaluate((select, value) => {
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }, String(model));
       try {
         await page.waitForFunction(expected => {
           const status = document.querySelector('#sidEngineStatus')?.textContent || '';

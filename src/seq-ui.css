@@ -25,7 +25,6 @@ main>header #presetOpen{max-width:min(140px,28vw)}
 .drum-bus-waves{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
 .drum-wave-btn{min-height:36px;padding:0 10px;border-radius:5px;border:1px solid #c9bdb3;background:#f3ebe2;color:#2a2622;font-size:12px;font-weight:700;cursor:pointer}
 .drum-wave-btn[aria-pressed="true"]{background:var(--drum-chrome);border-color:var(--drum-chrome);color:#fff}
-@container (min-width:520px){.drum-bus-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .drum-lfo-details .drum-lfo-controls{margin:0;padding:0 8px 10px}
 .drum-lfo-controls .drum-lfo-block{border-color:var(--drum-chrome)}
 .drum-transport-compact button{min-height:36px;font-weight:750;padding:6px 12px;font-size:12px}
@@ -71,12 +70,6 @@ main>header #presetOpen{max-width:min(140px,28vw)}
 .workspace .panel small{color:#4d524b}
 .performance-panel{container-type:inline-size}
 :root{--root-teal:#2d7465;--root-teal-accent:#7bcabb}
-@container (min-width:560px){
- .arp-generators-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
- .arp-generators-grid .root-arp-panel,.arp-generators-grid .game-arp-panel{margin:0}
- .game-arp-panel{padding:10px 12px;border:2px solid var(--seq-orange);border-radius:11px;background:linear-gradient(#f7efe5,#efe4d6);box-shadow:inset 0 1px #fff}
- .game-arp-panel .seq-editor{border:none;padding:0;box-shadow:none;background:transparent}
-}
 .seq-transport button{min-height:42px;font-weight:750;padding:7px 14px}
 #seqRun{background:#c54a15;color:#fff;border-color:#a33b0f}
 #seqStop{background:#e2d9ca;color:#282a28}
@@ -84,7 +77,6 @@ main>header #presetOpen{max-width:min(140px,28vw)}
 .seq-sidebar p{font-size:11px;line-height:1.35;margin:2px 0;color:#565146}
 /* Both axes must remain scrollable: on short iPad screens the lower lanes
    sit below the fold, and restricting touch to pan-x traps vertical swipes. */
-.seq-grid-scroller{min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;touch-action:auto;-webkit-overflow-scrolling:touch}
 .seq-grid{display:grid;grid-template-columns:repeat(16,minmax(52px,1fr));gap:3px;min-width:832px;padding:3px 1px 6px}
 .seq-step{display:grid;grid-template-rows:24px 144px 44px 49px;justify-items:center;align-items:center;gap:1px;min-width:0;border:1px solid transparent;border-top:3px solid transparent;border-radius:6px;position:relative;padding:2px 1px}
 .seq-step[hidden]{display:none!important}
@@ -148,12 +140,8 @@ footer{grid-row:6;padding:1px 8px;color:#4e4e48;font-size:10px}
 @media (min-width:701px) and (max-height:1000px){
  .seq-step{grid-template-rows:21px 112px 42px 44px;gap:0}
  .seq-note{height:87px}
- .seq-editor{padding:7px 10px}
  .seq-summary{margin:5px 2px 0}
- .seq-transport{padding:5px 7px;gap:4px 9px;margin:4px 0 6px}
- .seq-transport label{min-height:36px}
  .seq-transport button{min-height:38px}
- #gameArpTitle{margin-bottom:4px}
  .keyboard-panel{height:clamp(185px,26dvh,270px)}
 }
 @media (orientation:portrait) and (min-height:950px){
