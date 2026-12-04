@@ -93,7 +93,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  const keep=skin=>{skins.push(skin);return skin};
 
  // ── Input ──
- const input=createModule({title:'Input',helpKey:'master-fx',onHelp,doc});
+ const input=createModule({title:'Input',helpKey:'fx-input',onHelp,doc});
  input.element.classList.add('ss-fx-input');
  const inputs=el(doc,'div','ss-fx-inputs');
  const busButtons=[];
@@ -127,7 +127,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  // ── Effect sections ──
  FX_SECTIONS.forEach((spec,index)=>{
   page.append(index===0?join(doc):arrow(doc));
-  const module=createModule({title:spec.title,helpKey:'master-fx',onHelp,doc});
+  const module=createModule({title:spec.title,helpKey:'fx-'+spec.key,onHelp,doc});
   module.element.classList.add('ss-fx-sec','ss-fx-sec--'+spec.key);
   page.append(module.element);
   if(spec.later){

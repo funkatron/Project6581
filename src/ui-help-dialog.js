@@ -21,7 +21,9 @@ export function openHelp(helpId,{leadIn=null,$=id=>document.getElementById(id)}=
  if(leadIn){lead.textContent=leadIn;lead.hidden=false}
  else{lead.hidden=true;lead.textContent=''}
  const go=$('studioHelpGo');
- if(entry.focusId){
+ // The new interface opens help from the section it explains, so there is nowhere to go.
+ const v2=document.documentElement?.dataset?.ui==='2';
+ if(entry.focusId&&!v2){
   go.hidden=false;
   go.onclick=()=>{
    dialog.close('go');
