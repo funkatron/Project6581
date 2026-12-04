@@ -63,7 +63,7 @@
 :root[data-ui="2"] .ss-popover__item[aria-selected=true]{background:var(--control);color:var(--control-ink)}
 :root[data-ui="2"] .ss-popover__item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 
-/* Component gallery (?ui=2&gallery=1): iPad feel checks only. */
+/* Component gallery (?gallery=1): iPad feel checks only. */
 :root[data-ui="2"] .ss-gallery{position:fixed;inset:0;z-index:900;overflow:auto;background:var(--case);color:var(--ink);font-family:var(--font-sans);padding:var(--space-3)}
 :root[data-ui="2"] .ss-gallery__bar{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)}
 :root[data-ui="2"] .ss-gallery__bar h2{margin:0;font:700 calc(18 * var(--u))/1.2 var(--font-sans)}

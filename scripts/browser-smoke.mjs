@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 
 const engines = process.env.BROWSER === 'both' || !process.env.BROWSER
   ? ['chromium', 'webkit'] : [process.env.BROWSER];
-// U10: v2 is the default; this smoke still covers the classic panels until U11 removes them.
-const url = 'http://127.0.0.1:8765/?ui=1';
+const url = 'http://127.0.0.1:8765/';
 let failures = 0;
 for (const engine of engines) {
   if (!({ chromium, webkit })[engine]) throw new Error('Unsupported browser: ' + engine);

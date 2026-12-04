@@ -1,4 +1,4 @@
-// UI v2 component gallery: `?ui=2&gallery=1`. One of each U1 component over its
+// UI v2 component gallery: `?gallery=1`. One of each U1 component over its
 // own demo inputs (never the studio's), for touch, keyboard and VoiceOver checks
 // on iPad. The log line shows the input/change events a real handler would see.
 import {mountFader} from './fader.js?v=__BUILD_ID__';
