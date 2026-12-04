@@ -38,6 +38,8 @@ jobs:
       - name: Execute actual 6510 fixture and capture SID writes
         run: node --test test/sid-instrument-lab-native-capture.test.js
       - name: Run Instrument Lab tests
+        env:
+          SID_LAB_REQUIRE_CYCLE_WASM: '1'
         run: node --test test/sid-instrument-lab-*.test.js
       - name: Generate listening samples
         run: node scripts/sid-lab-listening-samples.mjs

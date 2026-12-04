@@ -24,8 +24,15 @@ test('real reSIDfp WASM renders a PAL tone at the isolated chip level', { skip: 
   const peak = result.pcm.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
   assert.ok(peak > 0, 'Expected non-silent reSIDfp audio');
 
-  const legacy = await createSidOfflineRenderer(wasm, { instantiate: async bytes => {
-    const module = await WebAssembly.compile(bytes);
+  const module = await WebAssembly.compile(wasm);
+  const hasCycleBridge = WebAssembly.Module.exports(module).some(({ name }) => name === 'sid_lab_clock');
+  if (process.env.SID_LAB_REQUIRE_CYCLE_WASM === '1') assert.ok(hasCycleBridge, 'Expected the real cycle bridge');
+  assert.equal(result.timing, hasCycleBridge ? 'cycle-timed' : 'sample-quantized');
+  if (hasCycleBridge) {
+    assert.deepEqual(renderer.render(events, { endCycle: 985248 }).pcm, result.pcm);
+  }
+
+  const createLegacy = withStem => createSidOfflineRenderer(wasm, { instantiate: async () => {
     const imports = {};
     for (const { module: scope, name } of WebAssembly.Module.imports(module)) {
       (imports[scope] ??= {})[name] = () => 0;
@@ -33,10 +40,13 @@ test('real reSIDfp WASM renders a PAL tone at the isolated chip level', { skip: 
     const instance = await WebAssembly.instantiate(module, imports);
     const exports = { ...instance.exports };
     assert.equal(typeof exports.sid_keys_pcm_ptr, 'function');
-    delete exports.sid_keys_pcm_ptr;
+    if (!withStem) delete exports.sid_keys_pcm_ptr;
+    delete exports.sid_lab_clock;
     return { exports };
   } });
-  const mixed = legacy.render(events, { endCycle: 985248 }).pcm;
+  const isolated = (await createLegacy(true)).render(events, { endCycle: 985248 }).pcm;
+  const mixed = (await createLegacy(false)).render(events, { endCycle: 985248 }).pcm;
+  const isolatedPeak = isolated.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
   const mixedPeak = mixed.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
-  assert.ok(Math.abs(peak - mixedPeak * 6 * Math.SQRT2) < 12, 'Expected the known panning and bus gain difference');
+  assert.ok(Math.abs(isolatedPeak - mixedPeak * 6 * Math.SQRT2) < 12, 'Expected the known panning and bus gain difference');
 });

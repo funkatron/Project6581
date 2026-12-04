@@ -16,7 +16,7 @@ Run `node scripts/sid-lab.mjs inspect path/to/tune.sid` to inspect a SID header;
 
 ## Reusing the existing reSIDfp engine
 
-The new pure module `src/features/sid-instrument-lab/render-residfp-offline.js` instantiates the existing `dist/residfp.wasm` independently of the live AudioWorklet. It replays captured register events using `sid_write` and `sid_render`, reads interleaved stereo PCM via `sid_pcm_ptr`, and returns mono Int16 samples for the existing WAV encoder. This is a **headless renderer**, not a 6510 tune player. It currently supports PAL clock only, matching the bridge's hardcoded 985248 Hz clock. Write scheduling is quantized to audio frames, not cycle-exact. Voice filtering retains chip-wide filter writes but cannot guarantee a perfect isolated stem because SID voices share circuitry and may use sync/ring modulation. A conditional real-WASM audio smoke test runs when `dist/residfp.wasm` is present; otherwise it skips. Tone and original three-voice fixtures have been verified through native capture and WASM replay. Listen to full-chip and isolated-voice examples from `node scripts/sid-lab-listening-samples.mjs`. The resulting recordings still share filter circuitry and are sample-quantized.
+The offline renderer instantiates `dist/residfp.wasm` independently of the live AudioWorklet. With the `sid_lab_*` exports it advances a single PAL SID to each captured write and outputs sinc-resampled mono PCM. Older builds fall back to the frame-scheduled bridge. WAV duration is based on the requested capture horizon. Voice audition retains chip-wide filter writes. Shared filtering, sync and ring modulation can affect the result. Run `node scripts/sid-lab-listening-samples.mjs` for full-chip and individual voice examples. This renderer consumes a trace. Loading a SID music program in the browser still requires a 6510 capture backend.
 
 ## CLI WAV export
 
@@ -61,7 +61,8 @@ Provide an independent, touch-first Project6581 workspace to inspect .sid music,
 - [x] Run CLI WAV export against actual native fixture events and reSIDfp WASM
 - [x] Verify recurring bass, melody, percussion and shared filter writes with an original music fixture
 - [x] Compare native PCM against replay on the original fixture and three PAL HVSC subtunes ([measurements](../docs/sid-lab-replay-fidelity.md))
-- [ ] Provide cycle-level writes and sinc resampling in the isolated browser playback backend
+- [x] Add cycle-level writes and sinc resampling to offline WASM replay
+- [ ] Run C64 program capture in an isolated browser worker
 - [ ] Add an Instrument Lab entry point and local .sid file picker
 - [ ] Display metadata, subtune list, and playback status
 - [ ] Implement isolated SID playback, stop, and voice solo

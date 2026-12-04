@@ -57,6 +57,36 @@ test('isolated rendering recovers the selected chip level before PCM quantizatio
   ]);
 });
 
+test('cycle bridge keeps writes one cycle apart and preserves same-cycle order', async () => {
+  const operations = [];
+  const memory = { buffer: new ArrayBuffer(8) };
+  const exports = {
+    memory,
+    sid_lab_init: () => 1,
+    sid_lab_reset: () => operations.push(['reset']),
+    sid_lab_pcm_ptr: () => 0,
+    sid_lab_write: (...args) => operations.push(['write', ...args]),
+    sid_lab_clock: cycles => {
+      operations.push(['clock', cycles]);
+      return 0;
+    },
+  };
+  const renderer = await createSidOfflineRenderer(new Uint8Array(), {
+    instantiate: async () => ({ exports }),
+  });
+  const result = renderer.render([
+    event(1, 24, 12, 1),
+    event(2, 24, 9, 1),
+    event(2, 4, 0x21, 1),
+    event(3, 24, 0),
+  ], { chip: 1, endCycle: 4100 });
+  assert.equal(result.timing, 'cycle-timed');
+  assert.deepEqual(operations, [
+    ['reset'], ['clock', 1], ['write', 24, 12], ['clock', 1],
+    ['write', 24, 9], ['write', 4, 0x21], ['clock', 4096], ['clock', 2],
+  ]);
+});
+
 test('voice isolation excludes other voice registers but retains filter writes', async () => {
   const wasm = mockWasm();
   const renderer = await createSidOfflineRenderer(new Uint8Array(), { instantiate: wasm.instantiate });

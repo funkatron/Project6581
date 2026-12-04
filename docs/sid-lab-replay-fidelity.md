@@ -16,7 +16,7 @@ Each row uses the same five-second captured trace for all replay modes. The docu
 | Parallax, 6581 | −16.42 dB | +2.18 dB | 0.4510 | 0.4883 | 0.8853 |
 | Turrican, 6581 | −17.39 dB | +1.19 dB | 0.6159 | 0.6471 | 0.9714 |
 
-Level is centered RMS. The gain correction recovered about 18.6 dB in every case and none of the tested renders hit the PCM rails. Changing to sinc resampling after cycle scheduling had the largest effect on measured agreement across these clips. This comparison does not establish perceptual equivalence, particularly for other subtunes, NTSC, or multi-SID. The current WASM Lab export still uses frame scheduling and DECIMATE.
+Level is centered RMS. The gain correction recovered about 18.6 dB in every case and none of the tested renders hit the PCM rails. Changing to sinc resampling after cycle scheduling had the largest effect on measured agreement across these clips. This comparison does not establish perceptual equivalence, particularly for other subtunes, NTSC, or multi-SID. WASM builds with the dedicated Lab exports now use the cycle-timed sinc path. Older WASM builds use the earlier frame-scheduled path. The numbers above describe the controlled native experiment and the earlier WASM output.
 
 ## Verification
 
