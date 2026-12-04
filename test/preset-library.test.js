@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- PRESET_VERSION,PRESET_STORAGE_KEY,LEGACY_PRESET_STORAGE_KEY_V3,LEGACY_PRESET_STORAGE_KEY_V4,FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,LAYER_FACTORY_IDS,SHOWCASE_FACTORY_IDS,SFX_FACTORY_IDS,STARTUP_FACTORY_PRESET_ID,
+ PRESET_VERSION,PRESET_STORAGE_KEY,LEGACY_PRESET_STORAGE_KEY_V3,LEGACY_PRESET_STORAGE_KEY_V4,LEGACY_PRESET_STORAGE_KEY_V5,FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,LAYER_FACTORY_IDS,SHOWCASE_FACTORY_IDS,SFX_FACTORY_IDS,STARTUP_FACTORY_PRESET_ID,
  defaultPresetSettings,validatePresetSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,
  importPresetFile,presetLoadRequiresSilence,
 } from '../src/preset-library.js';
@@ -38,8 +38,9 @@ test('factory bank contains useful original sounds and complete performance sett
   ids.add(p.id);names.add(p.name);
   const result=validatePresetSettings(p.settings);
   assert.deepEqual(result,p.settings);
-  assert.equal(result.sound.engines.length,4);
-  assert.equal(result.sound.engines[3].outputBoostDb,6);
+  assert.equal(result.sound.engines.length,6);
+  assert.equal(result.sound.engines[3].outputBoostDb,24);
+  assert.equal(result.sound.engines[5].outputBoostDb,24);
   assert.equal(result.sound.lfos.length,3);
   assert.equal(typeof result.performance.routing.keyboard,'string');
   assert.equal(typeof result.performance.masterBpm,'number');
@@ -58,6 +59,15 @@ test('presetLoadRequiresSilence detects routing and voice budget changes',()=>{
  const voices=structuredClone(base);
  voices.sound.instrument.voiceCount=4;
  assert.equal(presetLoadRequiresSilence(base,voices),true);
+ const compressed=structuredClone(base);
+ compressed.sound.fx.compressor.enabled=true;
+ assert.equal(presetLoadRequiresSilence(base,compressed),false);
+ const driven=structuredClone(base);
+ driven.sound.fx.distortion.enabled=true;
+ assert.equal(presetLoadRequiresSilence(base,driven),false);
+ const echoed=structuredClone(base);
+ echoed.sound.fx.delay.enabled=true;
+ assert.equal(presetLoadRequiresSilence(base,echoed),false);
 });
 
 test('user preset can save and reload every sound and performance setting',()=>{
@@ -72,7 +82,7 @@ test('user preset can save and reload every sound and performance setting',()=>{
  settings.sound.lfos[2]={...settings.sound.lfos[2],enabled:true,wave:'sample-hold',rate:2.25,depth:.45,target:'volume'};
  settings.performance.masterBpm=147;
  settings.performance.routing={keyboard:'sid2',arp:'layer',game:'all'};
- settings.performance.arp={enabled:true,latch:true,pattern:'updown',rate:8,sync:false,localBpm:98};
+ settings.performance.arp={enabled:true,latch:true,pattern:'updown',rate:8,sync:false,localBpm:98,gameTrigger:'new-root'};
  settings.performance.game={...settings.performance.game,enabled:true,style:'adventure',rate:8};
  const saved=writeUserPresets(storage,[{id:'abc123',name:'My 8580',settings}]);
  assert.deepEqual(readUserPresets(storage),saved);
@@ -147,7 +157,10 @@ test('C64-inspired prototype bank covers four distinct categories without changi
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
  for(const id of [...legacy,...prototypes.map(([id])=>id)])
   assert.ok(FACTORY_PRESETS.some(p=>p.id===id),'legacy or prototype factory sound removed: '+id);
- assert.equal(PRESET_VERSION,5);
+ assert.equal(PRESET_VERSION,6);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.distortion.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.delay.enabled,false);
  assert.equal(FACTORY_PRESETS[0].id,STARTUP_FACTORY_PRESET_ID);
  assert.equal(FACTORY_PRESETS[0].settings.sound.engines[0].voice.pitchEnvelope.enabled,false);
 });
@@ -277,7 +290,10 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  }
  for(const preset of FACTORY_PRESETS)
   assert.ok(FACTORY_GROUPS.includes(factoryGroup(preset.category)),preset.id+' has no browser group');
- assert.equal(PRESET_VERSION,5);
+ assert.equal(PRESET_VERSION,6);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.distortion.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.delay.enabled,false);
 });
 
 test('octave presets use explicit Game Arp patterns and do not change global neutral reset',()=>{
@@ -316,7 +332,7 @@ test('version 3 preset files import with default disabled pitch envelope',()=>{
  assert.equal(JSON.parse(exportPreset(imported)).version,PRESET_VERSION);
 });
 
-test('local v3 bank migrates to v5 storage on read',()=>{
+test('local v3 bank migrates to current storage on read',()=>{
  const storage=makeStorage();
  const base=defaultPresetSettings();
  const voice={...base.sound.engines[0].voice};
@@ -334,7 +350,7 @@ test('local v3 bank migrates to v5 storage on read',()=>{
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V3),null);
 });
 
-test('local v4 bank migrates to v5 storage on read',()=>{
+test('local v4 bank migrates to current storage on read',()=>{
  const storage=makeStorage();
  const base=defaultPresetSettings();
  const legacySound=legacyV4Sound(base);
@@ -344,8 +360,45 @@ test('local v4 bank migrates to v5 storage on read',()=>{
  }));
  const items=readUserPresets(storage);
  assert.equal(items.length,1);
- assert.equal(items[0].settings.sound.engines.length,4);
+ assert.equal(items[0].settings.sound.engines.length,6);
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V4),null);
+ assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
+});
+
+test('local v5 bank migrates to v6 with the compressor bypassed',()=>{
+ const storage=makeStorage();
+ const base=defaultPresetSettings();
+ delete base.sound.fx;
+ storage.setItem(LEGACY_PRESET_STORAGE_KEY_V5,JSON.stringify({
+  version:5,
+  presets:[{id:'v5',name:'V5',settings:base}]
+ }));
+ const items=readUserPresets(storage);
+ assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
+ assert.equal(items[0].settings.sound.fx.distortion.enabled,false);
+ assert.equal(items[0].settings.sound.fx.delay.enabled,false);
+ assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V5),null);
+ assert.equal(JSON.parse(storage.getItem(PRESET_STORAGE_KEY)).version,6);
+});
+
+test('four SID presets expand to kick, snare, and cymbal chips',()=>{
+ const settings=defaultPresetSettings();
+ settings.sound.engines=settings.sound.engines.slice(0,4);
+ settings.sound.engines[3].pan=-40;
+ settings.sound.drumBuses=[
+  {filter:{cutoff:1111,resonance:1,volume:10,mode:'lowpass'}},
+  {filter:{cutoff:2222,resonance:2,volume:20,mode:'bandpass'}},
+  {filter:{cutoff:3333,resonance:3,volume:30,mode:'highpass'}}
+ ];
+ const result=validatePresetSettings(settings);
+ assert.equal(result.sound.engines.length,6);
+ assert.equal(result.sound.engines[3].filter.cutoff,1111);
+ assert.equal(result.sound.engines[3].pan,-40);
+ assert.equal(result.sound.engines[4].filter.cutoff,2222);
+ assert.equal(result.sound.engines[4].pan,0);
+ assert.equal(result.sound.engines[5].filter.mode,'highpass');
+ assert.equal(result.sound.engines[4].outputBoostDb,24);
+ assert.equal(result.sound.engines[5].outputBoostDb,24);
 });
 
 test('enabled pitch envelope validates and round-trips',()=>{

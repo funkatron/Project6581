@@ -3,14 +3,14 @@ import {
  MAX_PITCH_POINTS,
  pitchOffsetAt,
  validatePitchEnvelope
-} from './pitch-envelope.js';
+} from './pitch-envelope.js?v=__BUILD_ID__';
 import {
  pitchGraphAxes,
  pointToGraph,
  graphToPoint,
  clampDraggedPoint,
  proposePitchPoint
-} from './pitch-envelope-graph.js';
+} from './pitch-envelope-graph.js?v=__BUILD_ID__';
 
 export const PITCH_EDITOR_MAX_POINTS=4;
 const GRAPH_SAMPLES=64;
@@ -21,7 +21,7 @@ export function pitchEnvelopeTemplates(){
   off:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE),
   kick:validatePitchEnvelope({
    enabled:true,interpolation:'curve',end:'hold',
-   points:[{ms:0,semitones:0},{ms:25,semitones:-18},{ms:140,semitones:-6}]
+   points:[{ms:0,semitones:0},{ms:28,semitones:-22},{ms:160,semitones:-8}]
   }),
   tom:validatePitchEnvelope({
    enabled:true,interpolation:'linear',end:'hold',
@@ -48,7 +48,7 @@ export function pitchEnvelopesEqual(a,b){
 
 export function detectPitchTemplate(envelope,templates=pitchEnvelopeTemplates()){
  if(!envelope.enabled)return 'off';
- for(const id of ['kick','tom','laser']){
+ for(const id of ['kick','tom','laser','snare']){
   if(pitchEnvelopesEqual(envelope,templates[id]))return id;
  }
  return 'custom';
@@ -73,7 +73,7 @@ export function mountPitchEnvelopeEditor(parent,{getEnvelope,applyEnvelope,maxPo
   '<legend>Pitch envelope</legend>'+
   '<label class="pitch-template">Shape <select data-pitch-template aria-label="Pitch envelope shape">'+
    '<option value="off">Off</option><option value="kick">Kick drop</option><option value="tom">Tom fall</option>'+
-   '<option value="laser">Laser rise</option><option value="custom">Custom</option></select></label>'+
+   '<option value="laser">Laser rise</option><option value="snare">Snare</option><option value="custom">Custom</option></select></label>'+
   '<div class="pitch-custom" data-pitch-custom hidden>'+
    '<div class="pitch-custom-row"><label>Interpolation <select data-pitch-interp><option value="linear">Linear</option>'+
     '<option value="curve">Curve</option></select></label>'+

@@ -1,24 +1,30 @@
-import {defaultSequence,validateSequence} from './game-step-sequencer.js';
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js';
-import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js';
+import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
+import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
+import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
 const FACTORY_PITCH=pitchEnvelopeTemplates();
-import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings} from './sid-engines.js';
-import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js';
-import {validateScaleSettings} from './western-scales.js';
-import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js';
-// Project6581 preset format v5: per-engine sound blocks and performance.routing (v4 imports upgrade).
-export const PRESET_VERSION=5;
-export const PRESET_STORAGE_KEY='project6581.user-presets.v5';
+import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
+import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=__BUILD_ID__';
+import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
+import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
+import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
+import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+// Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
+// fx.input {keys,drums} chooses what runs through the one effects chain; a missing input has both on.
+// Old split patches (bus "split", keys/drums inserts) load as the shared chain from their top-level inserts.
+export const PRESET_VERSION=6;
+export const PRESET_STORAGE_KEY='project6581.user-presets.v6';
+export const LEGACY_PRESET_STORAGE_KEY_V5='project6581.user-presets.v5';
 export const LEGACY_PRESET_STORAGE_KEY_V4='project6581.user-presets.v4';
 export const LEGACY_PRESET_STORAGE_KEY_V3='project6581.user-presets.v3';
-export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5]);
+export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6]);
 export const MAX_USER_PRESETS=100;
-const WAVES=['triangle','sawtooth','square','noise'];
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
 const TARGETS=LFO_TARGET_ORDER;
 const DIVISIONS=[.25,.5,1,2,4,8,16,32];
 const PATTERNS=['up','down','updown','random'];
+const GAME_TRIGGERS=['every-step','new-root','phrase-start'];// transport-state.js GAME_TRIGGERS
 const STYLES=['action','adventure','arcade','custom'];
 function object(v,name){
  if(!v||typeof v!=='object'||Array.isArray(v))throw new TypeError(name+' must be an object');
@@ -52,9 +58,11 @@ function defaultEngineBank(){
  return createDefaultEngines(6581);
 }
 const DRUM_LFO_TARGETS=LFO_TARGET_ORDER.filter(t=>t!=='detune'&&t!=='pwmDepth'&&t!=='pwmRate');
-export function validateDrumLfo(lfo){
+/** One drum SID's LFO (SID 4, 5 or 6). `engines` records which SID it modulates. */
+export function validateDrumLfo(lfo,sid=4){
+ const engines=String(DRUM_LFO_SIDS.includes(sid)?sid:4);
  if(lfo===undefined||lfo===null){
-  return {enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:0,engines:'4'};
+  return {enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:0,engines};
  }
  const row=object(lfo,'drumLfo');
  return {
@@ -65,8 +73,24 @@ export function validateDrumLfo(lfo){
   depth:numeric(row.depth,'drum LFO depth',0,1),
   target:choice(row.target,'drum LFO target',DRUM_LFO_TARGETS),
   phase:numeric(row.phase,'drum LFO phase',-1e6,1e6),seed:numeric(row.seed,'drum LFO seed',-1e6,1e6),
-  engines:'4'
+  engines
  };
+}
+
+export const DRUM_LFO_SIDS=Object.freeze([4,5,6]);
+
+/**
+ * Drum LFOs, one per drum SID (4, 5, 6). Before E1 there was one `drumLfo`
+ * and it modulated all three drum chips (lfo-modulation.js scope '4'), so a
+ * patch or groove that has only `drumLfo` loads it on all three: same sound.
+ * Neither: all three off.
+ */
+export function validateDrumLfos(list,legacy){
+ if(list!==undefined&&list!==null){
+  if(!Array.isArray(list)||list.length!==DRUM_LFO_SIDS.length)throw new RangeError('drumLfos must list SID 4, 5 and 6');
+  return DRUM_LFO_SIDS.map((sid,i)=>validateDrumLfo(list[i],sid));
+ }
+ return DRUM_LFO_SIDS.map(sid=>validateDrumLfo(legacy??null,sid));
 }
 export function defaultPresetSettings(){
  return validatePresetSettings({
@@ -74,12 +98,12 @@ export function defaultPresetSettings(){
    engines:defaultEngineBank(),
    instrument:{voiceCount:1,unisonCount:1,mode:'mono',detune:12},
    lfos:Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:i,engines:'all'})),
-   drumLfo:validateDrumLfo(null)
+   drumLfos:validateDrumLfos(null)
   },
   performance:{
    masterBpm:120,
    routing:{...DEFAULT_ROUTING},
-   arp:{enabled:false,latch:false,pattern:'up',rate:4,sync:true,localBpm:120},
+   arp:{enabled:false,latch:false,pattern:'up',rate:4,sync:true,localBpm:120,gameTrigger:'every-step'},
    game:{enabled:false,style:'action',rate:4,sequence:defaultSequence()},
    drumSequence:defaultDrumSequence(),
    drumKit:defaultDrumKit(),
@@ -94,13 +118,13 @@ function validateEngine(engine,index){
  const e=object(engine,'SID '+(index+1));
  const voice=attachDefaultPitchEnvelope(e.voice??{});
  const filter=object(e.filter??defaultEngineSettings().filter,'filter');
- const boost=index===3?validateDrumEngineBoost(e.outputBoostDb):0;
+ const boost=isDrumChip(index)?validateDrumEngineBoost(e.outputBoostDb):0;
  return {
   model:choice(e.model,'chip model',[6581,8580]),
   pan:numeric(e.pan??0,'pan',-100,100),
   outputBoostDb:boost,
   voice:{
-   enabled:boolean(voice.enabled,'enabled'),wave:choice(voice.wave,'waveform',WAVES),
+   enabled:boolean(voice.enabled,'enabled'),wave:validateVoiceWave(voice.wave),
    attack:numeric(voice.attack,'attack',0,2),decay:numeric(voice.decay,'decay',0,3),
    sustain:numeric(voice.sustain,'sustain',0,1),release:numeric(voice.release,'release',.01,4),
    pulse:numeric(voice.pulse,'pulse width',5,95),pwmDepth:numeric(voice.pwmDepth,'PWM depth',0,45),
@@ -114,13 +138,39 @@ function validateEngine(engine,index){
   }
  };
 }
-function migrateLegacySound(sound){
- if(Array.isArray(sound.engines)&&sound.engines.length===4){
-  return sound.engines.map((engine,i)=>validateEngine(engine,i));
+function busFiltersFromSound(sound){
+ if(!Array.isArray(sound.drumBuses))return null;
+ return validateDrumBusEngines(sound.drumBuses);
+}
+function expandToSixEngines(engines,buses){
+ const defaults=defaultDrumBusEngines();
+ while(engines.length<SID_CHIP_COUNT){
+  const index=engines.length;
+  const template=engines[DRUM_ENGINE_INDEX]??defaultDrumEngineSettings();
+  const busFilter=buses?buses[index-DRUM_ENGINE_INDEX].filter:defaults[index-DRUM_ENGINE_INDEX].filter;
+  engines.push(validateEngine({
+   model:template.model,
+   pan:0,
+   outputBoostDb:template.outputBoostDb,
+   voice:{...template.voice},
+   filter:{...busFilter}
+  },index));
  }
- if(Array.isArray(sound.engines)&&sound.engines.length===3){
-  const engines=sound.engines.map((engine,i)=>validateEngine(engine,i));
-  engines.push(validateEngine(defaultDrumEngineSettings(),3));
+ return engines;
+}
+function migrateLegacySound(sound){
+ const buses=busFiltersFromSound(sound);
+ const counted=Array.isArray(sound.engines)?sound.engines.length:0;
+ if(counted===6||counted===4||counted===3){
+  let engines=sound.engines.map((engine,i)=>validateEngine(engine,i));
+  if(counted===3)engines.push(validateEngine(defaultDrumEngineSettings(),DRUM_ENGINE_INDEX));
+  engines=expandToSixEngines(engines,buses);
+  if(buses&&counted!==6){
+   for(let bus=0;bus<3;bus++){
+    const index=DRUM_ENGINE_INDEX+bus;
+    engines[index]=validateEngine({...engines[index],filter:{...buses[bus].filter}},index);
+   }
+  }
   return engines;
  }
  const model=choice(sound.model??6581,'chip model',[6581,8580]);
@@ -129,7 +179,7 @@ function migrateLegacySound(sound){
  const v=attachDefaultPitchEnvelope(sound.voice);
  const filter=object(sound.filter??engines[0].filter,'filter');
  Object.assign(engines[0].voice,{
-  enabled:boolean(v.enabled,'enabled'),wave:choice(v.wave,'waveform',WAVES),
+  enabled:boolean(v.enabled,'enabled'),wave:validateVoiceWave(v.wave),
   attack:numeric(v.attack,'attack',0,2),decay:numeric(v.decay,'decay',0,3),
   sustain:numeric(v.sustain,'sustain',0,1),release:numeric(v.release,'release',.01,4),
   pulse:numeric(v.pulse,'pulse width',5,95),pwmDepth:numeric(v.pwmDepth,'PWM depth',0,45),
@@ -176,7 +226,9 @@ export function validatePresetSettings(value){
      engines:choice(lfo.engines??'all','LFO engines',['all','1','2','3'])
     };
    }),
-   drumLfo:validateDrumLfo(sound.drumLfo)
+   drumLfos:validateDrumLfos(sound.drumLfos,sound.drumLfo),
+   drumBuses:validateDrumBusEngines(sound.drumBuses),
+   fx:validateMasterFx(sound.fx)
   },
   performance:{
    masterBpm:integer(perf.masterBpm,'master BPM',40,240),
@@ -189,7 +241,9 @@ export function validatePresetSettings(value){
     enabled:boolean(arp.enabled,'Arp enabled'),latch:boolean(arp.latch,'Arp latch'),
     pattern:choice(arp.pattern,'Arp pattern',PATTERNS),
     rate:divisionChoice(arp.rate,'Arp rate',DIVISIONS,4),
-    sync:boolean(arp.sync,'Arp sync'),localBpm:integer(arp.localBpm,'local BPM',40,240)
+    sync:boolean(arp.sync,'Arp sync'),localBpm:integer(arp.localBpm,'local BPM',40,240),
+    // Presets saved before G4 keep the Root→Game behaviour they were made with.
+    gameTrigger:choice(arp.gameTrigger??'phrase-start','Game trigger',GAME_TRIGGERS)
    },
    game:{enabled:boolean(game.enabled,'Game Arp enabled'),style:choice(game.style,'Game Arp style',STYLES),
     rate:divisionChoice(game.rate,'Game Arp pattern rate',DIVISIONS,4),
@@ -215,7 +269,7 @@ export function presetLoadRequiresSilence(previous,next){
  if(pr.keyboard!==nr.keyboard||pr.arp!==nr.arp||pr.game!==nr.game)return true;
  const pi=a.sound.instrument, ni=b.sound.instrument;
  if(pi.voiceCount!==ni.voiceCount||pi.unisonCount!==ni.unisonCount||pi.mode!==ni.mode)return true;
- for(let i=0;i<3;i++){
+ for(let i=0;i<a.sound.engines.length;i++){
   const pe=a.sound.engines[i], ne=b.sound.engines[i];
   if(pe.model!==ne.model)return true;
   if(Boolean(pe.voice?.enabled)!==Boolean(ne.voice?.enabled))return true;
@@ -255,7 +309,8 @@ function factory(id,name,category,patch={}){
   });
  }
  if(patch.lfos)patch.lfos.forEach((lfo,i)=>Object.assign(settings.sound.lfos[i],lfo));
- if(patch.drumLfo)Object.assign(settings.sound.drumLfo,validateDrumLfo({...settings.sound.drumLfo,...patch.drumLfo}));
+ if(patch.drumLfo)settings.sound.drumLfos=settings.sound.drumLfos.map((row,i)=>validateDrumLfo({...row,...patch.drumLfo},DRUM_LFO_SIDS[i]));
+ if(Array.isArray(patch.drumLfos))settings.sound.drumLfos=settings.sound.drumLfos.map((row,i)=>patch.drumLfos[i]?validateDrumLfo({...row,...patch.drumLfos[i]},DRUM_LFO_SIDS[i]):row);
  if(patch.performance){
   if(patch.performance.masterBpm)settings.performance.masterBpm=patch.performance.masterBpm;
   if(patch.performance.arp)Object.assign(settings.performance.arp,patch.performance.arp);
@@ -321,7 +376,8 @@ export const FACTORY_PRESETS=Object.freeze([
   performance:{
    masterBpm:96,
    routing:{keyboard:'layer',arp:'layer',game:'layer'},
-   arp:{enabled:true,latch:true,pattern:'up',rate:2,sync:true,localBpm:96},
+   // Made before G4: keeps its transposing phrase.
+   arp:{enabled:true,latch:true,pattern:'up',rate:2,sync:true,localBpm:96,gameTrigger:'phrase-start'},
    game:{enabled:true,style:'adventure',rate:4},
    scale:{tonic:0,id:'chromatic',lock:false}
   }
@@ -971,7 +1027,7 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('tight-pulse-bass','Tight Pulse Bass','Bass',{voice:{wave:'square',attack:0,decay:.09,sustain:.28,release:.06,pulse:22},filter:{cutoff:1180,resonance:22,volume:74},performance:{game:{enabled:false}}}),
  factory('shimmer-pwm-keys','Shimmer PWM Keys','Keys',{voice:{wave:'square',attack:.05,decay:.42,sustain:.64,release:.68,pulse:43,pwmDepth:16,pwmRate:.48},filter:{cutoff:4600,resonance:14,volume:58},performance:{game:{enabled:false}}}),
  factory('bright-pulse-lead','Bright Pulse Lead','Leads',{voice:{wave:'square',attack:.002,decay:.12,sustain:.84,release:.11,pulse:17},filter:{cutoff:7350,resonance:10,volume:65},lfos:[{enabled:true,wave:'sine',rate:5.2,depth:.09,target:'pulse'}],performance:{game:{enabled:false}}}),
- factory('noise-snare','Noise Snare','Drums',{voice:{wave:'noise',attack:0,decay:.09,sustain:0,release:.01,pitchEnvelope:FACTORY_PITCH.snare},filter:{cutoff:6200,resonance:10,volume:70,mode:'highpass'},performance:{game:{enabled:false}}}),
+ factory('noise-snare','Noise Snare','Drums',{voice:{wave:'noise',attack:0,decay:.11,sustain:0,release:.015,pitchEnvelope:FACTORY_PITCH.snare},filter:{cutoff:6200,resonance:10,volume:70,mode:'lowpass'},performance:{game:{enabled:false}}}),
  // Five additional original sounds in each category; retains the four approved prototypes.
  // Bass: contrasting PWM, filter, tone and octave-arpeggio behaviors.
  factory('pwm-drive-bass','PWM Drive Bass','Bass',{voice:{wave:'square',attack:.002,decay:.18,sustain:.58,release:.09,pulse:32,pwmDepth:21,pwmRate:1.22},filter:{cutoff:1780,resonance:22,volume:71},performance:{game:{enabled:false}}}),
@@ -992,9 +1048,9 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('octave-chase-lead','Octave Chase Lead','Leads',{voice:{wave:'square',attack:.002,decay:.07,sustain:.73,release:.08,pulse:22},filter:{cutoff:5850,resonance:14,volume:63},performance:{game:{enabled:true,style:'custom',rate:8,sequence:octaveSequence([0,12,7,12])}}}),
  factory('filtered-saw-lead','Filtered Saw Lead','Leads',{voice:{wave:'sawtooth',attack:.003,decay:.2,sustain:.72,release:.19},filter:{cutoff:2750,resonance:44,volume:59},lfos:[{enabled:true,wave:'sine',rate:.75,depth:.25,target:'cutoff'}],performance:{game:{enabled:false}}}),
  // Drums: kick/tom use pitch templates; hats/clap remain noise-focused.
- factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.01,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:540,resonance:11,volume:92},performance:{game:{enabled:false}}}),
- factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.03,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'highpass'},performance:{game:{enabled:false}}}),
- factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.34,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'highpass'},performance:{game:{enabled:false}}}),
+ factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle+noise',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:540,resonance:11,volume:92},performance:{game:{enabled:false}}}),
+ factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
+ factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.36,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('noise-clap','Noise Clap','Drums',{voice:{wave:'noise',attack:0,decay:.14,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.clap},filter:{cutoff:3000,resonance:30,volume:68,mode:'bandpass'},lfos:[{enabled:true,wave:'square',rate:18,depth:.52,target:'volume'}],performance:{game:{enabled:false}}}),
  factory('low-tom','Low Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.26,sustain:0,release:.07,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1180,resonance:21,volume:84},performance:{game:{enabled:false}}})
 ]);
@@ -1026,6 +1082,14 @@ function readStoredPresetBank(storage,key,expectedVersion){
 export function readUserPresets(storage){
  let items=readStoredPresetBank(storage,PRESET_STORAGE_KEY,PRESET_VERSION);
  if(items!==null){unique(items);return items}
+ const v5=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V5,5);
+ if(v5!==null){
+  items=v5.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
+  unique(items);
+  writeUserPresets(storage,items);
+  storage.removeItem(LEGACY_PRESET_STORAGE_KEY_V5);
+  return items;
+ }
  const v4=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V4,4);
  if(v4!==null){
   items=v4.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
@@ -1066,7 +1130,7 @@ export function importPresetFile(raw){
  if(typeof raw!=='string'||raw.length>2*1024*1024)throw new RangeError('Preset file is too large');
  const file=object(JSON.parse(raw),'preset file');
  if(!IMPORTABLE_PRESET_VERSIONS.includes(file.version))
-  throw new RangeError('Unsupported preset version. Import v3, v4, or v5 JSON only; older formats are not supported.');
+  throw new RangeError('Unsupported preset version. Import v3, v4, v5, or v6 JSON only; older formats are not supported.');
  const rawPresets=file.type==='project6581-preset'?[file.preset]
   :file.type==='project6581-preset-bank'&&Array.isArray(file.presets)?file.presets:null;
  const presets=rawPresets?rawPresets.map(normalizeImportedPreset):null;

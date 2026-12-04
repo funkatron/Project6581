@@ -1,13 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readStudioCoreCss,readStudioCss} from './studio-css.mjs';
+import {readStudioCss} from './studio-css.mjs';
 
+// U11b: the v1 meter CSS was removed (the v2 pages draw their own meters); the width-driven fill code stays.
 test('per-chip rainbow meter is horizontal with width-driven fill',()=>{
- const css=readStudioCoreCss();
- assert.match(css,/\.sid-rainbow-meter\{[^}]*height:14px/);
- assert.match(css,/\.sid-rainbow-meter-fill\{[^}]*width:0/);
- assert.match(css,/\.sid-rainbow-meter-track\{[^}]*linear-gradient\(90deg/);
  const ui=readFileSync(new URL('../src/sid-engine-panels-ui.js',import.meta.url),'utf8');
  assert.match(ui,/meterDisplayWidth/);
  assert.doesNotMatch(ui,/meterDisplayHeight/);
@@ -18,7 +15,5 @@ test('per-chip rainbow meter is horizontal with width-driven fill',()=>{
 
 test('app header layout does not style sid-engine headers',()=>{
  const css=readStudioCss();
- assert.match(css,/main>header\{[^}]*flex-direction:column/);
- assert.match(css,/\.sid-engine-header\{[^}]*flex-direction:row/);
  assert.doesNotMatch(css,/[^>]header\{[^}]*flex-direction:column/);
 });

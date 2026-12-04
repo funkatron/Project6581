@@ -1,6 +1,41 @@
 import {formatSidDiagnosticReport} from './sid-event-log.js?v=__BUILD_ID__';
 import {formatPlaybackLatencyStatus} from './sid-engine-status-ui.js?v=__BUILD_ID__';
-import {formatChipRenderDiagnosticLines, projectedChipRenderMs} from './sid-chip-render-diagnostic.js?v=__BUILD_ID__';
+import {formatChipRenderDiagnosticLines} from './sid-chip-render-diagnostic.js?v=__BUILD_ID__';
+import {formatSequencerMirror} from './sequencer-mirror.js?v=__BUILD_ID__';
+import {formatDrumShadow} from './sequencer-shadow.js?v=__BUILD_ID__';
+
+/** One diagnostics line for the worklet sequencer probe (step 3). */
+/** Step G3: who plays the Game Arp, and how the worklet's run went. */
+export function formatWorkletGameArp(report){
+ if(!report?.enabled)return 'Game Arp timing: page timer';
+ if(!report.active&&!report.steps)return 'Game Arp timing: page timer (worklet Game Arp timing is on but unavailable)';
+ let line='Game Arp timing: worklet'+(report.playing?' (playing)':'')+' · '+(report.steps??0)+' steps, '+(report.notes??0)+' notes';
+ if(Number.isFinite(report.leadMs))line+=' · start lead '+(report.leadMs>=0?'+':'')+report.leadMs.toFixed(1)+' ms';
+ const skipped=Object.entries(report.skipped??{});
+ if(skipped.length)line+=' · skipped '+skipped.map(([reason,count])=>reason+' '+count).join(', ');
+ if(report.syncs)line+=' · re-synced to the page clock '+report.syncs+'× (largest '+report.shiftMaxMs.toFixed(1)+' ms'
+  +(report.syncSkipped?', '+report.syncSkipped+' steps skipped':'')+')';
+ if(report.dropped)line+=' · '+report.dropped+' report entries dropped';
+ if(report.error)line+=' · error: '+report.error;
+ return line;
+}
+/** Step G2: who turns note calls into register writes. */
+export function formatNoteController(report){
+ if(report?.active){
+  const counts=(report.ops??0)+' ops, '+(report.writes??0)+' writes';
+  const problems=(report.errors?', '+report.errors+' errors'+(report.lastError?' (last: '+report.lastError+')':''):'')
+   +(report.missing?', '+report.missing+' ops dropped (no worklet controller)':'');
+  return 'Note writes: worklet note controller ('+counts+problems+')';
+ }
+ return 'Note writes: page'+(report?.requested?' (worklet note controller requested; waiting for or missing sequencer modules v8)':'');
+}
+export function formatSequencerSupport(support){
+ if(!support)return 'Worklet sequencer modules: not reported yet';
+ if(support.loadError)return 'Worklet sequencer modules: failed to load ('+support.loadError+')';
+ if(!support.available)return 'Worklet sequencer modules: not available in the audio worklet';
+ if(support.selfTest?.ok)return 'Worklet sequencer modules: ready (self-test passed)';
+ return 'Worklet sequencer modules: self-test failed ('+(support.selfTest?.error??'no result')+')';
+}
 
 export function mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,getSidAudio,getSidContext,getReportContext
@@ -31,6 +66,13 @@ export function mountAudioTimingPanel({
     renderBudgetMs:audioTiming.renderBudgetMs,
    }),
    'Browser base/output latency: '+show(audioTiming.baseMs)+' / '+show(audioTiming.outputMs),
+   formatSequencerSupport(audioTiming.sequencerModules),
+   formatSequencerMirror(audioTiming.sequencerMirror),
+   formatDrumShadow(audioTiming.drumShadow),
+   'Drum timing: '+(audioTiming.workletDrumTiming?.active?'worklet plays the drums':
+    audioTiming.workletDrumTiming?.enabled?'page timer (worklet drum timing is on but unavailable)':'page timer'),
+   formatNoteController(audioTiming.noteController),
+   formatWorkletGameArp(audioTiming.workletGameArp),
    'Device output line is an estimate from loud PCM + AudioContext.outputLatency; not a DAC measurement. Screen recording A/V sync can differ.',
    ...sidStartupLog
   );

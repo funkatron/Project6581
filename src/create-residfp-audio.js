@@ -1,13 +1,18 @@
+import {SID_CHIP_COUNT} from './sid-engines.js?v=__BUILD_ID__';
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
+import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
-  let node=null,batcher=null,closed=false;
+  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null;
   const dispose=()=>{
     if(closed)return;
     closed=true;
     batcher?.close();
+    try{tap?.disconnect()}catch{}
+    if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
+    try{bus?.output?.disconnect()}catch{}
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
   try {
@@ -15,19 +20,83 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     // Do not resume here. A resume started outside a user gesture can stay
     // pending on iPad and swallow later presses that wait on that promise.
     const version='__BUILD_ID__';
-    const deadline=async(promise,label)=>{
+    const deadline=async(promise,label,seconds=15)=>{
       let timer;
-      try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after 15 seconds')),15000)})])}
+      try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after '+seconds+' seconds')),seconds*1000)})])}
       finally{clearTimeout(timer)}
     };
     onProgress('Loading SID audio worklet…');
     await deadline(context.audioWorklet.addModule('./src/residfp-worklet.js?v='+version),'Audio worklet loading');
+    // Optional: pure sequencing modules for worklet sequencing. A failure here is
+    // reported in diagnostics and never blocks the SID engine.
+    let sequencerLoadError=null;
+    try{
+      await deadline(context.audioWorklet.addModule('./src/sequencer-worklet-modules.js?v='+version),'Sequencer module loading',5);
+    }catch(error){
+      sequencerLoadError=String(error?.message??error);
+      eventLog?.add('sequencer-modules-failed',{contextId,error:sequencerLoadError});
+    }
+    let tapLoadError=null;
+    try{
+      await deadline(context.audioWorklet.addModule('./src/fx-tap-worklet.js?v='+version),'FX tap loading',5);
+    }catch(error){
+      tapLoadError=String(error?.message??error);
+      eventLog?.add('fx-tap-failed',{contextId,error:tapLoadError});
+    }
+    let meterLoadError=null;
+    try{
+      await deadline(context.audioWorklet.addModule('./src/fx-meter-worklet.js?v='+version),'FX meter loading',5);
+    }catch(error){
+      meterLoadError=String(error?.message??error);
+      eventLog?.add('fx-meter-failed',{contextId,error:meterLoadError});
+    }
     onProgress('Preparing SID engine…');
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
     onProgress('Initializing SID audio processor…');
-    node=new AudioWorkletNode(context,'residfp-processor',{outputChannelCount:[2]});
-    node.connect(context.destination);
+    node=new AudioWorkletNode(context,'residfp-processor',{numberOfOutputs:3,outputChannelCount:[2,2,2]});
+    if(typeof createMasterFxBus==='function'){
+      bus=createMasterFxBus(context,node);
+      node.connect(bus.keysInput,1);
+      node.connect(bus.drumsInput,2);
+      bus.output.connect(context.destination);
+    }else node.connect(context.destination);
+    // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
+    if(bus?.meterTaps&&!meterLoadError){
+      try{
+        meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:bus.meterTaps.length,numberOfOutputs:0,channelCount:2});
+        bus.meterTaps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
+        meter.port.onmessage=({data})=>{
+          if(closed||data?.type!=='fx-peaks')return;
+          onStatus({type:'fx-levels',peaks:data.peaks,reduction:bus.reduction?.()??null});
+        };
+      }catch(error){
+        meter=null;
+        eventLog?.add('fx-meter-failed',{contextId,error:String(error?.message??error)});
+      }
+    }
+    const ensureTap=()=>{
+      if(tap||tapLoadError||!bus)return tap;
+      try{
+        tap=new AudioWorkletNode(context,'fx-tap-processor',{numberOfInputs:1,numberOfOutputs:0,channelCount:2});
+      }catch(error){
+        tapLoadError=String(error?.message??error);
+        eventLog?.add('fx-tap-failed',{contextId,error:tapLoadError});
+        return null;
+      }
+      tap.port.onmessage=({data})=>{
+        if(closed)return;
+        if(data?.type==='record-chunk'){capture?.(data.samples);return}
+        if(data?.type==='record-stopped'){
+          try{bus?.output?.disconnect(tap)}catch{}
+          wavUsesTap=false;
+          capture=null;const done=stopResolve;stopResolve=null;stopReject=null;
+          done?.();return;
+        }
+        if(data?.type==='record-limit')onStatus(data);
+      };
+      return tap;
+    };
     eventLog?.add('sid-worklet-connected',{contextId,model});
     let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null;
     let probeId=0,lastProbeAt=-Infinity,timingEnabled=false;
@@ -49,6 +118,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         return;
       }
       if(data?.type==='init-progress'){onProgress(data.message);return;}
+      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);return;}
+      if(data?.type==='sequencer-support'){
+        const support={...data,loadError:sequencerLoadError};
+        eventLog?.add('sequencer-support',{contextId,available:support.available,ok:support.selfTest?.ok===true,
+          error:support.loadError??support.selfTest?.error??null});
+        onStatus(support);
+        return;
+      }
       if(data?.type==='latency-probe-result'){
         const pending=pendingProbes.get(data.id);
         pendingProbes.delete(data.id);
@@ -120,6 +197,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.port.postMessage(message);
     });
     return {context,node,
+      /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
+      setDcBlock(enabled){bus?.setDcBlock?.(enabled)},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
       endNoteTrace(eventId,start){
         if(!eventLogEnabled||eventId===null||start===null)return;
@@ -130,6 +209,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         node.port.postMessage({type:'event-log-enable',enabled:eventLogEnabled});
       },
       write:(register,value)=>batcher.write(register,value),
+      // Step G2: a worklet note-controller op, queued in order with register writes.
+      noteOp:op=>batcher.op(op),
       setModel(nextModel){
         if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
         return new Promise((resolve,reject)=>{
@@ -158,9 +239,13 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       setPan(chip,pan){if(!closed&&node)node.port.postMessage({type:'set-pan',chip,pan:Math.round(pan)});},
       setChipGain(chip,gainDb){if(!closed&&node)node.port.postMessage({type:'set-chip-gain',chip,gainDb:Math.round(gainDb)});},
+      setChipMute(chip,muted){if(!closed&&node)node.port.postMessage({type:'set-chip-mute',chip,muted:Boolean(muted)});},
       setModulationConfig(config){if(!closed&&node)node.port.postMessage({type:'modulation-config',...config});},
+      sendSequencerMirror(message){if(!closed&&node)node.port.postMessage(message);},
+      // Step G3: generator control goes after any queued note ops, so the worklet applies them in order.
+      sendGenerators(message){if(!closed&&node){batcher.flush();node.port.postMessage(message)}},
       startPitchEnvelope(slot,note,envelope){
-        if(!Number.isInteger(slot)||slot<0||slot>=8||!Number.isFinite(note))return;
+        if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;
         // Flush the note-on frequency and gate before starting modulation.
         batcher.flush();
@@ -169,14 +254,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           points:envelope.points,interpolation:envelope.interpolation,end:envelope.end});
       },
       retunePitchEnvelope(slot,note){
-        if(!Number.isInteger(slot)||slot<0||slot>=8||!Number.isFinite(note))return;
+        if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;
         const baseFrequency=Math.max(0,Math.min(65535,Math.round(440*2**((note-69)/12)*16777216/985248)));
         batcher.flush();
         node.port.postMessage({type:'pitch-envelope-retune',register,baseFrequency});
       },
       stopPitchEnvelope(slot){
-        if(!Number.isInteger(slot)||slot<0||slot>=8)return;
+        if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3)return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;
         node.port.postMessage({type:'pitch-envelope-stop',register});
       },
@@ -212,7 +297,16 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       startWavCapture(onChunk){
         if(capture||stopResolve)throw new Error('A WAV capture is already active');
         if(typeof onChunk!=='function')throw new TypeError('Expected PCM callback');
-        capture=onChunk;node.port.postMessage({type:'record-start'});
+        capture=onChunk;
+        const sink=ensureTap();
+        if(sink&&bus){
+          wavUsesTap=true;
+          try{bus.output.disconnect(sink)}catch{}
+          bus.output.connect(sink);
+          sink.port.postMessage({type:'record-start'});
+          return;
+        }
+        node.port.postMessage({type:'record-start'});
       },
       startM4aMonitor(){node.port.postMessage({type:'record-monitor-start'})},
       stopM4aMonitor(){node.port.postMessage({type:'record-monitor-stop'})},
@@ -221,9 +315,12 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         if(stopResolve)return Promise.reject(new Error('WAV capture is already stopping'));
         return new Promise((resolve,reject)=>{
           stopResolve=resolve;stopReject=reject;
-          node.port.postMessage({type:'record-stop'});
+          const port=wavUsesTap&&tap?tap.port:node.port;
+          port.postMessage({type:'record-stop'});
         });
       },
+      setMasterFx(settings,bpm){if(!closed&&bus)bus.apply(settings,bpm);},
+      output:bus?.output??null,
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;
         reject?.(new Error('SID audio closed during WAV capture'));

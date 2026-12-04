@@ -1,4 +1,5 @@
-import {validatePitchEnvelope} from './pitch-envelope.js';
+import {validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
+import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 
 /** Four-lane × sixteen-step drum grid. No DOM or WASM dependencies. */
 
@@ -10,23 +11,45 @@ export const LEGACY_DRUM_LANE_COUNT = 6;
 export const DRUM_STEP_COUNT = 16;
 export const DRUM_LANE_COUNT = DRUM_LANE_IDS.length;
 
-export const DRUM_BOOST_DB = Object.freeze([0, 6, 12]);
+export const DRUM_BOOST_DB = Object.freeze([0, 6, 12, 18, 24]);
+
+export const DRUM_PITCH_OFFSET_SEMITONES = Object.freeze([-48, -36, -24, -12, 0, 12, 24, 36, 48]);
 
 const DEFAULT_LEVELS = Object.freeze({
   kick: 100,
-  sn: 92,
-  ch: 70,
-  oh: 72,
+  sn: 70,
+  ch: 20,
+  oh: 20,
 });
 
+const noPitchEnvelope = () => ({ enabled: false, interpolation: 'linear', end: 'zero', points: [{ ms: 0, semitones: 0 }] });
+
+/** Factory kit: owner's audition settings (2026-11-24 export and screenshots). */
 export function defaultDrumKit() {
   const lanes = {
-    kick: { presetId: 'low-thud-kick', midiNote: 36, level: DEFAULT_LEVELS.kick },
-    sn: { presetId: 'noise-snare', midiNote: 38, level: DEFAULT_LEVELS.sn },
-    ch: { presetId: 'closed-noise-hat', midiNote: 42, level: DEFAULT_LEVELS.ch },
-    oh: { presetId: 'open-noise-hat', midiNote: 46, level: DEFAULT_LEVELS.oh },
+    kick: {
+      presetId: 'low-thud-kick', midiNote: 36, level: DEFAULT_LEVELS.kick, pitchOffsetSemitones: 48,
+      voice: { decay: 0, sustain: 0, pitchEnvelope: noPitchEnvelope() },
+    },
+    sn: {
+      presetId: 'noise-snare', midiNote: 38, level: DEFAULT_LEVELS.sn, pitchOffsetSemitones: 48,
+      voice: { decay: 0.16, sustain: 0, pitchEnvelope: noPitchEnvelope() },
+    },
+    ch: { presetId: 'closed-noise-hat', midiNote: 42, level: DEFAULT_LEVELS.ch, pitchOffsetSemitones: 36, voice: { decay: 0.07 } },
+    oh: { presetId: 'open-noise-hat', midiNote: 46, level: DEFAULT_LEVELS.oh, pitchOffsetSemitones: 36 },
   };
   return { name: 'Factory 6581', lanes };
+}
+
+/** Factory groove (all four lanes); steps are 1-based in the comments. */
+export function defaultFactoryDrumGrid() {
+  const row = (...steps) => Array.from({ length: DRUM_STEP_COUNT }, (_, i) => steps.includes(i + 1));
+  return [
+    row(1, 2, 3, 9, 13, 16), // kick
+    row(5, 12), // sn
+    row(1, 2, 4, 5, 6, 8, 9, 10, 13, 14, 16), // closed hat
+    row(3, 7, 11, 15), // open hat
+  ];
 }
 
 export function defaultDrumSequence() {
@@ -36,9 +59,7 @@ export function defaultDrumSequence() {
     sync: true,
     localBpm: 120,
     steps: DRUM_STEP_COUNT,
-    grid: DRUM_LANE_IDS.map(() =>
-      Array.from({ length: DRUM_STEP_COUNT }, () => false),
-    ),
+    grid: defaultFactoryDrumGrid(),
   };
 }
 
@@ -56,10 +77,41 @@ function validateLane(lane, id) {
   if (!Number.isInteger(level) || level < 0 || level > 100) {
     throw new RangeError('Drum lane ' + id + ' level must be 0–100');
   }
-  const out = {presetId: lane.presetId.trim(), midiNote: lane.midiNote, level};
+  let pitchOffsetSemitones = 0;
+  if (id === 'ch' || id === 'oh') pitchOffsetSemitones = 48;
+  if (lane.pitchOffsetSemitones !== undefined) {
+    pitchOffsetSemitones = validateLanePitchOffset(lane.pitchOffsetSemitones, id);
+  }
+  const out = {presetId: lane.presetId.trim(), midiNote: lane.midiNote, level, pitchOffsetSemitones};
   if (lane.voice !== undefined) out.voice = validateLaneVoicePatch(lane.voice, id);
   if (lane.filter !== undefined) out.filter = validateLaneFilterPatch(lane.filter, id);
   return out;
+}
+
+export function validateLanePitchOffset(value, laneId = 'lane') {
+  const semitones = Number(value);
+  if (!Number.isInteger(semitones) || !DRUM_PITCH_OFFSET_SEMITONES.includes(semitones)) {
+    throw new RangeError(
+      'Drum lane ' + laneId + ' pitchOffsetSemitones must be one of ' + DRUM_PITCH_OFFSET_SEMITONES.join(', '),
+    );
+  }
+  return semitones;
+}
+
+const DRUM_WAVE_PARTS = Object.freeze(['triangle', 'sawtooth', 'square', 'noise']);
+
+/**
+ * A lane waveform override: a non-empty mix of triangle, sawtooth, square (Pulse)
+ * and noise, each at most once, joined with '+'. The order is kept: a noise-first
+ * mix plays as noise only (sid-waveform.js sidSafeWaveByte).
+ */
+export function validateDrumLaneWave(wave, id = 'lane') {
+  const text = Array.isArray(wave) ? wave.join('+') : String(wave ?? '').trim();
+  const parts = text.split('+').map((part) => part.trim());
+  if (!text || parts.some((part) => !DRUM_WAVE_PARTS.includes(part)) || new Set(parts).size !== parts.length) {
+    throw new RangeError('Drum lane ' + id + ' voice.wave must be a mix of triangle, sawtooth, square and noise');
+  }
+  return validateVoiceWave(parts.join('+'));
 }
 
 function validateLaneVoicePatch(patch, id) {
@@ -73,6 +125,7 @@ function validateLaneVoicePatch(patch, id) {
     if (!Number.isFinite(value)) throw new TypeError('Drum lane ' + id + ' voice.' + key + ' must be a number');
     out[key] = value;
   }
+  if (patch.wave !== undefined) out.wave = validateDrumLaneWave(patch.wave, id);
   if (patch.pitchEnvelope !== undefined) {
     out.pitchEnvelope = validatePitchEnvelope(patch.pitchEnvelope);
   }
@@ -193,9 +246,9 @@ export function hitsOnStep(sequence, stepIndex) {
 }
 
 export function validateDrumEngineBoost(db) {
-  const value = db === undefined ? 6 : Number(db);
+  const value = db === undefined ? 24 : Number(db);
   if (!DRUM_BOOST_DB.includes(value)) {
-    throw new RangeError('Drum outputBoostDb must be 0, 6, or 12');
+    throw new RangeError('Drum outputBoostDb must be one of ' + DRUM_BOOST_DB.join(', '));
   }
   return value;
 }

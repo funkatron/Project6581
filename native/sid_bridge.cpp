@@ -8,12 +8,20 @@
 #include <cstring>
 #include <cmath>
 namespace {
-constexpr int kChipCount = 4;
+constexpr int kChipCount = 6;
 std::array<std::unique_ptr<reSIDfp::SID>, kChipCount> chips;
 int16_t scratch[4096];
 int16_t buffer[8192];
+int32_t keys_acc_l[4096];
+int32_t keys_acc_r[4096];
+int32_t drums_acc_l[4096];
+int32_t drums_acc_r[4096];
+float stem_keys[8192];
+float stem_drums[8192];
 std::array<float, kChipCount> chip_pan{};
 std::array<float, kChipCount> chip_gain{};
+// Mute/solo for the synth SIDs (UI state, not saved in presets): 0 = muted, 1 = audible.
+std::array<float, kChipCount> chip_mute_gain{};
 std::array<float, kChipCount> chip_peak{};
 int init_stage = 0;
 char init_error[256] = "";
@@ -29,9 +37,7 @@ std::pair<float, float> pan_gains(float pan) {
 }
 float gain_from_db(int db) {
   if (db <= 0) return 1.f;
-  if (db == 6) return std::pow(10.f, 6.f / 20.f);
-  if (db == 12) return std::pow(10.f, 12.f / 20.f);
-  return 1.f;
+  return std::pow(10.f, static_cast<float>(db) / 20.f);
 }
 }
 extern "C" {
@@ -51,7 +57,8 @@ int sid_init(int model, int sample_rate) {
       chip->write(0x18,0x0f);
     }
     chip_gain.fill(1.f);
-    chip_gain[3] = gain_from_db(6);
+    chip_mute_gain.fill(1.f);
+    for (int drum = 3; drum < kChipCount; ++drum) chip_gain[drum] = gain_from_db(6);
     init_stage = 6;
     return 1;
   } catch (const std::exception& err) { record_error(err.what()); for(auto& chip : chips)chip.reset(); return 0; }
@@ -83,6 +90,10 @@ void sid_set_chip_gain(int chip, int gainDb) {
   if (chip < 0 || chip >= kChipCount) return;
   chip_gain[chip] = gain_from_db(gainDb);
 }
+void sid_set_chip_mute(int chip, int muted) {
+  if (chip < 0 || chip >= kChipCount) return;
+  chip_mute_gain[chip] = muted ? 0.f : 1.f;
+}
 void sid_write(int reg, int value) {
   if(reg<0)return;
   const int index=reg/0x20, local=reg%0x20;
@@ -91,38 +102,49 @@ void sid_write(int reg, int value) {
 int sid_render(int frames) {
   if (!chips[0] || frames < 1 || frames > 4096) return 0;
   std::fill(buffer,buffer+frames*2,0);
-  int32_t mixedL[4096] = {};
-  int32_t mixedR[4096] = {};
+  std::fill(keys_acc_l,keys_acc_l+frames,0);
+  std::fill(keys_acc_r,keys_acc_r+frames,0);
+  std::fill(drums_acc_l,drums_acc_l+frames,0);
+  std::fill(drums_acc_r,drums_acc_r+frames,0);
   for (int index = 0; index < kChipCount; ++index) {
     auto& chip = chips[index];
     if (!chip) continue;
     chip->clock(scratch, frames);
     float blockPeak = 0.f;
     const auto [leftGain, rightGain] = pan_gains(chip_pan[index]);
-    const float busGain = chip_gain[index];
+    const float busGain = chip_gain[index] * chip_mute_gain[index];
     constexpr float kBusDivisor = static_cast<float>(kChipCount);
+    int32_t* busL = index < 3 ? keys_acc_l : drums_acc_l;
+    int32_t* busR = index < 3 ? keys_acc_r : drums_acc_r;
     for (int i = 0; i < frames; ++i) {
       const int32_t sample = static_cast<int32_t>(static_cast<float>(scratch[i]) * busGain);
       const float normalized = static_cast<float>(std::abs(sample)) / 32768.f;
-      const float busL = normalized * leftGain / kBusDivisor;
-      const float busR = normalized * rightGain / kBusDivisor;
-      const float busPeak = std::max(busL, busR);
+      const float leftBus = normalized * leftGain / kBusDivisor;
+      const float rightBus = normalized * rightGain / kBusDivisor;
+      const float busPeak = std::max(leftBus, rightBus);
       if (busPeak > blockPeak) blockPeak = busPeak;
-      mixedL[i] += static_cast<int32_t>(sample * leftGain);
-      mixedR[i] += static_cast<int32_t>(sample * rightGain);
+      busL[i] += static_cast<int32_t>(sample * leftGain);
+      busR[i] += static_cast<int32_t>(sample * rightGain);
     }
     // Per-chip meters track post-pan bus contribution (matches mixed PCM master meter).
     chip_peak[index] = std::max(chip_peak[index] * 0.85f, blockPeak);
   }
+  const float stemScale = 1.f / (static_cast<float>(kChipCount) * 32768.f);
   for (int i = 0; i < frames; ++i) {
-    const int32_t left = std::clamp(mixedL[i] / kChipCount, -32768, 32767);
-    const int32_t right = std::clamp(mixedR[i] / kChipCount, -32768, 32767);
-    buffer[i * 2] = static_cast<int16_t>(left);
-    buffer[i * 2 + 1] = static_cast<int16_t>(right);
+    const int32_t left = keys_acc_l[i] + drums_acc_l[i];
+    const int32_t right = keys_acc_r[i] + drums_acc_r[i];
+    buffer[i * 2] = static_cast<int16_t>(std::clamp(left / kChipCount, -32768, 32767));
+    buffer[i * 2 + 1] = static_cast<int16_t>(std::clamp(right / kChipCount, -32768, 32767));
+    stem_keys[i * 2] = static_cast<float>(keys_acc_l[i]) * stemScale;
+    stem_keys[i * 2 + 1] = static_cast<float>(keys_acc_r[i]) * stemScale;
+    stem_drums[i * 2] = static_cast<float>(drums_acc_l[i]) * stemScale;
+    stem_drums[i * 2 + 1] = static_cast<float>(drums_acc_r[i]) * stemScale;
   }
   return frames;
 }
 uintptr_t sid_pcm_ptr() { return reinterpret_cast<uintptr_t>(buffer); }
+uintptr_t sid_keys_pcm_ptr() { return reinterpret_cast<uintptr_t>(stem_keys); }
+uintptr_t sid_drums_pcm_ptr() { return reinterpret_cast<uintptr_t>(stem_drums); }
 uintptr_t sid_chip_peaks_ptr() { return reinterpret_cast<uintptr_t>(chip_peak.data()); }
 void sid_reset() { for(auto& chip : chips)if(chip)chip->reset(); }
 }

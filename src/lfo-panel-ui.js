@@ -68,6 +68,8 @@ export function mountLfoPanel({$,lfoState,lfoTargets,lfoTargetNames,syncedRates,
    if(sliderGrid.childElementCount)group.append(sliderGrid);
    root.append(group);
   });
+  // UI v2 (src/ui2/page-synth.js) re-adopts the new controls on this event.
+  root.dispatchEvent(new Event('lfo-panel-rendered'));
  }
  renderLfos();
  return {renderLfos};

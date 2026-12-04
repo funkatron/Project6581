@@ -1,8 +1,10 @@
 // SID register mapping, independent of the eventual WebAssembly renderer.
 // PAL C64 clock. All register writes are 8-bit.
+import {WAVE_BITS, sidSafeWaveByte} from './sid-waveform.js?v=__BUILD_ID__';
+
 export const PAL_CLOCK = 985248;
 export const ADSR_MS = [2,8,16,24,38,56,68,80,100,250,500,800,1000,3000,5000,8000];
-export const WAVE = {triangle:0x10,sawtooth:0x20,pulse:0x40,square:0x40,noise:0x80};
+export const WAVE = WAVE_BITS;
 export const freqRegister = (hz,clock=PAL_CLOCK) => Math.max(0,Math.min(65535,Math.round(hz*16777216/clock)));
 export const midiHz = note => 440*Math.pow(2,(note-69)/12);
 export const closestRate = seconds => ADSR_MS.reduce((best,ms,i)=>Math.abs(ms-seconds*1000)<Math.abs(ADSR_MS[best]-seconds*1000)?i:best,0);
@@ -19,10 +21,26 @@ export class SidRegisters {
     const sustain=sustainNibble(settings.sustain??.65),release=closestRate(settings.release??.22);
     const ad=attack<<4|decay,sr=sustain<<4|release;
     this.reg(voice,5,ad);this.reg(voice,6,sr);this.envelopes[voice]=[ad,sr];
-    const wave=WAVE[settings.wave]??WAVE.triangle;
+    const wave=sidSafeWaveByte(settings.wave);
+    const previous=this.controls[voice]&~1;
+    const tonal=WAVE_BITS.triangle|WAVE_BITS.sawtooth|WAVE_BITS.square;
+    const previousLocked=(previous&WAVE_BITS.noise)&&(previous&tonal);
+    if(previousLocked&&(wave&0xf0)!==(previous&0xf0))this.reg(voice,4,0);
     this.controls[voice]=wave|1;this.reg(voice,4,wave);this.reg(voice,4,wave|1);
   }
   noteOff(voice){this.controls[voice]&=~1;this.reg(voice,4,this.controls[voice]);}
+  /** True when the sounding waveform is noise with no triangle, saw, or pulse. */
+  noiseOnly(voice){
+   const bits=this.controls[voice]&~1;
+   return (bits&WAVE_BITS.noise)!==0&&(bits&(WAVE_BITS.triangle|WAVE_BITS.sawtooth|WAVE_BITS.square))===0;
+  }
+  /**
+   * Park a noise drum. Clearing only the gate leaves that waveform running,
+   * and the 8580 snare bandpass and hat highpass keep hissing. The test bit
+   * holds the oscillator at zero until the next note-on. A kick that still
+   * has a tone keeps its release.
+   */
+  holdOscillator(voice){this.controls[voice]=0x08;this.reg(voice,4,this.controls[voice]);}
   forceSilent(){
     for(let voice=0;voice<3;voice++){this.controls[voice]=0;this.reg(voice,4,0)}
     this.setFilter({cutoff:0,resonance:0,routing:0,mode:'lowpass',volume:0});

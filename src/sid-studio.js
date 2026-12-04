@@ -1,3 +1,5 @@
+import {distortionPresenceDefault} from './master-fx.js?v=__BUILD_ID__';
+import {synthSidMute} from './synth-sid-mute.js?v=__BUILD_ID__';
 import {createSidEventLog} from './sid-event-log.js?v=__BUILD_ID__';
 import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
 import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=__BUILD_ID__';
@@ -8,43 +10,53 @@ import {createArpKeyVisual} from "./arp-key-visual.js?v=__BUILD_ID__";
 import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-track.js?v=__BUILD_ID__";
 import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS} from "./lfo-modulation.js?v=__BUILD_ID__";
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
-import {defaultSequence,validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
+import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfo,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
-import {readScaleStateFromDom,resolvePerformanceNote,isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from "./pitch-envelope.js?v=__BUILD_ID__";
+import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
 import {mountEditorTabs} from "./editor-tabs.js?v=__BUILD_ID__";
 import {mountDrumPanel} from "./drum-panel-ui.js?v=__BUILD_ID__";
 import {createPerformanceDrumState} from "./performance-drum-state.js?v=__BUILD_ID__";
-import {mountDrumPerformance,readDrumSequenceFromDom} from "./drum-performance.js?v=__BUILD_ID__";
+import {mountDrumPerformance,WORKLET_DRUM_LEAD_MS} from "./drum-performance.js?v=__BUILD_ID__";
 import {mountDrumGrooveIo} from "./drum-groove-ui.js?v=__BUILD_ID__";
 import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=__BUILD_ID__";
-import {DRUM_BUS_LANES,drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
-import {defaultDrumKit,defaultDrumSequence,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
-import {DRUM_ENGINE_INDEX} from "./sid-engines.js?v=__BUILD_ID__";
-import {defaultDrumSlotForLane,isDrumSlotIndex,resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
-import {drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
-import {chooseDrumFilterLane,drumStepFilterRoutingMask} from "./drum-step-filter.js?v=__BUILD_ID__";
+import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
+import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
+import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
+import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
+import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
+import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
+import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=__BUILD_ID__";
+import {drumSlotFilterRegisters} from "./drum-slot-filter.js?v=__BUILD_ID__";
+import {filterRegistersFromUi} from "./sid-filter-ui.js?v=__BUILD_ID__";
 import {projectedChipRenderMs} from "./sid-chip-render-diagnostic.js?v=__BUILD_ID__";
 import {mountGeneratorLeds} from "./generator-led-ui.js?v=__BUILD_ID__";
 import {createPerformanceArpState} from "./performance-arp-state.js?v=__BUILD_ID__";
+import {createTransportState,activeNotes as transportActiveNotes,phaseLocked} from "./transport-state.js?v=__BUILD_ID__";
+import {bindTransportDom} from "./transport-dom.js?v=__BUILD_ID__";
 import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__BUILD_ID__";
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
+import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
+import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
+import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
+import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
-import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,DEFAULT_ROUTING,routeMask,routingKeyForSource} from "./sid-engines.js?v=__BUILD_ID__";
+import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer} from "./sid-engines.js?v=__BUILD_ID__";
 import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js?v=__BUILD_ID__";
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
-import {mountPreferencesDialog} from "./studio-preferences-ui.js?v=__BUILD_ID__";
+import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
+import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
+import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
 export function startSidStudio(){
 const $=id=>document.getElementById(id);
@@ -53,7 +65,8 @@ const sidEventLog=createSidEventLog();
 const studioTrace=createStudioTraceLog();
 let sidInputEvent=null;
 const audioTiming={source:null,roundTripMs:null,renderAvgMs:null,renderMaxMs:null,renderBudgetMs:null,baseMs:null,outputMs:null,
- keyAt:null,keyEnergyMs:null,keyBufferRemainderMs:null,keyToOutputEstimateMs:null,keyEnergyMissed:false,probeSkipped:false};
+ keyAt:null,keyEnergyMs:null,keyBufferRemainderMs:null,keyToOutputEstimateMs:null,keyEnergyMissed:false,probeSkipped:false,
+ sequencerModules:null};
 function diagnosticTimingSnapshot(){
  return {
   ...audioTiming,
@@ -63,7 +76,11 @@ function diagnosticTimingSnapshot(){
   }),
  };
 }
-let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoTimer=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
+// Step 3a: the worklet keeps a copy of the sequencing state (no playback change).
+const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(message));
+// Step 3b: the worklet counts drum steps alongside the page timer (no playback change).
+const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
+let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
 const {updateAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
  getSidAudio:()=>sidAudio,getSidContext:()=>sidContext,
@@ -125,7 +142,28 @@ let currentSidSettings={...settings[0]};
 const engineLiveSettings=[null,null,null,null];
 const useAudioClockLfo=true;
 let enginePanelsUi=null;
-let chipPeakLevels=[0,0,0,0];
+let chipPeakLevels=[0,0,0,0,0,0];
+let drumBusPeakLevels=[0,0,0];
+const DRUM_BUS_METER_DECAY=0.86;
+function bumpDrumBusMeter(laneId){
+ const busIndex=drumBusIndexForLane(laneId);
+ const lane=drumKit.lanes?.[laneId];
+ if(!lane)return;
+ const level=Math.min(1,drumLaneLevelGain(lane)*0.42);
+ if(level<=0)return;
+ drumBusPeakLevels[busIndex]=Math.max(drumBusPeakLevels[busIndex],level);
+}
+function decayDrumBusPeakLevels(){
+ for(let i=0;i<drumBusPeakLevels.length;i++){
+  drumBusPeakLevels[i]*=DRUM_BUS_METER_DECAY;
+  if(drumBusPeakLevels[i]<0.002)drumBusPeakLevels[i]=0;
+ }
+}
+function publishDrumBusMeters(){
+ decayDrumBusPeakLevels();
+ drumBusMetersUi?.update(drumBusPeakLevels);
+ enginePanelsUi?.updateMeters(chipPeakLevels,drumBusPeakLevels);
+}
 const masterLoudnessMeter=mountMasterLoudnessMeter($);
 function updateMasterLoudnessFromLevels(masterPeak,chipPeaks){
  if(Number.isFinite(masterPeak))masterLoudnessMeter.update(masterPeak);
@@ -185,23 +223,48 @@ function syncEnginePans(){
 }
 function syncEngineChipGains(){
  for(let chip=0;chip<engines.length;chip++){
-  const db=chip===3?(engines[chip].outputBoostDb??6):0;
+  const db=isDrumChip(chip)?(engines[chip].outputBoostDb??24):0;
   sidAudio?.setChipGain?.(chip,db);
  }
 }
+/** Synth SID mute/solo (live state, not in presets) → engine. Re-sent when audio starts. */
+function syncSynthSidMutes(silenced=synthSidMute.get().silenced){
+ silenced.forEach((muted,chip)=>sidAudio?.setChipMute?.(chip,muted));
+}
+synthSidMute.subscribe(({silenced})=>syncSynthSidMutes(silenced));
 async function syncEngineChipModels(){
  if(!sidAudio?.setChipModel)return;
  // createReSidFpAudio tracks one in-flight setChipModel at a time.
  for(let chip=0;chip<engines.length;chip++)await sidAudio.setChipModel(chip,engines[chip].model);
 }
 const ranges=[['attack','Attack',0,2,.01],['decay','Decay',0,3,.01],['sustain','Sustain',0,1,.01],['release','Release',.01,4,.01],['pulse','Pulse width',5,95,1],['pwmDepth','PWM depth',0,45,1],['pwmRate','PWM rate (Hz)',.1,12,.1]];
+let drumKit=validateDrumKit(defaultDrumKit());
+let drumBuses=validateDrumBusEngines(defaultDrumBusEngines());
+let activeDrumBusIndex=0;
+function drumBusFilterForIndex(busIndex){
+ const bus=drumBuses[busIndex];
+ return bus?.filter??drumBuses[0].filter;
+}
 enginePanelsUi=mountSidEnginePanels({
  $,engines,getEngines:()=>engines,ranges,formatControlValue,
  getMeterLevels:()=>chipPeakLevels,
+ getDrumBusMeterLevels:()=>drumBusPeakLevels,
+ getActiveDrumBusIndex:()=>activeDrumBusIndex,
+ getDrumBusFilter:busIndex=>drumBusFilterForIndex(busIndex),
+ setDrumBusFilterField:(busIndex,key,value)=>{
+  if(!drumBuses[busIndex]?.filter)return;
+  drumBuses[busIndex].filter[key]=value;
+  const chip=drumChipForBus(busIndex);
+  if(engines[chip]?.filter)engines[chip].filter[key]=value;
+  traceStudio('drum-bus-filter',{bus:busIndex,chip,field:key,value});
+  enginePanelsUi?.refreshDrumBusControls?.(busIndex);
+  refreshPresetDirty();
+ },
  onEngineChange:(_index,kind)=>{
   syncLegacyFilterInputs();
   syncEnginePans();
   syncEngineChipGains();
+  enginePanelsUi?.updateMeters(chipPeakLevels);
   if(kind==='model'){
    if(_index===0){
     $('chip').value=String(engines[0].model);
@@ -209,6 +272,9 @@ enginePanelsUi=mountSidEnginePanels({
    }else if(sidAudio){
     sidAudio.setChipModel(_index,engines[_index].model).catch(()=>{});
    }
+  }
+  if(isDrumChip(_index)&&kind!=='model'&&kind!=='boost'){
+   applyDrumChipFilter(_index);
   }
   refreshPresetDirty();
   updateModulation();
@@ -218,29 +284,38 @@ syncVoiceCountOptions();
 syncUnisonCountOptions();
 const lfoState=Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',engines:'all',phase:0,seed:i}));
 const syncedRates=[{value:0.25,label:'4/1'},{value:0.5,label:'2/1'},...([1,2,4,8,16,32].map(value=>({value,label:'1/'+value})))];
-const drumLfoState=validateDrumLfo(null);
-let drumKit=validateDrumKit(defaultDrumKit());
+// One LFO per drum SID (index 0–2 = SID 4–6). E1.
+const drumLfoStates=validateDrumLfos(null);
 function refreshDrumTuningUi(){
  renderDrumLfo?.();
  drumSlotVoiceUi?.render();
+ enginePanelsUi?.renderDrumBusPanels?.();
 }
-function drumBusWaveforms(){
- return DRUM_BUS_LANES.map(bus=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[bus.laneId]).voice.wave);
+/** Waves of the lanes a drum SID plays (SID 6: both hats), for its LFO target list. */
+function drumSidWaveforms(index){
+ const lanes=[['kick'],['sn'],['ch','oh']][index]??DRUM_LANE_IDS;
+ return lanes.map(laneId=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[laneId]).voice.wave);
 }
 const {renderLfos}=mountLfoPanel({$,lfoState,lfoTargets:LFO_TARGET_ORDER,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,onChange:()=>{updateModulation();syncModulationUiLoop()}});
-const editorTabs=mountEditorTabs({$});
+mountEditorTabs({$});
 const helpUi=mountHelpDialog($);
 mountHelpTriggers($,{openHelp:helpUi.openHelp});
 let renderDrumLfo=()=>{};
 let drumSlotVoiceUi={render:()=>{}};
 const performanceArp=createPerformanceArpState($);
+// Bound before any clock-restarting listener on the same controls (see transport-dom.js).
+const transport=createTransportState();
+const transportDom=bindTransportDom($,transport);
+// Latch lives in the arp-state slice (bound to its checkbox); the transport mirrors it.
+performanceArp.subscribe(state=>transport.set({arp:{latch:state.latchOn}}));
+transport.subscribe(state=>{if(sidAudio)workletMirror.syncTransport(state)});
 const performanceDrum=createPerformanceDrumState();
 const performanceRouting=createPerformanceRoutingState($,{onChange:()=>refreshPresetDirty()});
 const performanceInstrument=createPerformanceInstrumentState($,{
  onChange:()=>{refreshPresetDirty();updateUnison()},
  formatDetune:value=>formatControlValue('detune',value)
 });
-for(const [id,helpId] of [['rootArpTitle','root-arp'],['gameArpTitle','game-arp']]){
+for(const [id,helpId] of [['rootArpTitle','root-arp'],['gameArpTitle','game-arp'],['drumSeqRun','drum-transport'],['drumSeqStop','drum-transport']]){
  const el=$(id);
  if(el)bindHelpGesture(el,{helpId,$});
 }
@@ -256,14 +331,6 @@ function voiceSettingsForSlot(slot){
 function routingSelectForSource(source){
  const key=routingKeyForSource(source);
  return performanceRouting.getState()[key];
-}
-function filterRegistersFromUi(filter){
- const hz=Number(filter.cutoff);
- const cutoff=Math.round(Math.max(0,Math.min(1,(hz-50)/9950))*2047);
- const resonancePct=Number(filter.resonance);
- const volumePct=Number(filter.volume);
- const mode=filter.mode??'lowpass';
- return {cutoff,resonance:Math.round(resonancePct*15/100),mode,volume:Math.round(volumePct*15/100)};
 }
 function clearDrumReleaseTimer(ownerKey){
  const pending=drumReleaseTimers.get(ownerKey);
@@ -300,49 +367,84 @@ function drumTimbreForLane(laneId){
  if(!factory)return null;
  return drumLaneTimbre(factory.settings,lane);
 }
-function applyDrumChipFilter(laneId,slotIndex){
- const timbre=drumTimbreForLane(laneId);
- if(!timbre||!sidController)return;
- const regs=filterRegistersFromUi(timbre.filter);
- regs.routing=drumStepFilterRoutingMask(slotIndex);
- sidController.setFilter(regs,DRUM_ENGINE_INDEX);
+/** Sends whatever changed to the worklet's mirror. Base settings only; LFOs stay on the audio clock. */
+function syncWorkletMirror(){
+ if(!sidAudio)return;
+ workletMirror.syncTransport(transport.getState());
+ for(let chip=0;chip<MIRROR_MELODIC_CHIPS;chip++)workletMirror.syncVoice(chip,{...engines[chip].voice});
+ workletMirror.syncInstrument(performanceInstrument.getState());
+ const lanes=validateDrumKit(drumKit).lanes;
+ for(const laneId of MIRROR_DRUM_LANES){
+  const lane=lanes[laneId],timbre=drumTimbreForLane(laneId);
+  if(!lane||!timbre)continue;
+  const note=Math.max(0,Math.min(127,lane.midiNote+(lane.pitchOffsetSemitones??0)));
+  workletMirror.syncDrumLane(laneId,{note,level:lane.level,voice:timbre.voice,filter:timbre.filter});
+ }
+ for(let bus=0;bus<MIRROR_DRUM_BUSES;bus++){
+  const engine=engines[drumChipForBus(bus)];
+  workletMirror.syncDrumBus(bus,{filter:{...engine.filter},enabled:Boolean(engine.voice.enabled)});
+ }
 }
-function triggerDrumStep(rawHits,{stepIndex=null}={}){
+const drumChipFilterStamp=['','','','','',''];
+function applyDrumChipFilter(chip,overrides={}){
+ if(!sidController||!isDrumChip(chip))return false;
+ const filter={...engines[chip].filter,...overrides};
+ const stamp=[filter.cutoff,filter.resonance,filter.volume,filter.mode].join(':');
+ if(drumChipFilterStamp[chip]===stamp)return false;
+ drumChipFilterStamp[chip]=stamp;
+ const regs=filterRegistersFromUi(filter);
+ sidController.setFilter(drumSlotFilterRegisters(regs,0),chip);
+ return true;
+}
+function applyDrumEngineFilterForLane(laneId){
+ const lane=validateDrumKit(drumKit).lanes[laneId];
+ if(!lane)return;
+ const busIndex=drumBusIndexForLane(laneId);
+ const chip=drumChipForBus(busIndex);
+ const volume=drumBusVolumeForLane(engines[chip].filter,lane,laneId);
+ const filter={...engines[chip].filter,volume};
+ if(!sidController)return;
+ const wrote=applyDrumChipFilter(chip,{volume});
+ if(!wrote)return;
+ traceStudio('drum-bus-apply',{lane:laneId,bus:busIndex,chip,volume:filter.volume,cutoff:filter.cutoff,mode:filter.mode});
+}
+function triggerDrumStep(rawHits){
  if(!sidController||!rawHits?.length)return;
- const hits=resolveDrumHitsOnStep(rawHits);
+ // Mute/solo first, so a muted open hat cannot choke the closed hat.
+ const hits=resolveDrumHitsOnStep(rawHits.filter(hit=>transport.drumLaneAudible(hit.lane)));
  if(!hits.length)return;
- const filterLane=chooseDrumFilterLane(hits);
- if(filterLane){
-  const primary=hits.find(hit=>hit.lane===filterLane);
-  if(primary){
-   applyDrumChipFilter(filterLane,primary.slot);
-   traceStudio('drum-step-filter',{
-    step:Number.isInteger(stepIndex)?stepIndex:null,
-    filterLane,
-    lanes:hits.map(hit=>hit.lane),
-    filterSlot:primary.slot,
-    routing:drumStepFilterRoutingMask(primary.slot),
-   });
-  }
+ // Worklet drum timing: the worklet plays this step on the audio clock; the page only shows it.
+ if(drum.worklet){for(const hit of hits)bumpDrumBusMeter(hit.lane);return}
+ for(const hit of hits)triggerDrumLane(hit.lane,{drumSlot:hit.slot,skipFilter:true});
+}
+/**
+ * Grid-cell tap: whoever plays the drums plays the tap, so SID 4–6 have one writer.
+ * While the transport runs that is its player; when stopped, the setting decides.
+ */
+function auditionDrumLane(laneId){
+ const worklet=drum.running?drum.worklet:workletDrumTiming.active();
+ if(sidAudio&&worklet){
+  sidAudio.sendSequencerMirror?.({type:'sequencer-drums',action:'audition',lane:laneId});
+  bumpDrumBusMeter(laneId);
+  return;
  }
- for(const hit of hits){
-  triggerDrumLane(hit.lane,{drumSlot:hit.slot,skipFilter:true});
- }
+ triggerDrumLane(laneId);
 }
 function triggerDrumLane(laneId,{drumSlot,skipFilter=false}={}){
  if(!sidController)return;
+ const laneRow=validateDrumKit(drumKit).lanes[laneId];
+ if(!laneRow||drumLaneLevelGain(laneRow)<=0)return;
  const timbre=drumTimbreForLane(laneId);
  if(!timbre)return;
  restoreSidOutput();
  const {voice}=timbre;
  const ownerKey=drumOwnerKey(laneId);
- const laneRow=validateDrumKit(drumKit).lanes[laneId];
- if(!laneRow)return;
- const note=laneRow.midiNote;
+ const offset=laneRow.pitchOffsetSemitones??0;
+ const note=Math.max(0,Math.min(127,laneRow.midiNote+offset));
  const gate=canDispatchNote({
   blocked:sidMusicalInputBlocked(),
   hasController:Boolean(sidController),
-  voiceEnabled:Boolean(engines[DRUM_ENGINE_INDEX]?.voice?.enabled),
+  voiceEnabled:Boolean(engines[drumChipForBus(drumBusIndexForLane(laneId))]?.voice?.enabled),
   contextState:sidContext?.state??null
  });
  if(!gate.ok){
@@ -350,21 +452,31 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false}={}){
   return;
  }
  stopDrumOwner(ownerKey);
- const slot=isDrumSlotIndex(drumSlot)?drumSlot:defaultDrumSlotForLane(laneId);
- if(!skipFilter){
-  applyDrumChipFilter(laneId,slot);
+ const busIndex=drumBusIndexForLane(laneId);
+ const chip=drumChipForBus(busIndex);
+ // Gate off any other lane still held on this chip before touching its filter.
+ for(const key of [...activeOwners.keys()]){
+  if(!isDrumOwner(key))continue;
+  const owner=activeOwners.get(key);
+  if(owner?.chip!==chip)continue;
+  stopDrumOwner(key);
  }
+ applyDrumEngineFilterForLane(laneId);
+ const busFilter=engines[chip].filter;
  const settings={...voice,pitchEnvelope:voice.pitchEnvelope};
  const traceStart=sidAudio?.beginNoteTrace();
  const token=sidController.noteOn(note,()=>settings,{
-  chipMask:[DRUM_ENGINE_INDEX],
-  layerChip:DRUM_ENGINE_INDEX,
-  drumSlot:slot,
+  chipMask:[chip],
+  layerChip:chip,
+  drumSlot:0,
  });
  sidAudio?.endNoteTrace(null,traceStart);
  sidAudio?.noteDispatched?.('drum');
- activeOwners.set(ownerKey,{note,token,drumSlot:slot});
- traceStudio('note-on',{note,source:ownerKey,chipMask:[DRUM_ENGINE_INDEX]});
+ activeOwners.set(ownerKey,{note,token,drumSlot:0,chip});
+ bumpDrumBusMeter(laneId);
+ traceStudio('note-on',{note,source:ownerKey,chipMask:[chip],drumBus:busIndex,
+  drumFilter:{cutoff:busFilter.cutoff,resonance:busFilter.resonance,mode:busFilter.mode,volume:busFilter.volume},
+  drumSlot:0,chip,activeDrumOwners:activeOwners.size});
  diagnosticsUi.afterNoteEvent?.();
  const releaseMs=drumReleaseMilliseconds(voice);
  clearDrumReleaseTimer(ownerKey);
@@ -399,15 +511,8 @@ function playOne(note,ownerKey,chipMask,{layer=false}={}){
  traceStudio('note-on',{note,source:ownerKey,chipMask});
  diagnosticsUi.afterNoteEvent?.();
 }
-function dispatchUsesLayer(route,source,chips){
- if(route==='layer')return true;
- if(route!=='all'||chips.length<=1)return false;
- const root=typeof source==='string'&&source.includes('@')?source.slice(0,source.lastIndexOf('@')):source;
- if(root==='keyboard'||root.startsWith('key:'))return false;
- return root==='arp'||root==='game';
-}
 function play(note,source='key:'+note){
- note=resolvePerformanceNote(note,readScaleStateFromDom($));
+ note=transport.resolveNote(note);
  restoreSidOutput();
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -419,7 +524,7 @@ function play(note,source='key:'+note){
  playOne(note,source,chips);
 }
 function stop(note,source='key:'+note){
- note=resolvePerformanceNote(note,readScaleStateFromDom($));
+ note=transport.resolveNote(note);
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source,action:'off',inputEventId:sidInputEvent}):null;
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -466,7 +571,7 @@ function updateUnison(){
  if(sidController&&(sidController.voiceCount!==voices||sidController.unisonCount!==layers||sidController.mode!==mode)){
   // Assignments change only after releasing owned notes and running generators.
   traceStudio('unison-change',{voices,layers,mode,route:performanceRouting.keyboard});
-  panic('unison-config');arp.held.clear();arp.latched.clear();
+  panic('unison-config');transport.clearNotes();
  }else traceStudio('unison-update',{voices,layers,mode,detune});
  sidController?.configure({voiceCount:voices,unisonCount:layers,mode,detune});
  $('detune').disabled=layers===1;
@@ -482,73 +587,107 @@ function updateUnison(){
 }
 updateUnison();
 function panic(reason=''){
+ drumChipFilterStamp.fill('');
  traceStudio('panic',{reason});
  releaseMidiNotes();
- gameStop();drumStop();if(arp.timer!==null){clearInterval(arp.timer);arp.timer=null}arpStopVoice();arp.root=null;directOwned.clear();activeOwners.clear();arpKeyVisual.clear();sidController?.panic()}
+ gameStop();drumStop();stopArpClock();arpStopVoice();arp.root=null;directOwned.clear();activeOwners.clear();arpKeyVisual.clear();sidController?.panic()}
 $('panic').addEventListener('click',()=>{
  sidEventLog.add('stop-all',{contextId:sidAudio?sidAttempt:null,model:activeSidModel});
  performanceArp.set({rootOn:false,gameOn:false});
  lfoState.forEach(lfo=>{lfo.enabled=false});renderLfos();updateModulation();stopModulationUiLoop();
- panic();arp.held.clear();arp.latched.clear();arp.step=0;game.step=0;seqPreview=false;setSeqTransportLabel();
+ panic();transport.clearNotes();arp.step=0;game.step=0;seqPreview=false;setSeqTransportLabel();
  sidController?.panic();
  $('arpStatus').textContent='Arps and LFOs off';
 });window.addEventListener('blur',()=>{
  // Native pickers can blur the window without meaning navigation away.
  if(document.activeElement?.tagName==='SELECT')return;
- panic('window-blur');arp.held.clear();seqPreview=false;setSeqTransportLabel();
+ panic('window-blur');transport.clearHeld();seqPreview=false;setSeqTransportLabel();
 });
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-const arp={held:new Set(),latched:new Set(),timer:null,step:0,root:null,last:null};
+// Clock runtime only. Held and latched notes live in the transport.
+const arp={timer:null,step:0,root:null,last:null};
 const directOwned=new Set(); // Physical notes sounding independently of either generator.
 const game={timer:null,last:null,step:0,gateTimer:null};
-let drumSequence=validateDrumSequence(defaultDrumSequence());
-const drum={timer:null,step:0,running:false};
+const drum={timer:null,step:0,running:false,worklet:false};
 const drumReleaseTimers=new Map();
 let drumStop=()=>{};
 let drumStart=()=>{};
+let drumRestartIfRunning=()=>{};
+// Arps ↔ drums phase lock: each side's running grid timer, or null.
+let drumGrid=()=>null,generatorGrid=()=>null;
 let drumPanelUi={setActiveStep:()=>{},render:()=>{}};
-let seqState=defaultSequence(),seqPreview=false,activeSeqStep=-1;
+let seqPreview=false,activeSeqStep=-1;
 let gameStop=()=>{};
 let arpStopVoice=()=>{};
 let restartGenerators=()=>{};
 let stopGenerators=()=>{};
+let stopArpClock=()=>{};
 let gameRestart=()=>{};
 let setSeqTransportLabel=()=>{};
 let renderSequenceSteps=()=>{};
 let loadBuiltInPhrase=()=>false;
+let applyWorkletReport=()=>{};
 let flushQueuedKeys=()=>{};
 let keyDown=()=>{},keyUp=()=>{};
 let releaseMidiNotes=()=>{};
 const gameEnabled=()=>performanceArp.gameOn;
 const arpEnabled=()=>performanceArp.rootOn;
 const latchOn=()=>performanceArp.latchOn;
-const activeNotes=()=>[...(latchOn()&&arp.latched.size?arp.latched:arp.held)];
-const arpNotes=()=>{
- const state=readScaleStateFromDom($);
- const raw=activeNotes().sort((a,b)=>a-b);
- if(!state.lock||state.id==='chromatic')return raw;
- const seen=new Set(),out=[];
- for(const note of raw){
-  const mapped=resolvePerformanceNote(note,state);
-  if(!seen.has(mapped)){seen.add(mapped);out.push(mapped)}
- }
- return out.sort((a,b)=>a-b);
-};
+const activeNotes=()=>transportActiveNotes(transport.getState());
+const arpNotes=()=>transport.arpNotes();
 const keyboardState={octave:3};
 const keys=new Map();
 const arpKeyVisual=createArpKeyVisual({getKey:note=>keys.get(note)});
-const performanceNote=note=>resolvePerformanceNote(note,readScaleStateFromDom($));
-({gameStop,arpStopVoice,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase}=mountPerformance({
+const performanceNote=note=>transport.resolveNote(note);
+// Step G3, "Worklet Game Arp timing": the worklet plays the Game Arp and picks the
+// Root Arp root on the audio clock. Control messages go after queued note ops.
+let generatorRun=0,generatorConfigStamp=null;
+function sendGenerators(message){sidAudio?.sendGenerators?.({type:'sequencer-generators',...message})}
+function generatorConfig(){
+ return {seqPreview,previewRootMidi:(keyboardState.octave+1)*12,route:performanceRouting.getState().game,
+  voiceEnabled:[0,1,2].map(chip=>Boolean(engines[chip].voice.enabled))};
+}
+const workletGenerators={
+ leadMs:WORKLET_DRUM_LEAD_MS,
+ active:()=>Boolean(sidAudio)&&Boolean(sidController?.worklet)&&workletGameArpTiming.supported(),
+ run({rootOn,seqPreview:preview,delayMs}){
+  if(!sidAudio)return null;
+  restoreSidOutput();
+  sidController?.syncLive?.();
+  const config=generatorConfig();
+  generatorConfigStamp=JSON.stringify(config);
+  sendGenerators({action:'run',run:++generatorRun,firstAt:sidAudio.context.currentTime+delayMs/1000,
+   rootOn,gameOn:true,...config,seqPreview:preview});
+  traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn});
+  syncWorkletGameArpReport();
+  return generatorRun;
+ },
+ sync({clock,n,delayMs}){
+  if(sidAudio)sendGenerators({action:'sync',run:generatorRun,clock,n,at:sidAudio.context.currentTime+delayMs/1000});
+ },
+ stop(){sendGenerators({action:'stop'});syncWorkletGameArpReport()}
+};
+/** Route, voices on/off, preview root: sent when they change while the worklet plays the Game Arp. */
+function syncGeneratorConfig(){
+ if(!game.worklet)return;
+ const config=generatorConfig(),stamp=JSON.stringify(config);
+ if(stamp===generatorConfigStamp)return;
+ generatorConfigStamp=stamp;
+ sendGenerators({action:'config',...config});
+}
+({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,applyWorkletReport,generatorGrid}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
  getArpKeyVisual:()=>arpKeyVisual,performanceNote,
  gameEnabled,arpEnabled,activeNotes,arpNotes,
- getSeqState:()=>seqState,
- setSeqState:value=>{seqState=value},
+ transport,
+ latchOn,
  isSeqPreview:()=>seqPreview,
  setSeqPreview:value=>{seqPreview=value},
  getActiveSeqStep:()=>activeSeqStep,
  setActiveSeqStep:value=>{activeSeqStep=value},
  performanceArp,
+ workletGenerators,
+ drumGrid:()=>phaseLocked(transport.getState())?drumGrid():null,
  alignDrumTransport:()=>{
   if(!drum.running)return;
   drumStop({resetStep:true});
@@ -563,40 +702,135 @@ function setDrumKitState(value){
  drumKit=validateDrumKit(value);
  refreshPresetDirty();
 }
-({render:drumSlotVoiceUi.render}=mountDrumSlotVoicePanels({
+drumSlotVoiceUi=mountDrumSlotVoicePanels({
  $,
  getDrumKit:()=>drumKit,
  setDrumKit:setDrumKitState,
  factoryPresets:FACTORY_PRESETS,
  formatControlValue,
  onKitStructureChange:refreshDrumTuningUi,
+ onActiveBusChange:busIndex=>{
+  const changed=busIndex!==activeDrumBusIndex;
+  activeDrumBusIndex=busIndex;
+  // The drum LFO panel shows the selected SID's LFO.
+  if(changed)renderDrumLfo?.();
+ },
+ onAfterRender:()=>enginePanelsUi?.renderDrumBusPanels?.(),
  bindHelp:root=>mountHelpTriggers($,{openHelp:helpUi.openHelp,root}),
-}));
+});
 ({renderDrumLfo}=mountDrumLfoPanel({
- $,drumLfoState,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,
- getLfoTargets:()=>drumLfoTargetsForKit(drumBusWaveforms()),
+ $,drumLfoStates,getActiveIndex:()=>activeDrumBusIndex,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,
+ getLfoTargets:index=>drumLfoTargetsForKit(drumSidWaveforms(index)),
  onChange:()=>{updateModulation();syncModulationUiLoop();refreshPresetDirty()},
  bindHelp:root=>mountHelpTriggers($,{openHelp:helpUi.openHelp,root})
 }));
 drumPanelUi=mountDrumPanel({
  $,
  help$: $,
- getDrumSequence:()=>drumSequence,
- setDrumSequence:value=>{drumSequence=validateDrumSequence(value);},
+ getDrumSequence:()=>transport.drumSequence,
+ setDrumSequence:value=>{transport.setDrumGrid(validateDrumSequence(value).grid)},
  getDrumKit:()=>drumKit,
  setDrumKit:setDrumKitState,
- triggerDrumLane,
+ triggerDrumLane:auditionDrumLane,
+ getDrumMix:()=>{const {mute,solo}=transport.drum;return {mute,solo}},
+ isLaneAudible:lane=>transport.drumLaneAudible(lane),
+ setDrumMute:(lane,on)=>transport.setDrumMute(lane,on),
+ setDrumSolo:(lane,on)=>transport.setDrumSolo(lane,on),
  onPatternChange:()=>refreshPresetDirty()
 });
-({drumStart,drumStop}=mountDrumPerformance({
+const drumBusMetersUi=mountDrumBusMeters({$,getLevels:()=>drumBusPeakLevels});
+// UI v2 drum sound editor Play buttons (src/ui2/drum-editor-modal.js).
+$('drumPanel')?.addEventListener('drum-audition',event=>{
+ const lane=event.detail?.lane;
+ if(['kick','sn','ch','oh'].includes(lane))auditionDrumLane(lane);
+});
+const fxDcBlock=mountFxDcBlockPref($,{onChange:enabled=>sidAudio?.setDcBlock?.(enabled)});
+const workletDrumTiming=mountWorkletDrumTimingPref($,{
+ getSupport:()=>audioTiming.sequencerModules,
+ onChange:enabled=>{
+  traceStudio('worklet-drum-timing',{enabled,active:workletDrumTiming.active()});
+  // Switch who plays the drums at the next step: stop the old player's drums, keep the step.
+  if(drum.running)drumRestartIfRunning();
+  syncWorkletDrumTimingReport();
+ }
+});
+const workletGameArpTiming=mountWorkletGameArpTimingPref($,{
+ getSupport:()=>audioTiming.sequencerModules,
+ onChange:enabled=>{
+  traceStudio('worklet-game-arp-timing',{enabled});
+  // The setting also hands note writing to the worklet; switching releases every note.
+  selectNoteController();
+  if(gameEnabled())restartGenerators();
+  syncWorkletGameArpReport();
+ }
+});
+function syncWorkletGameArpReport(){
+ const prior=audioTiming.workletGameArp??{};
+ audioTiming.workletGameArp={...prior,enabled:workletGameArpTiming.enabled,active:workletGenerators.active(),playing:Boolean(game.worklet)};
+}
+function receiveGeneratorReport(event){
+ applyWorkletReport(event);
+ const prior=audioTiming.workletGameArp??{};
+ const skipped={...(prior.skipped??{})};
+ for(const [reason,count] of Object.entries(event.counts?.skipped??{}))skipped[reason]=(skipped[reason]??0)+count;
+ const sync=CLOCK_NAMES.reduce((total,clock)=>{
+  const stats=event.sync?.[clock];
+  if(!stats)return total;
+  return {syncs:total.syncs+stats.syncs,shiftMaxMs:Math.max(total.shiftMaxMs,stats.shiftMax/event.sampleRate*1000),skipped:total.skipped+stats.skipped};
+ },{syncs:prior.syncs??0,shiftMaxMs:prior.shiftMaxMs??0,skipped:prior.syncSkipped??0});
+ audioTiming.workletGameArp={...prior,steps:(prior.steps??0)+(event.counts?.steps??0),notes:(prior.notes??0)+(event.counts?.notes??0),
+  skipped,syncs:sync.syncs,shiftMaxMs:sync.shiftMaxMs,syncSkipped:sync.skipped,dropped:(prior.dropped??0)+(event.dropped??0),
+  leadMs:event.lead!==null&&event.lead!==undefined?event.lead/event.sampleRate*1000:prior.leadMs??null,
+  error:event.error??prior.error??null,playing:Boolean(game.worklet)};
+ if(event.error)traceStudio('worklet-game-arp-error',{error:event.error});
+ if(event.events?.length&&sidAudio){
+  const audioNowSec=sidAudio.context.currentTime,pageNowMs=performance.now();
+  for(const [kind,note,source,frame] of event.events){
+   studioTrace.add(kind==='on'?'note-on':'note-off',{atMs:pageNowMs-(audioNowSec-frame/event.sampleRate)*1000,note,source,player:'worklet',frame});
+  }
+ }
+ if($('audioTimingDetails').open)updateAudioTimingReport();
+}
+const CLOCK_NAMES=['root','game'];
+// Step G2: who turns note calls into SID 1–6 writes. Off by default (`?workletNotes=1`);
+// the worklet's controller makes the same writes, applied at block start.
+let noteControllers=null;
+function noteControllerOptions(){
+ const inst=performanceInstrument.getState();
+ return {voiceCount:inst.voiceCount,unisonCount:inst.unisonCount,mode:inst.mode,detune:inst.detune,
+  onDrumNoteEvicted:note=>clearDrumOwnersForMidiNote(note),liveGetter:voiceSettingsForSlot};
+}
+function syncNoteControllerReport(){
+ const prior=audioTiming.noteController??{};
+ audioTiming.noteController={...prior,requested:workletNotesRequested(),active:Boolean(sidController?.worklet)};
+}
+function selectNoteController(){
+ if(!sidController||!noteControllers)return;
+ const worklet=(workletNotesRequested()||workletGameArpTiming.enabled)&&noteControllers.supported(audioTiming.sequencerModules);
+ if(Boolean(sidController.worklet)!==worklet){
+  // Release every note through the old controller first: one writer at a time.
+  panic('note-controller-switch');
+  sidController=noteControllers[worklet?'worklet':'direct'](noteControllerOptions());
+  traceStudio('note-controller',{worklet});
+  updateModulation();
+ }
+ syncNoteControllerReport();
+}
+function syncWorkletDrumTimingReport(){
+ audioTiming.workletDrumTiming={enabled:workletDrumTiming.enabled,active:workletDrumTiming.active(),playing:drum.running&&drum.worklet};
+}
+syncWorkletDrumTimingReport();
+({drumStart,drumStop,drumRestartIfRunning,drumGrid}=mountDrumPerformance({
  $,drum,
- getDrumSequence:()=>drumSequence,
- getMasterBpm:()=>Number($('masterBpm').value),
+ transport,
  triggerDrumStep,
   stopDrumVoices,
  refreshPresetDirty,
- onTransportChange:running=>performanceDrum.setRunning(running),
  onStep:index=>drumPanelUi.setActiveStep(index),
+ shadow:drumShadow,
+ workletDrums:()=>Boolean(sidAudio)&&workletDrumTiming.active(),
+ arpGrid:()=>phaseLocked(transport.getState())?generatorGrid():null,
+ onTransportChange:running=>{performanceDrum.setRunning(running);syncWorkletDrumTimingReport()},
  onDrumStart:()=>{
   if(performanceArp.gameOn&&seqPreview){
    game.step=0;
@@ -614,10 +848,10 @@ mountDrumGrooveIo({
  $,
  collectGroove:()=>({
   name:drumKit.name,
-  drumSequence:validateDrumSequence({...drumSequence,...readDrumSequenceFromDom($,drumSequence),enabled:false}),
+  drumSequence:validateDrumSequence(transport.drumSequence),
   drumKit:validateDrumKit(drumKit),
   drumEngine:engines[3],
-  drumLfo:validateDrumLfo(drumLfoState)
+  drumLfos:drumLfoRowsForSave()
  }),
  applyGroove:applyDrumGroove,
  onStatus:()=>{}
@@ -634,10 +868,12 @@ let renderKeyboard=()=>{};
  },
  activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
  gameRestart,arpStopVoice,arpNotes,performanceNote,
+ transport,
  isSeqPreview:()=>seqPreview,
- getScaleState:()=>readScaleStateFromDom($),
- pitchInScale:note=>isPitchInScale(note,readScaleStateFromDom($)),
- traceInput,panic,refreshPresetDirty,getArpKeyVisual:()=>arpKeyVisual
+ getScaleState:()=>transport.scale,
+ pitchInScale:note=>isPitchInScale(note,transport.scale),
+ traceInput,panic,refreshPresetDirty,getArpKeyVisual:()=>arpKeyVisual,
+ releaseWorkletRoot:note=>sendGenerators({action:'release-root',note})
 }));
 for(const id of ['scaleKey','scaleId','scaleLock']){
  $(id)?.addEventListener('change',()=>{
@@ -649,33 +885,33 @@ for(const id of ['scaleKey','scaleId','scaleLock']){
 mountPreferencesDialog($);
 ({releaseAll:releaseMidiNotes}=mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked:sidMusicalInputBlocked,
- pitchPhysicallyHeld:note=>arp.held.has(note)||directOwned.has(note)
+ pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note)
 }));
 
 function updateSidFilter(overrides={},engineIndex=0){
   if(!sidController)return;
-  const filter=engines[engineIndex].filter;
-  const hz=Number(overrides.cutoff??filter.cutoff);
-  const cutoff=Math.round(Math.max(0,Math.min(1,(hz-50)/9950))*2047);
-  const resonancePct=Number(overrides.resonance??filter.resonance);
-  const volumePct=Number(overrides.volume??filter.volume);
-  const mode=overrides.mode??filter.mode;
+  const filter={...engines[engineIndex].filter,...overrides};
   if(useAudioClockLfo)return;
-  sidController.setFilter({
-    cutoff,resonance:Math.round(resonancePct*15/100),
-    mode,volume:Math.round(volumePct*15/100)
-  },engineIndex);
+  const regs=filterRegistersFromUi(filter);
+  if(isDrumChip(engineIndex)){
+   sidController.setFilter(drumSlotFilterRegisters(regs,0),engineIndex);
+   return;
+  }
+  sidController.setFilter(regs,engineIndex);
 }
 function pushAudioModulationConfig(){
  if(!sidAudio?.setModulationConfig)return;
  const bpm=Number($('masterBpm').value);
- const drum=effectiveDrumLfoRow(bpm);
  sidAudio.setModulationConfig({
   bpm,
-  engines:engines.map(engine=>({filter:{...engine.filter},voice:{wave:engine.voice.wave}})),
+  engines:engines.map(engine=>({
+   filter:{...engine.filter},
+   voice:{wave:engine.voice.wave}
+  })),
   lfos:[
    ...lfoState.map(lfo=>({...lfo,engines:lfo.engines??'all'})),
-   ...(drum.enabled&&drum.depth?[{...drum,engines:'4'}]:[])
+   // Drum LFOs run on the main thread (the worklet skips drum chips); listed for phase bookkeeping only.
+   ...drumLfoStates.map((_,i)=>effectiveDrumLfoRow(i,bpm)).filter(row=>row.enabled&&row.depth)
   ]
  });
 }
@@ -751,20 +987,24 @@ function setModulationTrack(input,base,effective,enabled){
   band.style.setProperty('--band-end',track.end);
  band.hidden=!track.active;
 }
-function effectiveDrumLfoRow(bpm){
- return drumLfoState.sync&&modulation
-  ?{...drumLfoState,rate:modulation.syncedLfoHz(bpm,drumLfoState.syncDivision)}:drumLfoState;
+function drumLfoRowsForSave(){
+ return validateDrumLfos(drumLfoStates.map(row=>({...row})));
 }
+function effectiveDrumLfoRow(index,bpm){
+ const row=drumLfoStates[index];
+ return row.sync&&modulation?{...row,rate:modulation.syncedLfoHz(bpm,row.syncDivision)}:row;
+}
+/** Melodic LFOs never reach a drum chip; each drum chip has its own drum LFO (E1). */
 function chipLfoScopes(chip,effectiveLfos){
  const scopes=lfosForEngine(effectiveLfos,chip);
- if(chip!==DRUM_ENGINE_INDEX)return scopes;
- const drum=effectiveDrumLfoRow(Number($('masterBpm').value));
- if(!drum.enabled||!drum.depth)return scopes;
- return [...scopes,{...drum,engines:'4'}];
+ if(!isDrumChip(chip))return scopes;
+ const drum=effectiveDrumLfoRow(chip-3,Number($('masterBpm').value));
+ if(!drum.enabled||!drum.depth)return scopes.filter(lfo=>lfo.engines!=='4'&&lfo.engines!=='drums');
+ return [...scopes.filter(lfo=>lfo.engines!=='4'&&lfo.engines!=='drums'),drum];
 }
 function modulationUiNeeded(){
  if(lfoState.some(lfo=>lfo.enabled&&lfo.depth>0))return true;
- if(drumLfoState.enabled&&drumLfoState.depth>0)return true;
+ if(drumLfoStates.some(row=>row.enabled&&row.depth>0))return true;
  return engines.some(engine=>engine.voice.wave==='square'&&Number(engine.voice.pwmDepth)>0);
 }
 let modulationUiFrame=null;
@@ -823,25 +1063,29 @@ function updateModulation({uiOnly=false}={}){
   :detuneBase.detune;
  presentModulatedSlider(detuneRoot,'detune',detuneBase.detune,globalDetune,detuneEnabled);
  syncModulationUiLoop();
+ if(!uiOnly){syncWorkletMirror();syncGeneratorConfig()}
+ // Worklet note controller: its copy of the live settings, for notes the worklet starts itself.
+ sidController?.syncLive?.();
  if(!sidController)return;
  if(uiOnly)return;
  if(useAudioClockLfo)pushAudioModulationConfig();
  else{
-  for(let chip=0;chip<engines.length;chip++){
-   if(chip===DRUM_ENGINE_INDEX)continue;
-   updateSidFilter(engineModValues[chip],chip);
-  }
+  for(let chip=0;chip<engines.length;chip++)updateSidFilter(engineModValues[chip],chip);
  }
  sidController.setLiveDetune(globalDetune);
  for(let chip=0;chip<engines.length;chip++){
-  const live=engineLiveSettings[chip];
   const values=engineModValues[chip];
+  sidAudio?.setPan?.(chip,Math.round(values.pan));
+  // Drum ADSR and pulse belong to the lane hit. Rewriting them from the
+  // engine card voice (often a sustaining square) while the sequencer runs
+  // turns hats into a stuck hiss.
+  if(isDrumChip(chip))continue;
+  const live=engineLiveSettings[chip];
   sidController.setEnvelope(live,chip);
   if(engines[chip].voice.wave==='square')sidController.setPulse(0,live.pulse,chip);
-  sidAudio?.setPan?.(chip,Math.round(values.pan));
  }
 }
-$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;$('masterBpmValue').textContent=String(n);updateModulation();if($('arpSync').checked)restartGenerators();});
+$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;$('masterBpmValue').textContent=String(n);updateModulation();publishMasterFxFromDom();if($('arpSync').checked)restartGenerators();});
 function syncArpLocalBpmLayout(){
  setLayoutInert(document.querySelector('.arp-local-bpm'),$('arpSync').checked);
 }
@@ -913,8 +1157,9 @@ async function startSid({gesture=false}={}){
     progress('Loading SID JavaScript modules…');
     let moduleTimeout;
     const modules=Promise.all([
-      import('./create-residfp-audio.js?v=__BUILD_ID__'),import('./unison-sid-controller.js?v=__BUILD_ID__'),import('./lfo-modulation.js?v=__BUILD_ID__')]);
-    const [{createReSidFpAudio},{UnisonSidController},lfoModule]=await Promise.race([
+      import('./create-residfp-audio.js?v=__BUILD_ID__'),import('./unison-sid-controller.js?v=__BUILD_ID__'),import('./lfo-modulation.js?v=__BUILD_ID__'),
+      import('./worklet-note-controller.js?v=__BUILD_ID__')]);
+    const [{createReSidFpAudio},{UnisonSidController},lfoModule,noteControllerModule]=await Promise.race([
       modules,
       new Promise((_,reject)=>{moduleTimeout=setTimeout(()=>reject(new Error('SID JavaScript module loading timed out after 15 seconds')),15000)})
     ]).finally(()=>clearTimeout(moduleTimeout));
@@ -925,6 +1170,7 @@ async function startSid({gesture=false}={}){
     let timeout;
     const requestedModel=Number($('chip').value);
     audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,onProgress:progress,onStatus:event=>{
+      if(event?.type==='fx-levels'){publishFxLevels(event);return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
       if(event.type==='error'){
@@ -938,6 +1184,43 @@ async function startSid({gesture=false}={}){
         audioTiming.roundTripMs=event.dispatchToWorkletRoundTripMs;
         audioTiming.probeSkipped=false;
         updateAudioTimingReport();
+        return;
+      }
+      if(event.type==='sequencer-support'){
+        const {type:_type,...support}=event;
+        audioTiming.sequencerModules=support;
+        workletDrumTiming.refresh();syncWorkletDrumTimingReport();
+        workletGameArpTiming.refresh();
+        selectNoteController();
+        syncWorkletGameArpReport();
+        updateAudioTimingReport();
+        return;
+      }
+      if(event.type==='sequencer-generators-status'){receiveGeneratorReport(event);return}
+      if(event.type==='note-controller-status'){
+        const total=audioTiming.noteController??{};
+        audioTiming.noteController={...total,ops:(total.ops??0)+event.ops,writes:(total.writes??0)+event.writes,
+         errors:(total.errors??0)+event.errors,missing:(total.missing??0)+(event.missing??0),lastError:event.lastError??total.lastError??null};
+        if(event.errors||event.missing)traceStudio('note-controller-error',{errors:event.errors,missing:event.missing??0,lastError:event.lastError});
+        if($('audioTimingDetails').open)updateAudioTimingReport();
+        return;
+      }
+      if(event.type==='sequencer-shadow-status'){
+        drumShadow.receive(event);
+        audioTiming.drumShadow=drumShadow.summary();
+        if(event.drums?.events?.length){
+         const lines=workletDrumTraceEntries(event.drums.events,{sampleRate:event.sampleRate,
+          audioNowSec:sidAudio?.context.currentTime??0,pageNowMs:performance.now()});
+         for(const {type,details} of lines)studioTrace.add(type,details);
+         if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
+        }
+        // Redraw only while the panel is open: a layout 4×/s can delay the drum timer.
+        if($('audioTimingDetails').open)updateAudioTimingReport();
+        return;
+      }
+      if(event.type==='sequencer-mirror-status'){
+        audioTiming.sequencerMirror=compareMirrorStatus(event,workletMirror);
+        if($('audioTimingDetails').open)updateAudioTimingReport();
         return;
       }
       if(event.type==='latency-probe-skipped'){
@@ -968,7 +1251,7 @@ async function startSid({gesture=false}={}){
       }
       if(event.type==='meter-levels'){
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
-        enginePanelsUi?.updateMeters(chipPeakLevels);
+        publishDrumBusMeters();
         updateMasterLoudnessFromLevels(event.masterPeak,chipPeakLevels);
         return;
       }
@@ -979,14 +1262,16 @@ async function startSid({gesture=false}={}){
         if($('audioTimingDetails').open)updateAudioTimingReport();
         const peak=(event.peak*100).toFixed(2);
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
-        enginePanelsUi?.updateMeters(chipPeakLevels);
+        publishDrumBusMeters();
         if(Number.isFinite(event.peak))updateMasterLoudnessFromLevels(event.peak,chipPeakLevels);
         $('sidPlaybackStatus').textContent='SID key presses: '+sidKeys+' · register writes (recent): '+event.writes+' · audio peak: '+peak+'%';
       }
     }});
     timeout=setTimeout(()=>rejectReady(new Error('SID initialization timed out at: '+sidProgress+' (context: '+context.state+')')),12000);
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
-    panic();sidAudio=audio;sidKeys=0;modulation=lfoModule;updateSidLed();
+    panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
+    if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom(),masterFxBpm());
+    audio.setDcBlock?.(fxDcBlock.enabled);
     audio.setKeyLatencyMeasureEnabled(true);
     audio.setTimingEnabled($('audioTimingDetails').open);
     audio.setEventLogging(sidEventLog.enabled);
@@ -995,13 +1280,20 @@ async function startSid({gesture=false}={}){
     if(!sidRecorder.supportsM4a)$('recordFormat').value='wav';
     $('recordToggle').disabled=false;
     $('recordStatus').textContent=sidRecorder.supportsM4a?'WAV / M4A ready':'WAV ready';
-    const inst=performanceInstrument.getState();
-    sidController=new UnisonSidController((register,value)=>audio.write(register,value),{voiceCount:inst.voiceCount,unisonCount:inst.unisonCount,mode:inst.mode,detune:inst.detune,onPitchStart:(slot,note,envelope)=>audio.startPitchEnvelope(slot,note,envelope),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note),onDrumNoteEvicted:note=>clearDrumOwnersForMidiNote(note)});
+    noteControllers={
+     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope)=>audio.startPitchEnvelope(slot,note,envelope),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
+     worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
+     supported:noteControllerModule.workletNotesSupported
+    };
+    // The page writes notes until the worklet reports it can run note ops (sequencer-support).
+    sidController=noteControllers.direct(noteControllerOptions());
+    syncNoteControllerReport();
     activeSidModel=requestedModel;
     progress('SID '+activeSidModel+' ready.');
     sidEventLog.add('sid-ready',{contextId:attempt,model:activeSidModel});
     syncEnginePans();
     syncEngineChipGains();
+    syncSynthSidMutes();
     await syncEngineChipModels();
     updateModulation();
     // LFO runs on the audio clock in the worklet; no main-thread modulation timer.
@@ -1015,7 +1307,7 @@ async function startSid({gesture=false}={}){
     // Retire callbacks before cleanup, including delayed resume/port events.
     ++sidAttempt;sidContextRetired=true;
     if(context)context.onstatechange=null;
-    sidAudio=null;sidController=null;sidRecorder=null;activeSidModel=null;
+    sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;
     $('recordToggle').disabled=true;
     let message=err.message||String(err);
     try{if(audio)await audio.close();else if(context)await closeSidContext(context)}catch(cleanup){sidCleanupBlocked=true;message+='; '+cleanup.message}
@@ -1037,7 +1329,7 @@ async function retireSidAudio(){
   ++sidAttempt;sidContextRetired=true;
   if(context)context.onstatechange=null;
   panic();
-  sidAudio=null;sidController=null;sidRecorder=null;activeSidModel=null;
+  sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;
   pendingSidClose=(async()=>{
     try{if(audio)await audio.close();else if(context)await closeSidContext(context)}
     catch(error){sidCleanupBlocked=true;throw error}
@@ -1185,43 +1477,50 @@ function snapshotPresetSettings(){
     voice:{...engine.voice},filter:{...engine.filter}})),
    instrument:performanceInstrument.getState(),
    lfos:lfoState.map(lfo=>({...lfo})),
-   drumLfo:validateDrumLfo(drumLfoState)
+   drumLfos:drumLfoRowsForSave(),
+   drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}})),
+   fx:readMasterFxFromDom()
   },
   performance:{
    masterBpm:Number($('masterBpm').value),
    routing:performanceRouting.getState(),
    arp:{enabled:performanceArp.rootOn,latch:performanceArp.latchOn,pattern:arpPattern,
-    rate:Number($('arpRate').value),sync:$('arpSync').checked,localBpm:Number($('arpBpm').value)},
+    rate:Number($('arpRate').value),sync:$('arpSync').checked,localBpm:Number($('arpBpm').value),
+    gameTrigger:transport.arp.gameTrigger},
    game:{enabled:performanceArp.gameOn,style:$('gameArpStyle').value||'action',
-    rate:Number($('gameRate').value),sequence:seqState},
-   drumSequence:validateDrumSequence({...drumSequence,...readDrumSequenceFromDom($,drumSequence),enabled:false}),
+    rate:Number($('gameRate').value),sequence:transport.sequence},
+   drumSequence:validateDrumSequence(transport.drumSequence),
    drumKit:validateDrumKit(drumKit),
-   scale:readScaleStateFromDom($)
+   scale:transport.scale
   }
  });
 }
 function applyDrumFromPreset(perf){
  drumStop();
  performanceDrum.setRunning(false);
- drumSequence=validateDrumSequence(perf.drumSequence);
+ const drumSequence=validateDrumSequence(perf.drumSequence);
+ transport.setDrumGrid(drumSequence.grid);
  applyDrumKit(perf.drumKit);
  $('drumRate').value=String(drumSequence.rate);
  $('drumSync').checked=drumSequence.sync;
  $('drumBpm').value=String(drumSequence.localBpm);
  $('drumBpmValue').textContent=String(drumSequence.localBpm);
  setLayoutInert(document.querySelector('.drum-local-bpm'),drumSequence.sync);
+ transportDom.readDom();
  drumPanelUi.render();
 }
 function applyDrumGroove(groove){
  drumStop();
  performanceDrum.setRunning(false);
- drumSequence=validateDrumSequence(groove.drumSequence);
+ const drumSequence=validateDrumSequence(groove.drumSequence);
+ transport.setDrumGrid(drumSequence.grid);
  applyDrumKit(groove.drumKit);
  $('drumRate').value=String(drumSequence.rate);
  $('drumSync').checked=drumSequence.sync;
  $('drumBpm').value=String(drumSequence.localBpm);
  $('drumBpmValue').textContent=String(drumSequence.localBpm);
  setLayoutInert(document.querySelector('.drum-local-bpm'),drumSequence.sync);
+ transportDom.readDom();
  if(groove.drumEngine){
   const engine=groove.drumEngine;
   engines[3].model=engine.model;
@@ -1232,7 +1531,7 @@ function applyDrumGroove(groove){
   syncEngineChipGains();
   enginePanelsUi?.render();
  }
- if(groove.drumLfo)Object.assign(drumLfoState,validateDrumLfo(groove.drumLfo));
+ if(groove.drumLfos)groove.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  renderDrumLfo();
  drumPanelUi.render();
  refreshPresetDirty();
@@ -1241,13 +1540,14 @@ function resetPerformanceGenerators(){
  drumStop();
  performanceDrum.setRunning(false);
  gameStop();
- if(arp.timer!==null){clearInterval(arp.timer);arp.timer=null}
+ stopArpClock();
  arpStopVoice();
- arp.held.clear();arp.latched.clear();arp.step=0;
+ transport.clearNotes();arp.step=0;
  game.step=0;arp.root=null;seqPreview=false;setSeqTransportLabel();
  for(const key of keys.values())key.classList.remove('down');
 }
 function applyPresetControls(next,{silenceAudio=true}={}){
+ drumChipFilterStamp.fill('');
  // Full panic when routing/voices/models require silence; always reset arp/seq UI state.
  if(silenceAudio)panic();
  resetPerformanceGenerators();
@@ -1265,11 +1565,12 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  syncVoiceCountOptions();
  syncUnisonCountOptions();
  next.sound.lfos.forEach((lfo,i)=>Object.assign(lfoState[i],lfo));
- Object.assign(drumLfoState,validateDrumLfo(next.sound.drumLfo));
+ next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  $('masterBpm').value=String(next.performance.masterBpm);
  $('masterBpmValue').textContent=String(next.performance.masterBpm);
  performanceArp.applyFromPreset(next.performance);
  $('arpPattern').value=next.performance.arp.pattern;
+ $('arpGameTrigger').value=next.performance.arp.gameTrigger;
  $('arpRate').value=String(next.performance.arp.rate);
  $('arpSync').checked=next.performance.arp.sync;
  $('arpBpm').value=String(next.performance.arp.localBpm);
@@ -1280,15 +1581,149 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  $('scaleKey').value=String(next.performance.scale.tonic);
  $('scaleId').value=next.performance.scale.id;
  $('scaleLock').checked=next.performance.scale.lock;
- seqState=validateSequence(next.performance.game.sequence);
+ transportDom.readDom();
+ transport.setSequence(validateSequence(next.performance.game.sequence));
  renderSequenceSteps();
  loadBuiltInPhrase($('gameArpStyle').value);
  applyDrumFromPreset(next.performance);
+ drumBuses=validateDrumBusEngines(next.sound.drumBuses);
+ for(let bus=0;bus<drumBuses.length;bus++){
+  const chip=drumChipForBus(bus);
+  if(engines[chip])engines[chip].filter={...drumBuses[bus].filter};
+ }
  renderKeyboard();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
+ applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
  $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
+}
+function formatMasterFxReadout(fx){
+ $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
+ $('fxDistortionToneValue').textContent=formatToneHertz(fx.distortion.tone);
+ $('fxDistortionPresenceValue').textContent=formatSignedDb(fx.distortion.presence);
+ $('fxDistortionMixValue').textContent=Math.round(fx.distortion.mix*100)+'%';
+ $('fxDistortionLevelValue').textContent=formatSignedDb(fx.distortion.level);
+ $('fxCompressorThresholdValue').textContent=fx.compressor.threshold+' dB';
+ $('fxCompressorRatioValue').textContent=fx.compressor.ratio+':1';
+ $('fxCompressorMakeupValue').textContent='+'+fx.compressor.makeup+' dB';
+ $('fxDelayTimeValue').textContent=fx.delay.timeMs+' ms';
+ $('fxDelayFeedbackValue').textContent=Math.round(fx.delay.feedback*100)+'%';
+ $('fxDelayMixValue').textContent=Math.round(fx.delay.mix*100)+'%';
+ $('fxPhaserRateValue').textContent=formatSweepRate(fx.phaser.rate);
+ $('fxPhaserDepthValue').textContent=Math.round(fx.phaser.depth*100)+'%';
+ $('fxPhaserFeedbackValue').textContent=Math.round(fx.phaser.feedback*100)+'%';
+ $('fxPhaserMixValue').textContent=Math.round(fx.phaser.mix*100)+'%';
+ $('fxLimiterInputValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterInput(fx.limiter.input);
+ $('fxLimiterCeilingValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterCeiling(fx.limiter.ceiling);
+ $('fxLimiterReleaseValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterRelease(fx.limiter.release);
+}
+function masterFxBpm(){
+ const bpm=Number($('masterBpm').value);
+ if(!Number.isFinite(bpm)||bpm<40||bpm>240)return 120;
+ return bpm;
+}
+function readInsertFromDom(){
+ return {
+  distortion:{
+   enabled:$('fxDistortionEnabled').checked,
+   voice:$('fxDistortionVoice').value,
+   drive:Number($('fxDistortionDrive').value),
+   tone:Number($('fxDistortionTone').value),
+   presence:Number($('fxDistortionPresence').value),
+   mix:Number($('fxDistortionMix').value)/100,
+   level:Number($('fxDistortionLevel').value)
+  },
+  delay:{
+   enabled:$('fxDelayEnabled').checked,
+   sync:$('fxDelaySync').checked,
+   division:Number($('fxDelayDivision').value),
+   timeMs:Number($('fxDelayTime').value),
+   feedback:Number($('fxDelayFeedback').value)/100,
+   mix:Number($('fxDelayMix').value)/100
+  },
+  phaser:{
+   enabled:$('fxPhaserEnabled').checked,
+   mode:$('fxPhaserMode').value,
+   stereo:$('fxPhaserStereo').checked,
+   rate:Number($('fxPhaserRate').value),
+   depth:Number($('fxPhaserDepth').value)/100,
+   feedback:Number($('fxPhaserFeedback').value)/100,
+   mix:Number($('fxPhaserMix').value)/100
+  }
+ };
+}
+function readMasterFxFromDom(){
+ return validateMasterFx({
+  ...readInsertFromDom(),
+  input:{keys:$('fxInputKeys').checked,drums:$('fxInputDrums').checked},
+  compressor:{
+   enabled:$('fxCompressorEnabled').checked,
+   threshold:Number($('fxCompressorThreshold').value),
+   ratio:Number($('fxCompressorRatio').value),
+   makeup:Number($('fxCompressorMakeup').value)
+  },
+  limiter:{
+   enabled:$('fxLimiterEnabled').checked,
+   input:Number($('fxLimiterInput').value),
+   ceiling:Number($('fxLimiterCeiling').value),
+   release:Number($('fxLimiterRelease').value)
+  }
+ });
+}
+function applyMasterFxToDom(fx){
+ const next=validateMasterFx(fx);
+ setControlChecked($('fxInputKeys'),next.input.keys,{emitChange:false});
+ setControlChecked($('fxInputDrums'),next.input.drums,{emitChange:false});
+ setControlChecked($('fxDistortionEnabled'),next.distortion.enabled,{emitChange:false});
+ setControlValue($('fxDistortionVoice'),next.distortion.voice,{emitChange:false});
+ setControlValue($('fxDistortionDrive'),next.distortion.drive,{emitChange:false});
+ setControlValue($('fxDistortionTone'),next.distortion.tone,{emitChange:false});
+ setControlValue($('fxDistortionPresence'),next.distortion.presence,{emitChange:false});
+ setControlValue($('fxDistortionMix'),Math.round(next.distortion.mix*100),{emitChange:false});
+ setControlValue($('fxDistortionLevel'),next.distortion.level,{emitChange:false});
+ setControlChecked($('fxCompressorEnabled'),next.compressor.enabled,{emitChange:false});
+ setControlValue($('fxCompressorThreshold'),next.compressor.threshold,{emitChange:false});
+ setControlValue($('fxCompressorRatio'),next.compressor.ratio,{emitChange:false});
+ setControlValue($('fxCompressorMakeup'),next.compressor.makeup,{emitChange:false});
+ setControlChecked($('fxDelayEnabled'),next.delay.enabled,{emitChange:false});
+ setControlChecked($('fxDelaySync'),next.delay.sync,{emitChange:false});
+ setControlValue($('fxDelayDivision'),next.delay.division,{emitChange:false});
+ setControlValue($('fxDelayTime'),next.delay.timeMs,{emitChange:false});
+ setControlValue($('fxDelayFeedback'),Math.round(next.delay.feedback*100),{emitChange:false});
+ setControlValue($('fxDelayMix'),Math.round(next.delay.mix*100),{emitChange:false});
+ setControlChecked($('fxPhaserEnabled'),next.phaser.enabled,{emitChange:false});
+ setControlValue($('fxPhaserMode'),next.phaser.mode,{emitChange:false});
+ setControlChecked($('fxPhaserStereo'),next.phaser.stereo,{emitChange:false});
+ setControlValue($('fxPhaserRate'),next.phaser.rate,{emitChange:false});
+ setControlValue($('fxPhaserDepth'),Math.round(next.phaser.depth*100),{emitChange:false});
+ setControlValue($('fxPhaserFeedback'),Math.round(next.phaser.feedback*100),{emitChange:false});
+ setControlValue($('fxPhaserMix'),Math.round(next.phaser.mix*100),{emitChange:false});
+ setControlChecked($('fxLimiterEnabled'),next.limiter.enabled,{emitChange:false});
+ setControlValue($('fxLimiterInput'),next.limiter.input,{emitChange:false});
+ setControlValue($('fxLimiterCeiling'),next.limiter.ceiling,{emitChange:false});
+ setControlValue($('fxLimiterRelease'),next.limiter.release,{emitChange:false});
+ formatMasterFxReadout(next);
+ setLayoutInert($('fxDistortionControls'),!next.distortion.enabled);
+ setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
+ setLayoutInert($('fxDelayControls'),!next.delay.enabled);
+ setLayoutInert($('fxDelayDivisionRow'),!next.delay.sync);
+ setLayoutInert($('fxDelayTimeRow'),next.delay.sync);
+ setLayoutInert($('fxPhaserControls'),!next.phaser.enabled);
+ setLayoutInert($('fxLimiterControls'),!next.limiter.enabled);
+ if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next,masterFxBpm());
+}
+function publishMasterFxFromDom(){
+ applyMasterFxToDom(readMasterFxFromDom());
+}
+publishMasterFxFromDom();
+for(const id of ['fxInputKeys','fxInputDrums','fxLimiterEnabled','fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision','fxPhaserEnabled','fxPhaserMode','fxPhaserStereo'])$(id).addEventListener('change',publishMasterFxFromDom);
+$('fxDistortionVoice').addEventListener('change',()=>{
+ setControlValue($('fxDistortionPresence'),distortionPresenceDefault($('fxDistortionVoice').value),{emitChange:false});
+ publishMasterFxFromDom();
+});
+for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionPresence','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix','fxPhaserRate','fxPhaserDepth','fxPhaserFeedback','fxPhaserMix','fxLimiterInput','fxLimiterCeiling','fxLimiterRelease']){
+ $(id).addEventListener('input',publishMasterFxFromDom);
 }
 async function applyPresetSettings(value){
  if(sidRecorder?.recording||recordBusy)throw new Error('Finish recording before loading a preset');
@@ -1337,7 +1772,7 @@ function setPresetLoading(busy){
  for(const id of ['factoryPresetList','userPresetList'])
   $(id).querySelectorAll('button').forEach(button=>button.disabled=busy);
 }
-function refreshPresetDirty(){presetLibrary.refreshDirty()}
+function refreshPresetDirty(){presetLibrary.refreshDirty();syncWorkletMirror();syncGeneratorConfig()}
 presetLibrary=mountPresetLibrary({
  $,
  snapshotSettings:snapshotPresetSettings,
@@ -1361,7 +1796,7 @@ $('chip').addEventListener('change',async event=>{
   return;
  }
  setPresetLoading(true);
- panic();arp.held.clear();arp.latched.clear();
+ panic();transport.clearNotes();
  seqPreview=false;setSeqTransportLabel();
  for(const key of keys.values())key.classList.remove('down');
  try{
@@ -1395,10 +1830,10 @@ if(testHooksEnabled()){
   studioTrace,
   getSidReady:()=>Boolean(sidController)&&sidContext?.state==='running',
   validateDrumSequence,
-  getDrumSequence:()=>drumSequence,
-  setDrumSequence:value=>{drumSequence=validateDrumSequence(value);},
+  getDrumSequence:()=>transport.drumSequence,
+  setDrumSequence:value=>{transport.setDrumGrid(validateDrumSequence(value).grid)},
   renderDrumPanel:()=>drumPanelUi.render(),
-  triggerDrumLane,
+  triggerDrumLane:auditionDrumLane,
   drumStart,
   drumStop,
   getDrumRunning:()=>drum.running,
@@ -1407,7 +1842,9 @@ if(testHooksEnabled()){
    if(!Number.isFinite(n)||n<40||n>240)return;
    $('masterBpm').value=String(n);
    $('masterBpmValue').textContent=String(n);
+   transportDom.readDom();
    updateModulation();
+   publishMasterFxFromDom();
    if($('arpSync').checked)restartGenerators();
   },
   capturePcmWav:captureTestHooksPcmWav,

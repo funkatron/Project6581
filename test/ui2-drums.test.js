@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DRUM_SIDS,laneAudible,sidFlag,sidToggleLanes,silentOpenHatSteps,cellLabel,tempoNote,normalizeMix} from '../src/ui2/drums-logic.js';
+import {DRUM_LANE_IDS,hitsOnStep} from '../src/drum-step-sequencer.js';
+import {resolveDrumHitsOnStep} from '../src/drum-voice-policy.js';
+import {drumLaneAudible} from '../src/transport-state.js';
+
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const mixOf=(mute=[],solo=[])=>normalizeMix({
+ mute:Object.fromEntries(mute.map(lane=>[lane,true])),
+ solo:Object.fromEntries(solo.map(lane=>[lane,true]))
+});
+/** Lane M/S buttons as the transport keeps them; a SID tap flips the listed lanes. */
+function tapSid(mix,sid,kind){
+ const lanes=DRUM_SIDS.find(s=>s.sid===sid).lanes;
+ const next=normalizeMix(mix);
+ for(const lane of sidToggleLanes(mix,lanes,kind))next[kind][lane]=!next[kind][lane];
+ return next;
+}
+const sidLit=(mix,sid,kind)=>sidFlag(mix,DRUM_SIDS.find(s=>s.sid===sid).lanes,kind);
+
+test('drum SIDs map to their lanes: SID 4 Kick, SID 5 Snare, SID 6 both hats',()=>{
+ assert.deepEqual(DRUM_SIDS.map(s=>[s.sid,s.chip,s.bus,[...s.lanes]]),[[4,3,0,['kick']],[5,4,1,['sn']],[6,5,2,['ch','oh']]]);
+});
+
+test('M/S sync, SID → lanes: SID 4/5 flip one lane, SID 6 sets or clears both hats',()=>{
+ let mix=mixOf();
+ mix=tapSid(mix,4,'mute');
+ assert.equal(mix.mute.kick,true);
+ assert.equal(sidLit(mix,4,'mute'),true);
+ mix=tapSid(mix,5,'solo');
+ assert.equal(mix.solo.sn,true);
+ // SID 6 with one hat muted: the tap mutes the other (lit = both), the next tap clears both.
+ mix=mixOf(['oh']);
+ assert.equal(sidLit(mix,6,'mute'),false);
+ assert.deepEqual(sidToggleLanes(mix,['ch','oh'],'mute'),['ch']);
+ mix=tapSid(mix,6,'mute');
+ assert.deepEqual([mix.mute.ch,mix.mute.oh,sidLit(mix,6,'mute')],[true,true,true]);
+ mix=tapSid(mix,6,'mute');
+ assert.deepEqual([mix.mute.ch,mix.mute.oh,sidLit(mix,6,'mute')],[false,false,false]);
+});
+
+test('M/S sync, lanes → SID: a SID lights from the lane flags alone',()=>{
+ assert.equal(sidLit(mixOf(['kick']),4,'mute'),true);
+ assert.equal(sidLit(mixOf([],['sn']),5,'solo'),true);
+ assert.equal(sidLit(mixOf(['ch']),6,'mute'),false,'one hat muted: SID 6 M stays dark');
+ assert.equal(sidLit(mixOf(['ch','oh']),6,'mute'),true);
+ assert.equal(sidLit(mixOf([],['ch','oh']),6,'solo'),true);
+ assert.equal(sidLit(mixOf(['kick']),5,'mute'),false);
+});
+
+test('lane LEDs use the playback audibility rule',()=>{
+ const cases=[[[],[]],[['kick'],[]],[[],['sn']],[['oh'],['oh','ch']],[['ch','oh'],['kick']]];
+ for(const [mute,solo] of cases){
+  const mix=mixOf(mute,solo);
+  for(const lane of DRUM_LANE_IDS)assert.equal(laneAudible(mix,lane),drumLaneAudible({drum:mix},lane),mute+'/'+solo+' '+lane);
+ }
+});
+
+/** Deterministic patterns (xorshift), so the fixture is stable. */
+function fixturePatterns(count){
+ let seed=0x6581;
+ const rand=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
+ const mixes=[[[],[]],[['ch'],[]],[['oh'],[]],[[],['oh']],[[],['ch']],[[],['kick']],[['ch','oh'],[]],[[],['ch','oh']]];
+ return Array.from({length:count},(_,i)=>{
+  const density=0.25+0.5*rand();
+  const grid=DRUM_LANE_IDS.map(()=>Array.from({length:16},()=>rand()<density));
+  const [mute,solo]=mixes[i%mixes.length];
+  return {grid,mix:mixOf(mute,solo)};
+ });
+}
+
+test('silent open hat hatch matches playback in 16 patterns',()=>{
+ let hatched=0,playedOh=0;
+ for(const {grid,mix} of fixturePatterns(16)){
+  const silent=new Set(silentOpenHatSteps(grid,mix));
+  for(let step=0;step<16;step++){
+   // Playback path (sid-studio.js triggerDrumStep, worklet-drums.js): drop inaudible lanes, then resolve.
+   const played=resolveDrumHitsOnStep(hitsOnStep({grid},step).filter(hit=>drumLaneAudible({drum:mix},hit.lane)));
+   const ohPlays=played.some(hit=>hit.lane==='oh');
+   const expected=grid[DRUM_LANE_IDS.indexOf('oh')][step]&&drumLaneAudible({drum:mix},'oh')&&!ohPlays;
+   assert.equal(silent.has(step),expected,'step '+(step+1));
+   if(expected)hatched++;
+   if(ohPlays)playedOh++;
+  }
+ }
+ assert.ok(hatched>0&&playedOh>0,'fixture covers both hatched and sounding open hats');
+});
+
+test('hatch rules: closed hat muted or soloed out lets the open hat play',()=>{
+ const grid=DRUM_LANE_IDS.map(lane=>Array.from({length:16},(_,i)=>(lane==='ch'||lane==='oh')&&i===2));
+ assert.deepEqual(silentOpenHatSteps(grid,mixOf()),[2]);
+ assert.deepEqual(silentOpenHatSteps(grid,mixOf(['ch'])),[]);
+ assert.deepEqual(silentOpenHatSteps(grid,mixOf([],['oh'])),[]);
+ assert.deepEqual(silentOpenHatSteps(grid,mixOf(['oh'])),[],'a muted open hat is dimmed, not hatched');
+});
+
+test('cell names and tempo note',()=>{
+ assert.equal(cellLabel('oh',8,{hit:true,silentHat:true}),'Open hat step 9, silent: closed hat plays');
+ assert.equal(cellLabel('sn',0,{hit:true}),'Snare step 1, hit');
+ assert.equal(cellLabel('ch',15,{hit:false}),'Closed hat step 16, rest');
+ assert.equal(tempoNote({sync:true,masterBpm:'128'}),'Follows master tempo, 128 BPM');
+ assert.equal(tempoNote({sync:false,masterBpm:'128'}),'Own tempo');
+});
+
+test('DRUMS page adopts every #drumPanel transport control and re-adopts after v1 rebuilds',()=>{
+ const page=read('src/ui2/page-drums.js');
+ for(const id of ['drumPanel','drumGrid','drumGridScroller','drumSeqRun','drumSeqStop','drumSync','drumRate','drumBpm','drumBpmValue',
+  'drumStatus','drumGrooveImportBtn','drumGrooveExport','drumGrooveFile','drumLfoControls','masterBpm'])
+  assert.ok(page.includes("'"+id+"'"),id);
+ assert.match(page,/grid\.addEventListener\('drum-grid-rendered',adoptGrid\)/);
+ assert.match(page,/panel\.addEventListener\('drum-sids-rendered',adoptPans\)/);
+ assert.match(page,/addEventListener\('drum-lfo-rendered',refreshLfo\)/);
+ assert.match(read('src/drum-panel-ui.js'),/host\.dispatchEvent\?\.\(new Event\('drum-grid-rendered'\)\)/);
+ assert.match(read('src/sid-engine-panels-ui.js'),/\$\('drumPanel'\)\?\.dispatchEvent\?\.\(new Event\('drum-sids-rendered'\)\)/);
+ assert.match(read('src/drum-lfo-panel-ui.js'),/root\.dispatchEvent\?\.\(new Event\('drum-lfo-rendered'\)\)/);
+ assert.match(page,/panel\.prepend\(page\)/,'everything stays inside #drumPanel');
+ assert.match(page,/editor=createDrumEditor\(/,'Edit sound… opens the drum sound editor (U6)');
+ const boot=read('src/studio-bootstrap.js');
+ assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-drums.js'));
+});
+
+test('pattern cells keep the grid value apart from the shown state (level 0 lanes still play)',()=>{
+ const src=read('src/drum-panel-ui.js');
+ assert.match(src,/cell\.dataset\.hit = hit \? '1' : '0';/);
+ assert.match(src,/syncCell\(cell, on && laneLevel > 0, on\);/);
+});
+
+test('each SID LFO button proxies that SID\'s own drum LFO On switch (E1)',()=>{
+ const page=read('src/ui2/page-drums.js');
+ assert.match(page,/lfo\.addEventListener\('click',\(\)=>toggleLfo\(spec\.bus\)\);/);
+ assert.match(page,/const lfoOn=bus=>\$\('drumLfoOn'\+bus\);/);
+ assert.doesNotMatch(page,/LFO_LATER/);
+});

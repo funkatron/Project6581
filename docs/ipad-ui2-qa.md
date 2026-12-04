@@ -1,0 +1,175 @@
+# iPad QA — redesigned interface (UI v2)
+
+Use this checklist for every UI v2 pull request, on a real iPad in Safari. It does not replace [ipad-safari-qa.md](./ipad-safari-qa.md) for audio and startup checks.
+
+Since U11 the new interface is the only one: `?ui=` is ignored, so read "Open `?ui=2`" below as "open the app". The gallery is at `?gallery=1`.
+
+Record results in the PR description under **iPad (manual)**. Keep them apart from the automated checks.
+
+## Every page (landscape)
+
+- [ ] Every control shown on the page's design board is present and works by touch.
+- [ ] Faders: dragging moves relative to where you touch (no jump), fine adjust works, the value text is readable, and double-tap resets to the default.
+- [ ] Buttons, switches and readouts: the tap area feels at least 44 px; pickers open, close by tapping outside, and return focus.
+- [ ] Changing page or drawer while notes or a sequence play: no dropout, no stuck notes, no LFO restart, and the patch is unchanged (no `*` appears).
+- [ ] Meters move and the screen stays smooth during dense drum and arp playback.
+- [ ] Same sound as the current interface with the same patch (listen A/B).
+- [ ] VoiceOver: page tabs are read as tabs, fader values are read, and dialogs keep focus inside.
+
+## Portrait
+
+- [ ] Rotating to portrait scales the whole layout to fit the width, with nothing cut off.
+- [ ] The "Best in landscape" note appears and can be dismissed (on a full-size iPad).
+- [ ] Rotating back restores full size without reloading, and playback continues.
+
+## Component gallery (U1)
+
+Open `?ui=2&gallery=1`. The gallery uses its own demo controls, not the studio's, and the log line under it shows the `input` and `change` events a real control would send.
+
+- [ ] Faders: one-finger drag is relative (the cap does not jump to your finger); a second finger on the screen slows the drag to ¼; double-tap resets (A, D, Cutoff, Detune, Level, Step, Drive); the disabled **Soon** fader does not move.
+- [ ] Cutoff (log): equal finger movement gives equal musical steps; the teal LFO band moves with the cap.
+- [ ] Switches (Wave, Type): tapping selects one position; the selected one is dark.
+- [ ] LEDs (On, Sync, Distortion On): tapping toggles; the Distortion body is hatched while its On is off.
+- [ ] Pickers (Scale, Voices): the list opens under the field, a tap chooses and closes, a tap outside closes without choosing.
+- [ ] Meters animate smoothly in the red → blue order, with no stutter while dragging a fader.
+- [ ] VoiceOver: each fader reads its value with units (e.g. "200ms"); switches read as radio buttons; LEDs as toggle buttons with their state; pickers as pop-up buttons with the current value.
+- [ ] Preferences → **New interface (preview)**: ticking it says "Reload to apply"; after reloading, the app looks the same as before (v2 pages arrive in later PRs).
+
+## App shell (U2)
+
+Open `?ui=2`. Pages are still the current panels inside the new frame.
+
+- [ ] Top bar: Prefs, Help (opens "SID Studio"), Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load), ▲ ▼ load the previous/next preset (asks first if unsaved).
+- [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
+- [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
+- [ ] Rec and Panic work; recording status and the download link appear under the bar.
+- [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Prefs lights red when the engine needs a retry.
+- [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
+- [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
+- [ ] Master meter moves with the sound.
+
+## SYNTH: Voices, Oscillators, Envelopes (U3a)
+
+Open `?ui=2`, SYNTH. The top row is new; the pitch envelope and LFOs are still the current controls below the new rows (U3c–U3d).
+
+- [ ] Voices: Assign Mono/Leg/Duo/Poly, Detune (dimmed at Unison 1), Voices and Unison pickers (Unison values above Voices are greyed out). Active voices lights one dot per oscillator in use (allocation, not live notes).
+- [ ] Oscillators, per SID: the header light turns that SID off and on (you hear it stop and start); Wave buttons change the sound; PW, PWM and Rate are dimmed unless Pulse is chosen; Model picks 6581/8580.
+- [ ] Envelope generators: A, D, S, R per SID change the sound and the shape under them follows. The Envelope module ends level with Oscillators.
+- [ ] Double-tap resets a fader (PW 50%, PWM 0%, Rate 1 Hz, A 2ms, D 0.12s, S 80%, R 0.12s, Detune 12¢).
+- [ ] Load several presets with ▲ ▼: every control in the row shows the new preset's values, and editing still marks `*`.
+- [ ] Play a factory patch while dragging each fader type: no zipper noise or lag compared with `?ui=1`.
+- [ ] VoiceOver: faders read "SID 1 attack, 5ms" style values; Wave reads the wave names; the header light reads "SID 1 engine, toggle button, selected".
+
+## SYNTH: Filter and Mix (U3b)
+
+Open `?ui=2`, SYNTH, second row.
+
+- [ ] Filter, per SID: Type LP/BP/HP, Cut and Res change the sound; the RESPONSE picture follows all three. Cut moves in even steps across the octaves (log fader).
+- [ ] Mix, per SID: Pan moves the SID left/right; Vol sets its level. The SCOPE shows the selected wave and grows with the sound; the meter under it splits left/right with the pan.
+- [ ] M mutes that SID (scope/meter go flat); S solos it (the other synth SIDs go silent, drums keep playing); mute wins over solo; preset loads keep M/S, reload clears it (needs E8, #245).
+- [ ] Double-tap resets Cut 7k, Res 10%, Pan C, Vol 55%.
+- [ ] ▲ ▼ preset loads update every Filter and Mix control; editing marks `*`.
+- [ ] Meters and scopes move smoothly during dense playback; no dropout compared with `?ui=1`.
+- [ ] VoiceOver: "SID 1 filter cutoff, 820 Hz"; Type reads Low-pass/Band-pass/High-pass; M/S read "Mute SID 1, toggle button" and their state.
+
+## SYNTH: LFOs and target picker (U3c)
+
+Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the page.
+
+- [ ] Per LFO: Wave, Rate, Depth, On and Sync change the modulation you hear. With Sync on, Rate steps through divisions (4/1 … 1/32).
+- [ ] The readout ("Cut · All") opens the picker beside it: Engines All/SID 1–3 and the target rows. Choosing an engine keeps it open; choosing a target closes it. Close, Esc and a tap outside also close it.
+- [ ] Pulse width / PWM rows appear only when a chosen SID is on Pulse.
+- [ ] The LFO header and the readout underline take the chosen SID's colour (All = blue).
+- [ ] Every fader an LFO reaches shows a band of its range in that colour; the band follows Depth, On, the target and the base value.
+- [ ] ▲ ▼ preset loads update all three LFOs; editing marks `*`.
+- [ ] VoiceOver: the picker is announced as a dialog; buttons read as toggle buttons with their state.
+
+## SYNTH: pitch envelope sheet and monitor (U3d)
+
+- [ ] P.Env (Oscillators, next to Model) shows each SID's shape and opens the pitch envelope sheet on that SID.
+- [ ] Sheet: SID 1–3 tabs; Shape Off / Kick drop / Tom fall / Laser rise / Custom changes the sound; Curve and End work for Custom (dimmed otherwise).
+- [ ] Custom graph: tap to add, drag a point, Time/Pitch boxes and Remove; the sound follows.
+- [ ] Close, Esc and a tap on the dark area close the sheet; focus returns to P.Env. Edits mark `*`.
+- [ ] ▲ ▼ preset load with the sheet open: it shows the new preset's envelope.
+- [ ] Hide keyboard: the drawer shows the monitor (scope + level meter per SID) at full drawer height; octave and Slim are hidden. Show keyboard brings the keys back. No dropout when switching.
+## SEQ (U4)
+
+Open `?ui=2`, SEQ.
+
+- [ ] Root Arp: On, Order, Rate, Game trigger, Plays on change what you hear.
+- [ ] Game Arp: Preview / Stop, On, Sync, Pattern, Steps, Rate, Plays on.
+- [ ] Steps: Note and Len faders and the gate button per step; editing a step sets Pattern to Custom; all 16 steps always show; those beyond Steps are dimmed and can't be touched.
+- [ ] During playback the playing step is highlighted; edits take effect on the next pass.
+- [ ] Reset steps (asks first) and Clear latch work. Edits mark `*`.
+- [ ] No timing difference compared with `?ui=1` while dragging step faders.
+
+## DRUMS (U5)
+
+Open `?ui=2`, DRUMS.
+
+- [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Groove import and export work.
+- [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
+- [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
+- [ ] Lane levels: each fader changes its lane; the LED goes dark when the lane is muted or soloed out.
+- [ ] Drum SIDs: M/S on SID 4 and SID 5 match the Kick and Snare lane M/S both ways; SID 6 M/S sets both hats and lights only when both are on.
+- [ ] Pan fader per SID moves the sound; the stereo meter moves during Preview.
+- [ ] LFO on each SID card switches that SID's own drum LFO (SID 4, 5 and 6 independently).
+- [ ] SID name or Edit sound… opens the drum sound editor on that SID's tab.
+- [ ] No timing difference compared with `?ui=1` during Preview while dragging lane levels and pan.
+
+## Drum sound editor (U6)
+
+Open `?ui=2`, DRUMS, Edit sound….
+
+- [ ] Tabs SID 4 / 5 / 6; Play auditions (SID 6: Play CH and Play OH; they don't change the CH/OH selection).
+- [ ] Voice: Sound, Pitch offset ("Offset (CH + OH)" on SID 6), SID model, waveform buttons, A/D/S/R; PW, PWM and Rate appear only with Pulse on.
+- [ ] SID 6: Edit CH / OH switches what Voice and Pitch envelope edit.
+- [ ] Bus filter: LP/BP/HP, Cut, Res, Vol. Output: On, Boost, Pan (same value as the DRUMS page), level meter during Preview.
+- [ ] Pitch envelope: Shape, Curve, End; drag points in the graph.
+- [ ] Drum LFO module follows the SID tab (title shows the SID); each SID keeps its own settings.
+- [ ] Done and Esc close and return focus; Panic works while it is open; the page behind can't be touched.
+- [ ] Edited ADSR values stay where you put them after switching tabs (they used to shrink by the lane level).
+
+## Drum pads (U7)
+
+- [ ] Keys / Pads in the drawer bar switches between the keyboard and four pads; the choice is kept after reload.
+- [ ] Each pad plays its drum at once (compare with a key press: no extra delay).
+- [ ] Mute or solo-out a lane: its pad says so and still plays.
+- [ ] Play target and octave are hidden with Pads; Hide keyboard still shows the monitor view.
+
+## FX (U8)
+
+- [ ] Input: Keys and Drums switch each bus; Bypass lights when both are off; tapping Bypass turns both off, tapping it again restores them. The drawer FX button follows.
+- [ ] Every effect's On, readouts (Voice, Mode, Division) and faders work by touch; values read as in v1.
+- [ ] Delay: Sync on shows Division, off shows Time; nothing else moves.
+- [ ] A section is hatched while off or bypassed.
+- [ ] Post meters move after each effect during playback (all still with Bypass); Reduction shows the compressor and limiter working (e.g. −3.2 dB).
+- [ ] Limiter: On, Input, Ceil, Rel; loud playing with Input up never gets louder than the ceiling.
+- [ ] Load a preset with effects on: the FX page shows its settings.
+
+## Help and accessibility (U9)
+
+Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mjs` (unnamed controls, duplicate ids, landmarks, tab-order jumps on every page and drum editor tab).
+
+- [ ] Each section ? opens its own help in the design-system popup; × and tapping outside close it; focus returns to the ?.
+- [ ] VoiceOver rotor → Landmarks: banner (top bar), the page, and each section by name (e.g. "Phaser").
+- [ ] VoiceOver swipe order follows the screen: top bar, then each section left to right. SYNTH reads one SID column at a time; SEQ Steps reads one step at a time (pitch, then length).
+- [ ] DRUMS: each SID card's Pan reads "SID 4 Pan" (5, 6) with its value.
+- [ ] Section header text is white on orange and easy to read.
+
+## Page-specific
+
+| Page | Extra checks |
+| --- | --- |
+| SYNTH | Slim keyboard (longer faders) |
+| SEQ | Step faders while the Game Arp plays; Clear latch |
+| DRUMS | Lane mute/solo stays in sync with the Drum SIDs mute/solo; silent open-hat steps are hatched; pads drawer |
+| Drum sound editor | Opens as a modal; Panic works while it is open; Play CH and Play OH on SID 6; pulse controls appear only with Pulse |
+| FX | Keys, Drums and Bypass follow the one-state rule; disabled effects are hatched; Limiter, post meters and Reduction show "Coming soon" until supported |
+
+## Log
+
+| Date | PR | iPad / iPadOS | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2026-12-02 | #243 (U3a) | iPad (owner) | Pass | "Everything works great"; U2 App shell items also passed |
+| | | | | |

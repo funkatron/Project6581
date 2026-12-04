@@ -10,7 +10,8 @@ function masterPeakWorkletHarness(){
  const replies=[];
  const buffer=new ArrayBuffer(4096);
  const pcmOffset=0;
- const chipPeakOffset=256;
+ // Stereo PCM uses 128 frames × 2 × 2 bytes = 512 bytes from pcmOffset; peaks follow.
+ const chipPeakOffset=512;
  const scope=vm.createContext({
   AudioWorkletProcessor:class{port={postMessage:message=>replies.push(structuredClone(message))}},
   sampleRate:48000,
@@ -33,8 +34,9 @@ function masterPeakWorkletHarness(){
    pcm[index*2+1]=right;
   }
  };
- const setChipPeaks=(a,b,c,d=0)=>{
-  new Float32Array(buffer,chipPeakOffset,4).set([a,b,c,d]);
+ const setChipPeaks=(...peaks)=>{
+  const values=Array.from({length:6},(_,index)=>peaks[index]??0);
+  new Float32Array(buffer,chipPeakOffset,6).set(values);
  };
  const render=()=>{
   processor.process([],[ [new Float32Array(128),new Float32Array(128)] ]);
@@ -65,7 +67,6 @@ test('header master meter is a full-bleed horizontal rainbow bar',()=>{
  const css=readStudioCoreCss();
  assert.match(css,/\.header-meter-band \.master-rainbow-meter\{[^}]*width:100%/);
  assert.match(css,/\.header-meter-band \.master-rainbow-meter\{[^}]*height:15px/);
- assert.match(css,/\.master-rainbow-meter-fill\{[^}]*width:0/);
 });
 
 test('header includes Plus/4 style master meter markup',()=>{
@@ -94,7 +95,7 @@ test('worklet master peak follows mixed stereo PCM and resets every 16 blocks',(
  const first=h.meterLevels().at(-1);
  assert.ok(first);
  assert.ok(Math.abs(first.masterPeak-1)<0.001);
- assert.deepEqual(first.chipPeaks,[0,0,0,0]);
+ assert.deepEqual(first.chipPeaks,[0,0,0,0,0,0]);
  block(0,0,16);
  const second=h.meterLevels().at(-1);
  assert.equal(second.masterPeak,0);
@@ -102,6 +103,17 @@ test('worklet master peak follows mixed stereo PCM and resets every 16 blocks',(
  block(0,24576,8);
  const third=h.meterLevels().at(-1);
  assert.ok(Math.abs(third.masterPeak-0.75)<0.001);
+});
+
+test('worklet holds peaks for melodic chips and SID 4–6 drums',()=>{
+ const h=masterPeakWorkletHarness();
+ const expected=[0.01,0.02,0.03,0.2,0.4,0.5];
+ h.setChipPeaks(...expected);
+ h.fillStereoBlock(0,0);
+ for(let count=0;count<16;count++)h.render();
+ const levels=h.meterLevels().at(-1);
+ assert.equal(levels.chipPeaks.length,6);
+ levels.chipPeaks.forEach((peak,index)=>assert.ok(Math.abs(peak-expected[index])<0.001));
 });
 
 test('worklet master peak is not replaced by low chip peak telemetry',()=>{

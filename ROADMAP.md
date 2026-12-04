@@ -14,18 +14,18 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 
 | Step | Focus | Primary doc / section |
 | --- | --- | --- |
-| **A** | Desktop **Chromium** baseline (timing, layer/unison smoke, diagnostic export) | [desktop-chromium-qa.md](docs/desktop-chromium-qa.md), [Latency](#priority-reduce-keyboard-to-audio-latency) |
-| **B** | **Preset workflow** iPad verification + load-while-playing polish | [Priority 1](#priority-1-factory-presets-and-user-preset-management) |
-| **C** | **Arp + Game Arp** four-mode iPad verification | [Priority 2a](#priority-2a-composable-arpeggiator-and-game-arp) |
-| **D** | **Factory bank** listening pass (C64 references + audition) | [Priority 1 follow-up](#priority-1-follow-up-c64-game-inspired-factory-sounds) |
+| **A** | **Closed** (owner, 2026-11-29). Desktop **Chromium** baseline | [desktop-chromium-qa.md](docs/desktop-chromium-qa.md), [Latency](#priority-reduce-keyboard-to-audio-latency) |
+| **B** | **Closed** (owner, 2026-11-29). **Preset workflow** iPad verification | [Priority 1](#priority-1-factory-presets-and-user-preset-management) |
+| **C** | **Closed** (owner, 2026-11-29). **Arp + Game Arp** four-mode iPad verification | [Priority 2a](#priority-2a-composable-arpeggiator-and-game-arp) |
+| **D** | **Closed** (owner, 2026-11-29). **Factory bank** listening pass | [Priority 1 follow-up](#priority-1-follow-up-c64-game-inspired-factory-sounds) |
 | **E** | **Web MIDI** note input on desktop HTTPS | [Priority 3](#priority-3-midi-input-on-ipad-and-desktop) |
 | **F** | **PWA** shell (install, offline WASM/JS pairs, version indicator) | [Priority 4](#priority-4-package-project6581-as-an-application) |
 | **G** | **iPad MIDI** route decision (MIDI browser vs native shell) | Priority 3 + Priority 4 |
 | *later* | Western scale lock ([#130](https://github.com/funkatron/Project6581/pull/130)), master **FX** bus, **drum sequencer**, drum level boost, `.sid` player, visualization, audio-clock LFO migration | Sections below |
 
-**Active step:** *Owner choice* — **Step C** iPad composable arp verified ([#128](https://github.com/funkatron/Project6581/pull/128)); **Step D** factory bank listening verified on iPad (owner, 2026-11-17). **Step G** (iPad MIDI) and **Step F** (PWA) pinned by owner (2026-11-17); resume in [agents/roadmap-step-g-midi.md](agents/roadmap-step-g-midi.md).
+**Closed (owner, 2026-11-29):** Steps **A**, **B**, **C**, and **D**. The Chromium baseline, the iPad preset workflow (code in [#122](https://github.com/funkatron/Project6581/pull/122)), four-mode arp verification ([#128](https://github.com/funkatron/Project6581/pull/128)), and the factory-bank listening pass are finished. Broader latency measurements and extra factory patch prototypes stay in their own sections.
 
-**Deferred (owner, 2026-11-16):** Step **A** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) and Step **B** iPad load-while-playing / full preset workflow pass—may return before a release milestone. Step **B** code shipped in [#122](https://github.com/funkatron/Project6581/pull/122).
+**Active step:** *Owner choice.* **Step G** (iPad MIDI) and **Step F** (PWA) stay pinned (owner, 2026-11-17); resume in [agents/roadmap-step-g-midi.md](agents/roadmap-step-g-midi.md).
 
 **Deferred (owner, 2026-11-17):** Step **G** Launchkey 37 MK3 + Web MIDI Browser USB spike; Step **F** PWA (low upside vs Safari for current use).
 
@@ -70,12 +70,12 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 - [x] Create a small **Factory Presets** browser (Bass, Lead, Pluck, Pad and FX) with six original settings. Display unsaved edits clearly.
 - [x] Add a separate **My Presets** collection with **Save**, **Save As**, **Rename**, and **Delete**. Factory presets remain read-only.
 - [x] Save and restore **all sound and performance settings**: SID model, waveform, ADSR, pulse/PWM, filter, level, unison/polyphony/detune, all three LFOs, master BPM, regular Arp and Game Arp settings. Presets never contain held notes or latches' active note contents, and loading never automatically plays a note.
-- [x] Make loading predictable while a note is sounding: **panic only when** routing, voice budget, mode, per-engine enable, or chip model changes (`presetLoadRequiresSilence`); always reset arp/seq state; user message on load. Device pass deferred per owner.
+- [x] Make loading predictable while a note is sounding: **panic only when** routing, voice budget, mode, per-engine enable, or chip model changes (`presetLoadRequiresSilence`); always reset arp/seq state; user message on load. Device pass closed with Step **B** (owner, 2026-11-29).
 - [x] Persist user presets locally in browser storage with error reporting. Presets are **not** synchronized across devices.
 - [x] **Export** individual presets or a user bank as readable versioned JSON; **import** either with schema/range validation, actionable errors, and confirmation before replacing duplicate names.
 - [x] Use a simple **version 2** preset format including Game Arp Pattern rate, with no migration for earlier files. Validate imported content before modifying storage.
 - [x] Put preset actions at the top of the Sound tab, preserving keyboard access and avoiding an additional full-size editor.
-- [ ] Complete iPad Safari device verification for choose factory → edit → save → reload → export → import → play, including loading a different SID chip model. Unit tests cover validation, persistence, and JSON roundtrips.
+- [x] Complete iPad Safari device verification for choose factory → edit → save → reload → export → import → play, including loading a different SID chip model. Closed with Step **B** (owner, 2026-11-29). Unit tests cover validation, persistence, and JSON roundtrips.
 
 **Completion checks:** A new user can load a factory sound in one action. A returning user can save, retrieve, export, and import a custom sound without losing its important settings or needing a server account.
 
@@ -266,7 +266,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 ### Investigation
 
-- [ ] Complete **Step A:** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) on current production; file whether lag reproduces on Chromium or is Safari/session-specific. Agent CI smoke: [agents/roadmap-step-a-chromium.md](agents/roadmap-step-a-chromium.md).
+- [x] Complete **Step A:** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) on current production; file whether lag reproduces on Chromium or is Safari/session-specific. Closed by owner (2026-11-29). Agent CI smoke: [agents/roadmap-step-a-chromium.md](agents/roadmap-step-a-chromium.md). The measurements below stay open.
 - [ ] Measure touch/pointer event to SID register dispatch, AudioWorklet receipt, and first nonzero PCM sample separately.
 - [ ] Measure perceived and output latency on iPad Safari **and desktop Chromium**, including AudioContext `baseLatency` and `outputLatency` when available.
 - [x] Inspect AudioWorklet messaging: each note currently emits multiple register writes. PR #14 batches writes into one message per JavaScript turn.
@@ -368,15 +368,18 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **First processors (owner priority):**
 
-- [ ] **Compressor** — tame peaks and even out factory PWM/leads vs quieter patches; expose threshold/ratio/makeup or a small sensible default set.
-- [ ] **Distortion** — intentional drive/saturation on the mixed SID output (distinct from chip pulse width).
-- [ ] **Delay** — tempo-synced echoes sharing master BPM where practical; wet/dry mix.
-- [ ] **Phaser** — classic swept notch filter on the output bus.
+- [x] **Compressor** — threshold, ratio, and makeup on the master bus, bypassed by default (2026-11-29). Phaser is still open. iPad listening is still open.
+- [x] **Distortion** — voice, drive, tone, presence, mix, and level on a clip before the compressor, bypassed by default (2026-11-29). Metal, Crunch, and Fuzz share the bus. Presence is the 3 kHz bite and starts at each voice’s own setting. This is the mixed output, separate from chip pulse width. iPad listening is still open.
+- [x] **Delay** — tempo-synced echoes after the compressor, following master BPM, with feedback and mix. The dry sound stays full. Bypass closes the send (2026-11-29). iPad listening is still open.
+- [x] **Phaser** — swept notches or a flanger, with stereo and feedback that can scream, after distortion and before the delay. The compressor stays last on the bus (2026-11-29). iPad listening is still open.
+- [x] **Buses** — Both keeps one insert chain on the whole mix. Split gives SID 1–3 and SID 4–6 their own distortion, phaser, and delay. The compressor stays last on the sum (2026-11-29). Replaced by input routing (2026-12-03): one chain, with Keys (SID 1–3) and Drums (SID 4–6) on or off; a bus that is off skips every effect, both off is Bypass. Old split patches load as the shared chain. iPad listening is still open.
+- [x] **Limiter** — last in the chain: input gain (0–12 dB), ceiling (−12–0 dB, default −0.3), release (10–1000 ms). A fast compressor pulls peaks to the ceiling and a hard clip at the ceiling catches overshoot, so the output never exceeds it. Off by default, so older patches sound the same (2026-12-03). iPad listening is still open.
+- [x] **FX meters** — stereo peaks after each effect and gain reduction for the compressor and limiter, from a meter worklet with no outputs, posted about 29 times a second (2026-12-03).
 
 **Engineering notes:**
 
-- [ ] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it).
-- [ ] Persist FX parameters in preset schema (version bump when shipped); factory presets ship sensible off/default states.
+- [x] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it). The compressor uses a parallel dry path so bypass adds no lookahead. Distortion is a parallel waveshaper ahead of it, so bypass also skips the shaper’s oversample delay. Drive is a clip with a high shelf into it and a mid scoop. Metal scoops deep and clips unevenly, Crunch eases both, and Fuzz clips evenly with the mids left in. Presence is its own 3 kHz shelf. Compensation holds the loudness near the dry signal. Tone opens to 14 kHz by default. The delay follows the sweep and tracks the master tempo while Sync is on. The compressor is last, so it levels the sweep and the echoes. The chain takes the mixed stereo output; with only Keys or only Drums on it takes that stem (SID 1–3 or SID 4–6, each divided by six like the mix) and the other stem goes straight to the output. Bypass is a straight wire. Speakers, WAV, and M4A use the post-compressor output (2026-11-29).
+- [x] Persist FX parameters in preset schema (version bump when shipped); factory presets ship sensible off/default states. Schema v6 stores `sound.fx`. A missing block bypasses every effect. A saved preset that predates the delay gains a bypassed delay on load (2026-11-29).
 - [ ] iPad-safe touch targets, bypass per effect, and level staging so FX do not routinely clip the master meter.
 - [ ] Regression tests for preset round-trip, bypass, and deterministic render smoke where feasible without golden-ear claims.
 

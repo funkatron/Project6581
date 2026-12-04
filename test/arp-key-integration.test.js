@@ -8,7 +8,6 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const studioCss=readStudioCss();
 const script=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
 const keyboard=readFileSync(new URL('../src/keyboard-input.js',import.meta.url),'utf8');
-const performance=readFileSync(new URL('../src/performance-play.js',import.meta.url),'utf8');
 
 test('inline keyboard application remains valid JavaScript after adding the visual module',()=>{
  assert.ok(script,'module script must exist');
@@ -17,28 +16,15 @@ test('inline keyboard application remains valid JavaScript after adding the visu
  assert.match(script,/let flushQueuedKeys=\(\)=>\{\}/);
 });
 
-test('Game Arp voices its pattern, while regular Arp owns the selected root',()=>{
- assert.match(performance,/function gameTick\(\)[\s\S]*?sequenceEvent\(root,seqState,game\.step\+\+\)/);
- assert.doesNotMatch(performance,/patternPitch\(/);
- assert.match(performance,/loadBuiltInPhrase\(\$\('gameArpStyle'\)\.value\)/);
- assert.match(performance,/play\(game\.last,'game'\);getArpKeyVisual\(\)\.show\(game\.last,'game'\)/);
- assert.match(performance,/function arpTick\(\)[\s\S]*?selectRoot\(notes,\$\('arpPattern'\)\.value,arp\.step\+\+\)/);
- assert.match(performance,/getArpKeyVisual\(\)\.show\(note,'root'\)/);
- assert.match(performance,/if\(gameEnabled\(\)\)\{[\s\S]*?gamePhraseBoundary\(game\.step,seqState\.length\)\)arp\.root=note/);
- assert.match(performance,/if\(gameEnabled\(\)\)\{[\s\S]*?return;\s*\}/);
-});
-test('both arpeggiators have independent rate selectors and timers',()=>{
+// Arp / Game Arp playback, timers, phrase-boundary roots, highlight clearing and
+// direct-note hand-off are behavioral tests in test/performance-transport.test.js.
+test('both arpeggiators have independent rate selectors',()=>{
  assert.match(html,/id="gameRate"/);
  assert.match(html,/id="arpRate"/);
- assert.match(performance,/arp\.timer=setInterval\(arpTick,stepMilliseconds\(bpm,\$\('arpRate'\)\.value\)\)/);
- assert.match(performance,/game\.timer=setInterval\(gameTick,stepMilliseconds\(bpm,\$\('gameRate'\)\.value\)\)/);
 });
 
-test('all arpeggiator release paths remove the visual highlight',()=>{
- assert.match(performance,/function gameStop\(\)[\s\S]*?getArpKeyVisual\(\)\.clear\('game'\)/);
- assert.match(performance,/function arpStopVoice\(\)[\s\S]*?getArpKeyVisual\(\)\.clear\('root'\)/);
+test('panic clears every arpeggiator key highlight',()=>{
  assert.match(script,/function panic\(reason=[\s\S]*?arpKeyVisual\.clear\(\)/);
- assert.match(performance,/\$\('arpClear'\)\.addEventListener\('click'/);
 });
 
 test('visual style remains independent from pressed keys and contains no animation',()=>{
@@ -57,27 +43,9 @@ test('changing note text cannot move the keyboard octave controls',()=>{
  assert.doesNotMatch(html,/\.arp-visual-note\s*\{/);
 });
 
-test('direct polyphonic notes are released before an arpeggiator takes ownership',()=>{
+test('studio and keyboard keep direct-note ownership for arp hand-off',()=>{
  assert.match(script,/const directOwned=new Set\(\)/);
- assert.match(performance,/function releaseDirectNotes\(\)\{[\s\S]*?const seen=new Set\(\)/);
- assert.match(performance,/releaseDirectNotes\(\);\s*if\(!activeNotes\(\)\.length&&!seqPreview\)/);
  assert.match(keyboard,/if\(directOwned\.delete\(note\)\)stop\(note\)/);
  assert.match(script,/directOwned\.clear\(\);activeOwners\.clear\(\);arpKeyVisual\.clear\(\);sidController\?\.panic\(\)/);
 });
 
-test('clear latch preserves physical owners and direct notes',()=>{
- const clearHandler=performance.slice(performance.indexOf("$('arpClear').addEventListener"),
-  performance.indexOf('return {gameStop'));
- assert.ok(clearHandler.length>0);
- assert.match(clearHandler,/arp\.latched\.clear\(\)/);
- assert.doesNotMatch(clearHandler,/arp\.held\.clear\(\)/);
- assert.doesNotMatch(clearHandler,/directOwned\.clear\(\)/);
- assert.match(script,/const activeNotes=\(\)=>\[\.\.\.\(latchOn\(\)&&arp\.latched\.size\?arp\.latched:arp\.held\)\]/);
-});
-
-test('released roots do not produce extra out-of-tempo arp ticks',()=>{
- const release=keyboard.slice(keyboard.indexOf('function keyUp(note){'),
-  keyboard.indexOf('return {flushQueuedKeys'));
- assert.match(release,/arp\.root=notes\.length\?selectRoot\(notes,\$\('arpPattern'\)\.value,arp\.step\):null/);
- assert.doesNotMatch(release,/arpTick\(\)/);
-});

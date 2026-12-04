@@ -1,5 +1,37 @@
 // AudioWorklet using native libresidfp compiled to standalone WebAssembly.
 // Receives the WASM bytes from the main thread; never fetches from the audio thread.
+const SID_CHIP_COUNT=6;
+const DRUM_CHIP_START=3;
+// Optional pure sequencing modules (sequencer-worklet-modules.js), added with a
+// separate addModule() so this processor still starts if they fail to load.
+function sequencerSupport(){
+  const sequencer=globalThis.project6581Sequencer;
+  if(!sequencer)return {type:'sequencer-support',available:false,selfTest:null};
+  let selfTest;
+  try{selfTest=sequencer.selfTest()}catch(err){selfTest={ok:false,error:String(err)}}
+  return {type:'sequencer-support',available:true,version:sequencer.version,selfTest};
+}
+function zeroChipPeaks(){
+  return Array.from({length:SID_CHIP_COUNT},()=>0);
+}
+function zeroBusOutput(output){
+  if(!output)return;
+  for(const channel of output)channel.fill(0);
+}
+function copyBusStem(output,exports,ptr,frames){
+  if(!output?.[0])return;
+  const memory=exports?.memory?.buffer;
+  const bytes=frames*8;
+  if(!memory||!Number.isInteger(ptr)||ptr<0||ptr+bytes>memory.byteLength){
+    zeroBusOutput(output);
+    return;
+  }
+  const pcm=new Float32Array(memory,ptr,frames*2);
+  for(let i=0;i<frames;i++){
+    output[0][i]=pcm[i*2];
+    if(output[1])output[1][i]=pcm[i*2+1];
+  }
+}
 class ReSidFpProcessor extends AudioWorkletProcessor {
   constructor(){
     super();
@@ -8,7 +40,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.queue=[];
     this.pitchEnvelopes=new Map();
     this.blocks=0;this.lastPeak=0;this.writes=0;
-    this.chipPeakHold=[0,0,0,0];this.chipPeakInterval=[0,0,0,0];this.masterPeakHold=0;
+    this.chipPeakHold=zeroChipPeaks();this.chipPeakInterval=zeroChipPeaks();this.masterPeakHold=0;
     this.meterBlocks=0;
     this.mixedMeterGain=4;
     this.pendingNoteEvents=[];this.eventLogEnabled=false;
@@ -21,6 +53,17 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.monitorRecording=false;this.recordFrames=0;this.recordMaxFrames=0;
     this.modulationConfig=null;
     this.lfoPhase=[];
+    // Step 3a: copy of the page's sequencing state (sequencer-mirror.js).
+    this.mirror=null;this.mirrorError=null;this.mirrorStatusPending=false;this.mirrorStatusFrame=-Infinity;
+    // Step 3b: drum shadow clock (sequencer-shadow.js). Counts steps; plays nothing.
+    this.drumShadow=null;this.shadowStatusFrame=-Infinity;
+    // Step 3c-2: the worklet plays drum steps (worklet-drums.js) when the page asks.
+    this.workletDrums=null;this.drumCommands=[];
+    // Step G2: page note-controller calls arrive as ops in the write queue
+    // (worklet-note-controller.js); null until the first op.
+    this.noteController=null;this.noteControllerMissing=0;
+    // Step G3: Game Arp + Root Arp root clock (worklet-generators.js), when the page asks.
+    this.generators=null;
     this.port.onmessage=({data})=>{
       if(data?.type==='load'){
         this.traceFirstRender=data.traceFirstRender===true;
@@ -33,13 +76,19 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         this.setChipModel(data.chip,data.model);
       }
       else if(data?.type==='set-pan'){
-        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<=3&&Number.isFinite(data.pan))
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.pan))
           this.exports?.sid_set_pan?.(data.chip,Math.round(data.pan));
       }
       else if(data?.type==='set-chip-gain'){
-        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<=3&&Number.isFinite(data.gainDb))
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.gainDb))
           this.exports?.sid_set_chip_gain?.(data.chip,Math.round(data.gainDb));
       }
+      else if(data?.type==='set-chip-mute'){
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT)
+          this.exports?.sid_set_chip_mute?.(data.chip,data.muted?1:0);
+      }
+      else if(data?.type==='sequencer-mirror')this.applySequencerMirror(data);
+      else if(data?.type==='sequencer-shadow')this.applySequencerShadow(data);
       else if(data?.type==='modulation-config'){
         this.modulationConfig=data;
         this.lfoPhase=Array.isArray(data.lfos)?data.lfos.map(()=>data.phaseOffset??0):[];
@@ -69,29 +118,12 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
           }
         }
       }
-      else if(data?.type==='pitch-envelope-start'){
-        // Explicit opt-in protocol. Existing note messages are unchanged.
-        const {register,baseFrequency,points,interpolation='linear',end='hold'}=data;
-        if(!Number.isInteger(register)||register<0||register>=0x60||register%0x20>0x14||register%0x20%7!==0||
-          !Number.isInteger(baseFrequency)||baseFrequency<0||baseFrequency>65535||
-          !Array.isArray(points)||points.length<1||points.length>16||
-          !['linear','curve'].includes(interpolation)||!['hold','zero'].includes(end))return;
-        let previous=-1;
-        if(!points.every(p=>p&&typeof p==='object'&&!Array.isArray(p)&&Number.isFinite(p.ms)&&p.ms>=0&&p.ms<=10000&&p.ms>previous&&
-          (previous=p.ms)>=0&&Number.isFinite(p.semitones)&&Math.abs(p.semitones)<=48)||points[0].ms!==0)return;
-        this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
-          interpolation,end,startFrame:null,lastFrequency:null});
-      }
-      else if(data?.type==='pitch-envelope-retune'){
-        const state=this.pitchEnvelopes.get(data.register);
-        if(state&&Number.isInteger(data.baseFrequency)&&data.baseFrequency>=0&&data.baseFrequency<=65535){
-          state.baseFrequency=data.baseFrequency;
-          state.lastFrequency=null;
-        }
-      }
-      else if(data?.type==='pitch-envelope-stop'){
-        if(Number.isInteger(data.register))this.pitchEnvelopes.delete(data.register);
-      }
+      else if(data?.type==='pitch-envelope-start')this.startPitchEnvelope(data);
+      else if(data?.type==='pitch-envelope-retune')this.retunePitchEnvelope(data);
+      else if(data?.type==='pitch-envelope-stop')this.stopPitchEnvelope(data);
+      else if(data?.type==='sequencer-drums')this.applySequencerDrums(data);
+      // Queued, so it applies in order with the page's note ops.
+      else if(data?.type==='sequencer-generators')this.queue.push(data);
       else if(data?.type==='reset'){
         this.pitchEnvelopes.clear();this.exports?.sid_reset();
       }
@@ -132,7 +164,131 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.exports=e;
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
+      this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
+      this.port.postMessage(sequencerSupport());
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
+  }
+  // Mirror messages only update state; nothing here plays yet.
+  applySequencerMirror(message){
+    const api=globalThis.project6581Sequencer;
+    if(!api?.applyMirrorMessage)return;
+    try{
+      this.mirror=api.applyMirrorMessage(this.mirror??api.emptyMirror(),message);
+      this.mirrorError=null;
+    }catch(err){this.mirrorError=String(err?.message??err)}
+    this.mirrorStatusPending=true;
+    this.flushMirrorStatus();
+  }
+  applySequencerShadow(message){
+    const api=globalThis.project6581Sequencer;
+    if(!api?.createDrumShadow||message.source!=='drum')return;
+    this.drumShadow??=api.createDrumShadow(sampleRate);
+    try{
+      this.drumShadow.control(message,this.mirror?.transport,currentFrame);
+      if(message.play===true||this.workletDrums)this.drumCommands.push(...this.drumsApi()?.control(message,currentFrame)??[]);
+    }
+    catch(err){this.port.postMessage({type:'sequencer-shadow-status',sampleRate,steps:[],dropped:0,lead:null,error:String(err?.message??err)})}
+  }
+  drumsApi(){
+    const api=globalThis.project6581Sequencer;
+    if(!api?.createWorkletDrums)return null;
+    this.workletDrums??=api.createWorkletDrums({sampleRate});
+    return this.workletDrums;
+  }
+  // Grid-cell taps and stop while "Worklet drum timing" is on: {type:'sequencer-drums', action:'audition'|'stop', lane}.
+  applySequencerDrums(message){
+    const drums=this.drumsApi();
+    if(!drums)return;
+    try{
+      if(message.action==='audition')this.drumCommands.push(...drums.audition(message.lane,this.mirror,currentFrame));
+      else if(message.action==='stop')this.drumCommands.push(...drums.stopAll(currentFrame));
+    }catch(err){this.port.postMessage({type:'sequencer-shadow-status',sampleRate,steps:[],dropped:0,lead:null,error:String(err?.message??err)})}
+  }
+  noteControllerApi(){
+    if(this.noteController)return this.noteController;
+    const api=globalThis.project6581Sequencer;
+    if(!api?.createWorkletNoteController)return null;
+    this.noteController=api.createWorkletNoteController({
+      write:(register,value)=>this.exports.sid_write(register,value),
+      startPitchEnvelope:command=>this.startPitchEnvelope(command),
+      retunePitchEnvelope:command=>this.retunePitchEnvelope(command),
+      stopPitchEnvelope:command=>this.stopPitchEnvelope(command)
+    });
+    return this.noteController;
+  }
+  // One queued note op: the same writes the page's controller would have queued.
+  applyNoteOp(op){
+    const controller=this.noteControllerApi();
+    if(!controller){this.noteControllerMissing++;return}
+    try{this.writes+=controller.apply(op)}
+    catch{/* counted in the controller's stats */}
+  }
+  generatorsApi(){
+    if(this.generators)return this.generators;
+    const api=globalThis.project6581Sequencer,notes=this.noteControllerApi();
+    if(!api?.createWorkletGenerators||!notes)return null;
+    this.generators=api.createWorkletGenerators({sampleRate,notes});
+    return this.generators;
+  }
+  generatorError(err){
+    this.port.postMessage({type:'sequencer-generators-status',sampleRate,steps:[],events:[],dropped:0,lead:null,
+      error:String(err?.message??err),counts:null,sync:null});
+  }
+  applyGeneratorControl(message){
+    const generators=this.generatorsApi();
+    if(!generators){if(message.action==='run')this.generatorError('worklet generators unavailable');return}
+    try{generators.control(message,this.mirror?.transport,currentFrame)}catch(err){this.generatorError(err)}
+  }
+  startPitchEnvelope(data){
+    // Explicit opt-in protocol. Existing note messages are unchanged.
+    const {register,baseFrequency,points,interpolation='linear',end='hold'}=data;
+    if(!Number.isInteger(register)||register<0||register>=SID_CHIP_COUNT*0x20||register%0x20>0x14||register%0x20%7!==0||
+      !Number.isInteger(baseFrequency)||baseFrequency<0||baseFrequency>65535||
+      !Array.isArray(points)||points.length<1||points.length>16||
+      !['linear','curve'].includes(interpolation)||!['hold','zero'].includes(end))return;
+    let previous=-1;
+    if(!points.every(p=>p&&typeof p==='object'&&!Array.isArray(p)&&Number.isFinite(p.ms)&&p.ms>=0&&p.ms<=10000&&p.ms>previous&&
+      (previous=p.ms)>=0&&Number.isFinite(p.semitones)&&Math.abs(p.semitones)<=48)||points[0].ms!==0)return;
+    this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
+      interpolation,end,startFrame:null,lastFrequency:null});
+  }
+  retunePitchEnvelope(data){
+    const state=this.pitchEnvelopes.get(data.register);
+    if(state&&Number.isInteger(data.baseFrequency)&&data.baseFrequency>=0&&data.baseFrequency<=65535){
+      state.baseFrequency=data.baseFrequency;
+      state.lastFrequency=null;
+    }
+  }
+  stopPitchEnvelope(data){
+    if(Number.isInteger(data.register))this.pitchEnvelopes.delete(data.register);
+  }
+  // Drum player commands: register writes go straight to the chip; pitch-envelope
+  // commands use the same handlers as the page's messages.
+  applyDrumCommands(commands){
+    const e=this.exports;
+    for(const command of commands){
+      if(command.type==='write'){e.sid_write(command.register,command.value);this.writes++}
+      else if(command.type==='pitch-envelope-start')this.startPitchEnvelope(command);
+      else if(command.type==='pitch-envelope-retune')this.retunePitchEnvelope(command);
+      else if(command.type==='pitch-envelope-stop')this.stopPitchEnvelope(command);
+    }
+  }
+  // At most four shadow reports per second of audio. Worklet drum note events
+  // (taps, releases after stop) are reported even when the shadow is idle.
+  flushShadowStatus(){
+    const shadow=this.drumShadow,drums=this.workletDrums;
+    if(!(shadow?.hasReport()||drums?.hasEvents)||currentFrame-this.shadowStatusFrame<sampleRate/4)return;
+    this.shadowStatusFrame=currentFrame;
+    const report=shadow?.hasReport()?shadow.takeReport():{sampleRate,steps:[],dropped:0,lead:null,error:null};
+    this.port.postMessage({type:'sequencer-shadow-status',...report,drums:drums?.takeStats()??null});
+  }
+  // At most four status reports per second of audio.
+  flushMirrorStatus(){
+    if(!this.mirrorStatusPending||currentFrame-this.mirrorStatusFrame<sampleRate/4)return;
+    const api=globalThis.project6581Sequencer,mirror=this.mirror;
+    this.mirrorStatusPending=false;this.mirrorStatusFrame=currentFrame;
+    this.port.postMessage({type:'sequencer-mirror-status',revision:mirror?.revision??0,
+      digest:mirror?api.mirrorDigest(mirror):null,summary:mirror?api.mirrorSummary(mirror):null,error:this.mirrorError});
   }
   switchModel(model){
     const e=this.exports;
@@ -151,7 +307,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     const e=this.exports;
     try{
       if(!e?.sid_set_chip_model)throw Error('Per-chip model switch is unavailable');
-      if(!Number.isInteger(chip)||chip<0||chip>3)throw Error('Invalid chip index');
+      if(!Number.isInteger(chip)||chip<0||chip>=SID_CHIP_COUNT)throw Error('Invalid chip index');
       if(!e.sid_set_chip_model(chip,model))throw Error('SID chip model switch failed');
       this.port.postMessage({type:'chip-model-ready',chip,model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
@@ -183,9 +339,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       const phase=this.lfoPhase[index]??0;
       this.lfoPhase[index]=phase+rate*blockSec;
     });
-    const DRUM_CHIP_INDEX=3;
-    for(let chip=0;chip<4;chip++){
-      if(chip===DRUM_CHIP_INDEX)continue;
+    for(let chip=0;chip<SID_CHIP_COUNT;chip++){
+      if(chip>=DRUM_CHIP_START)continue;
       const engine=config.engines[chip];
       if(!engine)continue;
       const base={
@@ -200,7 +355,6 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         if(engineTarget!=='all'&&Number(engineTarget)!==chip+1)continue;
         const [min,max]=targets[lfo.target];
         const depth=Math.max(0,Math.min(1,Number(lfo.depth)||0));
-        const rate=lfo.sync?this.syncedLfoHz(config.bpm,lfo.syncDivision):(Number(lfo.rate)||0);
         const offset=this.lfoWaveValue(lfo.wave,(this.lfoPhase[lfoIndex]??0)+(lfo.phase??0),lfo.seed??0)*depth*(max-min)/2;
         offsets[lfo.target]=(offsets[lfo.target]??0)+offset;
       }
@@ -236,12 +390,34 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   process(_inputs,outputs){
     const channels=outputs[0];
     for(const channel of channels)channel.fill(0);
+    zeroBusOutput(outputs[1]);
+    zeroBusOutput(outputs[2]);
+    if(this.mirrorStatusPending)this.flushMirrorStatus();
+    const blockEnd=currentFrame+(channels[0]?.length??128);
+    let drumSteps=[];
+    if(this.drumShadow?.running)drumSteps=this.drumShadow.advance(blockEnd,this.mirror?.transport)??[];
+    if(this.drumShadow||this.workletDrums)this.flushShadowStatus();
     const e=this.exports;if(!e)return true;
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;
-    for(const [reg,value] of this.queue)e.sid_write(reg,value);
-    this.writes+=this.queue.length;
+    for(const item of this.queue){
+      if(Array.isArray(item)){e.sid_write(item[0],item[1]);this.writes++}
+      else if(item?.type==='note-op')this.applyNoteOp(item);
+      else if(item?.type==='sequencer-generators')this.applyGeneratorControl(item);
+    }
+    if(this.generators?.running){
+      try{this.generators.block(blockEnd,this.mirror?.transport)}catch(err){this.generatorError(err)}
+    }
+    if(this.generators?.hasReport())this.port.postMessage({type:'sequencer-generators-status',...this.generators.takeReport()});
     this.queue.length=0;
+    // After the page's writes, so a drum hit's bus filter wins over a page
+    // filter write to SID 4–6 in the same block.
+    if(this.workletDrums){
+      const commands=this.drumCommands;this.drumCommands=[];
+      try{commands.push(...this.workletDrums.block(drumSteps,this.mirror,blockEnd))}
+      catch(err){this.port.postMessage({type:'sequencer-shadow-status',sampleRate,steps:[],dropped:0,lead:null,error:String(err?.message??err)})}
+      this.applyDrumCommands(commands);
+    }
     if((this.keyLatencyEnabled||this.timingEnabled)&&queuedWrites>0){
       this.energyArmed=true;this.energyBlocks=0;
     }
@@ -300,7 +476,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         while(consumed<allowed){
           const copy=Math.min(allowed-consumed,this.recordSamples.length-this.recordLength);
           for(let i=0;i<copy;i++){
-            const mono=stereo?(pcm[i*2]+pcm[i*2+1])/2:pcm[i];
+            // Offset by `consumed`: a block can straddle a buffer flush.
+            const frame=consumed+i;
+            const mono=stereo?(pcm[frame*2]+pcm[frame*2+1])/2:pcm[frame];
             this.recordSamples[this.recordLength+i]=mono;
           }
           this.recordLength+=copy;consumed+=copy;
@@ -316,8 +494,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     let peak=0;
     let chipPeaks=null;
     const peaksPtr=e.sid_chip_peaks_ptr?.();
-    if(Number.isInteger(peaksPtr)&&peaksPtr>=0&&peaksPtr+16<=e.memory.buffer.byteLength)
-      chipPeaks=Array.from(new Float32Array(e.memory.buffer,peaksPtr,4));
+    const peakBytes=SID_CHIP_COUNT*4;
+    if(Number.isInteger(peaksPtr)&&peaksPtr>=0&&peaksPtr+peakBytes<=e.memory.buffer.byteLength)
+      chipPeaks=Array.from(new Float32Array(e.memory.buffer,peaksPtr,SID_CHIP_COUNT));
     for(let i=0;i<frames;i++){
       const left=stereo?pcm[i*2]/32768:pcm[i]/32768;
       const right=stereo?pcm[i*2+1]/32768:left;
@@ -326,6 +505,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(channels[0])channels[0][i]=left;
       if(channels[1])channels[1][i]=right;
     }
+    copyBusStem(outputs[1],e,e.sid_keys_pcm_ptr?.(),frames);
+    copyBusStem(outputs[2],e,e.sid_drums_pcm_ptr?.(),frames);
     if(this.traceFirstRender){
       this.traceFirstRender=false;
       this.port.postMessage({type:'sid-first-render',audioFrame:currentFrame,frames,sampleRate});
@@ -354,16 +535,17 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(Array.isArray(chipPeaks))blockPeaks=chipPeaks;
     else{
       const estimate=Math.min(1,peak*this.mixedMeterGain);
-      blockPeaks=[estimate,estimate,estimate];
+      blockPeaks=zeroChipPeaks().map(()=>estimate);
     }
-    for(let i=0;i<3;i++){
+    const chipCount=Math.min(SID_CHIP_COUNT,blockPeaks.length);
+    for(let i=0;i<chipCount;i++){
       const sample=blockPeaks[i]||0;
       this.chipPeakHold[i]=Math.max(this.chipPeakHold[i],sample);
       this.chipPeakInterval[i]=Math.max(this.chipPeakInterval[i],sample);
     }
     if(++this.meterBlocks%16===0){
       this.port.postMessage({type:'meter-levels',chipPeaks:[...this.chipPeakHold],masterPeak:this.masterPeakHold});
-      this.chipPeakHold=[0,0,0];this.masterPeakHold=0;
+      this.chipPeakHold=zeroChipPeaks();this.masterPeakHold=0;
     }
     if(++this.blocks%128===0){
       this.port.postMessage({
@@ -372,8 +554,13 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         renderMaxMs:this.timedRenderBlocks?this.renderMsMax:null,
         renderBudgetMs:frames*1000/sampleRate
       });
+      if(this.noteController||this.noteControllerMissing){
+        this.port.postMessage({type:'note-controller-status',...(this.noteController?.takeStats()??{ops:0,writes:0,errors:0,lastError:null}),
+          missing:this.noteControllerMissing});
+        this.noteControllerMissing=0;
+      }
       this.lastPeak=0;this.writes=0;
-      this.chipPeakInterval=[0,0,0];
+      this.chipPeakInterval=zeroChipPeaks();
       this.renderMsTotal=0;this.renderMsMax=0;this.timedRenderBlocks=0;
     }
     return true;

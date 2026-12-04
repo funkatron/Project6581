@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+// U9: WCAG contrast for the v2 design tokens, light and dark themes.
+const css=readFileSync(new URL('../src/ui2/tokens.css',import.meta.url),'utf8');
+function theme(selector){
+ const start=css.indexOf(selector+'{');
+ assert.ok(start>=0,'missing '+selector);
+ const body=css.slice(start+selector.length+1,css.indexOf('}',start));
+ const tokens={};
+ for(const match of body.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b/gi))tokens[match[1]]=match[2];
+ return tokens;
+}
+function luminance(hex){
+ const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4});
+ return r*0.2126+g*0.7152+b*0.0722;
+}
+export function ratio(a,b){
+ const [hi,lo]=[luminance(a),luminance(b)].sort((x,y)=>y-x);
+ return (hi+0.05)/(lo+0.05);
+}
+// [foreground, background, minimum]: 4.5 for text, 3 for focus rings and large/bold UI text.
+const PAIRS=[
+ ['ink','panel',4.5],['ink','panel-raised',4.5],['ink-muted','panel',4.5],['ink-muted','panel-raised',4.5],
+ ['ink','case',4.5],['block-ink','block',4.5],['bar-ink','bar',4.5],['control-ink','control',4.5],
+ ['focus','panel',3],['focus','case',3]
+];
+// Hand-written overrides in components-local.css win over the generated tokens.
+const local=readFileSync(new URL('../src/ui2/components-local.css',import.meta.url),'utf8');
+const overrides={};
+for(const match of local.matchAll(/:root\[data-ui="2"\],:root\[data-ui="2"\]\[data-ui-theme="dark"\]\{([^}]*)\}/g))
+ for(const token of match[1].matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b/gi))overrides[token[1]]=token[2];
+const light={...theme(':root[data-ui="2"]'),...overrides};
+const dark={...light,...theme(':root[data-ui="2"][data-ui-theme="dark"]'),...overrides};
+test('the header-text contrast override is in place',()=>assert.equal(overrides['block-ink'],'#ffffff'));
+for(const [name,tokens] of [['light',light],['dark',dark]]){
+ test('v2 '+name+' theme text and focus colours meet WCAG contrast',()=>{
+  for(const [fg,bg,min] of PAIRS){
+   assert.ok(tokens[fg]&&tokens[bg],name+': tokens '+fg+' and '+bg);
+   const value=ratio(tokens[fg],tokens[bg]);
+   assert.ok(value>=min,name+': '+fg+' on '+bg+' is '+value.toFixed(2)+':1, needs '+min+':1');
+  }
+ });
+}
+
+test('SID card sliders have accessible names (U9 audit: drum SID Pan was unnamed)',()=>{
+ const src=readFileSync(new URL('../src/sid-engine-panels-ui.js',import.meta.url),'utf8');
+ assert.match(src,/input\.setAttribute\('aria-label','SID '\+\(index\+1\)\+' '\+labelText\);/);
+ assert.ok(readFileSync(new URL('../scripts/ui2-a11y-audit.mjs',import.meta.url),'utf8').includes('UNNAMED'));
+});

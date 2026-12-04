@@ -49,4 +49,4 @@ Automated batch on iPad is not scripted here; use the desktop script for a full 
 
 ## Roadmap
 
-Step **D** iPad checkbox stays open until you file listening notes. These recordings are evidence, not a substitute for speaker/headphone judgment on your hardware.
+Step **D** was closed by the owner on 2026-11-29. These recordings remain evidence for later patch tweaks.

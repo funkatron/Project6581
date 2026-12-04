@@ -98,7 +98,7 @@ test('chip selection switches the live engine and restores the previous model on
   $:id=>id==='chip'?chip:status,
   activeSidModel:6581,presetLoading:false,sidRecorder:null,recordBusy:false,
   setPresetLoading:busy=>loading.push(busy),
-  panic(){},arp:{held:new Set(),latched:new Set()},keys:new Map(),
+  panic(){},transport:{clearNotes(){}},keys:new Map(),
   seqPreview:false,setSeqTransportLabel(){},refreshPresetDirty(){},
   async ensureSidModel(model){calls.push(model);app.activeSidModel=model}
  };
@@ -139,12 +139,13 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
   validateDrumSequence:value=>value,
   validateDrumKit:value=>value,
   readDrumSequenceFromDom:(_,seq)=>seq,
-  engines,lfoState:[],drumLfoState:{enabled:false,depth:0},validateDrumLfo:v=>v,seqState:{},drumSequence,drumKit,
+  engines,lfoState:[],drumLfoStates:[],drumLfoRowsForSave:()=>[],transport:{sequence:{},arp:{gameTrigger:'every-step'},scale:{tonic:0,id:'chromatic',lock:false},drumSequence},drumKit,
+  drumBuses:[{filter:{}},{filter:{}},{filter:{}}],
+  readMasterFxFromDom:()=>({compressor:{enabled:false,threshold:-18,ratio:4,makeup:0}}),
   readRoutingFromDom:()=>({keyboard:'all',arp:'all',game:'sid1'}),
   performanceArp:{rootOn:false,latchOn:false,gameOn:false},
   performanceRouting:{getState:()=>({keyboard:'all',arp:'all',game:'sid1'})},
-  performanceInstrument:{getState:()=>({voiceCount:1,unisonCount:1,mode:'mono',detune:12})},
-  readScaleStateFromDom:()=>({tonic:0,id:'chromatic',lock:false})
+  performanceInstrument:{getState:()=>({voiceCount:1,unisonCount:1,mode:'mono',detune:12})}
  };
  const {arp,game}=runInNewContext(source+'snapshotPresetSettings()',app).performance;
  assert.equal(arp.pattern,'up');

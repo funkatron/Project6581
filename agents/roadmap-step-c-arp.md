@@ -1,5 +1,7 @@
 # Roadmap Step C — four Arp modes (2026-11-16)
 
+**Closed (owner, 2026-11-29).** Four-mode iPad verification stands. Further layout and glide work stays on the roadmap, outside this step.
+
 **Goal:** Verify composable **Root Arp** + **Game Arp** (four enable combinations) without stuck notes or wrong highlights. iPad Safari is the release gate; CI covers logic and wiring before device sessions.
 
 ## Automated (this PR)
