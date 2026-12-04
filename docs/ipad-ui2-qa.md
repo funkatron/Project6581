@@ -147,6 +147,16 @@ Open `?ui=2`, DRUMS, Edit sound….
 - [ ] Limiter: On, Input, Ceil, Rel; loud playing with Input up never gets louder than the ceiling.
 - [ ] Load a preset with effects on: the FX page shows its settings.
 
+## Help and accessibility (U9)
+
+Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mjs` (unnamed controls, duplicate ids, landmarks, tab-order jumps on every page and drum editor tab).
+
+- [ ] Each section ? opens its own help in the design-system popup; × and tapping outside close it; focus returns to the ?.
+- [ ] VoiceOver rotor → Landmarks: banner (top bar), the page, and each section by name (e.g. "Phaser").
+- [ ] VoiceOver swipe order follows the screen: top bar, then each section left to right. SYNTH reads one SID column at a time; SEQ Steps reads one step at a time (pitch, then length).
+- [ ] DRUMS: each SID card's Pan reads "SID 4 Pan" (5, 6) with its value.
+- [ ] Section header text is white on orange and easy to read.
+
 ## Page-specific
 
 | Page | Extra checks |
