@@ -1,5 +1,6 @@
-const TAB_BINDINGS=[['voice','tabVoice'],['play','tabPlay'],['drum','tabDrum'],['lfos','tabLfos'],['fx','tabFx']];
-const TAB_ID={voice:'tabVoice',play:'tabPlay',drum:'tabDrum',lfos:'tabLfos',fx:'tabFx'};
+// U11c: no LFOs tab; the LFOs are on SYNTH.
+const TAB_BINDINGS=[['voice','tabVoice'],['play','tabPlay'],['drum','tabDrum'],['fx','tabFx']];
+const TAB_ID={voice:'tabVoice',play:'tabPlay',drum:'tabDrum',fx:'tabFx'};
 
 export function activateEditorTab($,name){
  const id=TAB_ID[name];
