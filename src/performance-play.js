@@ -8,7 +8,7 @@ import {createGridTimer} from './grid-timer.js?v=__BUILD_ID__';
 // stop(), and the preset snapshot; this module asks those to run.
 export function mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,getArpKeyVisual,
- performanceNote=note=>note,
+ performanceNote=note=>note,chordNotes=()=>null,syncChord=()=>false,clearChord=()=>{},
  gameEnabled,arpEnabled,activeNotes,arpNotes,latchOn,
  isSeqPreview,setSeqPreview,getActiveSeqStep,setActiveSeqStep,performanceArp,
  alignDrumTransport,transport,
@@ -107,12 +107,12 @@ export function mountPerformance({
   if(game.worklet){game.worklet=false;game.workletRun=null;workletGenerators?.stop()}
   gameTimer.stop();game.timer=null;
   if(game.gateTimer!==null){clearTimeout(game.gateTimer);game.gateTimer=null}
-  if(game.last!==null){stop(game.last,'game');game.last=null}
+  if(game.last!==null){stop(game.last,'game',{resolved:true});game.last=null}
   clearStepHighlight();
   getArpKeyVisual().clear('game');
  }
  function arpStopVoice(){
-  if(arp.last!==null){stop(arp.last,'arp');arp.last=null}
+  if(arp.last!==null){stop(arp.last,'arp',{resolved:true});arp.last=null}
   getArpKeyVisual().clear('root');
  }
  function gameRoot(){
@@ -140,8 +140,8 @@ export function mountPerformance({
  const noteName=note=>names[note%12]+(Math.floor(note/12)-1);
  function applyStep(result){
   for(const event of result.events){
-   if(event.type==='off')stop(event.note,event.source);
-   else play(event.note,event.source);
+   if(event.type==='off')stop(event.note,event.source,{resolved:true});
+   else play(event.note,event.source,{resolved:true});
   }
   for(const [kind,note] of Object.entries(result.highlight)){
    if(note===null)getArpKeyVisual().clear(kind);
@@ -164,16 +164,17 @@ export function mountPerformance({
    const sounding=result.gate.note,clock=game.step;
    game.gateTimer=setTimeout(()=>{
     if(game.step!==clock||game.last!==sounding)return;
-    stop(sounding,'game');game.last=null;getArpKeyVisual().clear('game');game.gateTimer=null;
+    stop(sounding,'game',{resolved:true});game.last=null;getArpKeyVisual().clear('game');game.gateTimer=null;
    },gameStepMs(transport.getState())*result.gate.fraction);
   }
  }
  function arpTick(){
-  const notes=arpNotes();
+  const chord=chordNotes();
+  const notes=chord??arpNotes();
   const result=arpStep({step:arp.step,root:arp.root,last:arp.last},{
    notes,pattern:transport.arp.pattern,gameOn:gameEnabled(),
    gameStep:game.step,phraseLength:transport.sequence.length,
-   gameTrigger:transport.arp.gameTrigger,resolve:performanceNote
+   gameTrigger:transport.arp.gameTrigger,resolve:chord?note=>note:performanceNote
   });
   Object.assign(arp,result.clock);
   // G4: the phrase restarts on this root at the Game Arp's next step.
@@ -204,6 +205,10 @@ export function mountPerformance({
   if(!gameEnabled()&&!arpEnabled()){
    // Return physically held keys to direct sound; never retain stale latches.
    transport.clearLatched();
+   if(syncChord(releaseDirectNotes)){
+    $('arpStatus').textContent='Arps off';return;
+   }
+   clearChord();
    const heard=new Set();
    for(const note of transport.held){
     const resolved=performanceNote(note);
@@ -215,7 +220,7 @@ export function mountPerformance({
    $('arpStatus').textContent='Arps off';return;
   }
   // Transitioning from direct polyphony must release EVERY physical owner first.
-  releaseDirectNotes();
+  releaseDirectNotes();clearChord();
   if(!activeNotes().length&&!seqPreview){$('arpStatus').textContent='No notes held';return}
   const timing=transport.getState();
   if(gameEnabled()&&workletGenerators?.active()){startWorkletGenerators(timing,seqPreview);return}

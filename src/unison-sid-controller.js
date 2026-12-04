@@ -56,6 +56,10 @@ export class UnisonSidController {
   return this.mode==='mono'||this.mode==='legato'?1:
    this.mode==='duo'?Math.min(2,available):available;
  }
+ capacityForRoute(chips,{layer=false}={}){
+  if(!chips.length)return 0;
+  return this.capacityFor(this.buildSlotMap(layer?[chips[0]]:chips));
+ }
  get capacity(){return this.capacityFor(this.buildSlotMap(null))}
   chip(slot){
    const index=Math.floor(slot/3);

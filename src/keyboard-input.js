@@ -9,7 +9,7 @@ export function createKeyGesture({
   activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
   gameRestart,arpStopVoice,arpNotes,isSeqPreview,performanceNote,$,transport,
   // Worklet Game Arp timing (G3): the worklet holds the Root Arp root; it re-picks it there.
-  releaseWorkletRoot=null
+  releaseWorkletRoot=null,syncChord=()=>false,chordNotes=()=>null
 }){
  if(!transport)throw new TypeError('createKeyGesture requires transport');
  if(!latchOn)latchOn=()=>transport.arp.latch;
@@ -44,6 +44,7 @@ export function createKeyGesture({
   const hadNotes=activeNotes().length;
   transport.pressNote(note,{capture:(gameEnabled()||arpEnabled())&&latchOn()});
   if(!gameEnabled()&&!arpEnabled()){
+   if(syncChord())return;
    const resolved=performanceNote(note);
    const playNow=countHeldResolvingTo(transport.held,performanceNote,resolved)===1;
    if(playNow)play(note);
@@ -55,8 +56,10 @@ export function createKeyGesture({
  }
  function keyDown(note){beginKey(note)}
  function keyUp(note){
+  queuedKeyNotes=queuedKeyNotes.filter(queued=>queued!==note);
   transport.releaseNote(note);
   if(!gameEnabled()&&!arpEnabled()){
+   if(syncChord())return;
    const resolved=performanceNote(note);
    directOwned.delete(note);
    if(countHeldResolvingTo(transport.held,performanceNote,resolved)===0)stop(note);
@@ -68,25 +71,25 @@ export function createKeyGesture({
   }
   // Game Arp keeps its clock while the held set changes; gameTick() picks up the new root.
   if(arpEnabled()&&!latchOn()&&game.worklet&&releaseWorkletRoot){releaseWorkletRoot(note);return}
-  if(arpEnabled()&&!latchOn()&&arp.root===note){
+  if(arpEnabled()&&!latchOn()&&chordNotes()===null&&arp.root===note){
    // Keep the root valid, without firing an extra off-grid arpeggio note.
    const notes=arpNotes();
    arp.root=notes.length?selectRoot(notes,transport.arp.pattern,arp.step):null;
    if(!gameEnabled())arpStopVoice();
   }
  }
- return {flushQueuedKeys,beginKey,keyDown,keyUp};
+ return {flushQueuedKeys,clearQueuedKeys:()=>{queuedKeyNotes=[]},beginKey,keyDown,keyUp};
 }
 
 export function mountKeyboard(deps){
  const {$,keys,names,keyboardState,traceInput,panic,restartGenerators,gameEnabled,latchOn,isSeqPreview,
   pitchInScale=()=>true,getArpKeyVisual,transport}=deps;
- const {keyDown,keyUp,flushQueuedKeys}=createKeyGesture(deps);
+ const {keyDown,keyUp,flushQueuedKeys,clearQueuedKeys}=createKeyGesture(deps);
  const MIN_OCTAVE=0,MAX_OCTAVE=7;
  const compactKeyboard=()=>matchMedia('(max-width:900px), (max-height:620px)').matches;
  function renderKeyboard(){
   const resumePreview=isSeqPreview()&&gameEnabled();
-  panic();
+  clearQueuedKeys();panic();
   transport.clearHeld(); // Pointer capture cannot survive keyboard reconstruction.
   if(!latchOn())transport.clearLatched();
   keys.clear();
@@ -142,5 +145,5 @@ export function mountKeyboard(deps){
  const layout='awsedftgyhujkolp;';
  window.addEventListener('keydown',e=>{if(e.repeat||e.target.matches('input,select,button,textarea,[contenteditable="true"]'))return;const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;const key=keys.get(note);if(key){e.preventDefault();key.classList.add('down');traceInput(note,'keyboard','down',()=>keyDown(note))}}});
  window.addEventListener('keyup',e=>{const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;keys.get(note)?.classList.remove('down');if(transport.isHeld(note))traceInput(note,'keyboard','up',()=>keyUp(note));else keyUp(note)}});
- return {flushQueuedKeys,keyDown,keyUp,renderKeyboard};
+ return {flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard};
 }

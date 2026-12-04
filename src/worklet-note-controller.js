@@ -70,6 +70,7 @@ export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode=
   get mode(){return shadow.mode},
   get detune(){return shadow.detune},
   get capacity(){return shadow.capacity},
+  capacityForRoute(chips,options){return shadow.capacityForRoute(chips,options)},
   configure(options={}){return run({op:'configure',options:{...options}},()=>shadow.configure(options))},
   noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null}={}){
    const options={chipMask:Array.isArray(chipMask)?[...chipMask]:null,layerChip,drumSlot};
