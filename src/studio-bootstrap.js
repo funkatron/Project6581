@@ -1,9 +1,7 @@
 import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
-import {uiVersion,applyUiVersion,mountUiVersionPreference,ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
+import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
- const version=uiVersion();
- applyUiVersion(version);
  try{startSidStudio();}
  catch(error){
   document.getElementById('sidSpinner').hidden=true;
@@ -12,8 +10,6 @@ export function bootSidStudio(){
   else if(error)detail=String(error);
   document.getElementById('sidEngineStatus').textContent='SID failed to start: '+detail;
  }
- mountUiVersionPreference(id=>document.getElementById(id),{active:version});
- if(version!==2)return;
  import('./ui2/shell.js?v=__BUILD_ID__')
   .then(module=>module.mountUi2Shell(document))
   .then(()=>import('./ui2/page-synth.js?v=__BUILD_ID__'))
