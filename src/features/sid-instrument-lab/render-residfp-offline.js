@@ -11,8 +11,19 @@ import { validateSidEvents } from './analyze-register-events.js';
 const PAL_CLOCK = 985248;
 const MAX_SECONDS = 60;
 
+// Match the standalone WASM host used by scripts/smoke-test-sid.mjs.
+async function instantiateStandalone(bytes) {
+  const module = await WebAssembly.compile(bytes);
+  const imports = {};
+  for (const item of WebAssembly.Module.imports(module)) {
+    if (item.kind !== 'function') throw new Error('Unsupported WASM import: ' + item.name);
+    (imports[item.module] ??= {})[item.name] = () => 0;
+  }
+  return WebAssembly.instantiate(module, imports);
+}
+
 export async function createSidOfflineRenderer(wasmBytes, {
-  sampleRate = 48000, model = 6581, clock = 'PAL', instantiate = WebAssembly.instantiate,
+  sampleRate = 48000, model = 6581, clock = 'PAL', instantiate = instantiateStandalone,
 } = {}) {
   if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 96000) {
     throw new RangeError('Invalid sample rate');
@@ -24,6 +35,7 @@ export async function createSidOfflineRenderer(wasmBytes, {
   const e = instance.exports;
   if (!e.memory || !e.sid_init || !e.sid_write || !e.sid_render || !e.sid_pcm_ptr ||
       !e.sid_reset) throw new Error('Missing required reSIDfp WASM exports');
+  e._initialize?.();
   if (e.sid_init(model, sampleRate) !== 1) throw new Error('reSIDfp initialization failed');
   const cyclesPerSecond = PAL_CLOCK;
   return {
@@ -42,9 +54,11 @@ export async function createSidOfflineRenderer(wasmBytes, {
       const totalFrames = Math.ceil(durationCycles * sampleRate / cyclesPerSecond);
       if (totalFrames > MAX_SECONDS * sampleRate) throw new RangeError('Offline render exceeds 60-second frame budget');
       e.sid_reset();
-      // sid_reset() clears the default volume written during sid_init().
-      // Restore maximum master volume for chips used in offline rendering.
-      for (let i = 0; i < 4; i++) e.sid_write(i * 32 + 24, 15);
+      // Start with silent unused chips; preserve the selected chip's volume writes.
+      for (let i = 0; i < 6; i++) {
+        e.sid_write(i * 32 + 24, 0);
+        e.sid_set_chip_mute?.(i, i === chip ? 0 : 1);
+      }
       const pcm = new Int16Array(totalFrames);
       let frame = 0;
       let index = 0;
