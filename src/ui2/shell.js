@@ -157,17 +157,9 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  tabbar.classList.add('ss-pages');
  tabbar.setAttribute('aria-label','Pages');
  for(const [id,label] of Object.entries(PAGE_LABELS))$(id).textContent=label;
- // LFOs live on SYNTH in v2: show the LFO panel under the sound controls.
- const lfoTab=$('tabLfos'),lfoPanel=$('lfoPanel'),voicePanel=$('voicePanel');
- lfoTab.hidden=true;
- lfoTab.addEventListener('click',()=>$('tabVoice').click());
- if(lfoPanel&&voicePanel){
-  voicePanel.append(lfoPanel);
-  lfoPanel.hidden=false;
-  lfoPanel.setAttribute('role','region');
-  lfoPanel.removeAttribute('aria-labelledby');
-  lfoPanel.setAttribute('aria-label','LFOs');
- }
+ // LFOs live on SYNTH: the LFO panel (a region since U11c, no tab of its own) goes under the sound controls.
+ const lfoPanel=$('lfoPanel'),voicePanel=$('voicePanel');
+ if(lfoPanel&&voicePanel)voicePanel.append(lfoPanel);
  center.append(separator(doc),tabbar,separator(doc));
 
  // KEY: key, scale and scale lock, written to the existing controls.
