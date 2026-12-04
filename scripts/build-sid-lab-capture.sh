@@ -21,9 +21,13 @@ fi
 cp "$OVERLAY/src/SidRegisterTrace.h" "$OVERLAY/src/SidRegisterTrace.cpp" "$VENDOR/src/"
 cp "$OVERLAY/src/c64/Banks/SidBank.h" "$OVERLAY/src/c64/Banks/ExtraSidBank.h" "$VENDOR/src/c64/Banks/"
 
-if ! grep -q SidRegisterTrace "$VENDOR/Makefile.am"; then
-  patch -d "$VENDOR" -p1 < "$PATCH"
-fi
+# Apply each independent patch once, including on previously built worktrees.
+for overlay_patch in "$PATCH" "$OVERLAY/libsidplayfp-capture-boundary.patch"; do
+  if patch --dry-run -R -d "$VENDOR" -p1 < "$overlay_patch" >/dev/null 2>&1; then
+    continue
+  fi
+  patch -d "$VENDOR" -p1 < "$overlay_patch"
+done
 
 cd "$VENDOR"
 if [[ ! -f configure ]]; then

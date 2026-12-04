@@ -1,6 +1,6 @@
 # SID Instrument Lab: implementation notes
 
-Status: CLI-first foundation in progress; not connected to the UI or audio engine.
+Status: CLI-first foundation with exercised native capture and WASM WAV exports. The standalone browser Lab is a later milestone.
 
 ## Tooling
 
@@ -12,11 +12,11 @@ Run `node scripts/sid-lab.mjs inspect path/to/tune.sid` to inspect a SID header;
 
 ## External playback protocol (Node CLI)
 
-`node scripts/sid-lab.mjs capture tune.sid --backend /absolute/path/to/trusted-player --json > trace.json` delegates to a separately installed executable. The CLI sends one JSON object on stdin with `schemaVersion`, `subtune`, `maxCycles`, `maxEvents`, and `sidBase64`. The executable must return `{ "events": [{ "cycle": 0, "chip": 0, "register": 4, "value": 33 }] }` on stdout. The CLI validates this trace; the `analyze` and `notes` commands accept the resulting envelope. The process adapter has a wall-clock timeout and output-size limit. This protocol is **not itself a SID emulator**, and the instrumented native libsidplayfp executable has passed the original fixture in CI (run 44935448873). Only point it at a trusted binary; subprocess isolation does not make arbitrary native executables safe.
+`node scripts/sid-lab.mjs capture tune.sid --backend /absolute/path/to/trusted-player --json > trace.json` delegates to a separately installed executable. The CLI sends one JSON object on stdin with `schemaVersion`, `subtune`, `maxCycles`, `maxEvents`, `timeoutMs`, and `sidBase64`. The executable must return `{ "events": [{ "cycle": 0, "chip": 0, "register": 4, "value": 33 }] }` on stdout. The native backend also returns `completion` with `reason`, `elapsedCycles`, `clock`, `clockHz`, and `truncated`. The elapsed horizon starts after machine boot and before tune init. `cycle-budget` is complete for the requested horizon. `event-limit` and `timeout` mark partial traces. Legacy backends can return just `events`. The CLI validates both forms. `analyze` and `notes` accept the resulting envelope. The process adapter has a wall-clock timeout and output-size limit. This protocol is **not itself a SID emulator**, and the instrumented native libsidplayfp executable has passed native fixture execution and trace-to-WAV replay in CI ([run 47372208942](https://github.com/funkatron/Project6581/actions/runs/47372208942)). Only point it at a trusted binary; subprocess isolation does not make arbitrary native executables safe.
 
 ## Reusing the existing reSIDfp engine
 
-The new pure module `src/features/sid-instrument-lab/render-residfp-offline.js` instantiates the existing `dist/residfp.wasm` independently of the live AudioWorklet. It replays captured register events using `sid_write` and `sid_render`, reads interleaved stereo PCM via `sid_pcm_ptr`, and returns mono Int16 samples for the existing WAV encoder. This is a **headless renderer**, not a 6510 tune player. It currently supports PAL clock only, matching the bridge's hardcoded 985248 Hz clock. Write scheduling is quantized to audio frames, not cycle-exact. Voice filtering retains chip-wide filter writes but cannot guarantee a perfect isolated stem because SID voices share circuitry and may use sync/ring modulation. A conditional real-WASM audio smoke test runs when `dist/residfp.wasm` is present; otherwise it skips. Native fixture playback is verified; commercial tune playback and end-to-end WAV replay remain outstanding.
+The new pure module `src/features/sid-instrument-lab/render-residfp-offline.js` instantiates the existing `dist/residfp.wasm` independently of the live AudioWorklet. It replays captured register events using `sid_write` and `sid_render`, reads interleaved stereo PCM via `sid_pcm_ptr`, and returns mono Int16 samples for the existing WAV encoder. This is a **headless renderer**, not a 6510 tune player. It currently supports PAL clock only, matching the bridge's hardcoded 985248 Hz clock. Write scheduling is quantized to audio frames, not cycle-exact. Voice filtering retains chip-wide filter writes but cannot guarantee a perfect isolated stem because SID voices share circuitry and may use sync/ring modulation. A conditional real-WASM audio smoke test runs when `dist/residfp.wasm` is present; otherwise it skips. Tone and original three-voice fixtures have been verified through native capture and WASM replay. Listen to full-chip and isolated-voice examples from `node scripts/sid-lab-listening-samples.mjs`. The resulting recordings still share filter circuitry and are sample-quantized.
 
 ## CLI WAV export
 
@@ -41,7 +41,7 @@ Provide an independent, touch-first Project6581 workspace to inspect .sid music,
 
 - Keep arbitrary SID 6510 program execution in a dedicated, sandboxed playback/emulation layer. **Never** execute SID music data in the live synth worklet.
 - The header parser is pure and synchronous. It reads PSID/RSID metadata, including subtunes, addresses and flags, but does not interpret machine code or produce audio.
-- Playback should run outside the main live-performance audio lifecycle. Prefer a worker or isolated process with bounded CPU/time/memory budgets and explicit stop/cancel. The adapter validates inputs and returned traces, but **does not itself enforce runtime limits on a hung backend**; enforce those in the worker/process supervisor.
+- Playback should run outside the main live-performance audio lifecycle. Prefer a worker or isolated process with bounded CPU/time/memory budgets and explicit stop/cancel. The existing Node process supervisor enforces wall-clock and output-size limits. Native capture additionally stops before scheduler events beyond the cycle horizon.
 - Capture register writes with timestamps and chip identity. Model multi-SID tunes and global filter registers explicitly.
 - Voice isolation is not instrument extraction: a voice can change instruments throughout a subtune, and the chip filter is shared.
 - Preserve exact event traces when exporting simplified Project6581 presets, noting any fidelity loss.
@@ -55,11 +55,12 @@ Provide an independent, touch-first Project6581 workspace to inspect .sid music,
 - [x] Add CLI for metadata inspection and supplied register traces
 - [x] Add pure register-event voice analysis with tests
 - [x] Add note-candidate segmentation and CLI command
-- [x] Define a bounded, abort-aware backend capture contract (emulator not yet implemented)
+- [x] Define a bounded, abort-aware backend capture contract
 - [x] Add external process capture protocol and CLI wiring with tests
 - [x] Add headless reSIDfp WASM trace renderer with mocked-WASM tests
-- [x] Add CLI WAV export and conditional real-WASM smoke test (execution pending)
-- [ ] Validate against a real HVSC file (e.g. Commando.sid)
+- [x] Run CLI WAV export against actual native fixture events and reSIDfp WASM
+- [x] Verify recurring bass, melody, percussion and shared filter writes with an original music fixture
+- [ ] Validate against real HVSC tunes and compare native PCM against replay
 - [ ] Add an Instrument Lab entry point and local .sid file picker
 - [ ] Display metadata, subtune list, and playback status
 - [ ] Implement isolated SID playback, stop, and voice solo
@@ -79,4 +80,4 @@ SID files contain executable machine code. Treat all uploaded files as untrusted
 
 ## Release policy
 
-Do not merge, tag, deploy, or bump semantic version merely for individual commits. Verify CI and obtain explicit authorization before release. Copilot review is temporarily deferred at user request.
+Do not merge, tag, deploy, or bump semantic version merely for individual commits. Verify CI and obtain explicit authorization before release. Check Copilot reviews before release. PR #186 has a quota notice instead of review findings.

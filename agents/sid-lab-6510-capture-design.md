@@ -2,7 +2,7 @@
 
 ## Decision
 
-Prototype with `libsidplayfp-wasm`, retaining Project6581's existing `reSIDfp` renderer as a separate audio backend. Do not poll `getSidStatus()` for extraction: it is a snapshot, and multiple writes within a playback interval can be lost.
+Use instrumented native `libsidplayfp` for capture, retaining Project6581's existing `reSIDfp` WASM renderer as a separate audio backend. The independent `libsidplayfp-wasm` playback probe remains optional. Do not poll `getSidStatus()` for extraction: it is a snapshot, and multiple writes within a playback interval can be lost.
 
 ## Current proof of concept
 
@@ -47,4 +47,4 @@ Both projects use GPL-2.0-or-later. Verify complete corresponding source and not
 
 ## Next milestone
 
-Implement a forked native trace hook in libsidplayfp or its WASM bridge, with deterministic fixture trace assertions. Only after this works should the trace backend be connected to `captureSidRegisters` and browser workers.
+Move the verified native trace interface into an isolated browser-compatible worker. Keep separate milestones for cycle-exact WAV replay, NTSC and RSID compatibility, and iPad playback and export.

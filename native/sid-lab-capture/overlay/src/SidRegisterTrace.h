@@ -15,7 +15,7 @@ namespace libsidplayfp
 struct SidRegisterTraceSink
 {
     void (*onWrite)(void *user, event_clock_t cycle, unsigned chip, unsigned reg, uint8_t value);
-    bool (*shouldStop)(void *user);
+    bool (*beforeClock)(void *user, event_clock_t now, event_clock_t next, double clockHz);
     void *user = nullptr;
 };
 

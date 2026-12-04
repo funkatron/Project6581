@@ -9,10 +9,9 @@ on:
       - 'scripts/build-residfp.sh'
       - 'native/sid_bridge.cpp'
       - 'src/wav-encoder.js'
-      - 'scripts/sid-lab-process-backend.mjs'
-      - 'scripts/sid-lab-listening-samples.mjs'
+      - 'scripts/sid-lab*.mjs'
       - 'src/features/sid-instrument-lab/**'
-      - 'test/sid-instrument-lab-native-capture.test.js'
+      - 'test/sid-instrument-lab-*.test.js'
       - 'test/fixtures/sid-lab-*.js'
       - '.github/workflows/sid-lab-native.yml'
 

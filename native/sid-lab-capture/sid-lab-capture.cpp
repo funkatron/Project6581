@@ -1,10 +1,6 @@
 /*
- * Project6581 SID Instrument Lab: libsidplayfp register-write capture backend.
- *
- * Reads a JSON capture request on stdin (see agents/sid-lab-6510-capture-design.md),
- * executes the tune, and writes {"events":[...]} to stdout.
- *
- * GPL-2.0-or-later — links against libsidplayfp (GPL).
+ * Project6581 SID Instrument Lab native register capture.
+ * GPL-2.0-or-later — links against libsidplayfp.
  */
 #include "config.h"
 #include "sidplayfp/sidplayfp.h"
@@ -14,176 +10,250 @@
 #include "builders/residfp-builder/residfp.h"
 #include "SidRegisterTrace.h"
 
-#include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
+#include <iomanip>
 #include <iostream>
+#include <set>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace
 {
+constexpr size_t maxSidBytes = 1024 * 1024;
+constexpr size_t maxEncodedBytes = 4 * ((maxSidBytes + 2) / 3);
+constexpr size_t maxRequestBytes = maxEncodedBytes + 4096;
+using Clock = std::chrono::steady_clock;
+using libsidplayfp::event_clock_t;
 
-struct CaptureLimits
+struct CaptureRequest
 {
     unsigned subtune = 1;
     uint64_t maxCycles = 9'852'480;
-    uint64_t maxEvents = 1'000'000;
+    size_t maxEvents = 1'000'000;
     unsigned timeoutMs = 60'000;
+    std::string_view sidBase64;
 };
+
+std::string readStdin()
+{
+    std::string data;
+    char buffer[8192];
+    while (std::cin.read(buffer, sizeof(buffer)) || std::cin.gcount() > 0)
+    {
+        data.append(buffer, static_cast<size_t>(std::cin.gcount()));
+        if (data.size() > maxRequestBytes)
+            throw std::runtime_error("Capture request too large");
+    }
+    return data;
+}
+
+// This protocol accepts a bounded flat JSON object with ASCII keys,
+// decimal integers and a Base64 string. No escaped strings are needed.
+class RequestParser
+{
+    std::string_view body;
+
+    bool consume(char token)
+    {
+        const auto start = body.find_first_not_of(" \t\n\r");
+        body.remove_prefix(start == body.npos ? body.size() : start);
+        if (body.empty() || body.front() != token)
+            return false;
+        body.remove_prefix(1);
+        return true;
+    }
+
+    void expect(char token)
+    {
+        if (!consume(token))
+            throw std::runtime_error("Invalid capture request syntax");
+    }
+
+    std::string_view string()
+    {
+        expect('"');
+        const auto end = body.find('"');
+        if (end == body.npos || body.substr(0, end).find('\\') != body.npos)
+            throw std::runtime_error("Invalid capture request string");
+        const auto value = body.substr(0, end);
+        body.remove_prefix(end + 1);
+        return value;
+    }
+
+    uint64_t integer(uint64_t max)
+    {
+        auto value = string_view_without_whitespace();
+        uint64_t result = 0;
+        const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), result);
+        const auto digits = end - value.data();
+        if (error != std::errc{} || result == 0 || result > max ||
+            (digits > 1 && value.front() == '0'))
+            throw std::runtime_error("Capture request integer out of range");
+        body.remove_prefix(static_cast<size_t>(digits));
+        return result;
+    }
+
+    std::string_view string_view_without_whitespace()
+    {
+        const auto start = body.find_first_not_of(" \t\n\r");
+        if (start == body.npos)
+            throw std::runtime_error("Missing capture request value");
+        body.remove_prefix(start);
+        return body;
+    }
+
+public:
+    explicit RequestParser(std::string_view input) : body(input) {}
+
+    CaptureRequest parse()
+    {
+        CaptureRequest result;
+        std::set<std::string_view> keys;
+        expect('{');
+        do
+        {
+            const auto key = string();
+            if (!keys.insert(key).second)
+                throw std::runtime_error("Duplicate capture request key");
+            expect(':');
+            if (key == "schemaVersion")
+                integer(1);
+            else if (key == "subtune")
+                result.subtune = static_cast<unsigned>(integer(256));
+            else if (key == "maxCycles")
+                result.maxCycles = integer(200'000'000);
+            else if (key == "maxEvents")
+                result.maxEvents = integer(1'000'000);
+            else if (key == "timeoutMs")
+                result.timeoutMs = static_cast<unsigned>(integer(120'000));
+            else if (key == "sidBase64")
+                result.sidBase64 = string();
+            else
+                throw std::runtime_error("Unknown capture request key");
+        } while (consume(','));
+        expect('}');
+        if (body.find_first_not_of(" \t\n\r") != body.npos || result.sidBase64.empty())
+            throw std::runtime_error("Invalid capture request");
+        return result;
+    }
+};
+
+std::vector<uint8_t> decodeBase64(std::string_view input)
+{
+    constexpr std::string_view alphabet =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    if (input.size() > maxEncodedBytes || input.size() % 4 != 0)
+        throw std::runtime_error("Invalid sidBase64 length");
+    std::vector<uint8_t> result;
+    result.reserve(input.size() / 4 * 3);
+    for (size_t i = 0; i < input.size(); i += 4)
+    {
+        uint32_t value = 0;
+        unsigned padding = 0;
+        for (size_t j = 0; j < 4; ++j)
+        {
+            const char symbol = input[i + j];
+            value <<= 6;
+            if (symbol == '=' && i + 4 == input.size() && j >= 2)
+            {
+                ++padding;
+                continue;
+            }
+            const auto digit = alphabet.find(symbol);
+            if (digit == alphabet.npos || padding != 0)
+                throw std::runtime_error("Invalid sidBase64 character or padding");
+            value |= static_cast<uint32_t>(digit);
+        }
+        if ((padding == 2 && (value & 0xffff) != 0) ||
+            (padding == 1 && (value & 0xff) != 0))
+            throw std::runtime_error("Noncanonical sidBase64 padding bits");
+        result.push_back(static_cast<uint8_t>(value >> 16));
+        if (padding < 2)
+            result.push_back(static_cast<uint8_t>(value >> 8));
+        if (padding < 1)
+            result.push_back(static_cast<uint8_t>(value));
+    }
+    if (result.size() > maxSidBytes)
+        throw std::runtime_error("SID file exceeds capture limit");
+    return result;
+}
+
+enum class Stop { Running, CycleBudget, EventLimit, Timeout };
 
 struct SidEvent
 {
-    int64_t cycle;
+    uint64_t cycle;
     unsigned chip;
     unsigned registerIndex;
     unsigned value;
 };
 
-struct TraceCollectorState
+struct TraceCollector
 {
-    CaptureLimits limits;
+    const CaptureRequest& request;
+    Clock::time_point deadline;
     std::vector<SidEvent> events;
-    bool limitHit = false;
-    int64_t highestCycle = 0;
+    Stop stop = Stop::Running;
+    event_clock_t origin = -1;
+    uint64_t elapsed = 0;
+    double clockHz = 0;
+    bool deadlineReached = false;
 };
 
-void onTraceWrite(void *user, libsidplayfp::event_clock_t cycle, unsigned chip, unsigned reg, uint8_t value)
+bool beforeClock(void *user, event_clock_t now, event_clock_t next, double clockHz)
 {
-    auto *state = static_cast<TraceCollectorState *>(user);
-    if (state->limitHit)
-        return;
-    if (static_cast<uint64_t>(cycle) > state->limits.maxCycles)
+    auto& trace = *static_cast<TraceCollector *>(user);
+    if (trace.origin < 0)
     {
-        state->limitHit = true;
-        return;
+        trace.origin = now;
+        trace.clockHz = clockHz;
     }
-    if (state->events.size() >= state->limits.maxEvents)
+    if (trace.deadlineReached && trace.stop == Stop::Running)
+        trace.stop = Stop::Timeout;
+    if (trace.stop != Stop::Running)
+        return false;
+    const auto upcoming = static_cast<uint64_t>(next - trace.origin);
+    if (upcoming > trace.request.maxCycles)
     {
-        state->limitHit = true;
-        return;
+        trace.elapsed = trace.request.maxCycles; // No scheduler event falls in the remaining idle cycles.
+        trace.stop = Stop::CycleBudget;
+        return false;
     }
-    state->highestCycle = std::max(state->highestCycle, static_cast<int64_t>(cycle));
-    state->events.push_back({cycle, chip, reg, value});
-}
-
-bool onTraceShouldStop(void *user)
-{
-    auto *state = static_cast<TraceCollectorState *>(user);
-    return state->limitHit;
-}
-
-std::string readStdin()
-{
-    std::string data;
-    data.reserve(4096);
-    char buffer[8192];
-    while (std::cin.read(buffer, sizeof(buffer)) || std::cin.gcount() > 0)
-        data.append(buffer, static_cast<size_t>(std::cin.gcount()));
-    return data;
-}
-
-bool parseUnsigned(const std::string &json, const char *key, unsigned &out)
-{
-    const std::string needle = std::string("\"") + key + "\":";
-    const size_t pos = json.find(needle);
-    if (pos == std::string::npos)
-        return false;
-    size_t i = pos + needle.size();
-    while (i < json.size() && (json[i] == ' ' || json[i] == '\t'))
-        i++;
-    if (i >= json.size())
-        return false;
-    char *end = nullptr;
-    const unsigned long value = std::strtoul(json.c_str() + i, &end, 10);
-    if (end == json.c_str() + i)
-        return false;
-    out = static_cast<unsigned>(value);
+    trace.elapsed = upcoming;
     return true;
 }
 
-bool parseU64(const std::string &json, const char *key, uint64_t &out, bool required)
+void onWrite(void *user, event_clock_t cycle, unsigned chip, unsigned reg, uint8_t value)
 {
-    const std::string needle = std::string("\"") + key + "\":";
-    const size_t pos = json.find(needle);
-    if (pos == std::string::npos)
-        return !required;
-    size_t i = pos + needle.size();
-    while (i < json.size() && (json[i] == ' ' || json[i] == '\t'))
-        i++;
-    if (i >= json.size())
-        return false;
-    char *end = nullptr;
-    const unsigned long long value = std::strtoull(json.c_str() + i, &end, 10);
-    if (end == json.c_str() + i)
-        return false;
-    out = value;
-    return true;
-}
-
-std::vector<uint8_t> decodeBase64(const std::string &input)
-{
-    static const int8_t table[256] = {
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-1,-1,-1,
-        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
-        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    };
-    std::vector<uint8_t> out;
-    out.reserve(input.size() * 3 / 4);
-    int val = 0;
-    int valb = -8;
-    for (unsigned char c : input)
+    auto& trace = *static_cast<TraceCollector *>(user);
+    if (trace.events.size() == trace.request.maxEvents)
     {
-        if (c == '=' || c == '"' || c == ' ' || c == '\n' || c == '\r' || c == '\t')
-            continue;
-        const int8_t dec = table[c];
-        if (dec < 0)
-            continue;
-        val = (val << 6) + dec;
-        valb += 6;
-        if (valb >= 0)
-        {
-            out.push_back(static_cast<uint8_t>((val >> valb) & 0xff));
-            valb -= 8;
-        }
+        trace.stop = Stop::EventLimit;
+        return;
     }
-    return out;
+    trace.events.push_back({static_cast<uint64_t>(cycle - trace.origin), chip, reg, value});
 }
 
-bool extractSidBase64(const std::string &json, std::string &out)
+void emit(const TraceCollector& trace)
 {
-    const char *key = "\"sidBase64\":";
-    const size_t pos = json.find(key);
-    if (pos == std::string::npos)
-        return false;
-    size_t i = pos + std::strlen(key);
-    while (i < json.size() && (json[i] == ' ' || json[i] == '\t'))
-        i++;
-    if (i >= json.size() || json[i] != '"')
-        return false;
-    i++;
-    const size_t end = json.find('"', i);
-    if (end == std::string::npos)
-        return false;
-    out = json.substr(i, end - i);
-    return true;
-}
-
-void writeJsonEvents(const std::vector<SidEvent> &events)
-{
-    std::cout << "{\"events\":[";
-    for (size_t i = 0; i < events.size(); i++)
+    const char *reason = trace.stop == Stop::CycleBudget ? "cycle-budget"
+        : trace.stop == Stop::EventLimit ? "event-limit" : "timeout";
+    std::cout << "{\"completion\":{\"reason\":\"" << reason
+              << "\",\"elapsedCycles\":" << trace.elapsed
+              << ",\"clockHz\":" << std::setprecision(12) << trace.clockHz
+              << ",\"clock\":\"" << (trace.clockHz < 1'000'000 ? "PAL" : "NTSC")
+              << "\",\"truncated\":" << (trace.stop == Stop::CycleBudget ? "false" : "true")
+              << "},\"events\":[";
+    bool first = true;
+    for (const SidEvent& event : trace.events)
     {
-        const SidEvent &event = events[i];
-        if (i)
+        if (!first)
             std::cout << ',';
+        first = false;
         std::cout << "{\"cycle\":" << event.cycle
                   << ",\"chip\":" << event.chip
                   << ",\"register\":" << event.registerIndex
@@ -196,112 +266,53 @@ void writeJsonEvents(const std::vector<SidEvent> &events)
 
 int main()
 {
-    const std::string request = readStdin();
-    if (request.empty())
+    try
     {
-        std::cerr << "Empty capture request\n";
-        return 2;
-    }
+        const auto input = readStdin();
+        const auto request = RequestParser(input).parse();
+        const auto sid = decodeBase64(request.sidBase64);
+        SidTune tune(sid.data(), static_cast<uint_least32_t>(sid.size()));
+        if (!tune.getStatus())
+            throw std::runtime_error(tune.statusString());
+        if (request.subtune > tune.getInfo()->songs())
+            throw std::runtime_error("Subtune out of range");
+        tune.selectSong(request.subtune);
 
-    CaptureLimits limits;
-    if (!parseUnsigned(request, "subtune", limits.subtune))
-        limits.subtune = 1;
-    parseU64(request, "maxCycles", limits.maxCycles, false);
-    parseU64(request, "maxEvents", limits.maxEvents, false);
-  unsigned timeoutMs = 60'000;
-    parseUnsigned(request, "timeoutMs", timeoutMs);
-    limits.timeoutMs = timeoutMs;
+        ReSIDfpBuilder builder("Project6581 sid-lab-capture");
+        builder.create(static_cast<unsigned>(tune.getInfo()->sidChips()));
+        if (!builder.getStatus())
+            throw std::runtime_error(builder.error());
 
-    std::string b64;
-    if (!extractSidBase64(request, b64))
-    {
-        std::cerr << "Missing sidBase64 field\n";
-        return 2;
-    }
-    const std::vector<uint8_t> sidBytes = decodeBase64(b64);
-    if (sidBytes.empty())
-    {
-        std::cerr << "Invalid sidBase64 payload\n";
-        return 2;
-    }
+        sidplayfp engine;
+        SidConfig config;
+        config.sidEmulation = &builder;
+        config.defaultC64Model = SidConfig::PAL;
+        config.frequency = 44100;
+        config.samplingMethod = SidConfig::INTERPOLATE;
+        config.playback = SidConfig::MONO;
+        config.powerOnDelay = 0;
+        if (!engine.config(config) || !engine.load(&tune))
+            throw std::runtime_error(engine.error());
 
-    SidTune tune(sidBytes.data(), static_cast<uint_least32_t>(sidBytes.size()));
-    if (!tune.getStatus())
+        TraceCollector trace{request, Clock::now() + std::chrono::milliseconds(request.timeoutMs), {}};
+        libsidplayfp::SidRegisterTraceSink sink{onWrite, beforeClock, &trace};
+        libsidplayfp::setSidRegisterTraceSink(&sink);
+        while (trace.stop == Stop::Running)
+        {
+            trace.deadlineReached = Clock::now() >= trace.deadline;
+            if (engine.play(4096) < 0)
+            {
+                libsidplayfp::setSidRegisterTraceSink(nullptr);
+                throw std::runtime_error(engine.error());
+            }
+        }
+        libsidplayfp::setSidRegisterTraceSink(nullptr);
+        emit(trace);
+        return std::cout ? 0 : 1;
+    }
+    catch (const std::exception& error)
     {
-        std::cerr << tune.statusString() << '\n';
+        std::cerr << error.what() << '\n';
         return 1;
     }
-
-    const unsigned songs = tune.getInfo()->songs();
-    if (limits.subtune < 1 || limits.subtune > songs)
-    {
-        std::cerr << "Subtune out of range\n";
-        return 2;
-    }
-
-    tune.selectSong(limits.subtune);
-
-    ReSIDfpBuilder builder("Project6581 sid-lab-capture");
-    builder.create(1);
-    if (!builder.getStatus())
-    {
-        std::cerr << builder.error() << '\n';
-        return 1;
-    }
-
-    sidplayfp engine;
-    SidConfig cfg;
-    cfg.sidEmulation = &builder;
-    cfg.frequency = 44100;
-    cfg.samplingMethod = SidConfig::INTERPOLATE;
-    cfg.playback = SidConfig::MONO;
-    cfg.powerOnDelay = 0;
-
-    if (!engine.config(cfg))
-    {
-        std::cerr << engine.error() << '\n';
-        return 1;
-    }
-
-    if (!engine.load(&tune))
-    {
-        std::cerr << engine.error() << '\n';
-        return 1;
-    }
-
-    TraceCollectorState collector;
-    collector.limits = limits;
-
-    libsidplayfp::SidRegisterTraceSink sink;
-    sink.user = &collector;
-    sink.onWrite = onTraceWrite;
-    sink.shouldStop = onTraceShouldStop;
-    libsidplayfp::setSidRegisterTraceSink(&sink);
-
-    const auto started = std::chrono::steady_clock::now();
-    std::vector<short> buffer(4096);
-
-    while (engine.isPlaying())
-    {
-        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - started).count();
-        if (static_cast<unsigned>(elapsed) > limits.timeoutMs)
-            break;
-        if (collector.limitHit)
-            break;
-        if (static_cast<uint64_t>(collector.highestCycle) >= limits.maxCycles)
-            break;
-
-        const uint_least32_t samples = engine.play(buffer.data(), buffer.size() / 2);
-        if (samples == 0)
-            break;
-    }
-
-    // Drain a short tail so single-shot init routines still complete after the player stops.
-    for (int i = 0; i < 20 && !collector.limitHit; i++)
-        engine.play(2000);
-
-    libsidplayfp::setSidRegisterTraceSink(nullptr);
-    writeJsonEvents(collector.events);
-    return 0;
 }

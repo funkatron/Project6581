@@ -25,8 +25,8 @@ System tools: see **[sid-lab-tools.md](sid-lab-tools.md)** (autoconf, automake, 
 
 ## Compatibility limits
 
-- Cycle timestamps use libsidplayfp's PHI2 clock, not audio sample indices.
+- Cycle timestamps use libsidplayfp's PHI2 clock, relative to the post-boot scheduler position before tune init. The cycle-only player loop checks the next scheduled event and exits before dispatching one beyond the budget. Timed/size-limited captures report their partial horizon. PAL-B and NTSC-M are identified using the engine's CPU clock.
 - Trace replay through Project6581 `reSIDfp` remains frame-quantized (`render-residfp-offline.js`).
 - RSID and some PSID tunes may require user-supplied C64 ROMs via `sidplayfp::setRoms` (not wired in the minimal capture binary yet).
-- Multi-SID: extra chips are indexed in installation order (chip 0 = $D400).
+- Multi-SID: extra chips are indexed in installation order (chip 0 = $D400). The native test verifies three SID addresses in one I/O bank. The offline WAV export renders one selected chip at a time.
 - Do not commit HVSC tunes or C64 ROM images.

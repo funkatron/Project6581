@@ -21,19 +21,20 @@ const DEFAULT_CAPTURE_BINARY = join(dirname(fileURLToPath(import.meta.url)), '..
 
 export async function runSidLab(args, { read = readFile, write = console.log, save = writeFile, checkExecutable = access, backendFactory = createProcessSidBackend, wavRenderer = renderSidTraceWav } = {}) {
   const [command, filename, ...options] = args;
-  const usage = 'Usage: sid-lab <inspect SID_FILE | analyze EVENTS_JSON | notes EVENTS_JSON> [--json] | capture SID_FILE [--backend EXECUTABLE] [--subtune N] [--json] | wav EVENTS_JSON --out FILE.wav [--wasm FILE.wasm] [--chip 0..2] [--voice 1..3]';
+  const usage = 'Usage: sid-lab <inspect SID_FILE | analyze EVENTS_JSON | notes EVENTS_JSON> [--json] | capture SID_FILE [--backend EXECUTABLE] [--subtune N] [--max-cycles N] [--max-events N] [--json] | wav EVENTS_JSON --out FILE.wav [--wasm FILE.wasm] [--chip 0..2] [--voice 1..3]';
   if (!['inspect', 'analyze', 'notes', 'capture', 'wav'].includes(command) || !filename) throw new Error(usage);
   let backendPath;
-  let subtune;
+  const captureOptions = {};
   let wavOptions;
   if (command === 'capture') {
     for (let i = 0; i < options.length; i++) {
       if (options[i] === '--json') continue;
       if (options[i] === '--backend' && options[i + 1]) backendPath = options[++i];
-      else if (options[i] === '--subtune' && options[i + 1]) {
+      else if (['--subtune', '--max-cycles', '--max-events'].includes(options[i]) && options[i + 1]) {
+        const key = { '--subtune': 'subtune', '--max-cycles': 'maxCycles', '--max-events': 'maxEvents' }[options[i]];
         const value = options[++i];
         if (!/^[0-9]+$/.test(value)) throw new Error(usage);
-        subtune = Number(value);
+        captureOptions[key] = Number(value);
       } else throw new Error(usage);
     }
     if (!backendPath) backendPath = 'auto';
@@ -63,19 +64,27 @@ export async function runSidLab(args, { read = readFile, write = console.log, sa
       catch { throw new Error('Native SID capture backend not built. Run bash scripts/build-sid-lab-capture.sh or specify --backend PATH'); }
       backendPath = DEFAULT_CAPTURE_BINARY;
     }
-    result = await captureSidRegisters(backendFactory(backendPath), bytes, { subtune });
+    result = await captureSidRegisters(backendFactory(backendPath), bytes, captureOptions);
   } else if (command === 'wav') {
     const trace = JSON.parse(new TextDecoder().decode(bytes));
     const events = Array.isArray(trace) ? trace : trace?.events;
     const wasm = await read(wavOptions.wasm);
-    result = await wavRenderer(wasm, events, { chip: wavOptions.chip, voice: wavOptions.voice, endCycle: trace?.maxCycles });
+    const completion = trace?.completion;
+    result = await wavRenderer(wasm, events, {
+      chip: wavOptions.chip,
+      voice: wavOptions.voice,
+      endCycle: completion?.elapsedCycles ?? trace?.maxCycles,
+      ...(completion ? { clock: completion.clock } : {}),
+    });
     await save(wavOptions.out, result.wav);
     write(`Wrote ${wavOptions.out} (${result.frames} frames at ${result.sampleRate} Hz)`);
     return result;
   } else {
     const input = JSON.parse(new TextDecoder().decode(bytes));
     const events = Array.isArray(input) ? input : input?.events;
-    result = command === 'notes' ? extractSidNoteCandidates(events) : analyzeSidRegisterEvents(events);
+    result = command === 'notes'
+      ? extractSidNoteCandidates(events, { endCycle: input?.completion?.elapsedCycles })
+      : analyzeSidRegisterEvents(events);
   }
   if (options.includes('--json')) {
     write(JSON.stringify(result, null, 2));
@@ -91,7 +100,9 @@ export async function runSidLab(args, { read = readFile, write = console.log, sa
       `Play: $${result.playAddress.toString(16).padStart(4, '0')}`,
     ].join('\n'));
   } else if (command === 'capture') {
-    write(`Captured ${result.events.length} register events for subtune ${result.source.subtune}; use --json to export the trace`);
+    const status = result.completion;
+    const duration = status ? ` over ${status.elapsedCycles} ${status.clock} cycles (${status.reason})` : '';
+    write(`Captured ${result.events.length} register events for subtune ${result.source.subtune}${duration}. Use --json to export the trace.`);
   } else if (command === 'notes') {
     write([
       `Candidate notes: ${result.notes.length}`,

@@ -7,10 +7,10 @@ import { encodeWav } from '../../wav-encoder.js?v=__BUILD_ID__';
 
 export async function renderSidTraceWav(wasmBytes, events, {
   sampleRate = 48000, model = 6581, chip = 0, voice = null,
-  endCycle, instantiate,
+  endCycle, clock, instantiate,
 } = {}) {
   const renderer = await createSidOfflineRenderer(wasmBytes, {
-    sampleRate, model, ...(instantiate ? { instantiate } : {}),
+    sampleRate, model, clock, ...(instantiate ? { instantiate } : {}),
   });
   const result = renderer.render(events, { endCycle, chip, voice });
   return {

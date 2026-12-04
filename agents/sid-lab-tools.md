@@ -38,7 +38,7 @@ Usually present: `od`, `pkg-config`, `perl` (resid wave tables).
 
 | Path | Protocol |
 |------|----------|
-| `dist/sid-lab-capture` | JSON stdin → `{ "events": [{cycle, chip, register, value}] }` stdout |
+| `dist/sid-lab-capture` | JSON stdin → `{ "completion": {...}, "events": [{cycle, chip, register, value}] }` stdout |
 
 Wire-up: `node scripts/sid-lab.mjs capture tune.sid --backend /absolute/path/to/dist/sid-lab-capture --json`
 
@@ -88,8 +88,6 @@ Manual smoke (fixture):
 
 Expected **subsequence** on chip 0: registers 24 → 0 → 1 → 5 → 6 → 4 (values `0x0f,0x00,0x20,0x09,0xf0,0x21`). Player init may add extra writes (e.g. duplicate volume).
 
-## CI gap (track)
+## CI and listening artifacts
 
-- [ ] Document whether CI should build `sid-lab-capture` or skip with conditional test (like `real-wasm`).
-- [ ] Pin apt packages or container image if we add a native job.
-- [ ] `xa65` + autotools on CI runners if native build is mandatory.
+The [SID Lab native capture workflow](../.github/workflows/sid-lab-native.yml) installs the compiler dependencies and builds the actual native capture binary and reSIDfp WASM. It runs the fixture checks and uploads `sid-lab-listening-samples`. Reproduce locally with `node scripts/sid-lab-listening-samples.mjs` after both binaries are in `dist/`.

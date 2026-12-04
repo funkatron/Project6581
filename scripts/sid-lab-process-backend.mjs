@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 
 export function createProcessSidBackend(executable, {
-  args = [], timeoutMs = 15_000, maxOutputBytes = 32 * 1024 * 1024,
+  args = [], timeoutMs = 15_000, maxOutputBytes = 64 * 1024 * 1024,
 } = {}) {
   if (typeof executable !== 'string' || !executable.trim() ||
       !Array.isArray(args) || args.some(arg => typeof arg !== 'string')) {
@@ -46,10 +46,15 @@ export function createProcessSidBackend(executable, {
           if (size > maxOutputBytes) return fail(new RangeError('SID backend output limit exceeded'));
           chunks.push(chunk);
         });
-        child.stderr.on('data', () => {}); // drain diagnostic output
+        let diagnostic = '';
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', chunk => { diagnostic += chunk.slice(0, 2048 - diagnostic.length); });
         child.on('close', code => {
           if (finished) return;
-          if (code !== 0) return settle(new Error(`SID backend exited with code ${code}`));
+          if (code !== 0) {
+            const detail = diagnostic.trim();
+            return settle(new Error(`SID backend exited with code ${code}${detail ? `: ${detail}` : ''}`));
+          }
           try {
             settle(null, JSON.parse(Buffer.concat(chunks).toString('utf8')));
           } catch {
@@ -59,6 +64,7 @@ export function createProcessSidBackend(executable, {
         child.stdin.on('error', error => fail(error));
         const request = JSON.stringify({
           schemaVersion: 1, subtune, maxCycles, maxEvents,
+          timeoutMs: Math.max(1, timeoutMs - 1000),
           sidBase64: Buffer.from(sidBytes).toString('base64'),
         });
         child.stdin.end(request);
