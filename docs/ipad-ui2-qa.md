@@ -2,7 +2,7 @@
 
 Use this checklist for every UI v2 pull request, on a real iPad in Safari. It does not replace [ipad-safari-qa.md](./ipad-safari-qa.md) for audio and startup checks.
 
-Open the app with `?ui=2`, or turn on **New interface (preview)** in Preferences and reload. Compare against the same patch in the current interface (`?ui=1`).
+Since U10 the new interface is the default. Compare against the same patch in the classic interface with `?ui=1` (or turn off **New interface** in Preferences and reload). `?ui=2` in the steps below is no longer needed but still works.
 
 Record results in the PR description under **iPad (manual)**. Keep them apart from the automated checks.
 
