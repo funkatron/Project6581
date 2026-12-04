@@ -61,3 +61,4 @@ class FxTapProcessor extends AudioWorkletProcessor{
 }
 
 registerProcessor('fx-tap-processor',FxTapProcessor);
+

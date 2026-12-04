@@ -39,7 +39,7 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 
 - Input: `#fxInputKeys`, `#fxInputDrums` as tall LEDs; Bypass is a proxy (lit = both off; tap = both off, tap again restores) sharing `fxToggleState` with the drawer FX toggle. Decorative SVG join and arrows (`aria-hidden`).
 - Sections from `FX_SECTIONS`: On LEDs, readouts (Voice, Mode, Division), toggles (Stereo, Sync), faders over the `#fxPanel` ranges with text from `master-fx-format.js` (`MASTER_FX_RANGE_FORMATS`, also used by the v1 outputs). Delay Division/Time follow Sync with `setLayoutInert`.
-- Hatched body while a section's On is off or while bypassed. The Limiter is live since E6 (`#fxLimiterEnabled`, `#fxLimiterInput`, `#fxLimiterCeiling`, `#fxLimiterRelease`). Post meters and the Reduction readouts are drawn disabled ("Coming soon", names end ", not available yet") until E7.
+- Hatched body while a section's On is off or while bypassed. The Limiter is live since E6 (`#fxLimiterEnabled`, `#fxLimiterInput`, `#fxLimiterCeiling`, `#fxLimiterRelease`). Post meters and the compressor/limiter Reduction readouts are live since E7: `fx-meter-worklet.js` (one stereo input per `bus.meterTaps` point, peaks posted ~29×/s by transfer) → `create-residfp-audio.js` adds `bus.reduction()` (DynamicsCompressor `.reduction`) → `onStatus({type:'fx-levels'})` → `fx-levels.js` `publishFxLevels` → page `onFxLevels`.
 - Preset loads write the native controls without events: the page refreshes every skin on `onPresetState` and on panel change/click (+ next frame).
 
 ## U7 drum pads (`src/ui2/drum-pads.js`, `pages.css`)

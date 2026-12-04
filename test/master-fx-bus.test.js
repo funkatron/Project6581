@@ -244,7 +244,7 @@ test('limiter: off is a gain-1 wire after the compressor; on routes through gain
  const source={connections:[],connect(target){source.connections.push(target)}};
  const bus=createMasterFxBus(fakeContext(),source);
  assert.ok(bus.dry.connections.includes(bus.limitIn)&&bus.wet.connections.includes(bus.limitIn));
- assert.ok(bus.limitDry.connections.includes(bus.output)&&bus.limitWet.connections.includes(bus.output));
+ assert.ok(bus.limitDry.connections.includes(bus.limitOut)&&bus.limitWet.connections.includes(bus.limitOut)&&bus.limitOut.connections.includes(bus.output));
  assert.ok(bus.limitGain.connections.includes(bus.limiter)&&bus.limiter.connections.includes(bus.limitClip)&&bus.limitClip.connections.includes(bus.limitWet));
  assert.equal(bus.limitDry.gain.value,1);
  assert.equal(bus.limitWet.gain.value,0);

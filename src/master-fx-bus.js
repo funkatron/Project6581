@@ -308,6 +308,7 @@ export function createMasterFxBus(context,source){
  const limitClip=context.createWaveShaper();
  limitClip.oversample='none';
  const limitWet=stereoGain(context);
+ const limitOut=stereoGain(context);
  const joinChain=linkOutput(both.chainOut,compIn);
  source.connect(mixChain);
  source.connect(mixDry);
@@ -330,8 +331,9 @@ export function createMasterFxBus(context,source){
  limitGain.connect(limiter);
  limiter.connect(limitClip);
  limitClip.connect(limitWet);
- limitDry.connect(output);
- limitWet.connect(output);
+ limitDry.connect(limitOut);
+ limitWet.connect(limitOut);
+ limitOut.connect(output);
  let lastCeiling=null;
  let stemsAvailable=false;
  let lastSettings=null;
@@ -383,7 +385,11 @@ export function createMasterFxBus(context,source){
  return {
   output,apply,setStemsAvailable,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
-  compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,chainOut:both.chainOut,
+  compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
+  /** Post-effect meter taps, in chain order (E7). Nothing is connected to them here. */
+  meterTaps:[both.sum,both.post,both.chainOut,limitIn,limitOut],
+  /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
+  reduction:()=>({compressor:Number(compressor.reduction)||0,limiter:Number(limiter.reduction)||0}),
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
   modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,

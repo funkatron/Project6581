@@ -4,8 +4,8 @@
 // - Input: Keys and Drums are #fxInputKeys / #fxInputDrums (E5). Bypass is lit
 //   when both are off; tapping it turns both off, and again restores them.
 // - A section body is hatched while its On is off or while bypassed.
-// - Limiter, post meters and the compressor Reduction readout are drawn
-//   disabled ("Coming soon") until the engine provides them (E6, E7).
+// - Post meters and the compressor and limiter Reduction readouts are live
+//   (E7): levels arrive through fx-levels.js at UI rate.
 // Everything stays inside #fxPanel.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
@@ -17,6 +17,8 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule} from './module.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
+import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
+import {onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
 import {fxBypassState,FX_SECTIONS} from './fx-logic.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
@@ -69,15 +71,14 @@ function join(doc){
  return s;
 }
 function postMeter(doc,title){
- const box=el(doc,'div','ss-fx-post is-disabled');
- box.title='Coming soon';
+ const box=el(doc,'div','ss-fx-post');
  box.append(el(doc,'span','ss-fx-post__lab','Post'));
- const meter=createMeter({cells:24,channels:2,label:title+' post level, not available yet',doc});
+ const meter=createMeter({cells:24,channels:2,label:title+' output level, left and right',doc});
  const lr=el(doc,'div','ss-fx-lr');
  lr.setAttribute('aria-hidden','true');
  lr.append(el(doc,'span','','L'),el(doc,'span','','R'));
  box.append(meter.element,lr);
- return box;
+ return {element:box,meter};
 }
 
 export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp}={}){
@@ -86,6 +87,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  if(!panel||panel.querySelector('.ss-fx'))return null;
  const page=el(doc,'div','ss-panel ss-fx');
  const sections={};
+ const meters={},reductions={};
  // Every adopted skin: preset loads write the native controls without events.
  const skins=[];
  const keep=skin=>{skins.push(skin);return skin};
@@ -135,7 +137,9 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   const top=el(doc,'div','ss-fx-top');
   const faders=el(doc,'div','ss-fx-faders');
   const body=el(doc,'div','ss-fx-body');
-  body.append(faders,postMeter(doc,spec.title));
+  const post=postMeter(doc,spec.title);
+  body.append(faders,post.element);
+  meters[spec.key]=post.meter;
   module.body.append(top,body);
   // On, toggles, selects.
   for(const item of spec.top){
@@ -154,15 +158,16 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
     const b=button(doc,'ss-led',item.label,item.name+', not available yet');
     b.disabled=true;
     top.append(b);
-   }else if(item.kind==='later-readout'){
-    const slot=el(doc,'div','ss-fx-ro is-disabled');
-    slot.title='Coming soon';
-    const ro=el(doc,'div','ss-readout ss-readout--v');
+   }else if(item.kind==='reduction'){
+    const slot=el(doc,'div','ss-fx-ro');
+    const ro=el(doc,'div','ss-readout ss-readout--v ss-fx-reduction');
     ro.setAttribute('role','img');
-    ro.setAttribute('aria-label',item.name+', not available yet');
-    ro.append(el(doc,'span','ss-readout__lab',item.label),el(doc,'span','ss-readout__lcd ss-fx-lcd-off','—'));
+    ro.setAttribute('aria-label',item.name);
+    const lcd=el(doc,'span','ss-readout__lcd','0.0 dB');
+    ro.append(el(doc,'span','ss-readout__lab',item.label),lcd);
     slot.append(ro);
     top.append(slot);
+    reductions[spec.key]=lcd;
    }
   }
   for(const f of spec.faders){
@@ -221,6 +226,17 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  panel.addEventListener('click',soon);
  $('ui2FxToggle')?.addEventListener('click',soon);
  onPresetState(soon);
+ // Live levels (E7): post meters and gain reduction, at the worklet's UI rate.
+ onFxLevels(levels=>{
+  for(const [key,meter] of Object.entries(meters)){
+   const [l,r]=levels.post[key]??[0,0];
+   meter.set(meterDisplayFraction(l),meterDisplayFraction(r));
+  }
+  for(const [key,lcd] of Object.entries(reductions)){
+   const text=formatReduction(levels.reduction[key]);
+   if(lcd.textContent!==text)lcd.textContent=text;
+  }
+ });
  refresh();
  return {element:page,refresh};
 }

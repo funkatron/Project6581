@@ -42,6 +42,7 @@ import {createPerformanceInstrumentState} from "./performance-instrument-state.j
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
+import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
@@ -1157,6 +1158,7 @@ async function startSid({gesture=false}={}){
     let timeout;
     const requestedModel=Number($('chip').value);
     audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,onProgress:progress,onStatus:event=>{
+      if(event?.type==='fx-levels'){publishFxLevels(event);return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
       if(event.type==='error'){
