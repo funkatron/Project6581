@@ -10,6 +10,7 @@ on:
       - 'native/sid_bridge.cpp'
       - 'src/wav-encoder.js'
       - 'scripts/sid-lab-process-backend.mjs'
+      - 'scripts/sid-lab-listening-samples.mjs'
       - 'src/features/sid-instrument-lab/**'
       - 'test/sid-instrument-lab-native-capture.test.js'
       - 'test/fixtures/sid-lab-*.js'
@@ -39,3 +40,11 @@ jobs:
         run: node --test test/sid-instrument-lab-native-capture.test.js
       - name: Run Instrument Lab tests
         run: node --test test/sid-instrument-lab-*.test.js
+      - name: Generate listening samples
+        run: node scripts/sid-lab-listening-samples.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sid-lab-listening-samples
+          path: dist/sid-lab-listening/
+          if-no-files-found: error
+          retention-days: 30
