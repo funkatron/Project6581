@@ -173,3 +173,11 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | --- | --- | --- | --- | --- |
 | 2026-12-02 | #243 (U3a) | iPad (owner) | Pass | "Everything works great"; U2 App shell items also passed |
 | | | | | |
+
+
+## Keyboard chord mode
+
+- [ ] On iPad Safari, choose **Poly**, **3 Voices**, and **Unison 1**. Turn off the arps, enable Chord, and hold C. Listen for C–E–G attacking together. Hold C, play G, then release G and confirm C returns. Lift both fingers, then test Panic.
+- [ ] Open Chord settings in landscape and portrait. The piano keys and octave buttons stay in place. Choose **Minor**, **First inversion** and confirm the bass is the minor third. Select **In Key** and confirm D plays D minor in C major.
+- [ ] Enable Root Arp and test Latch and Clear latch. Enable Game Arp and confirm the chord pauses. Turn off Game Arp from Chord settings and confirm the current Root Arp setting takes effect.
+- [ ] Save a preset with Chord on and reload it. Playback remains silent until the next press. Load an older preset and confirm Chord is off.

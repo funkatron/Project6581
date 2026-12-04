@@ -143,11 +143,13 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
   drumBuses:[{filter:{}},{filter:{}},{filter:{}}],
   readMasterFxFromDom:()=>({compressor:{enabled:false,threshold:-18,ratio:4,makeup:0}}),
   readRoutingFromDom:()=>({keyboard:'all',arp:'all',game:'sid1'}),
+  chordSettings:{enabled:true,shape:'minor',inversion:1},
   performanceArp:{rootOn:false,latchOn:false,gameOn:false},
   performanceRouting:{getState:()=>({keyboard:'all',arp:'all',game:'sid1'})},
   performanceInstrument:{getState:()=>({voiceCount:1,unisonCount:1,mode:'mono',detune:12})}
  };
- const {arp,game}=runInNewContext(source+'snapshotPresetSettings()',app).performance;
+ const {arp,game,chord}=runInNewContext(source+'snapshotPresetSettings()',app).performance;
+ assert.deepEqual(chord,app.chordSettings);
  assert.equal(arp.pattern,'up');
  assert.equal(game.style,'action');
  app.$=id=>({value:id==='arpPattern'?'random':'1',checked:false});
