@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSidOfflineRenderer } from '../src/features/sid-instrument-lab/render-residfp-offline.js';
 
-function mockWasm() {
+function mockWasm({ stem = false } = {}) {
   const writes = [];
   const memory = { buffer: new ArrayBuffer(4096 * 4 + 128) };
   const exports = {
@@ -20,6 +20,14 @@ function mockWasm() {
     },
     sid_pcm_ptr: () => 0,
   };
+  if (stem) {
+    exports.sid_set_chip_mute = (chip, mute) => writes.push(['mute', chip, mute]);
+    exports.sid_keys_pcm_ptr = () => {
+      const pcm = new Float32Array(memory.buffer, 0, 4);
+      pcm.set([3000, -3000].flatMap(sample => Array(2).fill(sample / (6 * Math.SQRT2 * 32768))));
+      return 0;
+    };
+  }
   return { instantiate: async () => ({ instance: { exports } }), writes };
 }
 const event = (cycle, register, value, chip = 0) => ({ cycle, register, value, chip });
@@ -36,6 +44,17 @@ test('headless renderer reuses SID register writes and converts stereo PCM to mo
   assert.equal(result.pcm[0], 200);
   assert.ok(wasm.writes.some(write => write[0] === 4 && write[1] === 0x21));
   assert.equal(result.timing, 'sample-quantized');
+});
+
+test('isolated rendering recovers the selected chip level before PCM quantization', async () => {
+  const wasm = mockWasm({ stem: true });
+  const renderer = await createSidOfflineRenderer(new Uint8Array(), { instantiate: wasm.instantiate });
+  const result = renderer.render([event(0, 24, 15, 2)], { chip: 2, endCycle: 41 });
+  assert.deepEqual(Array.from(result.pcm), [3000, -3000]);
+  assert.deepEqual(wasm.writes.filter(([command]) => command === 'mute'), [
+    ['mute', 0, 1], ['mute', 1, 1], ['mute', 2, 0],
+    ['mute', 3, 1], ['mute', 4, 1], ['mute', 5, 1],
+  ]);
 });
 
 test('voice isolation excludes other voice registers but retains filter writes', async () => {

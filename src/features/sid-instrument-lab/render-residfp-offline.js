@@ -10,6 +10,9 @@ import { validateSidEvents } from './analyze-register-events.js?v=__BUILD_ID__';
 
 const PAL_CLOCK = 985248;
 const MAX_SECONDS = 60;
+// A centered chip contributes PCM / (sqrt(2) * 6 * 32768) per channel
+// to the live bridge's float keys stem. Undo that scaling before rounding to PCM.
+const KEYS_STEM_TO_PCM = 6 * Math.SQRT2 * 32768;
 
 // Match the standalone WASM host used by scripts/smoke-test-sid.mjs.
 async function instantiateStandalone(bytes) {
@@ -37,6 +40,8 @@ export async function createSidOfflineRenderer(wasmBytes, {
       !e.sid_reset) throw new Error('Missing required reSIDfp WASM exports');
   e._initialize?.();
   if (e.sid_init(model, sampleRate) !== 1) throw new Error('reSIDfp initialization failed');
+  const hasIsolatedStem = typeof e.sid_keys_pcm_ptr === 'function' &&
+    typeof e.sid_set_chip_mute === 'function';
   const cyclesPerSecond = PAL_CLOCK;
   return {
     render(events, { endCycle, chip = 0, voice = null } = {}) {
@@ -66,11 +71,13 @@ export async function createSidOfflineRenderer(wasmBytes, {
         while (frame < target) {
           const count = Math.min(4096, target - frame);
           if (e.sid_render(count) !== count) throw new Error('reSIDfp rendering failed');
-          const ptr = e.sid_pcm_ptr();
-          const view = new Int16Array(e.memory.buffer, ptr, count * 2);
-          // Existing bridge returns interleaved stereo. Average into mono.
+          const view = hasIsolatedStem
+            ? new Float32Array(e.memory.buffer, e.sid_keys_pcm_ptr(), count * 2)
+            : new Int16Array(e.memory.buffer, e.sid_pcm_ptr(), count * 2);
+          const scale = hasIsolatedStem ? KEYS_STEM_TO_PCM : 1;
           for (let i = 0; i < count; i++) {
-            pcm[frame + i] = Math.round((view[i * 2] + view[i * 2 + 1]) / 2);
+            const sample = Math.round((view[i * 2] + view[i * 2 + 1]) * 0.5 * scale);
+            pcm[frame + i] = Math.max(-32768, Math.min(32767, sample));
           }
           frame += count;
         }

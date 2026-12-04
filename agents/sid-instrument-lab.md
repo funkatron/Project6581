@@ -60,7 +60,8 @@ Provide an independent, touch-first Project6581 workspace to inspect .sid music,
 - [x] Add headless reSIDfp WASM trace renderer with mocked-WASM tests
 - [x] Run CLI WAV export against actual native fixture events and reSIDfp WASM
 - [x] Verify recurring bass, melody, percussion and shared filter writes with an original music fixture
-- [ ] Validate against real HVSC tunes and compare native PCM against replay
+- [x] Compare native PCM against replay on the original fixture and three PAL HVSC subtunes ([measurements](../docs/sid-lab-replay-fidelity.md))
+- [ ] Provide cycle-level writes and sinc resampling in the isolated browser playback backend
 - [ ] Add an Instrument Lab entry point and local .sid file picker
 - [ ] Display metadata, subtune list, and playback status
 - [ ] Implement isolated SID playback, stop, and voice solo
