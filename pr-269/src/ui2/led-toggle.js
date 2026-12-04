@@ -2,7 +2,7 @@
 // The button (aria-pressed) is the accessible control; the checkbox stays in the
 // DOM, hidden, keeping its id, and is written through ui-control.js so its
 // `change` listeners run as in v1.
-import {setControlChecked} from '../ui-control.js?v=0.62.2+20261204T170907206Z';
+import {setControlChecked} from '../ui-control.js?v=0.63.0+20261204T172346620Z';
 
 /**
  * @param {object} options label, name; className replaces the `ss-led` look;

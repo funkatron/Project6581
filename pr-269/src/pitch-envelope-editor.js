@@ -3,14 +3,14 @@ import {
  MAX_PITCH_POINTS,
  pitchOffsetAt,
  validatePitchEnvelope
-} from './pitch-envelope.js?v=0.62.2+20261204T170907206Z';
+} from './pitch-envelope.js?v=0.63.0+20261204T172346620Z';
 import {
  pitchGraphAxes,
  pointToGraph,
  graphToPoint,
  clampDraggedPoint,
  proposePitchPoint
-} from './pitch-envelope-graph.js?v=0.62.2+20261204T170907206Z';
+} from './pitch-envelope-graph.js?v=0.63.0+20261204T172346620Z';
 
 export const PITCH_EDITOR_MAX_POINTS=4;
 const GRAPH_SAMPLES=64;

@@ -1,4 +1,4 @@
-import {buildDrumGroove, parseDrumGrooveText, serializeDrumGroove} from './drum-groove.js?v=0.62.2+20261204T170907206Z';
+import {buildDrumGroove, parseDrumGrooveText, serializeDrumGroove} from './drum-groove.js?v=0.63.0+20261204T172346620Z';
 
 export function mountDrumGrooveIo({$, collectGroove, applyGroove, onStatus}) {
   if (!$) throw new TypeError('mountDrumGrooveIo requires $');

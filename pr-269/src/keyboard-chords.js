@@ -1,4 +1,4 @@
-import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=0.62.2+20261204T170907206Z';
+import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=0.63.0+20261204T172346620Z';
 
 const SHAPES={
  major:[4,7,''],minor:[3,7,'m'],sus2:[2,7,'sus2'],sus4:[5,7,'sus4'],
@@ -69,4 +69,37 @@ export function createBlockChord({play,describe,show,flush=()=>{}}){
   show(pitches,name);
  }
  return {sync,clear};
+}
+
+/** How many chord tones fit, mirroring UnisonSidController.capacityForRoute (no audio needed). */
+export function chordCapacity({mode='mono',voices=1,unison=1,chips=[],layer=false}){
+ if(!chips.length)return 0;
+ const slots=Math.min(voices,(layer?1:chips.length)*3);
+ if(!slots)return 0;
+ const available=Math.floor(slots/Math.min(unison,slots));
+ return mode==='mono'||mode==='legato'?1:mode==='duo'?Math.min(2,available):available;
+}
+
+const MODE_NAMES={mono:'Mono',legato:'Legato',duo:'Duo',poly:'Poly'};
+
+/**
+ * The settings that decide what chord mode plays, for the popover checklist.
+ * state: 'ok' | 'warn' (fewer tones / no chord) | 'info' (changes how it plays).
+ */
+export function chordChecklist({mode,voices,unison,chips,layer,rootArp,gameArp,shape,scaleHasSeven}){
+ const fit=Math.min(3,chordCapacity({mode,voices,unison,chips,layer}));
+ const items=[];
+ if(!chips.length)items.push({state:'warn',text:'Play target: turn on a SID it plays.'});
+ items.push(mode==='poly'?{state:'ok',text:'Assign: Poly.'}:
+  {state:'warn',text:'Assign: '+MODE_NAMES[mode]+' plays '+(mode==='duo'?'2 tones':'the root only')+'. Choose Poly.'});
+ if(mode==='poly'&&chips.length){
+  const where=layer?'each SID (Layer)':chips.length===1?'one SID':chips.length+' SIDs';
+  items.push(fit>=3?{state:'ok',text:'Voices '+voices+' ÷ Unison '+unison+' on '+where+': 3 tones fit.'}:
+   {state:'warn',text:layer?'Layer gives each SID 3 voices; with Unison '+unison+' only '+fit+' tone'+(fit===1?' fits':'s fit')+'. Use Unison 1, or play target All.':
+    'Voices '+voices+' ÷ Unison '+unison+' on '+where+': only '+fit+' tone'+(fit===1?' fits':'s fit')+'. Need Voices ≥ 3 × Unison'+(chips.length===1?' (one SID has 3 voices, so Unison 1).':'.')});
+ }
+ items.push(gameArp?{state:'warn',text:'Game Arp is on: chord mode is paused.'}:{state:'ok',text:'Game Arp off.'});
+ items.push(rootArp?{state:'info',text:'Root Arp is on: it plays the chord one tone at a time.'}:{state:'ok',text:'Root Arp off: the chord sounds together.'});
+ if(shape==='in-key'&&!scaleHasSeven)items.push({state:'warn',text:'In Key needs a seven-note scale (KEY); it plays the root only.'});
+ return items;
 }

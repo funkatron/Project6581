@@ -1,4 +1,4 @@
-import {setControlValue} from './ui-control.js?v=0.62.2+20261204T170907206Z';
+import {setControlValue} from './ui-control.js?v=0.63.0+20261204T172346620Z';
 
 export function mountKeyboardChordUi($,{onChange,turnOffGame}){
  const toggle=$('chordToggle'),options=$('chordOptions'),panel=$('chordSettings');
@@ -42,7 +42,16 @@ export function mountKeyboardChordUi($,{onChange,turnOffGame}){
  });
  panel.addEventListener('toggle',()=>options.setAttribute('aria-expanded',String(panel.matches(':popover-open'))));
  $('keyboardToggle').addEventListener('click',()=>{if(panel.matches(':popover-open'))panel.hidePopover()});
- return function render(settings,{status,detail,gameOn}){
+ return function render(settings,{status,detail,gameOn,checklist=[]}){
+  const needs=$('chordNeeds');
+  if(needs){
+   needs.replaceChildren(...checklist.map(item=>{
+    const li=document.createElement('li');
+    li.className='is-'+item.state;
+    li.textContent=item.text;
+    return li;
+   }));
+  }
   toggle.setAttribute('aria-pressed',String(settings.enabled));
   setControlValue(shape,settings.shape,{emitChange:false});
   setControlValue(inversion,settings.inversion,{emitChange:false});

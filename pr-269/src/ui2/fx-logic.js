@@ -1,5 +1,5 @@
 // UI v2 FX page (U8): section layout and the Input rules. No DOM.
-import {fxToggleState} from './shell-logic.js?v=0.62.2+20261204T170907206Z';
+import {fxToggleState} from './shell-logic.js?v=0.63.0+20261204T172346620Z';
 
 export const LATER='Coming soon';
 

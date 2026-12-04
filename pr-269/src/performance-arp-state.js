@@ -1,4 +1,4 @@
-import {setControlChecked} from './ui-control.js?v=0.62.2+20261204T170907206Z';
+import {setControlChecked} from './ui-control.js?v=0.63.0+20261204T172346620Z';
 
 const FIELDS=['rootOn','gameOn','latchOn'];
 const FIELD_TO_ID={rootOn:'arpOn',gameOn:'gameArpOn',latchOn:'arpLatch'};

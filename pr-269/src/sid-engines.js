@@ -1,5 +1,5 @@
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.62.2+20261204T170907206Z';
-import {defaultDrumBusEngines} from './drum-bus-engines.js?v=0.62.2+20261204T170907206Z';
+import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.63.0+20261204T172346620Z';
+import {defaultDrumBusEngines} from './drum-bus-engines.js?v=0.63.0+20261204T172346620Z';
 
 export const SID_CHIP_COUNT=6;
 export const MELODIC_CHIP_COUNT=3;

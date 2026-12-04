@@ -1,4 +1,4 @@
-import {HELP_CONTENT} from './ui-help-content.js?v=0.62.2+20261204T170907206Z';
+import {HELP_CONTENT} from './ui-help-content.js?v=0.63.0+20261204T172346620Z';
 
 let lastFocus=null;
 
