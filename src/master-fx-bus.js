@@ -161,10 +161,21 @@ function createInsert(context){
  const left=sweepChannel(0,phaseDepthL,flangeDepthL);
  const right=sweepChannel(1,phaseDepthR,flangeDepthR);
  // Last stop for offset from the clipper. 20 Hz leaves kicks alone and lets a latch drain.
- const chainOut=stereoProcessor(context.createBiquadFilter());
- chainOut.type='highpass';
- chainOut.frequency.setValueAtTime(20,now0);
- chainOut.Q.setValueAtTime(0.707,now0);
+ // A preference can switch it off (setDcBlock): then the chain ends with a plain wire.
+ const chainSum=stereoGain(context);
+ const chainLowCut=stereoProcessor(context.createBiquadFilter());
+ chainLowCut.type='highpass';
+ chainLowCut.frequency.setValueAtTime(20,now0);
+ chainLowCut.Q.setValueAtTime(0.707,now0);
+ const dcOn=stereoGain(context);
+ const dcOff=stereoGain(context);
+ dcOff.gain.setValueAtTime(0,now0);
+ const chainOut=stereoGain(context);
+ chainSum.connect(chainLowCut);
+ chainLowCut.connect(dcOn);
+ dcOn.connect(chainOut);
+ chainSum.connect(dcOff);
+ dcOff.connect(chainOut);
  drive.connect(pre);
  pre.connect(shaper);
  shaper.connect(scoop);
@@ -215,8 +226,8 @@ function createInsert(context){
  echo.connect(delayTone);
  delayTone.connect(feedback);
  feedback.connect(echo);
- delayDry.connect(chainOut);
- delayWet.connect(chainOut);
+ delayDry.connect(chainSum);
+ delayWet.connect(chainSum);
  function apply(block,bpm){
   const shaped=distortionAudioParams(block.distortion);
   const swept=phaserAudioParams(block.phaser);
@@ -258,7 +269,13 @@ function createInsert(context){
   modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
   phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserFollowL:left.phaserFollow,phaserDcL:left.phaserDc,phaserStagesL:left.stages,
   flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerDcL:left.flangerDc,flangerL:left.delay,
-  delayDry,delayWet,delaySend,feedback,echo,chainOut
+  delayDry,delayWet,delaySend,feedback,echo,chainOut,chainSum,dcBlock:chainLowCut,dcOn,dcOff,
+  /** DC blocker (20 Hz low cut) at the end of the chain: on by default, a preference. */
+  setDcBlock(enabled){
+   const now=context.currentTime||0;
+   dcOn.gain.setValueAtTime(enabled===false?0:1,now);
+   dcOff.gain.setValueAtTime(enabled===false?1:0,now);
+  }
  };
 }
 
@@ -386,6 +403,7 @@ export function createMasterFxBus(context,source){
   output,apply,setStemsAvailable,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
   compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
+  chainSum:both.chainSum,dcBlock:both.dcBlock,dcOn:both.dcOn,dcOff:both.dcOff,setDcBlock:enabled=>both.setDcBlock(enabled),
   /** Post-effect meter taps, in chain order (E7). Nothing is connected to them here. */
   meterTaps:[both.sum,both.post,both.chainOut,limitIn,limitOut],
   /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */

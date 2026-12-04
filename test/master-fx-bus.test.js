@@ -90,9 +90,9 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.ok(bus.sum.connections.includes(bus.modDry));
  assert.ok(bus.modDry.connections.includes(bus.post));
  assert.ok(bus.post.connections.includes(bus.delayDry));
- assert.ok(bus.delayDry.connections.includes(bus.chainOut));
- assert.equal(bus.chainOut.type,'highpass');
- assert.equal(bus.chainOut.frequency.value,20);
+ assert.ok(bus.delayDry.connections.includes(bus.chainSum));
+ assert.equal(bus.dcBlock.type,'highpass');
+ assert.equal(bus.dcBlock.frequency.value,20);
  assert.equal(bus.phaserDcL.type,'highpass');
  assert.equal(bus.phaserDcL.frequency.value,20);
  assert.equal(bus.flangerDcL.type,'highpass');
@@ -260,4 +260,18 @@ test('limiter: off is a gain-1 wire after the compressor; on routes through gain
  bus.apply({input:{keys:false,drums:false},limiter:{enabled:true}});
  assert.equal(bus.mixDry.gain.value,1);
  assert.ok(bus.mixDry.connections.includes(bus.output));
+});
+
+test('DC blocker: on by default, a preference switches the chain end to a plain wire',()=>{
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(fakeContext(),source);
+ assert.ok(bus.dcBlock.connections.includes(bus.dcOn)&&bus.dcOn.connections.includes(bus.chainOut));
+ assert.ok(bus.dcOff.connections.includes(bus.chainOut));
+ assert.equal(bus.dcOff.gain.value,0,'on by default');
+ bus.setDcBlock(false);
+ assert.equal(bus.dcOn.gain.value,0);
+ assert.equal(bus.dcOff.gain.value,1);
+ bus.setDcBlock(true);
+ assert.equal(bus.dcOn.gain.value,1);
+ assert.equal(bus.dcOff.gain.value,0);
 });
