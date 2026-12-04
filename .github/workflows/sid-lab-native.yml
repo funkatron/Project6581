@@ -6,6 +6,9 @@ on:
     paths:
       - 'native/sid-lab-capture/**'
       - 'scripts/build-sid-lab-capture.sh'
+      - 'scripts/build-residfp.sh'
+      - 'native/sid_bridge.cpp'
+      - 'src/wav-encoder.js'
       - 'scripts/sid-lab-process-backend.mjs'
       - 'src/features/sid-instrument-lab/**'
       - 'test/sid-instrument-lab-native-capture.test.js'
@@ -27,8 +30,11 @@ jobs:
           sudo apt-get install -y autoconf automake libtool g++ make pkg-config libgcrypt20-dev xa65
       - name: Build instrumented libsidplayfp
         run: bash scripts/build-sid-lab-capture.sh
-      - name: Verify native binary exists
-        run: test -x dist/sid-lab-capture
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Build offline reSIDfp renderer
+        run: bash scripts/build-residfp.sh
+      - name: Require both real execution artifacts
+        run: test -x dist/sid-lab-capture && test -s dist/residfp.wasm
       - name: Execute actual 6510 fixture and capture SID writes
         run: node --test test/sid-instrument-lab-native-capture.test.js
       - name: Run Instrument Lab tests
