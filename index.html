@@ -44,6 +44,14 @@
   </div>
   <p id="workletGameArpTimingStatus" class="midi-status" role="status">Off: the page timer plays the Game Arp.</p>
  </section>
+ <section class="preferences-section" aria-labelledby="fxDcBlockPrefsTitle">
+  <h3 id="fxDcBlockPrefsTitle">Master effects</h3>
+  <p class="preferences-hint">A gentle 20 Hz low cut at the end of the effects chain removes offset from distortion and phaser feedback. Turn it off for the chain without it. Bypass never uses it.</p>
+  <div class="preferences-grid">
+   <label><input id="fxDcBlock" type="checkbox" checked> Low cut (DC blocker)</label>
+  </div>
+  <p id="fxDcBlockStatus" class="midi-status" role="status">On: a 20 Hz low cut ends the effects chain.</p>
+ </section>
  <section class="preferences-section" aria-labelledby="uiVersionPrefsTitle">
   <h3 id="uiVersionPrefsTitle">Interface</h3>
   <p class="preferences-hint">Preview of the redesigned iPad interface. It is still being built; the sound is the same in both.</p>

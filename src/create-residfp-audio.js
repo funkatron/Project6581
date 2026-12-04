@@ -175,6 +175,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.port.postMessage(message);
     });
     return {context,node,
+      /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
+      setDcBlock(enabled){bus?.setDcBlock?.(enabled)},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
       endNoteTrace(eventId,start){
         if(!eventLogEnabled||eventId===null||start===null)return;

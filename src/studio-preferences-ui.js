@@ -118,3 +118,34 @@ export function mountWorkletGameArpTimingPref($,{storage=globalThis.localStorage
   refresh
  };
 }
+
+export const FX_DC_BLOCK_KEY='project6581.fx-dc-block';
+
+export function fxDcBlockStatus(enabled){
+ return enabled?'On: a 20 Hz low cut ends the effects chain.':'Off: the effects chain ends without a low cut.';
+}
+
+/**
+ * Prefs: the DC blocker (20 Hz low cut) at the end of the master effects chain.
+ * On by default; a device setting, not saved in patches.
+ */
+export function mountFxDcBlockPref($,{storage=globalThis.localStorage,onChange=()=>{}}={}){
+ const input=$('fxDcBlock');
+ let enabled=true;
+ try{enabled=storage?.getItem(FX_DC_BLOCK_KEY)!=='off'}catch{enabled=true}
+ const refresh=()=>{
+  const status=$('fxDcBlockStatus');
+  if(status)status.textContent=fxDcBlockStatus(enabled);
+ };
+ if(input){
+  input.checked=enabled;
+  input.addEventListener('change',()=>{
+   enabled=input.checked===true;
+   try{storage?.setItem(FX_DC_BLOCK_KEY,enabled?'on':'off')}catch{/* private mode: keep for this session */}
+   refresh();
+   onChange(enabled);
+  });
+ }
+ refresh();
+ return {get enabled(){return enabled},refresh};
+}
