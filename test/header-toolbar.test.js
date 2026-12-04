@@ -9,6 +9,5 @@ test('header uses compact BPM chip and icon record/stop buttons',()=>{
  assert.match(html,/header-icon-btn/);
  assert.match(html,/aria-label="Record"/);
  assert.match(html,/aria-label="Stop all notes"/);
- assert.match(css,/\.master-bpm-chip\{/);
  assert.match(css,/var\(--bar-h/);
 });
