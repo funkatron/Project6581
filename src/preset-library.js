@@ -5,6 +5,7 @@ const FACTORY_PITCH=pitchEnvelopeTemplates();
 import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
 import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=__BUILD_ID__';
 import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {normalizeChordSettings} from './keyboard-chords.js?v=__BUILD_ID__';
 import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
 import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
@@ -107,7 +108,8 @@ export function defaultPresetSettings(){
    game:{enabled:false,style:'action',rate:4,sequence:defaultSequence()},
    drumSequence:defaultDrumSequence(),
    drumKit:defaultDrumKit(),
-   scale:{tonic:0,id:'chromatic',lock:false}
+   scale:{tonic:0,id:'chromatic',lock:false},
+   chord:normalizeChordSettings()
   }
  });
 }
@@ -250,7 +252,8 @@ export function validatePresetSettings(value){
     sequence:validateSequence(game.sequence??defaultSequence())},
    drumSequence:validateDrumSequence(perf.drumSequence??defaultDrumSequence()),
    drumKit:validateDrumKit(perf.drumKit??defaultDrumKit()),
-   scale:validateScaleSettings(perf.scale)
+   scale:validateScaleSettings(perf.scale),
+   chord:normalizeChordSettings(perf.chord)
   }
  };
 }

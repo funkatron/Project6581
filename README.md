@@ -22,6 +22,14 @@ Project6581 is a touch-friendly synthesizer using **reSIDfp**, an emulator of th
 
 > 🔈 **No sound?** Turn up your device volume, check the **Engine status** message, and try touching a key again. If initialization fails, reload the page and retry. There is no substitute audio engine.
 
+## Play chords with one key
+
+1. Turn off **Game Arp** and **Root Arp**. Select **Poly**, **3 Voices**, and **Unison 1** to hear three notes at once on one SID.
+2. Turn on **Chord** in the keyboard bar. Hold a key to play its chord. Hold C, press G, then release G to return to C.
+3. Open **Chord settings** to choose a shape or inversion. **In Key** builds a triad from the selected seven-note scale. Turn on **Root Arp** to play the chord tones in sequence.
+
+Gold marks a pressed key and purple marks the other pitches sounding in a block chord. A readout such as **Cm · 2/3** means the selected voice allocation can play two of the three pitches at once. While Game Arp is running, Chord pauses. Use **Turn off Game Arp** in Chord settings to resume chord playing. Chord settings are stored in presets.
+
 ## 🎛️ Game Arp step sequencer (first implementation)
 
 Choose **ARP / SEQ** to edit a Game Arp phrase. The new 64C-inspired panel has 16 numbered steps and keeps the full-width keyboard beneath the editor. Scroll the step grid horizontally on narrow screens.
