@@ -162,3 +162,8 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 
 ## Verification
 Each UI PR runs `npm test` and `npm run lint`, and updates [docs/ipad-ui2-qa.md](../docs/ipad-ui2-qa.md). Keep automated results separate from iPad listening results in the PR description.
+
+## Help and accessibility (U9)
+- Every module `?` maps to its own `ui-help-content.js` key; `test/ui2-help.test.js` checks coverage. The help popup is restyled in `shell.css` under `:root[data-ui="2"]`; Go to controls is hidden in v2.
+- `scripts/ui2-a11y-audit.mjs` (Playwright, serve on :8765) fails on unnamed focusable controls, duplicate ids or page errors, and lists landmarks and upward tab jumps. Known, intended jumps: SYNTH goes one SID column at a time, SEQ Steps one step at a time.
+- `test/ui2-contrast.test.js` checks WCAG contrast of the v2 tokens (light and dark). `--block-ink` is overridden to white in `components-local.css` (design #fff6ec was 4.47:1 on the header bar).

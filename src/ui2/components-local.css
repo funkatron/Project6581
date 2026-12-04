@@ -1,6 +1,10 @@
 /* UI v2 additions to the generated components.css: behaviour hooks the design
    system bundle does not cover. Hand-written; every rule is scoped to v2. */
 
+/* Contrast (U9): the design's #fff6ec header text on the #c64a17 header bar is
+   4.47:1, just under WCAG AA 4.5:1 for small text. White is 4.78:1 and looks the same. */
+:root[data-ui="2"],:root[data-ui="2"][data-ui-theme="dark"]{--block-ink:#ffffff}
+
 /* Native controls kept for ids, tests and events. A fader's range is laid
    invisibly over its slot so VoiceOver finds it where the fader is. */
 :root[data-ui="2"] .ss-fader__native{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}

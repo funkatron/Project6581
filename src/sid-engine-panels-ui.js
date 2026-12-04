@@ -128,6 +128,8 @@ export function mountSidEnginePanels({
    input.value=String(value);
    if(filter)input.dataset.filter=filter;
    if(prop)input.dataset.prop=prop;
+   // Name the slider for screen readers ("SID 4 Pan"): the visible label is a span.
+   input.setAttribute('aria-label','SID '+(index+1)+' '+labelText);
    const values=document.createElement('div');
    values.className='param-values';
    const output=document.createElement('output');
