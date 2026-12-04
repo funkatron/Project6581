@@ -100,8 +100,8 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.ok(bus.chainOut.connections.includes(bus.compIn));
  assert.ok(bus.compIn.connections.includes(bus.dry));
  assert.ok(bus.compIn.connections.includes(bus.compressor));
- assert.ok(bus.dry.connections.includes(bus.output));
- assert.ok(bus.wet.connections.includes(bus.output));
+ assert.ok(bus.dry.connections.includes(bus.limitIn));
+ assert.ok(bus.wet.connections.includes(bus.limitIn));
  assert.equal(bus.delayWet.gain.value,0);
  assert.equal(bus.delaySend.gain.value,0);
  assert.equal(bus.modWet.gain.value,0);
@@ -238,4 +238,26 @@ test('one input on: that stem runs through the chain, the other goes dry (needs 
  bus.setStemsAvailable(false);
  assert.equal(bus.mixChain.gain.value,1);
  assert.equal(bus.keysDry.gain.value,0);
+});
+
+test('limiter: off is a gain-1 wire after the compressor; on routes through gain, compressor and clip',()=>{
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(fakeContext(),source);
+ assert.ok(bus.dry.connections.includes(bus.limitIn)&&bus.wet.connections.includes(bus.limitIn));
+ assert.ok(bus.limitDry.connections.includes(bus.output)&&bus.limitWet.connections.includes(bus.output));
+ assert.ok(bus.limitGain.connections.includes(bus.limiter)&&bus.limiter.connections.includes(bus.limitClip)&&bus.limitClip.connections.includes(bus.limitWet));
+ assert.equal(bus.limitDry.gain.value,1);
+ assert.equal(bus.limitWet.gain.value,0);
+ bus.apply({limiter:{enabled:true,input:3,ceiling:-1,release:80}});
+ assert.equal(bus.limitDry.gain.value,0);
+ assert.equal(bus.limitWet.gain.value,1);
+ assert.equal(bus.limiter.threshold.value,-1);
+ assert.equal(bus.limiter.ratio.value,20);
+ assert.equal(bus.limiter.release.value,0.08);
+ assert.ok(Math.abs(bus.limitGain.gain.value-10**(3/20))<1e-12);
+ assert.ok(Math.max(...bus.limitClip.curve)<=10**(-1/20));
+ // Bypass stays a straight wire around the limiter too.
+ bus.apply({input:{keys:false,drums:false},limiter:{enabled:true}});
+ assert.equal(bus.mixDry.gain.value,1);
+ assert.ok(bus.mixDry.connections.includes(bus.output));
 });

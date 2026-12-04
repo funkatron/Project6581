@@ -31,5 +31,8 @@ export const MASTER_FX_RANGE_FORMATS=Object.freeze({
  fxPhaserRate:value=>formatSweepRate(Number(value)),
  fxPhaserDepth:percent,
  fxPhaserFeedback:percent,
- fxPhaserMix:percent
+ fxPhaserMix:percent,
+ fxLimiterInput:value=>'+'+Number(value)+' dB',
+ fxLimiterCeiling:value=>Number(value).toFixed(1)+' dB',
+ fxLimiterRelease:value=>Number(value)+' ms'
 });

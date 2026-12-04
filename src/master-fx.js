@@ -23,7 +23,8 @@ export function defaultMasterFx(){
   distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
   delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35},
-  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5}
+  phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5},
+  limiter:{enabled:false,input:0,ceiling:-0.3,release:120}
  };
 }
 
@@ -169,7 +170,18 @@ export function validateMasterFx(value){
    makeup:optionalNumber(compressor,'makeup',defaults.compressor.makeup,'compressor makeup',0,24)
   },
   delay:pick('delay',validateDelay),
-  phaser:pick('phaser',validatePhaser)
+  phaser:pick('phaser',validatePhaser),
+  limiter:validateLimiter(effectRow(root,'limiter'),defaults.limiter)
+ };
+}
+
+/** Limiter (last): input gain 0–12 dB, ceiling −12…0 dB, release 10–1000 ms. Off by default. */
+function validateLimiter(row,defaults){
+ return {
+  enabled:optionalBoolean(row,'enabled',defaults.enabled,'limiter enabled'),
+  input:optionalNumber(row,'input',defaults.input,'limiter input',0,12),
+  ceiling:optionalNumber(row,'ceiling',defaults.ceiling,'limiter ceiling',-12,0),
+  release:optionalNumber(row,'release',defaults.release,'limiter release',10,1000)
  };
 }
 
@@ -342,6 +354,43 @@ export function compressorAudioParams(compressor){
   attack:0.003,
   release:0.25
  };
+}
+
+/**
+ * Limiter audio settings. A fast compressor (ratio 20, no knee) pulls peaks
+ * down to the ceiling; a hard clip at the ceiling after it catches the
+ * compressor's overshoot, so the output never goes above the ceiling.
+ * Disabled is a straight wire (dry 1, wet 0).
+ */
+export function limiterAudioParams(limiter){
+ const settings=validateMasterFx({limiter}).limiter;
+ return {
+  dry:settings.enabled?0:1,
+  wet:settings.enabled?1:0,
+  inputGain:makeupGain(settings.input),
+  threshold:settings.ceiling,
+  ratio:20,
+  knee:0,
+  attack:0,
+  release:settings.release/1000,
+  ceiling:makeupGain(settings.ceiling)
+ };
+}
+
+/**
+ * Hard clip curve for the limiter: unity up to the ceiling (linear gain),
+ * flat beyond. Every point is within ±ceiling, so interpolation between
+ * points can't exceed it either.
+ */
+export function limiterCeilingCurve(ceiling,samples=4097){
+ const curve=new Float32Array(samples);
+ // A hair under the ceiling, so float32 rounding can't land above it.
+ const c=Math.fround(Math.min(1,Math.max(0,ceiling))*0.999999);
+ for(let i=0;i<samples;i++){
+  const x=i*2/(samples-1)-1;
+  curve[i]=Math.max(-c,Math.min(c,x));
+ }
+ return curve;
 }
 
 /**
