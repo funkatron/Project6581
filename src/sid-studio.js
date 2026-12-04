@@ -14,7 +14,7 @@ import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
 import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
-import {createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
+import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
 import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
@@ -669,9 +669,12 @@ function renderChord(){
  else if(paused)detail='Chord paused while Game Arp is on.';
  else if(inKeyUnavailable)detail='Choose a seven-note scale in KEY to use In Key.';
  else if(arpEnabled())detail='Root Arp steps through the chord tones.';
- else if(short)detail='For three simultaneous tones, choose Poly, at least 3 Voices, and Unison 1.';
+ else if(short)detail='Fewer tones than the chord: see below.';
  else if(!chordRoute().chips.length)detail='Enable a SID on the keyboard play target.';
- renderChordUi(chordSettings,{status:chordSettings.enabled?status:'',detail,gameOn:paused});
+ const {chips,layer}=chordRoute();
+ const checklist=chordChecklist({mode:$('voiceAssign').value,voices:Number($('voiceCount').value),unison:Number($('unisonCount').value),
+  chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scaleHasSeven:supportsInKey(transport.scale)});
+ renderChordUi(chordSettings,{status:chordSettings.enabled?status:'',detail,gameOn:paused,checklist});
 }
 const renderChordUi=mountKeyboardChordUi($,{
  onChange(patch){
@@ -717,6 +720,9 @@ function syncChord(releaseDirectNotes){
  return true;
 }
 performanceArp.subscribe(renderChord);
+// The checklist follows the voice settings, play target and SID on switches.
+for(const id of ['voiceAssign','voiceCount','unisonCount','keyboardRoute'])$(id)?.addEventListener('change',()=>renderChord());
+$('sidEngines')?.addEventListener('change',()=>renderChord());
 transport.subscribe(()=>{
  if(chordSettings.enabled&&arpEnabled()&&!gameEnabled())renderChord();
 });

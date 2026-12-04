@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBlockChord,keyboardChord,normalizeChordSettings} from '../src/keyboard-chords.js';
+import {chordCapacity,chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings} from '../src/keyboard-chords.js';
 import {defaultPresetSettings,validatePresetSettings} from '../src/preset-library.js';
 import {UnisonSidController} from '../src/unison-sid-controller.js';
 
@@ -67,4 +67,28 @@ test('chord controls follow the design system in the keyboard drawer',()=>{
  assert.doesNotMatch(css.slice(css.indexOf('Chord mode:')),/#[0-9a-f]{6}(?![0-9a-f])(?<!#202c3b)/i,'chord styling uses tokens');
  assert.match(read('index.html'),/<h2 id="chordSettingsTitle" class="ss-picker__title">Chord<\/h2>/);
  assert.match(read('src/ui-help-content.js'),/Chord plays a triad from one key/);
+});
+
+test('chordCapacity matches the SID controller for every assign, voices, unison and route',()=>{
+ const routes=[[[0],false],[[0,1,2],false],[[0,1,2],true],[[1,2],false]];
+ for(const mode of ['mono','legato','duo','poly'])for(let voices=1;voices<=9;voices++)for(let unison=1;unison<=3;unison++)for(const [chips,layer] of routes){
+  const controller=new UnisonSidController(()=>{});
+  controller.configure({mode,voiceCount:voices,unisonCount:unison});
+  assert.equal(chordCapacity({mode,voices:controller.voiceCount,unison:controller.unisonCount,chips,layer}),
+   controller.capacityForRoute(chips,{layer}),[mode,voices,unison,chips.join(''),layer].join(' '));
+ }
+});
+
+test('chord checklist: Poly, voices ÷ unison per route, Game Arp pauses, Root Arp arpeggiates',()=>{
+ const base={mode:'poly',voices:9,unison:3,chips:[0,1,2],layer:false,rootArp:false,gameArp:false,shape:'major',scaleHasSeven:true};
+ const warns=opts=>chordChecklist({...base,...opts}).filter(item=>item.state==='warn').map(item=>item.text);
+ assert.deepEqual(warns({}),[],'unison 3 across all three SIDs still fits a triad');
+ assert.match(warns({layer:true})[0],/only 1 tone fit/);
+ assert.deepEqual(warns({layer:true,unison:1}),[]);
+ assert.match(warns({chips:[0],unison:1,voices:3}).join(),/^$/);
+ assert.match(warns({mode:'duo'})[0],/Duo plays 2 tones/);
+ assert.match(warns({gameArp:true})[0],/paused/);
+ assert.equal(chordChecklist({...base,rootArp:true}).find(item=>/Root Arp/.test(item.text)).state,'info');
+ assert.match(warns({shape:'in-key',scaleHasSeven:false})[0],/seven-note scale/);
+ assert.match(warns({chips:[]})[0],/Play target/);
 });
