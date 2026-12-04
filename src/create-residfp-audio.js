@@ -5,12 +5,13 @@ import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
-  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false;
+  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null;
   const dispose=()=>{
     if(closed)return;
     closed=true;
     batcher?.close();
     try{tap?.disconnect()}catch{}
+    if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
@@ -42,6 +43,13 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       tapLoadError=String(error?.message??error);
       eventLog?.add('fx-tap-failed',{contextId,error:tapLoadError});
     }
+    let meterLoadError=null;
+    try{
+      await deadline(context.audioWorklet.addModule('./src/fx-meter-worklet.js?v='+version),'FX meter loading',5);
+    }catch(error){
+      meterLoadError=String(error?.message??error);
+      eventLog?.add('fx-meter-failed',{contextId,error:meterLoadError});
+    }
     onProgress('Preparing SID engine…');
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
@@ -53,6 +61,20 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.connect(bus.drumsInput,2);
       bus.output.connect(context.destination);
     }else node.connect(context.destination);
+    // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
+    if(bus?.meterTaps&&!meterLoadError){
+      try{
+        meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:bus.meterTaps.length,numberOfOutputs:0,channelCount:2});
+        bus.meterTaps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
+        meter.port.onmessage=({data})=>{
+          if(closed||data?.type!=='fx-peaks')return;
+          onStatus({type:'fx-levels',peaks:data.peaks,reduction:bus.reduction?.()??null});
+        };
+      }catch(error){
+        meter=null;
+        eventLog?.add('fx-meter-failed',{contextId,error:String(error?.message??error)});
+      }
+    }
     const ensureTap=()=>{
       if(tap||tapLoadError||!bus)return tap;
       try{

@@ -22,12 +22,13 @@ test('every #fxPanel control is on the FX page (no split option anywhere)',()=>{
  assert.ok(!/fxBus|split/i.test(fxPanel),'no bus select or split text in the FX panel');
 });
 
-test('sections run Distortion → Phaser → Delay → Compressor → Limiter; only Reduction waits for E7',()=>{
+test('sections run Distortion → Phaser → Delay → Compressor → Limiter, all live',()=>{
  assert.deepEqual(FX_SECTIONS.map(s=>s.title),['Distortion','Phaser','Delay','Compressor','Limiter']);
  const limiter=FX_SECTIONS.at(-1);
  assert.ok(!limiter.later,'the Limiter is live since E6');
  assert.deepEqual(limiter.faders.map(f=>f.id),['fxLimiterInput','fxLimiterCeiling','fxLimiterRelease']);
- for(const key of ['compressor','limiter'])assert.equal(FX_SECTIONS.find(s=>s.key===key).top.find(t=>t.label==='Reduction').kind,'later-readout');
+ for(const key of ['compressor','limiter'])assert.equal(FX_SECTIONS.find(s=>s.key===key).top.find(t=>t.label==='Reduction').kind,'reduction');
+ assert.ok(FX_SECTIONS.every(s=>!s.later&&s.faders.every(f=>!f.later)),'nothing left disabled');
 });
 
 test('fader text matches the v1 readouts (formatMasterFxReadout)',()=>{

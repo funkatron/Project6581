@@ -16,8 +16,9 @@ const led=(id,label,name)=>({kind:'led',id,label,name});
 const readout=(id,label,name)=>({kind:'readout',id,label,name});
 
 /**
- * Sections left to right. Faders adopt the #fxPanel ranges; `later` items are
- * drawn disabled until the engine has them (Reduction and post meters: E7).
+ * Sections left to right. Faders adopt the #fxPanel ranges. Every section has a
+ * post-effect stereo meter and the compressor and limiter a Reduction readout
+ * (E7, fx-levels.js). `later` items would be drawn disabled (none left).
  */
 export const FX_SECTIONS=Object.freeze([
  {key:'distortion',title:'Distortion',enabledId:'fxDistortionEnabled',
@@ -31,9 +32,9 @@ export const FX_SECTIONS=Object.freeze([
   top:[led('fxDelayEnabled','On','Delay on'),led('fxDelaySync','Sync','Delay sync to master tempo'),readout('fxDelayDivision','Division','Delay note value')],
   faders:[{id:'fxDelayTime',label:'Time',curve:'log'},{id:'fxDelayFeedback',label:'Fdbk'},{id:'fxDelayMix',label:'Mix'}]},
  {key:'compressor',title:'Compressor',enabledId:'fxCompressorEnabled',
-  top:[led('fxCompressorEnabled','On','Compressor on'),{kind:'later-readout',label:'Reduction',name:'Compressor gain reduction'}],
+  top:[led('fxCompressorEnabled','On','Compressor on'),{kind:'reduction',label:'Reduction',name:'Compressor gain reduction'}],
   faders:[{id:'fxCompressorThreshold',label:'Thresh'},{id:'fxCompressorRatio',label:'Ratio'},{id:'fxCompressorMakeup',label:'Makeup'}]},
  {key:'limiter',title:'Limiter',enabledId:'fxLimiterEnabled',
-  top:[led('fxLimiterEnabled','On','Limiter on'),{kind:'later-readout',label:'Reduction',name:'Limiter gain reduction'}],
+  top:[led('fxLimiterEnabled','On','Limiter on'),{kind:'reduction',label:'Reduction',name:'Limiter gain reduction'}],
   faders:[{id:'fxLimiterInput',label:'Input'},{id:'fxLimiterCeiling',label:'Ceil'},{id:'fxLimiterRelease',label:'Rel',curve:'log'}]}
 ]);
