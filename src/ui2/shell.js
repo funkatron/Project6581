@@ -341,7 +341,11 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const spacer=el(doc,'span','ss-spacer');
  head.append(leds,separator(doc,'ss-shell-sep ss-shell-sep--drawer'),fxBtn,separator(doc,'ss-shell-sep ss-shell-sep--drawer'),
   playHost,spacer);
- if($('chordControls'))head.append($('chordControls'));
+ if($('chordControls')){
+  // Chord is an LED button like Slim and the generator LEDs (lit while chord mode is on).
+  $('chordToggle')?.classList.add('ss-led');
+  head.append($('chordControls'));
+ }
  if($('chordSettings'))drawer.append($('chordSettings'));
  head.append(octave,slim,keyboardToggle);
  if(kbHelp){kbHelp.classList.add('ss-shell-help');head.append(kbHelp)}

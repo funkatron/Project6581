@@ -152,7 +152,7 @@
  <button id="chordOptions" type="button" aria-label="Chord settings" aria-controls="chordSettings" aria-expanded="false">▾</button>
  <span id="chordReadout" aria-label="Current chord"></span>
 </div>
-<div id="chordSettings" class="chord-settings" popover role="dialog" aria-label="Chord settings">
+<div id="chordSettings" class="chord-settings" popover role="dialog" aria-labelledby="chordSettingsTitle"><h3 id="chordSettingsTitle" class="chord-settings__title">Chord</h3>
  <label>Shape <select id="chordShape"><option value="major">Major</option><option value="minor">Minor</option><option value="sus2">Sus2</option><option value="sus4">Sus4</option><option value="diminished">Diminished</option><option value="augmented">Augmented</option><option value="in-key">In Key</option></select></label>
  <label>Inversion <select id="chordInversion"><option value="0">Root position</option><option value="1">First inversion</option><option value="2">Second inversion</option></select></label>
  <p id="chordDetail" role="status"></p>

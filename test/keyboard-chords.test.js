@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createBlockChord,keyboardChord,normalizeChordSettings} from '../src/keyboard-chords.js';
 import {defaultPresetSettings,validatePresetSettings} from '../src/preset-library.js';
 import {UnisonSidController} from '../src/unison-sid-controller.js';
@@ -55,4 +56,15 @@ test('v6 presets round-trip chord settings and older settings default to off',()
  const chord={enabled:true,shape:'sus4',inversion:2};
  preset.performance.chord=chord;
  assert.deepEqual(validatePresetSettings(JSON.parse(JSON.stringify(preset))).performance.chord,chord);
+});
+
+test('chord controls follow the design system in the keyboard drawer',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const shell=read('src/ui2/shell.js'),css=read('src/ui2/shell.css');
+ assert.match(shell,/\$\('chordToggle'\)\?\.classList\.add\('ss-led'\)/);
+ assert.match(css,/\.chord-settings\{[^}]*background:var\(--panel\);color:var\(--ink\)/);
+ assert.match(css,/\.chord-settings__title\{[^}]*background:var\(--block\);color:var\(--block-ink\)/);
+ assert.doesNotMatch(css.slice(css.indexOf('Chord mode:')),/#[0-9a-f]{6}(?![0-9a-f])(?<!#202c3b)/i,'chord styling uses tokens');
+ assert.match(read('index.html'),/<h3 id="chordSettingsTitle" class="chord-settings__title">Chord<\/h3>/);
+ assert.match(read('src/ui-help-content.js'),/Chord plays a triad from one key/);
 });
