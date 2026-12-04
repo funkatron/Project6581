@@ -62,9 +62,9 @@ test('chord controls follow the design system in the keyboard drawer',()=>{
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
  const shell=read('src/ui2/shell.js'),css=read('src/ui2/shell.css');
  assert.match(shell,/\$\('chordToggle'\)\?\.classList\.add\('ss-led'\)/);
- assert.match(css,/\.chord-settings\{[^}]*background:var\(--panel\);color:var\(--ink\)/);
- assert.match(css,/\.chord-settings__title\{[^}]*background:var\(--block\);color:var\(--block-ink\)/);
+ assert.match(read('index.html'),/<div id="chordSettings" class="chord-settings ss-picker" popover/);
+ assert.match(read('src/keyboard-chord-ui.js'),/select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
  assert.doesNotMatch(css.slice(css.indexOf('Chord mode:')),/#[0-9a-f]{6}(?![0-9a-f])(?<!#202c3b)/i,'chord styling uses tokens');
- assert.match(read('index.html'),/<h3 id="chordSettingsTitle" class="chord-settings__title">Chord<\/h3>/);
+ assert.match(read('index.html'),/<h2 id="chordSettingsTitle" class="ss-picker__title">Chord<\/h2>/);
  assert.match(read('src/ui-help-content.js'),/Chord plays a triad from one key/);
 });
