@@ -11,7 +11,7 @@ import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=__BUILD_ID__
 import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert} from './shell-logic.js?v=__BUILD_ID__';
+import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=__BUILD_ID__';
 
 export const FX_INPUTS=['fxInputKeys','fxInputDrums'];
 export const SLIM_KEY='project6581.ui2-slim';
@@ -222,6 +222,18 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  panicLabel.setAttribute('aria-hidden','true');
  panic.append(panicLabel);
  for(const id of ['sidStart','sidUnlock'])$(id)?.classList.add('ss-shell-textbtn');
+ // Version: from the build footer (#buildInfo, which moves into Prefs below).
+ const version=buildVersion($('buildInfo')?.textContent);
+ if(version){
+  const label=version==='dev'?'dev build':'v'+version;
+  const tag=el(doc,'span','ss-shell-version',label);
+  tag.id='ui2Version';
+  tag.title=$('buildInfo').textContent;
+  tag.setAttribute('aria-label','Version '+version);
+  right.append(tag);
+  const title=$('preferencesDialogTitle');
+  if(title)title.append(el(doc,'span','ss-shell-version ss-shell-version--title',' · '+label));
+ }
  right.append($('sidStart'),$('sidUnlock'),keyBtn,bpmBtn,rec,panic);
  bar.append(left,center,right);
 

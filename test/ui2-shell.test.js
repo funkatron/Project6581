@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAGE_LABELS,scaleAbbrev,keyReadout,fxToggleState,designScale,portraitNote,engineAlert} from '../src/ui2/shell-logic.js';
+import {PAGE_LABELS,scaleAbbrev,keyReadout,fxToggleState,designScale,portraitNote,engineAlert,buildVersion} from '../src/ui2/shell-logic.js';
 import {orderedPresetKeys,stepPresetKey,onPresetState} from '../src/preset-library-ui.js';
 import {onMasterLevel,mountMasterLoudnessMeter} from '../src/master-loudness-meter-ui.js';
 import {HELP_CONTENT} from '../src/ui-help-content.js';
@@ -93,4 +93,15 @@ test('index.html: preset ▲ ▼ exist hidden for v1; bootstrap mounts the shell
  assert.match(html,/<button id="presetNext" type="button" aria-label="Next preset" hidden><\/button>/);
  const boot=read('src/studio-bootstrap.js');
  assert.ok(boot.indexOf("if(version!==2)return;")<boot.indexOf("ui2/shell.js"));
+});
+
+test('the top bar and Prefs title show the app version from the build footer',()=>{
+ assert.equal(buildVersion('Project6581 v0.58.1 · Built 2026-12-04T01:00:00Z (UTC)'),'0.58.1');
+ assert.equal(buildVersion('Project6581 v1.2.3-rc.1 · Built x'),'1.2.3-rc.1');
+ assert.equal(buildVersion('Project6581 v__BUILD_VERSION__ · Built __BUILD_TIMESTAMP__ (UTC)'),'dev');
+ assert.equal(buildVersion(''),null);
+ const shell=read('src/ui2/shell.js');
+ assert.match(shell,/const version=buildVersion\(\$\('buildInfo'\)\?\.textContent\);/);
+ assert.match(shell,/tag\.id='ui2Version';/);
+ assert.match(read('index.html'),/<p id="buildInfo">Project6581 v__BUILD_VERSION__/);
 });

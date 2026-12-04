@@ -50,3 +50,13 @@ export function engineAlert({ledState,retryVisible,statusText=''}){
  if(retryVisible)return true;
  return ledState==='off'&&/fail|error|unavailable/i.test(statusText);
 }
+
+/**
+ * The app version from the build footer text ("Project6581 v0.58.0 · Built …").
+ * An unstamped local copy still says __BUILD_VERSION__: that reads as 'dev'.
+ */
+export function buildVersion(text){
+ const match=/\bv(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/.exec(String(text??''));
+ if(match)return match[1];
+ return /__BUILD_VERSION__/.test(String(text??''))?'dev':null;
+}
