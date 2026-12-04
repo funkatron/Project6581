@@ -6,7 +6,7 @@
  * quantizes write timing to one output frame. Exact cycle-level write timing
  * would require a native bridge extension.
  */
-import { validateSidEvents } from './analyze-register-events.js';
+import { validateSidEvents } from './analyze-register-events.js?v=__BUILD_ID__';
 
 const PAL_CLOCK = 985248;
 const MAX_SECONDS = 60;
