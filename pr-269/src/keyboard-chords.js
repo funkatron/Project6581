@@ -1,4 +1,4 @@
-import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=0.62.1+20261204T170628882Z';
+import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=0.62.2+20261204T170907206Z';
 
 const SHAPES={
  major:[4,7,''],minor:[3,7,'m'],sus2:[2,7,'sus2'],sus4:[5,7,'sus4'],

@@ -4,8 +4,8 @@
 // `input` (while dragging) and `change` (on release) events as a v1 slider.
 // Touch is relative drag; a second finger or Shift gives fine adjust (¼);
 // double-tap resets to `defaultValue` when the consumer provides one.
-import {setControlValue} from '../ui-control.js?v=0.62.1+20261204T170628882Z';
-import {valueToPos,snapValue,createRelativeDrag} from './fader-math.js?v=0.62.1+20261204T170628882Z';
+import {setControlValue} from '../ui-control.js?v=0.62.2+20261204T170907206Z';
+import {valueToPos,snapValue,createRelativeDrag} from './fader-math.js?v=0.62.2+20261204T170907206Z';
 
 export const DOUBLE_TAP_MS=300;
 export const TAP_SLOP_PX=6;
