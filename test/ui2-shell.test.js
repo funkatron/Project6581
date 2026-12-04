@@ -105,3 +105,10 @@ test('the top bar and Prefs title show the app version from the build footer',()
  assert.match(shell,/tag\.id='ui2Version';/);
  assert.match(read('index.html'),/<p id="buildInfo">Project6581 v__BUILD_VERSION__/);
 });
+
+test('Prefs follows the design system under ?ui=2: panel sheet, module headers, LED switches',()=>{
+ const css=read('src/ui2/shell.css');
+ assert.match(css,/:root\[data-ui="2"\] #preferencesDialog\{[^}]*background:var\(--panel\);color:var\(--ink\)/);
+ assert.match(css,/:root\[data-ui="2"\] #preferencesDialog h3\{[^}]*background:var\(--block\);color:var\(--block-ink\)/);
+ assert.match(css,/#preferencesDialog input\[type=checkbox\]:checked::before\{background:var\(--led-on\)/);
+});
