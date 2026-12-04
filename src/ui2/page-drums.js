@@ -96,7 +96,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  // ── Lane levels and Drum SIDs ──────────────────────────────────────────────
  const row=el(doc,'div','ss-drums-row');
  page.append(row);
- const levels=createModule({title:'Lane levels',helpKey:'drum-seq',onHelp,doc});
+ const levels=createModule({title:'Lane levels',helpKey:'drum-lane-levels',onHelp,doc});
  levels.element.classList.add('ss-drums-levels');
  const levelSlots={},laneLeds={};
  for(const tint of ['kick','snare','hat']){
@@ -115,7 +115,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   levels.body.append(group);
  }
 
- const sidsModule=createModule({title:'Drum SIDs',helpKey:'drum-voice-allocation',onHelp,doc});
+ const sidsModule=createModule({title:'Drum SIDs',helpKey:'drum-sids',onHelp,doc});
  sidsModule.element.classList.add('ss-drums-sids');
  const sids=DRUM_SIDS.map(spec=>{
   const column=el(doc,'div','ss-drums-sid ss-drums-sid--'+spec.tint);

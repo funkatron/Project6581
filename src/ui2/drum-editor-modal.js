@@ -107,13 +107,13 @@ export function createDrumEditor({doc=globalThis.document,win=globalThis.window,
  const faders=el(doc,'div','ss-dedit-faders');
  voice.body.append(hatSlot.element,selects,waveField.element,faders);
 
- const filter=createModule({title:'Bus filter',helpKey:'drum-voice-allocation',onHelp,doc});
+ const filter=createModule({title:'Bus filter',helpKey:'drum-bus-filter',onHelp,doc});
  filter.element.classList.add('ss-dedit-filter');
  const modeField=field(doc,'Type','ss-dedit-type');
  const filterFaders=el(doc,'div','ss-dedit-faders');
  filter.body.append(modeField.element,filterFaders);
 
- const output=createModule({title:'Output',helpKey:'drum-voice-allocation',onHelp,doc});
+ const output=createModule({title:'Output',helpKey:'drum-output',onHelp,doc});
  output.element.classList.add('ss-dedit-output');
  const outLeft=el(doc,'div','ss-dedit-outleft');
  const outTop=el(doc,'div','ss-dedit-outtop');
