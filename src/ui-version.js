@@ -1,5 +1,6 @@
-// UI redesign flag (agents/ui2-architecture.md, A1). v1 stays the default until
-// the owner signs off v2 on iPad. Switching applies on reload only.
+// UI redesign flag (agents/ui2-architecture.md, A1). U10: v2 is the default.
+// The classic interface stays available for one release (`?ui=1` or Prefs),
+// then U11 removes it. Switching applies on reload only.
 
 export const UI_VERSION_KEY='project6581.ui-version';
 
@@ -14,12 +15,17 @@ export const UI2_STYLESHEETS=[
 
 /**
  * 1 or 2. `?ui=2` / `?ui=1` decide for this load only (handy for sharing a link);
- * otherwise the Prefs choice kept in this browser; otherwise 1.
+ * otherwise the Prefs choice kept in this browser ('1' = classic); otherwise 2.
+ * A '2' saved while v2 was a preview still reads as 2.
  */
 export function uiVersion({search=globalThis.location?.search??'',storage=globalThis.localStorage}={}){
  const param=new URLSearchParams(search).get('ui');
  if(param==='1'||param==='2')return Number(param);
- try{return storage?.getItem(UI_VERSION_KEY)==='2'?2:1}catch{return 1}
+ return storedUiVersion(storage);
+}
+
+function storedUiVersion(storage){
+ try{return storage?.getItem(UI_VERSION_KEY)==='1'?1:2}catch{return 2}
 }
 
 /** Whether `?gallery=1` asks for the v2 component gallery (only used when v2 is on). */
@@ -29,7 +35,7 @@ export function ui2GalleryRequested(search=globalThis.location?.search??''){
 
 export function storeUiVersion(version,storage=globalThis.localStorage){
  try{
-  if(version===2)storage?.setItem(UI_VERSION_KEY,'2');
+  if(version===1)storage?.setItem(UI_VERSION_KEY,'1');
   else storage?.removeItem(UI_VERSION_KEY);
   return true;
  }catch{return false}
@@ -48,17 +54,15 @@ export function applyUiVersion(version,doc=globalThis.document){
  return true;
 }
 
-/** Prefs checkbox "New interface (preview)": stores the choice and asks for a reload. */
+/** Prefs checkbox "New interface" (on by default): stores the choice and asks for a reload. */
 export function mountUiVersionPreference($,{storage=globalThis.localStorage,active=uiVersion({storage})}={}){
  const box=$('uiVersion2'),status=$('uiVersionStatus');
  if(!box)return;
- let stored=1;
- try{stored=storage?.getItem(UI_VERSION_KEY)==='2'?2:1}catch{/* private mode */}
- box.checked=stored===2;
+ box.checked=storedUiVersion(storage)===2;
  const describe=()=>{
   if(!status)return;
   const wanted=box.checked?2:1;
-  status.textContent=wanted===active?(active===2?'On: new interface preview.':'Off: current interface.'):'Reload to apply.';
+  status.textContent=wanted===active?(active===2?'On: new interface.':'Off: classic interface (removed in the next release).'):'Reload to apply.';
  };
  describe();
  box.addEventListener('change',()=>{

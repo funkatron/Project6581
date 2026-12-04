@@ -54,11 +54,11 @@
  </section>
  <section class="preferences-section" aria-labelledby="uiVersionPrefsTitle">
   <h3 id="uiVersionPrefsTitle">Interface</h3>
-  <p class="preferences-hint">Preview of the redesigned iPad interface. It is still being built; the sound is the same in both.</p>
+  <p class="preferences-hint">The redesigned iPad interface is now the default. Turn it off to use the classic interface for now; it will be removed in the next release. The sound is the same in both.</p>
   <div class="preferences-grid">
-   <label><input id="uiVersion2" type="checkbox"> New interface (preview)</label>
+   <label><input id="uiVersion2" type="checkbox" checked> New interface</label>
   </div>
-  <p id="uiVersionStatus" class="midi-status" role="status">Off: current interface.</p>
+  <p id="uiVersionStatus" class="midi-status" role="status">On: new interface.</p>
  </section>
 </dialog>
 <div class="statusbar"><span id="sidLed" class="sid-led" data-state="off" role="img" aria-label="SID engine off"></span><span id="sidSpinner" class="sid-spinner" role="img" aria-label="Loading SID engine" hidden></span><p id="sidEngineStatus" role="status">Initializing SID…</p><output id="recordStatus" role="status" aria-live="polite"></output><a id="recordDownload" hidden>Download recording</a></div>
