@@ -127,8 +127,9 @@ test('pattern cells keep the grid value apart from the shown state (level 0 lane
  assert.match(src,/syncCell\(cell, on && laneLevel > 0, on\);/);
 });
 
-test('SID 5 and 6 LFO buttons are disabled until per-SID drum LFOs exist',()=>{
+test('each SID LFO button proxies that SID\'s own drum LFO On switch (E1)',()=>{
  const page=read('src/ui2/page-drums.js');
- assert.match(page,/if\(spec\.sid!==4\)\{\n   lfo\.disabled=true;/);
- assert.match(page,/not available yet: '\+LFO_LATER/);
+ assert.match(page,/lfo\.addEventListener\('click',\(\)=>toggleLfo\(spec\.bus\)\);/);
+ assert.match(page,/const lfoOn=bus=>\$\('drumLfoOn'\+bus\);/);
+ assert.doesNotMatch(page,/LFO_LATER/);
 });

@@ -139,7 +139,7 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
   validateDrumSequence:value=>value,
   validateDrumKit:value=>value,
   readDrumSequenceFromDom:(_,seq)=>seq,
-  engines,lfoState:[],drumLfoState:{enabled:false,depth:0},validateDrumLfo:v=>v,transport:{sequence:{},arp:{gameTrigger:'every-step'},scale:{tonic:0,id:'chromatic',lock:false},drumSequence},drumKit,
+  engines,lfoState:[],drumLfoStates:[],drumLfoRowsForSave:()=>[],transport:{sequence:{},arp:{gameTrigger:'every-step'},scale:{tonic:0,id:'chromatic',lock:false},drumSequence},drumKit,
   drumBuses:[{filter:{}},{filter:{}},{filter:{}}],
   readMasterFxFromDom:()=>({compressor:{enabled:false,threshold:-18,ratio:4,makeup:0}}),
   readRoutingFromDom:()=>({keyboard:'all',arp:'all',game:'sid1'}),

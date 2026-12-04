@@ -24,7 +24,6 @@ import {DRUM_SIDS,DRUM_VOICE_FADERS,drumSidPeak,drumPlayLanes,inertSiblings} fro
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const VOICE_HELP=['drum-bus-kick','drum-bus-sn','drum-bus-hat'];
-const LFO_LATER='Per-SID drum LFOs are coming later: SID 4 only for now.';
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -137,10 +136,8 @@ export function createDrumEditor({doc=globalThis.document,win=globalThis.window,
 
  const lfo=createModule({title:'Drum LFO',helpKey:'drum-lfo',onHelp,doc});
  lfo.element.classList.add('ss-dedit-lfo');
- const lfoNote=el(doc,'p','ss-dedit-lfonote',LFO_LATER);
  const lfoHost=$('drumLfoControls');
  if(lfoHost)lfo.body.append(lfoHost);
- lfo.body.append(lfoNote);
 
  const row1=el(doc,'div','ss-dedit-row');
  row1.append(voice.element,filter.element,output.element);
@@ -274,7 +271,8 @@ export function createDrumEditor({doc=globalThis.document,win=globalThis.window,
   set.classList.add('ss-dedit-lfoset');
   set.querySelector('legend')?.classList.add('ss-native-hidden');
   const find=label=>set.querySelector('[aria-label^="Drum LFO '+label+'"]');
-  const waveSel=find('Wave'),target=find('Target'),rate=find('Rate'),depth=find('Depth'),on=find('On'),sync=find('Sync');
+  // The panel shows the selected SID's LFO; On is that SID's own switch (#drumLfoOn0–2).
+  const waveSel=find('Wave'),target=find('Target'),rate=find('Rate'),depth=find('Depth'),on=$('drumLfoOn'+active),sync=find('Sync');
   const top=el(doc,'div','ss-dedit-lforow');
   if(waveSel)top.append(mountSwitch(waveSel,{label:'Wave',name:'Drum LFO wave',icons:LFO_WAVE_ICONS,inset:true,doc}).element);
   if(rate?.type==='range')top.append(mountFader(rate,{label:'Rate',color:'kick',format:formatRate,doc}).element);
@@ -303,14 +301,9 @@ export function createDrumEditor({doc=globalThis.document,win=globalThis.window,
   });
   dialog.dataset.bus=String(active);
   dialog.setAttribute('aria-label','Drum sound, SID '+DRUM_SIDS[active].sid+' '+DRUM_SIDS[active].name);
-  // Drum LFO: SID 4 only until per-SID drum LFOs (E1).
-  const live=active===0;
-  lfo.setHatched(!live);
-  if(lfoHost){
-   if(live)lfoHost.removeAttribute('inert');else lfoHost.setAttribute('inert','');
-   lfoHost.classList.toggle('is-disabled',!live);
-  }
-  lfoNote.hidden=live;
+  // Each drum SID has its own LFO (E1): the panel follows the selected bus.
+  const lfoTitle=lfo.element.querySelector('.ss-module__title');
+  if(lfoTitle)lfoTitle.textContent='Drum LFO · SID '+DRUM_SIDS[active].sid;
   plays.replaceChildren(...drumPlayLanes(active).map(([lane,text])=>{
    const b=button(doc,'ss-dedit-btn ss-dedit-play','▶ '+text,text+', SID '+DRUM_SIDS[active].sid);
    b.addEventListener('click',()=>panel?.dispatchEvent(new CustomEvent('drum-audition',{detail:{lane}})));

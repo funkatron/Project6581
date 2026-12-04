@@ -1,6 +1,6 @@
 import {LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
 
-/** SID 4 drum LFO targets (no global detune / PWM rate controls on this tab). */
+/** Drum LFO targets (no global detune / PWM rate controls on this tab). */
 export const DRUM_LFO_TARGET_ORDER = [
   'cutoff', 'resonance', 'volume', 'pan', 'pulse', 'attack', 'decay', 'sustain', 'release',
 ];
@@ -25,23 +25,58 @@ function appendSliderRow(parent, labelText, input, formatValue) {
   return {row, output};
 }
 
-export function mountDrumLfoPanel({$, drumLfoState, lfoTargetNames, syncedRates, getLfoTargets, onChange, bindHelp} = {}) {
-  if (!$ || !drumLfoState) throw new TypeError('mountDrumLfoPanel requires $ and drumLfoState');
+const DRUM_SIDS = [4, 5, 6];
+
+/**
+ * Drum LFOs (E1): one per drum SID. The On switches for SID 4, 5 and 6 are
+ * always shown (#drumLfoOn0–2); the rest of the panel edits the SID of the
+ * selected drum bus tab (getActiveIndex). The UI v2 DRUMS page and drum sound
+ * editor adopt these controls and re-adopt on `drum-lfo-rendered`.
+ */
+export function mountDrumLfoPanel({$, drumLfoStates, getActiveIndex = () => 0, lfoTargetNames, syncedRates, getLfoTargets, onChange, bindHelp} = {}) {
+  if (!$ || !Array.isArray(drumLfoStates) || drumLfoStates.length !== 3) {
+    throw new TypeError('mountDrumLfoPanel requires $ and three drumLfoStates');
+  }
 
   function renderDrumLfo() {
     const root = $('drumLfoControls');
     if (!root) return;
     root.replaceChildren();
+    const active = Math.max(0, Math.min(2, Number(getActiveIndex()) || 0));
+    const sid = DRUM_SIDS[active];
     const group = document.createElement('fieldset');
     group.className = 'lfo-controls drum-lfo-block';
+    group.dataset.sid = String(sid);
     const legend = document.createElement('legend');
-    legend.textContent = 'Drum LFO · SID 4';
+    legend.textContent = 'Drum LFOs · SID ' + sid + ' shown';
     group.append(legend);
+
+    // On, per SID.
+    const ons = document.createElement('div');
+    ons.className = 'drum-lfo-ons';
+    ons.setAttribute('role', 'group');
+    ons.setAttribute('aria-label', 'Drum LFO on, per SID');
+    DRUM_SIDS.forEach((n, index) => {
+      const row = document.createElement('label');
+      row.textContent = 'SID ' + n + ' On ';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.id = 'drumLfoOn' + index;
+      input.checked = Boolean(drumLfoStates[index].enabled);
+      input.setAttribute('aria-label', 'Drum LFO On, SID ' + n);
+      input.addEventListener('change', () => {
+        drumLfoStates[index].enabled = input.checked;
+        onChange?.();
+      });
+      row.append(input);
+      ons.append(row);
+    });
+    group.append(ons);
+
     const sliderGrid = document.createElement('div');
     sliderGrid.className = 'lfo-slider-grid';
-    const lfo = drumLfoState;
+    const lfo = drumLfoStates[active];
     const fields = [
-      ['enabled', 'On'],
       ['sync', 'Sync'],
       ['wave', 'Wave'],
       ['target', 'Target'],
@@ -51,14 +86,14 @@ export function mountDrumLfoPanel({$, drumLfoState, lfoTargetNames, syncedRates,
     for (const [prop, label] of fields) {
       const row = document.createElement('label');
       row.textContent = label + ' ';
-      const isSwitch = prop === 'enabled' || prop === 'sync';
+      const isSwitch = prop === 'sync';
       const isSelect = prop === 'wave' || prop === 'target' || (prop === 'rate' && lfo.sync);
       const input = document.createElement(isSelect ? 'select' : 'input');
       if (isSwitch) {
         input.type = 'checkbox';
         input.checked = Boolean(lfo[prop]);
       } else if (isSelect) {
-        const lfoTargets=getLfoTargets?.()??DRUM_LFO_TARGET_ORDER;
+        const lfoTargets = getLfoTargets?.(active) ?? DRUM_LFO_TARGET_ORDER;
         const choices =
           prop === 'wave' ? LFO_WAVES :
           prop === 'target' ? lfoTargets :
@@ -72,7 +107,7 @@ export function mountDrumLfoPanel({$, drumLfoState, lfoTargetNames, syncedRates,
             value;
           input.append(option);
         });
-        if(prop==='target'&&!lfoTargets.includes(lfo.target))lfo.target=lfoTargets[0];
+        if (prop === 'target' && !lfoTargets.includes(lfo.target)) lfo.target = lfoTargets[0];
         input.value = String(prop === 'rate' ? lfo.syncDivision : lfo[prop]);
       } else {
         input.type = 'range';
@@ -83,7 +118,7 @@ export function mountDrumLfoPanel({$, drumLfoState, lfoTargetNames, syncedRates,
       }
       input.setAttribute(
         'aria-label',
-        'Drum LFO ' + label + (prop === 'rate' ? (lfo.sync ? ' division' : ' Hz') : ''),
+        'Drum LFO ' + label + (prop === 'rate' ? (lfo.sync ? ' division' : ' Hz') : '') + ', SID ' + sid,
       );
       if (isSwitch || isSelect) {
         input.addEventListener('change', () => {
@@ -113,7 +148,7 @@ export function mountDrumLfoPanel({$, drumLfoState, lfoTargetNames, syncedRates,
     if (sliderGrid.childElementCount) group.append(sliderGrid);
     root.append(group);
     bindHelp?.(root);
-    // UI v2 (src/ui2/page-drums.js) re-adopts the On switch on this event.
+    // UI v2 (src/ui2/page-drums.js, drum-editor-modal.js) re-adopts on this event.
     root.dispatchEvent?.(new Event('drum-lfo-rendered'));
   }
 

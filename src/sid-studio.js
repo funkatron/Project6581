@@ -12,7 +12,7 @@ import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS} from "./lfo-modulation
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfo,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
 import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
@@ -284,15 +284,17 @@ syncVoiceCountOptions();
 syncUnisonCountOptions();
 const lfoState=Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',engines:'all',phase:0,seed:i}));
 const syncedRates=[{value:0.25,label:'4/1'},{value:0.5,label:'2/1'},...([1,2,4,8,16,32].map(value=>({value,label:'1/'+value})))];
-const drumLfoState=validateDrumLfo(null);
+// One LFO per drum SID (index 0–2 = SID 4–6). E1.
+const drumLfoStates=validateDrumLfos(null);
 function refreshDrumTuningUi(){
  renderDrumLfo?.();
  drumSlotVoiceUi?.render();
  enginePanelsUi?.renderDrumBusPanels?.();
 }
-/** Waves of every drum lane (both hats on SID 6), for the drum LFO target list. */
-function drumBusWaveforms(){
- return DRUM_LANE_IDS.map(laneId=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[laneId]).voice.wave);
+/** Waves of the lanes a drum SID plays (SID 6: both hats), for its LFO target list. */
+function drumSidWaveforms(index){
+ const lanes=[['kick'],['sn'],['ch','oh']][index]??DRUM_LANE_IDS;
+ return lanes.map(laneId=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[laneId]).voice.wave);
 }
 const {renderLfos}=mountLfoPanel({$,lfoState,lfoTargets:LFO_TARGET_ORDER,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,onChange:()=>{updateModulation();syncModulationUiLoop()}});
 mountEditorTabs({$});
@@ -707,13 +709,18 @@ drumSlotVoiceUi=mountDrumSlotVoicePanels({
  factoryPresets:FACTORY_PRESETS,
  formatControlValue,
  onKitStructureChange:refreshDrumTuningUi,
- onActiveBusChange:busIndex=>{activeDrumBusIndex=busIndex;},
+ onActiveBusChange:busIndex=>{
+  const changed=busIndex!==activeDrumBusIndex;
+  activeDrumBusIndex=busIndex;
+  // The drum LFO panel shows the selected SID's LFO.
+  if(changed)renderDrumLfo?.();
+ },
  onAfterRender:()=>enginePanelsUi?.renderDrumBusPanels?.(),
  bindHelp:root=>mountHelpTriggers($,{openHelp:helpUi.openHelp,root}),
 });
 ({renderDrumLfo}=mountDrumLfoPanel({
- $,drumLfoState,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,
- getLfoTargets:()=>drumLfoTargetsForKit(drumBusWaveforms()),
+ $,drumLfoStates,getActiveIndex:()=>activeDrumBusIndex,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,
+ getLfoTargets:index=>drumLfoTargetsForKit(drumSidWaveforms(index)),
  onChange:()=>{updateModulation();syncModulationUiLoop();refreshPresetDirty()},
  bindHelp:root=>mountHelpTriggers($,{openHelp:helpUi.openHelp,root})
 }));
@@ -844,7 +851,7 @@ mountDrumGrooveIo({
   drumSequence:validateDrumSequence(transport.drumSequence),
   drumKit:validateDrumKit(drumKit),
   drumEngine:engines[3],
-  drumLfo:validateDrumLfo(drumLfoState)
+  drumLfos:drumLfoRowsForSave()
  }),
  applyGroove:applyDrumGroove,
  onStatus:()=>{}
@@ -895,7 +902,6 @@ function updateSidFilter(overrides={},engineIndex=0){
 function pushAudioModulationConfig(){
  if(!sidAudio?.setModulationConfig)return;
  const bpm=Number($('masterBpm').value);
- const drum=effectiveDrumLfoRow(bpm);
  sidAudio.setModulationConfig({
   bpm,
   engines:engines.map(engine=>({
@@ -904,7 +910,8 @@ function pushAudioModulationConfig(){
   })),
   lfos:[
    ...lfoState.map(lfo=>({...lfo,engines:lfo.engines??'all'})),
-   ...(drum.enabled&&drum.depth?[{...drum,engines:'4'}]:[])
+   // Drum LFOs run on the main thread (the worklet skips drum chips); listed for phase bookkeeping only.
+   ...drumLfoStates.map((_,i)=>effectiveDrumLfoRow(i,bpm)).filter(row=>row.enabled&&row.depth)
   ]
  });
 }
@@ -980,20 +987,24 @@ function setModulationTrack(input,base,effective,enabled){
   band.style.setProperty('--band-end',track.end);
  band.hidden=!track.active;
 }
-function effectiveDrumLfoRow(bpm){
- return drumLfoState.sync&&modulation
-  ?{...drumLfoState,rate:modulation.syncedLfoHz(bpm,drumLfoState.syncDivision)}:drumLfoState;
+function drumLfoRowsForSave(){
+ return validateDrumLfos(drumLfoStates.map(row=>({...row})));
 }
+function effectiveDrumLfoRow(index,bpm){
+ const row=drumLfoStates[index];
+ return row.sync&&modulation?{...row,rate:modulation.syncedLfoHz(bpm,row.syncDivision)}:row;
+}
+/** Melodic LFOs never reach a drum chip; each drum chip has its own drum LFO (E1). */
 function chipLfoScopes(chip,effectiveLfos){
  const scopes=lfosForEngine(effectiveLfos,chip);
  if(!isDrumChip(chip))return scopes;
- const drum=effectiveDrumLfoRow(Number($('masterBpm').value));
- if(!drum.enabled||!drum.depth)return scopes;
- return [...scopes,{...drum,engines:'4'}];
+ const drum=effectiveDrumLfoRow(chip-3,Number($('masterBpm').value));
+ if(!drum.enabled||!drum.depth)return scopes.filter(lfo=>lfo.engines!=='4'&&lfo.engines!=='drums');
+ return [...scopes.filter(lfo=>lfo.engines!=='4'&&lfo.engines!=='drums'),drum];
 }
 function modulationUiNeeded(){
  if(lfoState.some(lfo=>lfo.enabled&&lfo.depth>0))return true;
- if(drumLfoState.enabled&&drumLfoState.depth>0)return true;
+ if(drumLfoStates.some(row=>row.enabled&&row.depth>0))return true;
  return engines.some(engine=>engine.voice.wave==='square'&&Number(engine.voice.pwmDepth)>0);
 }
 let modulationUiFrame=null;
@@ -1466,7 +1477,7 @@ function snapshotPresetSettings(){
     voice:{...engine.voice},filter:{...engine.filter}})),
    instrument:performanceInstrument.getState(),
    lfos:lfoState.map(lfo=>({...lfo})),
-   drumLfo:validateDrumLfo(drumLfoState),
+   drumLfos:drumLfoRowsForSave(),
    drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}})),
    fx:readMasterFxFromDom()
   },
@@ -1520,7 +1531,7 @@ function applyDrumGroove(groove){
   syncEngineChipGains();
   enginePanelsUi?.render();
  }
- if(groove.drumLfo)Object.assign(drumLfoState,validateDrumLfo(groove.drumLfo));
+ if(groove.drumLfos)groove.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  renderDrumLfo();
  drumPanelUi.render();
  refreshPresetDirty();
@@ -1554,7 +1565,7 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  syncVoiceCountOptions();
  syncUnisonCountOptions();
  next.sound.lfos.forEach((lfo,i)=>Object.assign(lfoState[i],lfo));
- Object.assign(drumLfoState,validateDrumLfo(next.sound.drumLfo));
+ next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  $('masterBpm').value=String(next.performance.masterBpm);
  $('masterBpmValue').textContent=String(next.performance.masterBpm);
  performanceArp.applyFromPreset(next.performance);

@@ -41,6 +41,9 @@ test('Edit CH / OH selector re-renders, keeps the choice, and is exposed for the
  assert.match(src,/setHatEditLane\(lane\) \{/);
 });
 
-test('drum LFO targets consider both hats (an open hat with Pulse adds the pulse target)',()=>{
- assert.match(read('src/sid-studio.js'),/return DRUM_LANE_IDS\.map\(laneId=>effectiveLaneTimbre\(FACTORY_PRESETS,drumKit\.lanes\[laneId\]\)\.voice\.wave\);/);
+test('each drum SID LFO targets its own lanes; SID 6 considers both hats (an open hat with Pulse adds the pulse target)',()=>{
+ const src=read('src/sid-studio.js');
+ assert.match(src,/const lanes=\[\['kick'\],\['sn'\],\['ch','oh'\]\]\[index\]\?\?DRUM_LANE_IDS;/);
+ assert.match(src,/return lanes\.map\(laneId=>effectiveLaneTimbre\(FACTORY_PRESETS,drumKit\.lanes\[laneId\]\)\.voice\.wave\);/);
+ assert.match(src,/getLfoTargets:index=>drumLfoTargetsForKit\(drumSidWaveforms\(index\)\)/);
 });
