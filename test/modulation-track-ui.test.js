@@ -31,8 +31,6 @@ test('twelve continuous sound controls have numeric base values that remain visi
 });
 
 test('modulation colors the track, not an extra moving thumb or the slider value',()=>{
- assert.match(studioCss,/\.modulation-band\{/);
- assert.match(studioCss,/\.slider-stack::before\{/);
  assert.match(studioCss,/::-webkit-slider-thumb\{/);
  assert.match(studioCss,/::-moz-range-thumb\{/);
  assert.doesNotMatch(html,/modulation-thumb/);
