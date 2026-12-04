@@ -2,7 +2,8 @@
 // Keys are deadcss.mjs keys (media conditions joined with |). Always screenshot-diff afterwards.
 import {readFileSync,writeFileSync} from 'node:fs';
 const remove=new Set(JSON.parse(readFileSync(process.argv[2],'utf8')));
-const norm=s=>s.replace(/\s+/g,' ').replace(/\s*([>+~,(){}])\s*/g,'$1').replace(/:\s+/g,':').replace(/"/g,"'").trim().toLowerCase();
+// Compare selectors loosely: no comments, quotes or spacing (CSSOM adds quotes to [type=range]).
+const norm=s=>s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/["']/g,'').replace(/\s+/g,' ').replace(/\s*([>+~,(){}])\s*/g,'$1').replace(/:\s+/g,':').trim().toLowerCase();
 const removeN=new Set([...remove].map(k=>{const parts=k.split('|');return parts.map(norm).join('|')}));
 let hit=new Set(),removedCount=0;
 function prune(css,prefix){
@@ -17,14 +18,20 @@ function prune(css,prefix){
   const body=css.slice(open+1,j-1);
   const lead=head.match(/^\s*/)[0];
   const h=head.trim();
-  if(h.startsWith('@media')||h.startsWith('@supports')){
-   const cond=h.replace(/^@(media|supports)\s*/,'');
+  const at=h.replace(/\/\*[\s\S]*?\*\//g,'').trim();
+  if(/^@(media|supports|container)\b/.test(at)){
+   const cond=at.replace(/^@(media|supports|container)\s*/,'');
    const inner=prune(body,(prefix?prefix+'|':'')+norm(cond));
    if(inner.trim())out+=lead+h+'{'+inner+'}';
-  }else if(h.startsWith('@')){out+=lead+h+'{'+body+'}'}
+  }else if(at.startsWith('@')){out+=lead+h+'{'+body+'}'}
   else{
    const key=(prefix?prefix+'|':'')+norm(h);
-   if(removeN.has(key)){hit.add(key);removedCount++}
+   if(removeN.has(key)){
+    hit.add(key);removedCount++;
+    // keep a comment that sat in front of the rule
+    const comments=h.match(/\/\*[\s\S]*?\*\//g);
+    if(comments)out+=lead+comments.join('\n');
+   }
    else out+=lead+h+'{'+body+'}';
   }
   i=j;
