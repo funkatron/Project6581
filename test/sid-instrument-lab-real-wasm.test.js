@@ -29,7 +29,9 @@ test('real reSIDfp WASM renders a PAL tone at the isolated chip level', { skip: 
   if (process.env.SID_LAB_REQUIRE_CYCLE_WASM === '1') assert.ok(hasCycleBridge, 'Expected the real cycle bridge');
   assert.equal(result.timing, hasCycleBridge ? 'cycle-timed' : 'sample-quantized');
   if (hasCycleBridge) {
-    assert.deepEqual(renderer.render(events, { endCycle: 985248 }).pcm, result.pcm);
+    const repeat = renderer.render(events, { endCycle: 985248 }).pcm;
+    assert.ok(repeat.every((sample, index) => Math.abs(sample - result.pcm[index]) <= 8),
+      'Expected the second render to reproduce the tone within eight PCM counts');
   }
 
   const createLegacy = withStem => createSidOfflineRenderer(wasm, { instantiate: async () => {

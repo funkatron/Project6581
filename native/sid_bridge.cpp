@@ -165,7 +165,6 @@ int sid_lab_init(int model, int sample_rate) {
     return 0;
   }
 }
-void sid_lab_reset() { if (lab_chip) lab_chip->reset(); }
 void sid_lab_write(int reg, int value) {
   if (lab_chip && reg >= 0 && reg <= 0x18) lab_chip->write(reg, static_cast<uint8_t>(value));
 }

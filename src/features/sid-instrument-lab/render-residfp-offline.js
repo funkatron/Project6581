@@ -35,7 +35,7 @@ export async function createSidOfflineRenderer(wasmBytes, {
   const instantiated = await instantiate(wasmBytes, {});
   const instance = instantiated.instance ?? instantiated;
   const e = instance.exports;
-  const exact = ['init', 'write', 'clock', 'pcm_ptr', 'reset']
+  const exact = ['init', 'write', 'clock', 'pcm_ptr']
     .every(name => typeof e['sid_lab_' + name] === 'function');
   const legacy = ['init', 'write', 'render', 'pcm_ptr', 'reset']
     .every(name => typeof e['sid_' + name] === 'function');
@@ -46,6 +46,7 @@ export async function createSidOfflineRenderer(wasmBytes, {
   const hasIsolatedStem = typeof e.sid_keys_pcm_ptr === 'function' &&
     typeof e.sid_set_chip_mute === 'function';
   const cyclesPerSecond = PAL_CLOCK;
+  let hasRendered = false;
   return {
     render(events, { endCycle, chip = 0, voice = null } = {}) {
       const trace = validateSidEvents(events);
@@ -62,7 +63,9 @@ export async function createSidOfflineRenderer(wasmBytes, {
       const totalFrames = Math.ceil(durationCycles * sampleRate / cyclesPerSecond);
       if (totalFrames > MAX_SECONDS * sampleRate) throw new RangeError('Offline render exceeds 60-second frame budget');
       if (exact) {
-        e.sid_lab_reset();
+        // SID reset does not restore every piece of resampler and chip state.
+        if (hasRendered && init(model, sampleRate) !== 1) throw new Error('reSIDfp initialization failed');
+        hasRendered = true;
       } else {
         e.sid_reset();
         for (let i = 0; i < 6; i++) {

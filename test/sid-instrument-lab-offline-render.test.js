@@ -62,8 +62,7 @@ test('cycle bridge keeps writes one cycle apart and preserves same-cycle order',
   const memory = { buffer: new ArrayBuffer(8) };
   const exports = {
     memory,
-    sid_lab_init: () => 1,
-    sid_lab_reset: () => operations.push(['reset']),
+    sid_lab_init: () => { operations.push(['init']); return 1; },
     sid_lab_pcm_ptr: () => 0,
     sid_lab_write: (...args) => operations.push(['write', ...args]),
     sid_lab_clock: cycles => {
@@ -82,7 +81,7 @@ test('cycle bridge keeps writes one cycle apart and preserves same-cycle order',
   ], { chip: 1, endCycle: 4100 });
   assert.equal(result.timing, 'cycle-timed');
   assert.deepEqual(operations, [
-    ['reset'], ['clock', 1], ['write', 24, 12], ['clock', 1],
+    ['init'], ['clock', 1], ['write', 24, 12], ['clock', 1],
     ['write', 24, 9], ['write', 4, 0x21], ['clock', 4096], ['clock', 2],
   ]);
 });
