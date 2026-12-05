@@ -38,8 +38,6 @@
 :root[data-ui="2"] #labPanel .row[aria-pressed=true]{background:var(--control);color:var(--control-ink)}
 :root[data-ui="2"] #labPanel .num{text-align:right}
 :root[data-ui="2"] #labPanel .row:not(.head) .num{font:600 calc(12 * var(--u)) var(--font-mono)}
-#labPanel .v1{--voice-mark:var(--sid1)}#labPanel .v2{--voice-mark:var(--sid2)}#labPanel .v3{--voice-mark:var(--sid3)}
-:root[data-ui="2"] #labPanel .row strong{border-left:3px solid var(--voice-mark);padding-left:calc(5 * var(--u))}
 :root[data-ui="2"] #labPanel .empty{display:grid;place-content:center;min-height:calc(120 * var(--u));margin:0;padding:calc(16 * var(--u));text-align:center;color:var(--ink-muted)}
 
 /* Read-only display (design system: black LCD for graphs only). */
