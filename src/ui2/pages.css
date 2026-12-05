@@ -151,7 +151,6 @@
 :root[data-ui="2"] .ss-pitchsheet__vib .ss-fader[hidden]{display:none}
 :root[data-ui="2"] .ss-pitchsheet__sync{display:flex;flex-direction:column;justify-content:flex-end;gap:calc(8 * var(--u));padding-bottom:calc(22 * var(--u))}
 :root[data-ui="2"] .ss-pitchsheet__sync .ss-led{width:calc(56 * var(--u))}
-:root[data-ui="2"] .ss-pitchsheet__division[hidden]{display:none}
 :root[data-ui="2"] .ss-pitchsheet__preview{flex:1;min-width:0;height:auto;background:var(--readout-bg);border-radius:calc(4 * var(--u));box-shadow:inset 0 1px 3px rgba(0,0,0,.8)}
 :root[data-ui="2"] .ss-pitchsheet__preview polyline{fill:none;stroke:var(--readout-ink);stroke-width:1.5;vector-effect:non-scaling-stroke}
 :root[data-ui="2"] .ss-pitchsheet__pane{flex:1;min-width:0;display:flex;gap:calc(18 * var(--u));height:100%;align-items:stretch}
