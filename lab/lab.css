@@ -49,8 +49,9 @@ fieldset p, .instruments p { margin: 10px 0 0; font-size: .88rem; }
 .instrument-select, .instrument-actions { display: grid; gap: 8px; }
 .instrument-select { grid-template-columns: 1fr 2fr; align-items: end; }
 .instrument-select label { min-width: 0; }
-.instrument-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+.instrument-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
 @media (max-width: 520px) {
+  .instrument-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls label:first-child { grid-column: 1 / -1; }
 }

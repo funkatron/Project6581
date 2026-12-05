@@ -31,7 +31,7 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (pathname === '/lab/') pathname = '/lab/index.html';
-  if (!/^\/(?:dist\/(?:sid-lab-capture|residfp)\.(?:mjs|wasm)|src\/(?:wav-encoder|features\/sid-instrument-lab\/[a-z-]+)\.js|lab\/(?:index\.html|lab\.(?:js|css)))$/.test(pathname)) {
+  if (!/^\/(?:dist\/(?:sid-lab-capture|residfp)\.(?:mjs|wasm)|index\.html|src\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:js|css)|lab\/(?:index\.html|lab\.(?:js|css)))$/.test(pathname)) {
     res.writeHead(404).end();
     return;
   }
@@ -156,6 +156,23 @@ try {
   await page.locator('#hear-source').click();
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'Playing the note in the tune');
   assert.deepEqual(await page.locator('#play').boundingBox(), transport);
+  const [presetDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#save-preset').click()]);
+  const presetBytes = await readFile(await presetDownload.path());
+  const exported = JSON.parse(presetBytes);
+  assert.equal(exported.type, 'project6581-preset');
+  await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
+  await page.locator('#presetOpen').click();
+  await page.locator('#presetFile').setInputFiles({
+    name: presetDownload.suggestedFilename(), mimeType: 'application/json', buffer: presetBytes,
+  });
+  const imported = page.locator('#userPresetList').getByRole('button').filter({ hasText: exported.preset.name });
+  page.once('dialog', dialog => dialog.message() === 'Discard unsaved changes to this preset?'
+    ? dialog.accept() : dialog.dismiss());
+  await imported.click();
+  await page.waitForFunction(() => /^(Loaded |Could not load preset:)/.test(document.querySelector('#presetStatus').textContent));
+  assert.ok((await page.locator('#presetStatus').textContent()).startsWith('Loaded ' + exported.preset.name),
+    await page.locator('#presetStatus').textContent());
+  console.log('Exported Lab preset was imported and loaded by the main synth.');
   console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls, instrument discovery and WAV/JSON export.');
 } finally {
   try { await browser?.close(); } finally { server.close(); }

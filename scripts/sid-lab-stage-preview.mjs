@@ -4,11 +4,11 @@ import { createSidLabMusicFixture } from '../test/fixtures/sid-lab-music.js';
 
 const root = new URL('../', import.meta.url);
 const out = new URL('tmp/sid-lab-ipad-preview/', root);
-for (const path of ['dist/', 'src/features/', 'fixtures/']) {
+for (const path of ['dist/', 'src/', 'fixtures/']) {
   await mkdir(new URL(path, out), { recursive: true });
 }
 for (const path of [
-  'lab/', 'src/features/sid-instrument-lab/', 'src/wav-encoder.js',
+  'lab/', 'src/',
   'dist/residfp.wasm', 'dist/sid-lab-capture.mjs', 'dist/sid-lab-capture.wasm',
 ]) {
   await cp(new URL(path, root), new URL(path, out), { recursive: true });

@@ -4,6 +4,8 @@ import { parseSidHeader } from '../src/features/sid-instrument-lab/parse-sid-hea
 
 import { discoverSidInstruments, createSidInstrumentExcerpt } from '../src/features/sid-instrument-lab/discover-instruments.js?v=__BUILD_ID__';
 
+import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/export-instrument-preset.js?v=__BUILD_ID__';
+
 const byId = id => document.getElementById(id);
 const file = byId('file');
 const song = byId('song');
@@ -18,6 +20,7 @@ const instrument = byId('instrument');
 const auditionNote = byId('audition-note');
 const hearSource = byId('hear-source');
 const saveRegisters = byId('save-registers');
+const savePreset = byId('save-preset');
 const backend = createWorkerSidBackend();
 const maxCycles = 20 * 985248;
 const renderUrl = new URL('../src/features/sid-instrument-lab/audition-render-worker.js?v=__BUILD_ID__', import.meta.url);
@@ -33,6 +36,7 @@ let animation;
 let instruments = [];
 let selectedExcerpt;
 let registerUrl;
+let presetUrl;
 let auditionKind = 'tune';
 
 function setMessage(message) {
@@ -84,6 +88,10 @@ function clipName(subtune, label) {
 function selectInstrument() {
   if (registerUrl) URL.revokeObjectURL(registerUrl);
   registerUrl = undefined;
+  if (presetUrl) URL.revokeObjectURL(presetUrl);
+  presetUrl = undefined;
+  savePreset.removeAttribute('href');
+  savePreset.setAttribute('aria-disabled', 'true');
   selectedExcerpt = undefined;
   saveRegisters.removeAttribute('href');
   saveRegisters.setAttribute('aria-disabled', 'true');
@@ -96,6 +104,18 @@ function selectInstrument() {
   saveRegisters.href = registerUrl;
   saveRegisters.download = clipName(Number(song.value), 'instrument-' + (Number(instrument.value) + 1)) + '.json';
   saveRegisters.setAttribute('aria-disabled', 'false');
+
+  const number = Number(instrument.value) + 1;
+  const label = ' · ' + song.value + '.' + number + ' · ' + model.value;
+  const title = (metadata.title || 'SID Audio Lab').replace(/[\u0000-\u001f\u007f]/g, ' ').trim() || 'SID Audio Lab';
+  const name = title.slice(0, 64 - label.length) + label;
+  const preset = exportSidInstrumentPreset(candidate, { name, model: Number(model.value) });
+  if (preset) {
+    presetUrl = URL.createObjectURL(new Blob([preset], { type: 'application/json' }));
+    savePreset.href = presetUrl;
+    savePreset.download = clipName(Number(song.value), 'instrument-' + number + '-' + model.value) + '.project6581.json';
+    savePreset.setAttribute('aria-disabled', 'false');
+  }
 }
 
 function resetInstruments() {
