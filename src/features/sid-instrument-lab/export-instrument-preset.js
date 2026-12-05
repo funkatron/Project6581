@@ -5,7 +5,8 @@ const waveformNames = ['triangle', 'sawtooth', 'square', 'noise'];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function exportSidInstrumentPreset(candidate, { name, model }) {
-  const [, , pulseLo, pulseHi, control, attackDecay, sustainRelease] = candidate.representative.initialRegisters;
+  const [, , pulseLo, pulseHi, control, attackDecay, sustainRelease] = 
+    candidate.representative.soundingRegisters ?? candidate.representative.initialRegisters;
   const waves = waveformNames.filter(wave => control & WAVE[wave]);
   if (!waves.length) return null;
   const settings = defaultPresetSettings();
