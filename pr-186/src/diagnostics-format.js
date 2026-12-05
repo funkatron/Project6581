@@ -1,5 +1,5 @@
-import {formatSidEventLogText} from './sid-event-log.js?v=0.64.0+20261205T200707952Z';
-import {formatStudioTraceText} from './studio-trace-log.js?v=0.64.0+20261205T200707952Z';
+import {formatSidEventLogText} from './sid-event-log.js?v=0.64.1+20261205T202217430Z';
+import {formatStudioTraceText} from './studio-trace-log.js?v=0.64.1+20261205T202217430Z';
 
 export function formatDiagnosticActivityText(studioSnapshot,eventSnapshot){
  const studio=formatStudioTraceText(studioSnapshot,{

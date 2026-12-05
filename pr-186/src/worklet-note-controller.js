@@ -1,5 +1,5 @@
-import {UnisonSidController} from './unison-sid-controller.js?v=0.64.0+20261205T200707952Z';
-import {slotRegister,noteFrequency} from './note-writes.js?v=0.64.0+20261205T200707952Z';
+import {UnisonSidController} from './unison-sid-controller.js?v=0.64.1+20261205T202217430Z';
+import {slotRegister,noteFrequency} from './note-writes.js?v=0.64.1+20261205T202217430Z';
 
 // Step G2 (Game Arp in the worklet): one writer for SID 1–3.
 //

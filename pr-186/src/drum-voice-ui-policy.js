@@ -1,4 +1,4 @@
-import {voiceWaveLabel} from './sid-waveform.js?v=0.64.0+20261205T200707952Z';
+import {voiceWaveLabel} from './sid-waveform.js?v=0.64.1+20261205T202217430Z';
 
 /** Which drum-bus UI blocks apply for a factory/effective voice wave. */
 export function drumBusShowsPulse(wave) {

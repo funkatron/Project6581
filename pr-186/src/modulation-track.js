@@ -1,5 +1,5 @@
-import {formatPanBrief} from './control-format.js?v=0.64.0+20261205T200707952Z';
-import {LFO_TARGET_ORDER} from './lfo-modulation.js?v=0.64.0+20261205T200707952Z';
+import {formatPanBrief} from './control-format.js?v=0.64.1+20261205T202217430Z';
+import {LFO_TARGET_ORDER} from './lfo-modulation.js?v=0.64.1+20261205T202217430Z';
 
 // Presentation-only helpers for continuously modulated UI range controls.
 // MIDI/SID sound parameters must not be derived from a CSS position.

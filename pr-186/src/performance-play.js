@@ -1,8 +1,8 @@
-import {resolveGameRoot} from './arp-composition.js?v=0.64.0+20261205T200707952Z';
-import {arpStep,gameStep} from './sequencer-steps.js?v=0.64.0+20261205T200707952Z';
-import {arpStepMs,gameStepMs} from './transport-state.js?v=0.64.0+20261205T200707952Z';
-import {defaultSequence,sequenceForStyle} from './game-step-sequencer.js?v=0.64.0+20261205T200707952Z';
-import {createGridTimer} from './grid-timer.js?v=0.64.0+20261205T200707952Z';
+import {resolveGameRoot} from './arp-composition.js?v=0.64.1+20261205T202217430Z';
+import {arpStep,gameStep} from './sequencer-steps.js?v=0.64.1+20261205T202217430Z';
+import {arpStepMs,gameStepMs} from './transport-state.js?v=0.64.1+20261205T202217430Z';
+import {defaultSequence,sequenceForStyle} from './game-step-sequencer.js?v=0.64.1+20261205T202217430Z';
+import {createGridTimer} from './grid-timer.js?v=0.64.1+20261205T202217430Z';
 
 // Step grid plus the Game Arp and root-arp clocks. The studio still owns play(),
 // stop(), and the preset snapshot; this module asks those to run.
