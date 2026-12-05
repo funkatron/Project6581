@@ -147,7 +147,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   setPresetLoading(true);
   try{
    const outcome=await applyPresetSettings(preset.settings);
-   selectedPreset={kind,id};presetDirty=false;renderPresetLibrary();
+   selectedPreset={kind,id};draftName=null;presetDirty=false;renderPresetLibrary();
    presetMessage(outcome.silenced
     ?'Loaded '+preset.name+' · held notes stopped (routing or voices changed)'
     :'Loaded '+preset.name+' · held notes may continue');
@@ -188,7 +188,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    throw new Error('That name already exists. Choose a different name or use Save.');
   const preset={id:newPresetId(),name,settings:snapshotPresetSettings()};
   savePresetList([...userPresets,preset]);
-  selectedPreset={kind:'user',id:preset.id};presetDirty=false;renderPresetLibrary('Saved '+name);
+  selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;renderPresetLibrary('Saved '+name);
  }));
  $('presetRename').addEventListener('click',()=>guardPresetAction(()=>{
   if(selectedPreset?.kind!=='user')return;
@@ -208,7 +208,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   selectedPreset=null;presetDirty=false;renderPresetLibrary('Deleted preset; current sound remains loaded');
  }));
  $('presetExport').addEventListener('click',()=>guardPresetAction(()=>{
-  const name=currentPreset()?.name||'Current sound';
+  const name=currentPreset()?.name||draftName||'Current sound';
   const data=exportPreset({name,settings:snapshotPresetSettings()});
   exportPresetFile(data,'project6581-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json');
  }));
@@ -236,7 +236,8 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    }
    savePresetList([...existing.values()]);
    const selected=currentPreset();
-   presetDirty=Boolean(selected)&&JSON.stringify(snapshotPresetSettings())!==JSON.stringify(selected.settings);
+   if(selectedPreset||!draftName)
+    presetDirty=Boolean(selected)&&JSON.stringify(snapshotPresetSettings())!==JSON.stringify(selected.settings);
    const importedMessage='Imported '+imported.length+' preset(s).'+
     (presetDirty?' Selected preset has unsaved changes; Save will replace the imported settings.':
      ' Choose one from My presets.');
@@ -258,6 +259,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  function selectFactoryPreset(id){
   if(!FACTORY_PRESETS.some(preset=>preset.id===id))return false;
   selectedPreset={kind:'factory',id};
+  draftName=null;
   presetDirty=false;
   renderPresetLibrary();
   return true;

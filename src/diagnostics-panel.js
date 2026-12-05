@@ -2,7 +2,7 @@ import {formatSidDiagnosticReport} from './sid-event-log.js?v=__BUILD_ID__';
 import {formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
 import {formatDiagnosticActivityText} from './diagnostics-format.js?v=__BUILD_ID__';
 
-const EDITOR_TABS=['voice','play','drum','fx'];
+const EDITOR_TABS=['voice','play','drum','fx','lab'];
 
 function setWorkspaceTab($,name,options={}){
  const workspace=$('workspace');
