@@ -411,6 +411,27 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Completion checks:** At default **+6 dB**, owner-agreed drum grooves sit in the same ballpark as PWM patches; **0 dB** matches unboosted chip level.
 
+## Planned: better drum sounds and more drum kits
+
+**Goal:** The drums sound good in a mix and there is more than one kit to choose from. Today there is a single factory kit, **Factory 6581** (`defaultDrumKit()` in `src/drum-step-sequencer.js`): kick on SID 4, snare on SID 5, closed and open hat on SID 6. Each lane points at a factory sound (`presetId`) plus level, pitch offset and voice overrides.
+
+**Sound pass (existing kit)**
+- [ ] Listening pass on iPad and headphones: kick body and click, snare noise vs tone, hat length; compare against classic C64 game drums and a DR-660-style reference.
+- [ ] Retune resonance and filter for snare/clap (carried over from #175's "resonance refresh"), using each drum SID's own filter.
+- [ ] Use what shipped since #175: per-lane waveform mixes, pitch envelopes on noise (E4), the Snare pitch template, per-SID drum LFOs (E1), FX input routing for drums.
+- [ ] Check levels against PWM leads at the default +18 dB drum boost; adjust lane levels rather than the boost default.
+
+**More kits**
+- [ ] Define a factory kit list (name, four lanes, SID model per drum chip, boost, optional drum LFOs), validated like `validateDrumKit`.
+- [ ] Ship several kits with distinct characters, for example: classic 6581 game kit, 8580 clean kit, electro (pulse and sync), lo-fi noise kit, and a percussion kit (toms, rimshot, clap in place of hats).
+- [ ] Kit picker on the DRUMS page (design-system picker), applying the kit to the lanes and drum chips without changing the pattern.
+- [ ] Kits travel with grooves (`drumKit` is already in groove files) and presets; old grooves keep their saved kit.
+- [ ] User kits: save the current lanes as a named kit; import/export.
+
+**Completion checks:** The owner signs off the reworked default kit on iPad; at least four factory kits are selectable and sound distinct; switching kits keeps the pattern playing in time; kits round-trip through presets and groove files; tests cover kit validation, kit switching and old grooves.
+
+**Related:** [drum level boost](#planned-drum-level-boost-mix-parity), [factory Drums bank](#priority-1-follow-up-c64-game-inspired-factory-sounds), closed #175 (drum architecture research, kept in the PR for reference).
+
 ## Planned investigation: audio-clock LFO scheduling
 
 **Goal:** Replace main-thread timer-driven SID modulation with timing derived from the audio engine, without increasing audible latency or undermining future multi-SID operation.
