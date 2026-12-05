@@ -43,6 +43,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
 - [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
 - [ ] Rec and Panic work; recording status and the download link appear under the bar.
+- [ ] Full Screen enters and exits on tap. Exit using Safari’s gesture and confirm the button resets. Check Enable Audio, the keyboard and Prefs in landscape before and after entering full screen.
 - [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Prefs lights red when the engine needs a retry.
 - [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
