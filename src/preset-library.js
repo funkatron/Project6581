@@ -8,7 +8,7 @@ import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.j
 import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {normalizeChordSettings} from './keyboard-chords.js?v=__BUILD_ID__';
 import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
-import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
+import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 // Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
@@ -24,7 +24,7 @@ export const MAX_USER_PRESETS=100;
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
 const TARGETS=LFO_TARGET_ORDER;
-const DIVISIONS=[.25,.5,1,2,4,8,16,32];
+const DIVISIONS=SYNCED_LFO_DIVISIONS;
 const PATTERNS=['up','down','updown','random'];
 const GAME_TRIGGERS=['every-step','new-root','phrase-start'];// transport-state.js GAME_TRIGGERS
 const STYLES=['action','adventure','arcade','custom'];
