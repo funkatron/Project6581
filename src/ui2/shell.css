@@ -170,3 +170,7 @@
 :root[data-ui="2"] .key.chord-playing{box-shadow:inset 0 0 0 calc(3 * var(--u)) var(--accent)}
 :root[data-ui="2"] .key.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 28%,var(--panel-raised));color:var(--ink)}
 :root[data-ui="2"] .key.black.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 55%,#202c3b);color:#fff}
+
+:root[data-ui="2"] #preferencesDialog .software-notices{margin:0 0 calc(10 * var(--u));padding-inline-start:1.3em;font-size:calc(13 * var(--u));line-height:1.5}
+:root[data-ui="2"] #preferencesDialog .software-notices li+li{margin-top:calc(6 * var(--u))}
+:root[data-ui="2"] #preferencesDialog [aria-labelledby="softwareNoticesTitle"] a{color:var(--ink);text-decoration:underline}
