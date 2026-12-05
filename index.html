@@ -52,6 +52,15 @@
   </div>
   <p id="fxDcBlockStatus" class="midi-status" role="status">On: a 20 Hz low cut ends the effects chain.</p>
  </section>
+ <section class="preferences-section" aria-labelledby="softwareNoticesTitle">
+  <h3 id="softwareNoticesTitle">About and licenses</h3>
+  <p class="preferences-hint">Project6581 uses reSIDfp to emulate the Commodore 64’s MOS 6581 and 8580 sound chips. The engine runs as WebAssembly in the browser’s AudioWorklet.</p>
+  <ul class="software-notices">
+   <li><strong>libresidfp 1.1.2</strong> · SID emulation by the reSIDfp contributors, including Dag Lem, Antti Lankila, and Leandro Nini. <a href="./src/licenses/libresidfp-GPL-2.0.txt" target="_blank" rel="noopener">GNU GPL v2 text</a> (GPL-2.0-or-later). <a href="https://github.com/libsidplayfp/libresidfp/tree/v1.1.2" target="_blank" rel="noopener">Upstream source</a></li>
+   <li><strong>Emscripten 4.0.15</strong> · WebAssembly toolchain. <a href="./src/licenses/emscripten-4.0.15.txt" target="_blank" rel="noopener">Emscripten licenses</a> · <a href="./src/licenses/musl.txt" target="_blank" rel="noopener">musl libc notices</a> · <a href="./src/licenses/llvm-runtime.txt" target="_blank" rel="noopener">LLVM C++ runtime notices</a></li>
+  </ul>
+  <p class="preferences-hint"><a href="https://github.com/funkatron/Project6581" target="_blank" rel="noopener">Project6581 source repository</a></p>
+ </section>
 </dialog>
 <div class="statusbar"><span id="sidLed" class="sid-led" data-state="off" role="img" aria-label="SID engine off"></span><span id="sidSpinner" class="sid-spinner" role="img" aria-label="Loading SID engine" hidden></span><p id="sidEngineStatus" role="status">Initializing SID…</p><output id="recordStatus" role="status" aria-live="polite"></output><a id="recordDownload" hidden>Download recording</a></div>
 <div class="tabbar" role="tablist" aria-label="Editor sections"><button id="tabVoice" type="button" role="tab" aria-selected="true" aria-controls="voicePanel">SYNTH</button><button id="tabPlay" type="button" role="tab" aria-selected="false" aria-controls="playPanel">ARP / SEQ</button><button id="tabDrum" type="button" role="tab" aria-selected="false" aria-controls="drumPanel">DRUM SEQ</button><button id="tabFx" type="button" role="tab" aria-selected="false" aria-controls="fxPanel">FX</button></div>
