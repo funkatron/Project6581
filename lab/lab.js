@@ -340,7 +340,6 @@ function renderSelection(candidate) {
       button.type = 'button';
       button.className = 'row';
       const voice = document.createElement('strong');
-      voice.className = 'v' + item.representative.voice;
       voice.textContent = 'Voice ' + item.representative.voice;
       const waveform = document.createElement('span');
       waveform.textContent = item.waveform;
