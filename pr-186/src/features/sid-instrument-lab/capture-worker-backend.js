@@ -1,4 +1,4 @@
-const workerUrl = new URL('./capture-worker.js?v=0.65.0+20261205T203701373Z', import.meta.url);
+const workerUrl = new URL('./capture-worker.js?v=0.67.0+20261205T204610262Z', import.meta.url);
 
 export function createWorkerSidBackend({
   createWorker = () => new globalThis.Worker(workerUrl, { type: 'module', name: 'sid-lab-capture' }),

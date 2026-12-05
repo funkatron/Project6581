@@ -1,4 +1,4 @@
-import {parseMidiMessage} from './midi-message.js?v=0.65.0+20261205T203701373Z';
+import {parseMidiMessage} from './midi-message.js?v=0.67.0+20261205T204610262Z';
 
 function listInputs(access){
  const out=[];

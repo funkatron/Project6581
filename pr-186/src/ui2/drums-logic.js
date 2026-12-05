@@ -1,9 +1,9 @@
 // UI v2 DRUMS page (U5): pure rules for display state. No DOM, no sound.
 // Mute/solo state is the drum transport's (lane M/S buttons); the drum SID
 // M/S buttons on the page are a view of the same lane flags.
-import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.65.0+20261205T203701373Z';
-import {chooseHatLane} from '../drum-voice-policy.js?v=0.65.0+20261205T203701373Z';
-import {drumLaneAudible} from '../transport-state.js?v=0.65.0+20261205T203701373Z';
+import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.67.0+20261205T204610262Z';
+import {chooseHatLane} from '../drum-voice-policy.js?v=0.67.0+20261205T204610262Z';
+import {drumLaneAudible} from '../transport-state.js?v=0.67.0+20261205T204610262Z';
 
 /** Drum SIDs on the page: chip index (0-based engine), SID number, lanes it plays, tint. */
 export const DRUM_SIDS=Object.freeze([

@@ -1,6 +1,6 @@
-import {UnisonSidController} from './unison-sid-controller.js?v=0.65.0+20261205T203701373Z';
-import {SID_CHIP_COUNT} from './sid-engines.js?v=0.65.0+20261205T203701373Z';
-import {freqRegister,midiHz} from './sid-registers.js?v=0.65.0+20261205T203701373Z';
+import {UnisonSidController} from './unison-sid-controller.js?v=0.67.0+20261205T204610262Z';
+import {SID_CHIP_COUNT} from './sid-engines.js?v=0.67.0+20261205T204610262Z';
+import {freqRegister,midiHz} from './sid-registers.js?v=0.67.0+20261205T204610262Z';
 
 // Step 3 / PR 2 (worklet sequencing): the note → register-write path as data in,
 // commands out, so the AudioWorklet can run it without the main thread.
@@ -26,9 +26,9 @@ export function createNoteWriter({voiceCount=1,unisonCount=1,mode='mono',detune=
  let commands=[];
  const controller=new UnisonSidController((register,value)=>commands.push({type:'write',register,value}),{
   voiceCount,unisonCount,mode,detune,
-  onPitchStart:(slot,note,envelope,vibrato=null)=>commands.push({type:'pitch-envelope-start',register:slotRegister(slot),
-   baseFrequency:noteFrequency(note),points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,...(vibrato?{vibrato}:{})}),
-  onPitchRetune:(slot,note)=>commands.push({type:'pitch-envelope-retune',register:slotRegister(slot),baseFrequency:noteFrequency(note)}),
+  onPitchStart:(slot,note,envelope,vibrato=null,glide=null)=>commands.push({type:'pitch-envelope-start',register:slotRegister(slot),
+   baseFrequency:noteFrequency(note),points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,...(vibrato?{vibrato}:{}),...(glide?{glide}:{})}),
+  onPitchRetune:(slot,note,glide=null)=>commands.push({type:'pitch-envelope-retune',register:slotRegister(slot),baseFrequency:noteFrequency(note),...(glide?{glide}:{})}),
   onPitchStop:slot=>commands.push({type:'pitch-envelope-stop',register:slotRegister(slot)}),
   onDrumNoteEvicted:note=>commands.push({type:'drum-note-evicted',note})
  });

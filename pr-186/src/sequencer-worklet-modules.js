@@ -1,17 +1,17 @@
-import {arpStep,gameStep,drumStep} from './sequencer-steps.js?v=0.65.0+20261205T203701373Z';
+import {arpStep,gameStep,drumStep} from './sequencer-steps.js?v=0.67.0+20261205T204610262Z';
 import {
  createTransportState,applyTransportPatch,defaultTransport,
  activeNotes,arpNotes,resolveNote,drumSequence,arpStepMs,gameStepMs
-} from './transport-state.js?v=0.65.0+20261205T203701373Z';
-import {createNoteWriter} from './note-writes.js?v=0.65.0+20261205T203701373Z';
-import {UnisonSidController} from './unison-sid-controller.js?v=0.65.0+20261205T203701373Z';
-import {emptyMirror,applyMirrorMessage,mirrorDigest,mirrorSummary,createMirrorSender} from './sequencer-mirror.js?v=0.65.0+20261205T203701373Z';
-import {createDrumShadow,drumStepSeconds} from './sequencer-shadow.js?v=0.65.0+20261205T203701373Z';
-import {createDrumPlayer} from './drum-player.js?v=0.65.0+20261205T203701373Z';
-import {createWorkletDrums} from './worklet-drums.js?v=0.65.0+20261205T203701373Z';
-import {createWorkletGameArp} from './worklet-game-arp.js?v=0.65.0+20261205T203701373Z';
-import {createWorkletNoteController,createNoteControllerProxy} from './worklet-note-controller.js?v=0.65.0+20261205T203701373Z';
-import {createWorkletGenerators} from './worklet-generators.js?v=0.65.0+20261205T203701373Z';
+} from './transport-state.js?v=0.67.0+20261205T204610262Z';
+import {createNoteWriter} from './note-writes.js?v=0.67.0+20261205T204610262Z';
+import {UnisonSidController} from './unison-sid-controller.js?v=0.67.0+20261205T204610262Z';
+import {emptyMirror,applyMirrorMessage,mirrorDigest,mirrorSummary,createMirrorSender} from './sequencer-mirror.js?v=0.67.0+20261205T204610262Z';
+import {createDrumShadow,drumStepSeconds} from './sequencer-shadow.js?v=0.67.0+20261205T204610262Z';
+import {createDrumPlayer} from './drum-player.js?v=0.67.0+20261205T204610262Z';
+import {createWorkletDrums} from './worklet-drums.js?v=0.67.0+20261205T204610262Z';
+import {createWorkletGameArp} from './worklet-game-arp.js?v=0.67.0+20261205T204610262Z';
+import {createWorkletNoteController,createNoteControllerProxy} from './worklet-note-controller.js?v=0.67.0+20261205T204610262Z';
+import {createWorkletGenerators} from './worklet-generators.js?v=0.67.0+20261205T204610262Z';
 
 // Loaded into the AudioWorklet with its own addModule() call, separate from
 // residfp-worklet.js, so a browser that rejects ES-module imports in worklets
