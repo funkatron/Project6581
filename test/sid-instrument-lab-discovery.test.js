@@ -36,3 +36,14 @@ test('reconstruction preserves filter order, adds gate-off and stops at the foll
     [[44, 4, 0x21], [44, 24, 0x1f], [47, 4, 0x20], [48, 22, 0x32], [52, 0, 0x42]]);
   assert.equal(excerpt.completion.elapsedCycles, 53);
 });
+
+test('takes the waveform from the frame after a gate-only note start', () => {
+  const note = start => [[start, 4, 0x01], [start + 19656, 2, 0x66], [start + 19656, 4, 0x41],
+    [start + 19700, 3, 0x09], [start + 39312, 4, 0x40]];
+  const events = [...note(100), ...note(100000)].map(([cycle, register, value]) => ({ cycle, chip: 0, register, value }));
+  const [group] = discoverSidInstruments({ events, completion: { elapsedCycles: 200000 } });
+  assert.equal(group.waveform, 'Pulse');
+  assert.equal(group.count, 2);
+  assert.deepEqual(group.representative.soundingRegisters.slice(2, 5), [0x66, 0x09, 0x41]);
+  assert.equal(group.representative.initialRegisters[4], 0x01);
+});
