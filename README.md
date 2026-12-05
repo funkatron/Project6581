@@ -1,6 +1,6 @@
 # Project6581
 
-A browser synthesizer built around the **Commodore 64’s SID sound chip**, with a touch-first workspace designed for iPad in landscape. Play the **MOS 6581** and **8580** through reSIDfp emulation.
+Play the sound of the **Commodore 64** in your browser. Project6581 emulates both models of its SID sound chip, the **6581** and **8580**, and puts a keyboard, two sequencers, and effects under your fingertips.
 
 **[▶ Play Project6581](https://funkatron.github.io/Project6581/)** · [Quick start](#quick-start) · [Workspace](#workspace) · [Docs](docs/README.md)
 
@@ -10,7 +10,7 @@ A browser synthesizer built around the **Commodore 64’s SID sound chip**, with
 
 1. [Open the synth](https://funkatron.github.io/Project6581/) and tap a key to start audio. On iPad, use landscape for the full workspace.
 2. **Tap the preset name** in the top bar and pick a factory sound, from bass and leads to drum hits and sound effects.
-3. **Hold a key** to play. If you hear a repeating phrase, turn off **Game** and **Root** above the keyboard for a sustained note.
+3. **Hold a key** to play. If you hear a repeating phrase, turn off **Game** and **Root** above the keyboard to play individual notes.
 
 ## Workspace
 
@@ -26,12 +26,12 @@ A browser synthesizer built around the **Commodore 64’s SID sound chip**, with
 | To… | Do this |
 | --- | --- |
 | **Play a chord with one finger** | Turn **Game** and **Root** off, set voice assignment to **Poly** and unison to **1**, then turn on **Chord** above the keyboard. Use the arrow beside **Chord** to change the shape or inversion. |
-| **Keep a phrase running** | Turn on **Latch** above the keyboard, then play a note. Use **Panic** in the top bar to silence stuck notes or stop the arpeggiators. |
+| **Keep a phrase running** | With **Game** or **Root** on, tap **Latch**, then play and release a key. Use **Panic** in the top bar to silence stuck notes or stop the arpeggiators. |
 | **Save or back up a sound** | Open the preset library and choose **Save as…**. User presets live in the current browser. Use **Export bank** to back them up or move them to another device. |
-| **Record your performance** | Choose **Record** in the top bar. Save a **WAV**, or choose **M4A** if the browser supports it. |
+| **Record your performance** | Choose **WAV** or, where available, **M4A** under **Prefs → Recording**. Tap **Rec**, play, then tap the recording button again to stop and save. |
 | **Find a control’s purpose** | Tap its section’s **?** for in-app help. |
 
-**No sound?** Tap a key again once the engine is ready. If the app reports that SID initialization failed, reload the page and try again.
+**No sound?** Open **Prefs → Engine** to check the status. Once the engine is ready, close Prefs and tap a key again. If the app reports that SID initialization failed, reload the page and try again.
 
 ## Development
 
