@@ -8,6 +8,7 @@ import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/ex
 
 const byId = id => document.getElementById(id);
 const file = byId('file');
+const labPanel = byId('labPanel');
 const song = byId('song');
 const model = byId('model');
 const play = byId('play');
@@ -38,6 +39,8 @@ let selectedExcerpt;
 let registerUrl;
 let presetUrl;
 let auditionKind = 'tune';
+let applying = false;
+let activePreset;
 
 function setMessage(message) {
   status.textContent = message;
@@ -46,6 +49,7 @@ function setMessage(message) {
   discover.disabled = !bytes || Boolean(job);
   auditionNote.disabled = !selectedExcerpt || Boolean(job);
   hearSource.disabled = !selectedExcerpt || Boolean(job);
+  if (labPanel) byId('labApply').disabled = !presetUrl || Boolean(job) || applying;
 }
 
 function position() {
@@ -93,10 +97,11 @@ function selectInstrument() {
   savePreset.removeAttribute('href');
   savePreset.setAttribute('aria-disabled', 'true');
   selectedExcerpt = undefined;
+  activePreset = undefined;
   saveRegisters.removeAttribute('href');
   saveRegisters.setAttribute('aria-disabled', 'true');
   const candidate = instrument.value === '' ? null : instruments[Number(instrument.value)];
-  if (!candidate) return;
+  if (!candidate) { if (labPanel) renderSelection(); return; }
   selectedExcerpt = createSidInstrumentExcerpt(cachedTrace.trace, candidate, Number(model.value));
   registerUrl = URL.createObjectURL(new Blob([JSON.stringify(selectedExcerpt, null, 2)], {
     type: 'application/json',
@@ -111,11 +116,13 @@ function selectInstrument() {
   const name = title.slice(0, 64 - label.length) + label;
   const preset = exportSidInstrumentPreset(candidate, { name, model: Number(model.value) });
   if (preset) {
+    activePreset = JSON.parse(preset).preset;
     presetUrl = URL.createObjectURL(new Blob([preset], { type: 'application/json' }));
     savePreset.href = presetUrl;
     savePreset.download = clipName(Number(song.value), 'instrument-' + number + '-' + model.value) + '.project6581.json';
     savePreset.setAttribute('aria-disabled', 'false');
   }
+  if (labPanel) renderSelection(candidate);
 }
 
 function resetInstruments() {
@@ -200,7 +207,7 @@ async function startPlayback(offset = 0, kind = 'tune') {
   job = pending;
   setMessage('Preparing audio…');
   const subtune = Number(song.value);
-  const voice = Number(document.querySelector('input[name=voice]:checked').value) || null;
+  const voice = Number(labPanel ? byId('labVoice').value : document.querySelector('input[name=voice]:checked').value) || null;
   try {
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
     context ??= new Context();
@@ -242,8 +249,7 @@ async function startPlayback(offset = 0, kind = 'tune') {
   }
 }
 
-file.addEventListener('change', async () => {
-  const selected = file.files[0];
+async function openFile(selected) {
   if (!selected) return;
   const revision = ++fileRevision;
   bytes = undefined;
@@ -266,6 +272,7 @@ file.addEventListener('change', async () => {
     bytes = input;
     metadata = info;
     for (const field of ['title', 'author', 'released']) byId(field).textContent = info[field] || '—';
+    if (labPanel) byId('title').textContent = info.title || selected.name;
     song.replaceChildren(...Array.from({ length: info.songs }, (_, i) => new Option(String(i + 1))));
     song.value = String(info.startSong);
     song.disabled = false;
@@ -275,6 +282,10 @@ file.addEventListener('change', async () => {
   } catch (error) {
     if (revision === fileRevision) setMessage(error.message || 'SID file could not be read.');
   }
+}
+file.addEventListener('change', () => {
+  void openFile(file.files[0]);
+  file.value = '';
 });
 
 function selectionChanged(preservePosition) {
@@ -313,3 +324,87 @@ for (const radio of document.querySelectorAll('input[name=voice]')) {
   radio.addEventListener('change', () => selectionChanged(true));
 }
 globalThis.addEventListener('pagehide', () => stopPlayback(bytes ? 'Ready to play.' : 'Open a PAL PSID file to audition it.'));
+
+function renderSelection(candidate) {
+  const results = byId('labResults');
+  if (results.childElementCount !== instruments.length || !instruments.length) {
+    if (instruments.length) results.replaceChildren(...instruments.map((item, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'row';
+      const voice = document.createElement('strong');
+      voice.className = 'v' + item.representative.voice;
+      voice.textContent = 'Voice ' + item.representative.voice;
+      const waveform = document.createElement('span');
+      waveform.textContent = item.waveform;
+      const count = document.createElement('span');
+      count.className = 'num';
+      count.textContent = item.count;
+      button.append(voice, waveform, count);
+      button.addEventListener('click', () => {
+        instrument.value = String(index);
+        instrument.dispatchEvent(new Event('change'));
+      });
+      return button;
+    }));
+    else {
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = 'Find instruments to list recurring sounds.';
+      results.replaceChildren(empty);
+    }
+  }
+  for (const [index, row] of Array.from(results.children).entries()) {
+    row.setAttribute('aria-pressed', String(String(index) === instrument.value));
+  }
+  byId('labSelection').textContent = candidate
+    ? 'Voice ' + candidate.representative.voice + ' · ' + candidate.waveform : 'No instrument selected';
+  const voice = activePreset?.settings.sound.engines[0].voice;
+  byId('labAdsr').textContent = voice
+    ? `A ${Math.round(voice.attack*1000)} ms　D ${Math.round(voice.decay*1000)} ms　S ${Math.round(voice.sustain*100)}%　R ${Math.round(voice.release*1000)} ms`
+    : 'A —　D —　S —　R —';
+  const sustainY = voice ? 94 - voice.sustain * 86 : 94;
+  byId('labEnvelope').setAttribute('points', voice ? `0,94 88,8 177,${sustainY} 315,${sustainY} 449,94` : '');
+}
+
+if (labPanel) {
+  byId('labOpen').addEventListener('click', () => file.click());
+  byId('labDemo').addEventListener('click', async () => {
+    const demo = byId('labDemo');
+    const revision = fileRevision;
+    demo.disabled = true;
+    try {
+      const response = await fetch(new URL('../fixtures/original-music.sid', import.meta.url));
+      if (!response.ok) throw new Error('Demo SID could not be loaded.');
+      const data = await response.blob();
+      if (fileRevision === revision) await openFile(new File([data], 'original-music.sid'));
+    } catch (error) {
+      if (fileRevision === revision) setMessage(error.message || 'Demo SID could not be loaded.');
+    } finally {
+      demo.disabled = false;
+    }
+  });
+  byId('labVoice').addEventListener('change', () => selectionChanged(true));
+  byId('labExport').addEventListener('click', () => byId('labExports').showModal());
+  const panelObserver = new MutationObserver(() => {
+    if (labPanel.hidden && (playing || job)) stopPlayback();
+  });
+  panelObserver.observe(labPanel, { attributes: true, attributeFilter: ['hidden'] });
+  byId('labApply').addEventListener('click', async () => {
+    if (!activePreset || applying) return;
+    applying = true;
+    stopPlayback('Loading patch…');
+    try {
+      const loaded = await new Promise((resolve, reject) => {
+        labPanel.dispatchEvent(new CustomEvent('lab-apply-preset', { detail: { preset: activePreset, resolve, reject } }));
+      });
+      setMessage(loaded ? 'Patch loaded. Use the keyboard to play it.' : 'Patch load cancelled.');
+      if (loaded) byId('tabVoice').click();
+    } catch (error) {
+      setMessage(error.message || 'Could not load patch.');
+    } finally {
+      applying = false;
+      byId('labApply').disabled = !activePreset || Boolean(job);
+    }
+  });
+}

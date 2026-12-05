@@ -14,6 +14,8 @@ import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
 import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
+import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
+import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
 import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
 import {mountEditorTabs} from "./editor-tabs.js?v=__BUILD_ID__";
@@ -218,8 +220,17 @@ function scheduleUnisonFollowUp(run){
   run();
  });
 }
+// Last pan sent to each chip, so modulated pan is posted only when it changes.
+const sentChipPan=[];
+function sendChipPan(chip,pan){
+ const value=Math.round(pan);
+ if(sentChipPan[chip]===value)return;
+ sentChipPan[chip]=value;
+ sidAudio?.setPan?.(chip,value);
+}
 function syncEnginePans(){
- for(let chip=0;chip<engines.length;chip++)sidAudio?.setPan?.(chip,engines[chip].pan);
+ sentChipPan.length=0;
+ for(let chip=0;chip<engines.length;chip++)sendChipPan(chip,engines[chip].pan);
 }
 function syncEngineChipGains(){
  for(let chip=0;chip<engines.length;chip++){
@@ -386,14 +397,26 @@ function syncWorkletMirror(){
  }
 }
 const drumChipFilterStamp=['','','','','',''];
+// Drum LFO offsets (cutoff, resonance, volume) per drum chip, from the frame loop. The
+// worklet skips drum chips, so the main thread adds these on top of the bus/lane filter.
+const drumLfoFilterDelta=[];
+// Volume the last lane hit chose for each drum chip (lane level), so LFO volume rides on it.
+const drumLaneVolume=[];
 function applyDrumChipFilter(chip,overrides={}){
  if(!sidController||!isDrumChip(chip))return false;
  const filter={...engines[chip].filter,...overrides};
- const stamp=[filter.cutoff,filter.resonance,filter.volume,filter.mode].join(':');
+ const delta=drumLfoFilterDelta[chip];
+ if(delta){
+  filter.cutoff=Math.max(50,Math.min(10000,Number(filter.cutoff)+delta.cutoff));
+  filter.resonance=Math.max(0,Math.min(100,Number(filter.resonance)+delta.resonance));
+  filter.volume=Math.max(0,Math.min(100,Number(filter.volume)+delta.volume));
+ }
+ // Stamp the registers, not the floats, so a slow LFO only writes when the chip value changes.
+ const registers=drumSlotFilterRegisters(filterRegistersFromUi(filter),0);
+ const stamp=JSON.stringify(registers);
  if(drumChipFilterStamp[chip]===stamp)return false;
  drumChipFilterStamp[chip]=stamp;
- const regs=filterRegistersFromUi(filter);
- sidController.setFilter(drumSlotFilterRegisters(regs,0),chip);
+ sidController.setFilter(registers,chip);
  return true;
 }
 function applyDrumEngineFilterForLane(laneId){
@@ -404,6 +427,7 @@ function applyDrumEngineFilterForLane(laneId){
  const volume=drumBusVolumeForLane(engines[chip].filter,lane,laneId);
  const filter={...engines[chip].filter,volume};
  if(!sidController)return;
+ drumLaneVolume[chip]=volume;
  const wrote=applyDrumChipFilter(chip,{volume});
  if(!wrote)return;
  traceStudio('drum-bus-apply',{lane:laneId,bus:busIndex,chip,volume:filter.volume,cutoff:filter.cutoff,mode:filter.mode});
@@ -486,7 +510,7 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false}={}){
   diagnosticsUi.afterNoteEvent?.();
  },releaseMs));
 }
-function playOne(note,ownerKey,chipMask,{layer=false}={}){
+function playOne(note,ownerKey,chipMask,{layer=false,flush=true}={}){
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source:ownerKey,action:'on',inputEventId:sidInputEvent,stepIndex:ownerKey==='game'&&activeSeqStep>=0?activeSeqStep:null,contextState:sidContext?.state??'unavailable',chipMask}):null;
  const gate=canDispatchNote({
   blocked:sidMusicalInputBlocked(),
@@ -506,13 +530,14 @@ function playOne(note,ownerKey,chipMask,{layer=false}={}){
  const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
  const token=sidController.noteOn(note,voiceSettingsForSlot,{chipMask,layerChip});
  sidAudio?.endNoteTrace(eventId,traceStart);
- sidAudio?.noteDispatched?.(ownerKey.startsWith('key:')?'keyboard':ownerKey.split('@')[0]);
+ if(flush)sidAudio?.noteDispatched?.(ownerKey.startsWith('key:')?'keyboard':ownerKey.split('@')[0]);
  activeOwners.set(ownerKey,{note,token});
  traceStudio('note-on',{note,source:ownerKey,chipMask});
  diagnosticsUi.afterNoteEvent?.();
+ return token;
 }
-function play(note,source='key:'+note){
- note=transport.resolveNote(note);
+function play(note,source='key:'+note,{resolved=false}={}){
+ if(!resolved)note=transport.resolveNote(note);
  restoreSidOutput();
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -523,8 +548,8 @@ function play(note,source='key:'+note){
  }
  playOne(note,source,chips);
 }
-function stop(note,source='key:'+note){
- note=transport.resolveNote(note);
+function stop(note,source='key:'+note,{resolved=false}={}){
+ if(!resolved)note=transport.resolveNote(note);
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source,action:'off',inputEventId:sidInputEvent}):null;
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -589,19 +614,22 @@ updateUnison();
 function panic(reason=''){
  drumChipFilterStamp.fill('');
  traceStudio('panic',{reason});
+ blockChord.clear();
+ if(chordSettings.enabled)transport.clearHeld();
  releaseMidiNotes();
  gameStop();drumStop();stopArpClock();arpStopVoice();arp.root=null;directOwned.clear();activeOwners.clear();arpKeyVisual.clear();sidController?.panic()}
 $('panic').addEventListener('click',()=>{
  sidEventLog.add('stop-all',{contextId:sidAudio?sidAttempt:null,model:activeSidModel});
+ if(chordSettings.enabled)transport.clearHeld();
  performanceArp.set({rootOn:false,gameOn:false});
  lfoState.forEach(lfo=>{lfo.enabled=false});renderLfos();updateModulation();stopModulationUiLoop();
- panic();transport.clearNotes();arp.step=0;game.step=0;seqPreview=false;setSeqTransportLabel();
+ clearQueuedKeys();panic();transport.clearNotes();arp.step=0;game.step=0;seqPreview=false;setSeqTransportLabel();
  sidController?.panic();
  $('arpStatus').textContent='Arps and LFOs off';
 });window.addEventListener('blur',()=>{
  // Native pickers can blur the window without meaning navigation away.
  if(document.activeElement?.tagName==='SELECT')return;
- panic('window-blur');transport.clearHeld();seqPreview=false;setSeqTransportLabel();
+ clearQueuedKeys();panic('window-blur');transport.clearHeld();seqPreview=false;setSeqTransportLabel();
 });
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 // Clock runtime only. Held and latched notes live in the transport.
@@ -627,7 +655,7 @@ let setSeqTransportLabel=()=>{};
 let renderSequenceSteps=()=>{};
 let loadBuiltInPhrase=()=>false;
 let applyWorkletReport=()=>{};
-let flushQueuedKeys=()=>{};
+let flushQueuedKeys=()=>{},clearQueuedKeys=()=>{};
 let keyDown=()=>{},keyUp=()=>{};
 let releaseMidiNotes=()=>{};
 const gameEnabled=()=>performanceArp.gameOn;
@@ -639,6 +667,88 @@ const keyboardState={octave:3};
 const keys=new Map();
 const arpKeyVisual=createArpKeyVisual({getKey:note=>keys.get(note)});
 const performanceNote=note=>transport.resolveNote(note);
+let chordSettings=normalizeChordSettings();
+let chordDisplay={notes:[],name:''};
+const arpChord=()=>{
+ if(!chordSettings.enabled||!arpEnabled()||gameEnabled())return null;
+ const root=activeNotes().at(-1);
+ return root===undefined?{notes:[],name:''}:keyboardChord(root,chordSettings,transport.scale);
+};
+const chordNotes=()=>arpChord()?.notes??null;
+function chordRoute(){
+ const route=performanceRouting.keyboard;
+ const chips=routeMask(route).filter(chip=>engines[chip].voice.enabled);
+ return {chips,layer:route==='layer'};
+}
+function renderChord(){
+ const paused=chordSettings.enabled&&gameEnabled();
+ const inKeyUnavailable=chordSettings.shape==='in-key'&&!supportsInKey(transport.scale);
+ const current=arpChord()??chordDisplay;
+ const short=current.name&&current.notes.length<3&&current.notes.length>0;
+ const status=paused?'Paused':current.name+(short?' · '+current.notes.length+'/3':'');
+ let detail='Press a key to play a chord.';
+ if(!chordSettings.enabled)detail='Turn on Chord to play a chord with one key.';
+ else if(paused)detail='Chord paused while Game Arp is on.';
+ else if(inKeyUnavailable)detail='Choose a seven-note scale in KEY to use In Key.';
+ else if(arpEnabled())detail='Root Arp steps through the chord tones.';
+ else if(short)detail='Fewer tones than the chord: see below.';
+ else if(!chordRoute().chips.length)detail='Enable a SID on the keyboard play target.';
+ const {chips,layer}=chordRoute();
+ const checklist=chordChecklist({mode:$('voiceAssign').value,voices:Number($('voiceCount').value),unison:Number($('unisonCount').value),
+  chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scaleHasSeven:supportsInKey(transport.scale)});
+ renderChordUi(chordSettings,{status:chordSettings.enabled?status:'',detail,gameOn:paused,checklist});
+}
+const renderChordUi=mountKeyboardChordUi($,{
+ onChange(patch){
+  chordSettings=normalizeChordSettings({...chordSettings,...patch});
+  if(!gameEnabled()&&(chordSettings.enabled||patch.enabled!==undefined))restartGenerators();
+  renderChord();refreshPresetDirty();
+ },
+ turnOffGame:()=>performanceArp.set({gameOn:false})
+});
+const blockChord=createBlockChord({
+ describe:(root,capacity)=>keyboardChord(root,chordSettings,transport.scale,capacity),
+ play(note){
+  restoreSidOutput();
+  const {chips,layer}=chordRoute();
+  const source='key:chord:'+note;
+  const targets=layer?chips.map(chip=>({mask:[chip],owner:source+'@'+chip})):[{mask:chips,owner:source}];
+  const dispatched=targets.flatMap(({mask,owner})=>{
+   const token=playOne(note,owner,mask,{layer,flush:false});
+   return token===undefined?[]:[{owner,token}];
+  });
+  if(!dispatched.length)return null;
+  const controller=sidController;
+  return ()=>{
+   for(const {owner,token} of dispatched){
+    if(activeOwners.get(owner)?.token===token)activeOwners.delete(owner);
+    controller.noteOff(note,token);
+   }
+  };
+ },
+ flush:()=>sidAudio?.noteDispatched?.('keyboard'),
+ show(notes,name){
+  for(const note of chordDisplay.notes)keys.get(note)?.classList.remove('chord-playing');
+  for(const note of notes)keys.get(note)?.classList.add('chord-playing');
+  chordDisplay={notes,name};
+  renderChord();
+ }
+});
+function syncChord(releaseDirectNotes){
+ if(!chordSettings.enabled)return false;
+ releaseDirectNotes?.();
+ const {chips,layer}=chordRoute();
+ blockChord.sync(transport.held.at(-1),sidController?.capacityForRoute(chips,{layer})??0);
+ return true;
+}
+performanceArp.subscribe(renderChord);
+// The checklist follows the voice settings, play target and SID on switches.
+for(const id of ['voiceAssign','voiceCount','unisonCount','keyboardRoute'])$(id)?.addEventListener('change',()=>renderChord());
+$('sidEngines')?.addEventListener('change',()=>renderChord());
+transport.subscribe(()=>{
+ if(chordSettings.enabled&&arpEnabled()&&!gameEnabled())renderChord();
+});
+
 // Step G3, "Worklet Game Arp timing": the worklet plays the Game Arp and picks the
 // Root Arp root on the audio clock. Control messages go after queued note ops.
 let generatorRun=0,generatorConfigStamp=null;
@@ -677,7 +787,7 @@ function syncGeneratorConfig(){
 }
 ({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,applyWorkletReport,generatorGrid}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
- getArpKeyVisual:()=>arpKeyVisual,performanceNote,
+ getArpKeyVisual:()=>arpKeyVisual,performanceNote,chordNotes,syncChord,clearChord:blockChord.clear,
  gameEnabled,arpEnabled,activeNotes,arpNotes,
  transport,
  latchOn,
@@ -857,7 +967,7 @@ mountDrumGrooveIo({
  onStatus:()=>{}
 });
 let renderKeyboard=()=>{};
-({flushQueuedKeys,keyDown,keyUp,renderKeyboard}=mountKeyboard({
+({flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard}=mountKeyboard({
  $,keys,names,keyboardState,audioTiming,sidEventLog,
  getSidContext:()=>sidContext,
  sidMusicalInputBlocked,armSidResume,
@@ -867,7 +977,7 @@ let renderKeyboard=()=>{};
   $('sidPlaybackStatus').textContent='SID key presses: '+sidKeys+' · waiting for audio samples…';
  },
  activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
- gameRestart,arpStopVoice,arpNotes,performanceNote,
+ gameRestart,arpStopVoice,arpNotes,performanceNote,syncChord,chordNotes,
  transport,
  isSeqPreview:()=>seqPreview,
  getScaleState:()=>transport.scale,
@@ -878,7 +988,7 @@ let renderKeyboard=()=>{};
 for(const id of ['scaleKey','scaleId','scaleLock']){
  $(id)?.addEventListener('change',()=>{
   renderKeyboard();
-  arpKeyVisual.refresh();
+  arpKeyVisual.refresh();renderChord();
   refreshPresetDirty();
  });
 }
@@ -1062,6 +1172,20 @@ function updateModulation({uiOnly=false}={}){
    globalDetuneLfos,time,{pulseActive:false,unisonActive}).detune
   :detuneBase.detune;
  presentModulatedSlider(detuneRoot,'detune',detuneBase.detune,globalDetune,detuneEnabled);
+ // Drum LFOs on cutoff/resonance/volume: the worklet skips drum chips, so write them here
+ // (applyDrumChipFilter only writes when the registers change).
+ for(let chip=0;chip<engines.length;chip++){
+  if(!isDrumChip(chip))continue;
+  const base=modulationBaseForEngine(chip),values=engineModValues[chip];
+  const delta={cutoff:values.cutoff-base.cutoff,resonance:values.resonance-base.resonance,volume:values.volume-base.volume};
+  const moving=delta.cutoff||delta.resonance||delta.volume;
+  if(!moving&&!drumLfoFilterDelta[chip])continue;
+  drumLfoFilterDelta[chip]=moving?delta:undefined;
+  applyDrumChipFilter(chip,drumLaneVolume[chip]===undefined?{}:{volume:drumLaneVolume[chip]});
+ }
+ // Pan is a chip setting the worklet does not modulate, so the frame loop (uiOnly) must
+ // post the modulated value too; before, it only moved the slider (owner, iPad, 2026-12-04).
+ if(sidAudio)for(let chip=0;chip<engines.length;chip++)sendChipPan(chip,engineModValues[chip].pan);
  syncModulationUiLoop();
  if(!uiOnly){syncWorkletMirror();syncGeneratorConfig()}
  // Worklet note controller: its copy of the live settings, for notes the worklet starts itself.
@@ -1074,8 +1198,6 @@ function updateModulation({uiOnly=false}={}){
  }
  sidController.setLiveDetune(globalDetune);
  for(let chip=0;chip<engines.length;chip++){
-  const values=engineModValues[chip];
-  sidAudio?.setPan?.(chip,Math.round(values.pan));
   // Drum ADSR and pulse belong to the lane hit. Rewriting them from the
   // engine card voice (often a sustaining square) while the sequencer runs
   // turns hats into a stuck hiss.
@@ -1491,7 +1613,7 @@ function snapshotPresetSettings(){
     rate:Number($('gameRate').value),sequence:transport.sequence},
    drumSequence:validateDrumSequence(transport.drumSequence),
    drumKit:validateDrumKit(drumKit),
-   scale:transport.scale
+   scale:transport.scale,chord:chordSettings
   }
  });
 }
@@ -1537,6 +1659,7 @@ function applyDrumGroove(groove){
  refreshPresetDirty();
 }
 function resetPerformanceGenerators(){
+ blockChord.clear();clearQueuedKeys();
  drumStop();
  performanceDrum.setRunning(false);
  gameStop();
@@ -1568,6 +1691,7 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  $('masterBpm').value=String(next.performance.masterBpm);
  $('masterBpmValue').textContent=String(next.performance.masterBpm);
+ chordSettings=next.performance.chord;
  performanceArp.applyFromPreset(next.performance);
  $('arpPattern').value=next.performance.arp.pattern;
  $('arpGameTrigger').value=next.performance.arp.gameTrigger;
@@ -1591,7 +1715,7 @@ function applyPresetControls(next,{silenceAudio=true}={}){
   const chip=drumChipForBus(bus);
   if(engines[chip])engines[chip].filter={...drumBuses[bus].filter};
  }
- renderKeyboard();
+ renderKeyboard();renderChord();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
  applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
@@ -1779,6 +1903,10 @@ presetLibrary=mountPresetLibrary({
  applySettings:applyPresetSettings,
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading
+});
+$('labPanel')?.addEventListener('lab-apply-preset',event=>{
+ const {preset,resolve,reject}=event.detail;
+ presetLibrary.loadLabDraft(preset).then(resolve,reject);
 });
 const startupPreset=FACTORY_PRESETS.find(preset=>preset.id===STARTUP_FACTORY_PRESET_ID);
 if(startupPreset){

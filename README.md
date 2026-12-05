@@ -2,7 +2,7 @@
 
 **Play classic Commodore 64 SID sounds in your browser.**
 
-Project6581 is a touch-friendly synthesizer using **reSIDfp**, an emulator of the original C64 sound chip. It works with a touch-friendly screen keyboard, a choice of MOS 6581 or 8580 chip emulation, and two arpeggiator modes.
+Project6581 is a touch-friendly synthesizer using **reSIDfp**, an emulator of the original C64 sound chip. It runs **six emulated SIDs**: three for the keyboard and three for drums (kick, snare, hats), each a MOS 6581 or 8580. It has a screen keyboard with chord mode, two arpeggiators, a 16-step drum sequencer, and master effects. The interface is laid out for an iPad in landscape.
 
 > **Voice allocation:** Up to **nine** authentic SID oscillators (three per emulated chip). Choose Mono, Legato, Duo or Poly, and decide how many oscillators each note uses with **Unison**.
 
@@ -22,9 +22,30 @@ Project6581 is a touch-friendly synthesizer using **reSIDfp**, an emulator of th
 
 > 🔈 **No sound?** Turn up your device volume, check the **Engine status** message, and try touching a key again. If initialization fails, reload the page and retry. There is no substitute audio engine.
 
-## 🎛️ Game Arp step sequencer (first implementation)
+## 🗂️ The four pages
 
-Choose **ARP / SEQ** to edit a Game Arp phrase. The new 64C-inspired panel has 16 numbered steps and keeps the full-width keyboard beneath the editor. Scroll the step grid horizontally on narrow screens.
+The top bar switches pages; the keyboard drawer stays at the bottom. Every section has a **?** for help.
+
+| Page | What's on it |
+| --- | --- |
+| **SYNTH** | Voices (assign, voices, unison, detune), oscillators, envelopes, filters and the three LFOs for SID 1–3 |
+| **SEQ** | Game Arp step sequencer, Root Arp and Latch |
+| **DRUMS** | 16-step pattern for kick, snare, closed and open hat; lane levels; the drum SIDs (mute, solo, LFO, pan). Tap a SID's name to edit its sound |
+| **FX** | Distortion, phaser, delay, compressor and limiter, with input routing for keys and drums |
+
+The top bar also has **Prefs**, **Help**, **Save**, the patch name, **KEY** (scale), **BPM**, **REC** and **Panic**.
+
+## Play chords with one key
+
+1. Turn off **Game Arp** (it pauses chord mode). Select **Poly**. With the default **Layer (per SID)** play target each SID has 3 voices, so use **Unison 1**; with **All (shared voices)**, Voices ÷ Unison must be at least 3.
+2. Turn on **Chord** in the keyboard drawer. Hold a key to play its chord. Hold C, press G, then release G to return to C.
+3. Tap **▾** next to Chord to choose a shape or inversion. **In Key** builds a triad from the selected seven-note scale. Turn on **Root Arp** to play the chord tones in sequence. The settings also list, live, anything that stops a full chord.
+
+Gold marks a pressed key and an accent ring marks the other pitches sounding in a block chord. A readout such as **Cm · 2/3** means the selected voice allocation can play two of the three pitches at once. While Game Arp is running, Chord pauses. Use **Turn off Game Arp** in Chord settings to resume chord playing. Chord settings are stored in presets.
+
+## 🎛️ Game Arp step sequencer
+
+Choose **SEQ** to edit a Game Arp phrase: 16 numbered steps, with the keyboard beneath the editor.
 
 - Set **Pattern → Custom steps** (editing any step does this automatically).
 - Move a vertical step slider to set its **pitch offset** (−12 to +24 semitones from the note you play).
@@ -36,15 +57,15 @@ Choose **ARP / SEQ** to edit a Game Arp phrase. The new 64C-inspired panel has 1
 
 Custom steps are stored with your existing version-3 user presets. Existing presets still load and use a default phrase when they contain no step data. The SID audio engine is unchanged.
 
-This release implements pitch, gates, and per-step note length. Glide, parameter automation, and the additional FX/Mix or multi-SID controls shown in the design study are not implemented yet.
+Steps have pitch, gate and note length. Glide and per-step parameter automation are not implemented yet.
 
-**Audio timing investigation:** The **Audio timing** link in the footer opens optional diagnostics for note dispatch to the AudioWorklet, reSIDfp render time per block, and browser-reported base/output buffering. It does not measure speaker latency. For a useful comparison, press one key with both arpeggiators off, then use Game Arp Preview, and compare the figures. Existing user presets retain their explicitly saved sequences until you reset or edit them.
+**Audio timing investigation:** **Prefs → About → Audio timing** opens optional diagnostics for note dispatch to the AudioWorklet, reSIDfp render time per block, and browser-reported base/output buffering. It does not measure speaker latency. For a useful comparison, press one key with both arpeggiators off, then use Game Arp Preview, and compare the figures. Existing user presets retain their explicitly saved sequences until you reset or edit them.
 
 ## 💾 Factory sounds and user presets
 
 Tap the **current preset name in the top bar** to open the preset library. The modal shows **Factory presets** and **My presets** side by side on wider screens and stacked on narrow screens. Choose one to load it and return to the keyboard. Factory presets are read-only.
 
-The factory collection includes **40 sounds**: the **30-sound C64-inspired bank** (24 category presets plus six legacy factory patches) and **10 layer-routing showcases** (per-chip stacks for **Layer (per SID)** mode). The library groups them as **Bass, Keys, Leads, Drums, Pad and FX**. Kick and tom patches still use static tones unless you enable a per-engine **pitch envelope**; factory drum refresh after listening tests remains on the [roadmap](ROADMAP.md#planned-synthesis-feature-programmable-pitch-envelopes).
+The factory collection includes **40 sounds**: the **30-sound C64-inspired bank** (24 category presets plus six legacy factory patches) and **10 layer-routing showcases** (per-chip stacks for **Layer (per SID)** mode). The library groups them as **Bass, Keys, Leads, Drums, Pad and FX**. Kick and tom patches still use static tones unless you enable a per-engine **pitch envelope**; factory drum refresh after listening tests remains on the [roadmap](ROADMAP.md#programmable-pitch-envelopes-engine-shipped-presets-and-drums-open).
 
 Inside the preset library, use **Save as…** to keep an edited sound. Your new sound appears in **My presets**, stored separately from the built-in factory collection. You can use **Save**, **Rename**, or **Delete** for your user presets. The top bar shows only the current preset name and a small dot for unsaved changes.
 
@@ -74,7 +95,9 @@ A preset includes the SID model, sound and filter controls, pitch envelope (when
 | **Resonance** | Emphasizes frequencies around the filter cutoff | Increase a little while moving cutoff |
 | **Chip character** | Selects **6581** or **8580** SID emulation | Reload after changing the chip selection |
 | **LFO 1–3** | Modulate cutoff, resonance, volume, Pulse width, Unison detune, ADSR, and PWM depth/rate; multiple LFOs may share a target | Route a slow LFO to Attack or PWM depth |
-| **Stop all** | Stops notes, disables both arpeggiators, and clears their held/latch state | Use this to silence and reset playback |
+| **Drum sequencer** | 16 steps × kick, snare, closed hat, open hat on SID 4–6, each SID with its own sound, filter, LFO, pan and boost | Tap **Preview** on DRUMS, then mute a lane |
+| **FX** | Distortion, phaser, delay, compressor, limiter; **Keys** and **Drums** choose what goes through them | Add delay to the keys only |
+| **Panic** | Stops notes, disables both arpeggiators, and clears their held/latch state | Use this to silence and reset playback |
 
 ### Record and export audio
 
@@ -122,7 +145,7 @@ The WAV contains 16-bit mono PCM from the reSIDfp render path (the app plays thi
 | The page says audio is suspended | Tap a key to allow Safari to start audio |
 | SID initialization fails | Reload; if the problem continues, report the exact status message |
 | Notes keep repeating | Disable **Latch** or select **Clear latch** |
-| Notes are stuck | Press **Stop all** |
+| Notes are stuck | Press **Panic** |
 | Very fast arp sounds uneven | Try **1/32** or **1/16** and lower BPM |
 
 ## 🔍 Technical details (for the curious)
@@ -167,7 +190,7 @@ That command runs the Node.js test suite. Building the WASM binary separately re
 
 - Each of the **three SID engine cards** has independent filter, voice, pan, chip model, and pitch-envelope settings. **Note routing** chooses whether the keyboard uses SID 1 only, a shared voice pool, or **Layer** mode (one note per enabled chip). Master **Voices / Unison** still governs the shared pool in non-layer modes; changing allocation safely releases sounding notes.
 - Pulse-width modulation and live ADSR/detune update active stacks through SID registers without retriggering their envelopes. SID envelope rates and levels are quantized to hardware values. Legato pitch changes also avoid retriggering.
-- Three LFOs can route to 11 continuous sound parameters and use synchronized musical divisions. Discrete controls such as oscillator count, waveform and chip model are not modulation targets. Tempo modulation and audio-clock scheduling remain [roadmap](ROADMAP.md) items. Stationary-thumb LFO visualization is implemented; iPad Safari visual and touch verification remains pending. The main-thread 60 Hz scheduler can introduce timing jitter, particularly on busy mobile browsers.
+- Three LFOs can route to 11 continuous sound parameters and use synchronized musical divisions. Discrete controls such as oscillator count, waveform and chip model are not modulation targets. Filter, volume and resonance modulation run on the audio clock; other targets use a 60 Hz main-thread scheduler, which can step audibly on busy mobile browsers.
 - Very fast arpeggiator rates depend on browser scheduling and may sound uneven.
 - iPad Safari may require a user gesture to start its audio context.
 - Touch-to-sound latency is an active investigation; see [ROADMAP.md](ROADMAP.md).
@@ -182,4 +205,4 @@ Previews are **not automatically removed** when their PR closes; use the workflo
 
 ## 📱 iPad Safari verification
 
-The current device QA steps are documented in [docs/ipad-safari-qa.md](docs/ipad-safari-qa.md). CI tests note allocation and musical LFO rates, but do not themselves verify touch latency, iOS audio-unlock behavior, or playback through iPad speakers. PR previews are not built automatically.
+The current device QA steps are in [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md) (the interface, page by page) and [docs/ipad-safari-qa.md](docs/ipad-safari-qa.md) (audio and engine). CI tests note allocation and musical LFO rates, but do not themselves verify touch latency, iOS audio-unlock behavior, or playback through iPad speakers. PR previews are not built automatically.

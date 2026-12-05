@@ -8,6 +8,7 @@ import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
 import {onMasterLevel} from '../master-loudness-meter-ui.js?v=__BUILD_ID__';
 import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
+import {bindFullscreen} from './fullscreen.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
@@ -214,6 +215,22 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  panicLabel.setAttribute('aria-hidden','true');
  panic.append(panicLabel);
  for(const id of ['sidStart','sidUnlock'])$(id)?.classList.add('ss-shell-textbtn');
+ // Full screen uses the build version's slot. The version stays visible in Prefs.
+ const fullscreen=skinBarButton(doc,el(doc,'button','ss-shell-fullscreen'),{label:'Full Screen'});
+ fullscreen.type='button';
+ fullscreen.id='ui2Fullscreen';
+ const icon=el(doc,'span','ss-shell-btn__glyph ss-shell-fullscreen__icon');
+ icon.setAttribute('aria-hidden','true');
+ for(let corner=0;corner<4;corner++)icon.append(el(doc,'span'));
+ fullscreen.prepend(icon);
+ const fullscreenStatus=el(doc,'span');
+ fullscreenStatus.id='ui2FullscreenStatus';
+ fullscreenStatus.setAttribute('role','status');
+ const unbindFullscreen=bindFullscreen(doc,fullscreen,fullscreenStatus);
+ if(unbindFullscreen){
+  right.append(fullscreen);
+  cleanups.push(unbindFullscreen);
+ }
  // Version: from the build footer (#buildInfo, which moves into Prefs below).
  const version=buildVersion($('buildInfo')?.textContent);
  if(version){
@@ -222,7 +239,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   tag.id='ui2Version';
   tag.title=$('buildInfo').textContent;
   tag.setAttribute('aria-label','Version '+version);
-  right.append(tag);
+  if(!unbindFullscreen)right.append(tag);
   const title=$('preferencesDialogTitle');
   if(title)title.append(el(doc,'span','ss-shell-version ss-shell-version--title',' · '+label));
  }
@@ -267,6 +284,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   prefsDialog.append(about);
   $('diagnosticsOpen')?.addEventListener('click',()=>prefsDialog.close());
  }
+ toast.append(fullscreenStatus);
  if(!toast.parentNode)doc.body.append(toast);
 
  const renderAlert=()=>{
@@ -340,7 +358,14 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const kbHelp=drawer.querySelector('.keyboard-heading [data-help="keyboard"]');
  const spacer=el(doc,'span','ss-spacer');
  head.append(leds,separator(doc,'ss-shell-sep ss-shell-sep--drawer'),fxBtn,separator(doc,'ss-shell-sep ss-shell-sep--drawer'),
-  playHost,spacer,octave,slim,keyboardToggle);
+  playHost,spacer);
+ if($('chordControls')){
+  // Chord is an LED button like Slim and the generator LEDs (lit while chord mode is on).
+  $('chordToggle')?.classList.add('ss-led');
+  head.append($('chordControls'));
+ }
+ if($('chordSettings'))drawer.append($('chordSettings'));
+ head.append(octave,slim,keyboardToggle);
  if(kbHelp){kbHelp.classList.add('ss-shell-help');head.append(kbHelp)}
  const oldHeading=drawer.querySelector('.keyboard-heading');
  if(oldHeading)oldHeading.hidden=true;

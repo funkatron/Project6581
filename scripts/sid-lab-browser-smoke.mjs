@@ -1,5 +1,6 @@
 // Integration test for the actual 6510 WASM module in a browser worker.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -14,6 +15,8 @@ const engine = ({ chromium, webkit })[browserName];
 if (!engine) throw new Error('Set BROWSER to chromium or webkit');
 const root = new URL('../', import.meta.url);
 const fixture = createSidLabMusicFixture();
+const staged = new URL('tmp/sid-lab-ipad-preview/', root);
+execFileSync(process.execPath, [fileURLToPath(new URL('sid-lab-stage-preview.mjs', import.meta.url))]);
 const options = { subtune: 1, maxCycles: 4_926_240 };
 const native = await captureSidRegisters(
   createProcessSidBackend(fileURLToPath(new URL('dist/sid-lab-capture', root))),
@@ -22,12 +25,26 @@ const native = await captureSidRegisters(
 
 const mimeTypes = {
   js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm',
-  html: 'text/html', css: 'text/css',
+  html: 'text/html', css: 'text/css', svg: 'image/svg+xml', sid: 'application/octet-stream',
 };
 const server = createServer(async (req, res) => {
   let { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>SID Lab worker test</title>');
+    return;
+  }
+  if (pathname.startsWith('/preview/')) {
+    const file = pathname.slice('/preview/'.length) || 'index.html';
+    if (!/^(?:index\.html|(?:assets|dist|fixtures|lab|src)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:html|js|mjs|css|wasm|sid|svg))$/.test(file)) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      const data = await readFile(new URL(file, staged));
+      res.writeHead(200, { 'content-type': mimeTypes[file.split('.').at(-1)] }).end(data);
+    } catch {
+      res.writeHead(404).end();
+    }
     return;
   }
   if (pathname === '/lab/') pathname = '/lab/index.html';
@@ -173,6 +190,28 @@ try {
   assert.ok((await page.locator('#presetStatus').textContent()).startsWith('Loaded ' + exported.preset.name),
     await page.locator('#presetStatus').textContent());
   console.log('Exported Lab preset was imported and loaded by the main synth.');
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await page.goto('http://127.0.0.1:' + server.address().port + '/preview/');
+  await page.locator('#ui2TopBar').waitFor();
+  assert.equal(await page.locator('#tabFx + #tabLab').count(), 1);
+  const keyboardBefore = await page.locator('#keyboardPanel').boundingBox();
+  await page.locator('#tabLab').click();
+  await page.locator('#labDemo').click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to play.');
+  await page.locator('#discover').click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Found '));
+  const firstResult = page.locator('#labResults button').first();
+  assert.equal(await firstResult.getAttribute('aria-pressed'), 'true');
+  await page.locator('#audition-note').click();
+  await page.waitForFunction(() => document.querySelector('#save').hasAttribute('href'));
+  await page.locator('#labApply').click();
+  await page.waitForFunction(() => document.querySelector('#tabVoice').getAttribute('aria-selected') === 'true');
+  assert.match(await page.locator('#presetOpen').getAttribute('aria-label'), /unsaved changes/);
+  assert.deepEqual(await page.locator('#keyboardPanel').boundingBox(), keyboardBefore);
+  await page.locator('#tabLab').click();
+  assert.equal(await firstResult.getAttribute('aria-pressed'), 'true');
+  console.log('Integrated Lab preview passed demo analysis, audition, unsaved patch handoff, and stable keyboard layout.');
+
   console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls, instrument discovery and WAV/JSON export.');
 } finally {
   try { await browser?.close(); } finally { server.close(); }

@@ -8,7 +8,7 @@ function setWorkspaceTab($,name,options={}){
  const workspace=$('workspace');
  if(!workspace)return;
  workspace.dataset.tab=name;
- const tabButtons={voice:'tabVoice',play:'tabPlay',drum:'tabDrum',fx:'tabFx'};
+ const tabButtons={voice:'tabVoice',play:'tabPlay',drum:'tabDrum',fx:'tabFx',lab:'tabLab'};
  for(const [tabName,id] of Object.entries(tabButtons))
   $(id)?.setAttribute('aria-selected',String(name===tabName));
  for(const panel of workspace.querySelectorAll(':scope > [role="tabpanel"]')){
@@ -120,7 +120,7 @@ export function mountDiagnosticsPanel({
   if(status)status.textContent='Diagnostic bundle downloaded.';
  });
  // Main editor tabs exit diagnostics without leaving a stale data-tab value.
- for(const id of ['tabVoice','tabPlay','tabDrum','tabFx'])
+ for(const id of ['tabVoice','tabPlay','tabDrum','tabFx','tabLab'])
   $(id)?.addEventListener('click',()=>{if(isVisible())if(status)status.textContent=''});
  return {refresh,isVisible:()=>isVisible(),afterNoteEvent:()=>{if(isVisible())refresh()}};
 }

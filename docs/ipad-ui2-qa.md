@@ -43,6 +43,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
 - [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
 - [ ] Rec and Panic work; recording status and the download link appear under the bar.
+- [ ] Full Screen enters and exits on tap. Exit using Safari’s gesture and confirm the button resets. Check Enable Audio, the keyboard and Prefs in landscape before and after entering full screen.
 - [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Prefs lights red when the engine needs a retry.
 - [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
@@ -173,3 +174,11 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | --- | --- | --- | --- | --- |
 | 2026-12-02 | #243 (U3a) | iPad (owner) | Pass | "Everything works great"; U2 App shell items also passed |
 | | | | | |
+
+
+## Keyboard chord mode
+
+- [ ] On iPad Safari, choose **Poly**, **3 Voices**, and **Unison 1**. Turn off the arps, enable Chord, and hold C. Listen for C–E–G attacking together. Hold C, play G, then release G and confirm C returns. Lift both fingers, then test Panic.
+- [ ] Open Chord settings in landscape and portrait. The piano keys and octave buttons stay in place. Choose **Minor**, **First inversion** and confirm the bass is the minor third. Select **In Key** and confirm D plays D minor in C major.
+- [ ] Enable Root Arp and test Latch and Clear latch. Enable Game Arp and confirm the chord pauses. Turn off Game Arp from Chord settings and confirm the current Root Arp setting takes effect.
+- [ ] Save a preset with Chord on and reload it. Playback remains silent until the next press. Load an older preset and confirm Chord is off.

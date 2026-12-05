@@ -7,7 +7,8 @@
 | Change | Bump | Commit style |
 | --- | --- | --- |
 | **New feature or behavior change** | **Middle** (minor), patch → 0 | `feat: …` or merge PR title starting with `feat:` (GitHub merge body title on `main`) |
-| **Any other codebase change** | **Right** (patch) | `fix:`, `refactor:`, `docs:`, `chore:`, tests, or untyped PR titles |
+| **Any other codebase change** | **Right** (patch) | `fix:`, `refactor:`, `chore:`, tests, or untyped PR titles |
+| **Documentation only** | none | `docs:` titles (keep code changes out of `docs:` PRs) |
 
 - Breaking changes before 1.0: still **minor** (not major).
 - `chore: release v…` and merge-only baseline commits do **not** increment.

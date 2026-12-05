@@ -30,6 +30,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  const snapshotPresetSettings=snapshotSettings;
  const applyPresetSettings=applySettings;
  const setPresetLoading=setLoading;
+ let draftName=null;
  let userPresets=[],selectedPreset=null,presetDirty=false,presetStorageError=null,presetDownloadUrl=null;
  try{userPresets=readUserPresets(window.localStorage)}
  catch(error){presetStorageError=error.message||String(error)}
@@ -95,7 +96,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   for(const id of ['factoryPresetList','userPresetList'])
    $(id).querySelectorAll('button').forEach(button=>button.disabled=loading);
   const p=currentPreset();
-  const name=p?.name||'Current sound';
+  const name=p?.name||draftName||'Current sound';
   $('presetCurrent').textContent=name+(presetDirty?' •':'');
   $('presetOpen').title=name+(presetDirty?' (unsaved changes)':'')+' · Open presets';
   $('presetOpen').setAttribute('aria-label','Open preset library. '+name+(presetDirty?', unsaved changes':''));
@@ -105,7 +106,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  }
  function refreshDirty(){
   const preset=currentPreset();
-  const changed=Boolean(preset)&&JSON.stringify(snapshotPresetSettings())!==JSON.stringify(preset.settings);
+  const changed=Boolean(!selectedPreset&&draftName)||(Boolean(preset)&&JSON.stringify(snapshotPresetSettings())!==JSON.stringify(preset.settings));
   if(changed!==presetDirty){presetDirty=changed;renderPresetLibrary();}
  }
  function newPresetId(){
@@ -179,7 +180,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   savePresetList(next);presetDirty=false;renderPresetLibrary('Saved '+next[index].name);
  }));
  $('presetSaveAs').addEventListener('click',()=>guardPresetAction(()=>{
-  const suggested=currentPreset()?.name||'My SID Sound';
+  const suggested=currentPreset()?.name||draftName||'My SID Sound';
   const answer=window.prompt('Name your preset',suggested);
   if(answer===null)return;
   const name=cleanPresetName(answer);
@@ -263,6 +264,19 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  }
  return {
   refreshDirty,
+  async loadLabDraft(preset){
+   if(isLoading())throw new Error('Wait for the current patch to finish loading.');
+   if(presetDirty&&!window.confirm('Discard unsaved changes to this preset?'))return false;
+   setPresetLoading(true);
+   try{
+    await applyPresetSettings(preset.settings);
+    selectedPreset=null;draftName=preset.name;presetDirty=true;
+   }finally{
+    setPresetLoading(false);
+    renderPresetLibrary();
+   }
+   return true;
+  },
   selectFactoryPreset,
   selectedKind(){return selectedPreset?.kind??null},
   userCount(){return userPresets.length}

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {normalizeMasterPeak,mountMasterLoudnessMeter} from '../src/master-loudness-meter-ui.js';
-import {readStudioCoreCss} from './studio-css.mjs';
 
 function masterPeakWorkletHarness(){
  let Processor;
@@ -63,10 +62,11 @@ test('master loudness meter updates fill width',()=>{
  assert.match(fill.style.width,/\d+\.\d%/);
 });
 
-test('header master meter is a full-bleed horizontal rainbow bar',()=>{
- const css=readStudioCoreCss();
- assert.match(css,/\.header-meter-band \.master-rainbow-meter\{[^}]*width:100%/);
- assert.match(css,/\.header-meter-band \.master-rainbow-meter\{[^}]*height:15px/);
+// U11d: the v1 header meter band is retired; the shell's meter strip is the full-width master meter.
+test('header master meter is a full-bleed horizontal bar (v2 shell meter strip)',()=>{
+ const css=readFileSync(new URL('../src/ui2/shell.css',import.meta.url),'utf8');
+ assert.match(css,/main\.ss-shell>\.ss-shell-meter\{grid-row:2\}/);
+ assert.match(readFileSync(new URL('../src/ui2/shell.js',import.meta.url),'utf8'),/const meterStrip=el\(doc,'div','ss-shell-meter'\);/);
 });
 
 test('header includes Plus/4 style master meter markup',()=>{

@@ -35,6 +35,14 @@
 :root[data-ui="2"] .ss-shell-bar .ss-shell-btn:disabled{opacity:.45}
 :root[data-ui="2"] .ss-shell-bar .ss-shell-btn.is-alert .ss-shell-btn__glyph{color:var(--led-on);text-shadow:0 0 calc(6 * var(--u)) var(--led-on)}
 :root[data-ui="2"] .ss-shell-bar .ss-shell-rec .ss-shell-btn__glyph{color:#e2422c}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-fullscreen{flex:none}
+:root[data-ui="2"] .ss-shell-fullscreen .ss-shell-btn__label{font-size:calc(8 * var(--u));letter-spacing:0}
+:root[data-ui="2"] .ss-shell-fullscreen__icon{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(5 * var(--u));width:calc(17 * var(--u));height:calc(17 * var(--u))}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span{border:solid currentColor;border-width:2px 0 0 2px;transform:rotate(calc(var(--corner,0deg) + var(--direction,0deg)))}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span:nth-child(2){--corner:90deg}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span:nth-child(3){--corner:270deg}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span:nth-child(4){--corner:180deg}
+:root[data-ui="2"] .ss-shell-fullscreen.is-fullscreen .ss-shell-fullscreen__icon{--direction:180deg}
 :root[data-ui="2"] .ss-shell-bar .ss-shell-panic{width:auto;min-width:0;height:calc(40 * var(--u));min-height:0;padding:0 calc(12 * var(--u));margin:0;border:0;box-shadow:none;background:#b3261e;color:#fff;border-radius:var(--radius-3);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 :root[data-ui="2"] .ss-shell-bar .ss-shell-panic>:not(.ss-shell-panic__label){display:none}
 :root[data-ui="2"] .ss-shell-bar .ss-shell-textbtn{height:calc(36 * var(--u));min-height:0;padding:0 calc(10 * var(--u));border:0;box-shadow:none;border-radius:var(--radius-3);background:var(--accent);color:#fff;font:700 calc(12 * var(--u))/1 var(--font-sans)}
@@ -98,9 +106,9 @@
 
 /* Recording status and download link, shown only while they have something to say. */
 :root[data-ui="2"] .ss-shell-toast{position:fixed;z-index:940;top:calc(68 * var(--u));right:var(--space-2);display:flex;gap:var(--space-2);align-items:center;padding:calc(6 * var(--u)) calc(10 * var(--u));border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:600 calc(12 * var(--u))/1.3 var(--font-sans)}
-:root[data-ui="2"] .ss-shell-toast:not(:has(#recordStatus:not(:empty),#recordDownload:not([hidden]))){display:none}
+:root[data-ui="2"] .ss-shell-toast:not(:has(#recordStatus:not(:empty),#recordDownload:not([hidden]),#ui2FullscreenStatus:not(:empty))){display:none}
 :root[data-ui="2"] .ss-shell-toast a{color:var(--readout-ink)}
-:root[data-ui="2"] .ss-shell-toast #recordStatus:empty{display:none}
+:root[data-ui="2"] .ss-shell-toast #recordStatus:empty,:root[data-ui="2"] .ss-shell-toast #ui2FullscreenStatus:empty{display:none}
 
 /* Portrait note. */
 :root[data-ui="2"] .ss-shell-portrait{position:fixed;z-index:950;left:50%;bottom:var(--space-3);transform:translateX(-50%);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:700 calc(14 * var(--u))/1.2 var(--font-sans)}
@@ -145,3 +153,32 @@
 :root[data-ui="2"] #preferencesDialog footer{position:static;padding:0;margin:0;border:0;background:none;color:var(--ink)}
 :root[data-ui="2"] #preferencesDialog footer :is(p,span,summary,div){color:var(--ink)}
 :root[data-ui="2"] #preferencesDialog footer button{min-height:calc(36 * var(--u));padding:0 calc(12 * var(--u));font:700 calc(12 * var(--u))/1 var(--font-sans);text-decoration:none}
+
+/* Chord mode: an LED button (Slim style), a ▾ settings button (octave-button style) and a mono
+   readout like the octave range. The readout reserves its width even while idle. */
+:root[data-ui="2"] .chord-controls{display:flex;align-items:center;flex:none;gap:calc(4 * var(--u))}
+:root[data-ui="2"] #chordOptions{width:calc(44 * var(--u));height:calc(44 * var(--u));min-width:0;min-height:0;margin:0;padding:0;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(14 * var(--u))/1 var(--font-sans);color:var(--ink)}
+:root[data-ui="2"] #chordReadout{width:calc(74 * var(--u));text-align:center;font:700 calc(12 * var(--u))/1.1 var(--font-mono);color:var(--ink)}
+:root[data-ui="2"] .keyboard-panel:is(.is-collapsed,.is-pads) .chord-controls,:root[data-ui="2"] .ss-shell-drawer:is(.is-collapsed,.is-pads) .chord-controls{visibility:hidden}
+/* Settings popover: the LFO target picker (.ss-picker in pages.css), opening above ▾. */
+:root[data-ui="2"] .chord-settings{inset:auto;margin:0;border:0;overflow:visible;max-width:calc(100vw - 16px)}
+:root[data-ui="2"] .chord-settings:not(:popover-open){display:none}
+:root[data-ui="2"] .chord-settings .ss-picker__grid{width:calc(372 * var(--u))}
+:root[data-ui="2"] .chord-settings__native{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:root[data-ui="2"] .chord-settings__detail{margin:0;min-height:2.5em;font:400 calc(12 * var(--u))/1.3 var(--font-sans);color:var(--bar-ink);opacity:.8}
+:root[data-ui="2"] .chord-settings__game[hidden]{display:none}
+:root[data-ui="2"] .chord-settings__needs{margin:0;padding:0;list-style:none;display:grid;gap:calc(4 * var(--u));width:calc(464 * var(--u));font:400 calc(12 * var(--u))/1.3 var(--font-sans);color:var(--bar-ink)}
+:root[data-ui="2"] .chord-settings__needs li{display:flex;gap:calc(8 * var(--u))}
+:root[data-ui="2"] .chord-settings__needs li::before{flex:none;width:calc(14 * var(--u));font-weight:700;text-align:center}
+:root[data-ui="2"] .chord-settings__needs .is-ok::before{content:"✓";color:var(--sid3)}
+:root[data-ui="2"] .chord-settings__needs .is-warn::before{content:"!";color:var(--accent)}
+:root[data-ui="2"] .chord-settings__needs .is-info::before{content:"i";color:var(--sid2)}
+:root[data-ui="2"] .chord-settings .chord-settings__arrow{left:var(--arrow-x,50%);top:auto;bottom:calc(-8 * var(--u));margin-left:calc(-8 * var(--u))}
+/* Chord tones that sound without their own key held: an accent ring and tint (held keys keep their own colour). */
+:root[data-ui="2"] .key.chord-playing{box-shadow:inset 0 0 0 calc(3 * var(--u)) var(--accent)}
+:root[data-ui="2"] .key.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 28%,var(--panel-raised));color:var(--ink)}
+:root[data-ui="2"] .key.black.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 55%,#202c3b);color:#fff}
+
+:root[data-ui="2"] #preferencesDialog .software-notices{margin:0 0 calc(10 * var(--u));padding-inline-start:1.3em;font-size:calc(13 * var(--u));line-height:1.5}
+:root[data-ui="2"] #preferencesDialog .software-notices li+li{margin-top:calc(6 * var(--u))}
+:root[data-ui="2"] #preferencesDialog [aria-labelledby="softwareNoticesTitle"] a{color:var(--ink);text-decoration:underline}

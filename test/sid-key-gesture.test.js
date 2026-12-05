@@ -58,3 +58,13 @@ test('a suspended press resumes without waiting, then plays once the context is 
  h.gesture.flushQueuedKeys();
  assert.deepEqual(h.played,[60]);
 });
+
+
+test('releasing a queued key before audio resumes suppresses its attack',()=>{
+ const h=harness({state:'suspended'});
+ h.gesture.keyDown(60);
+ h.gesture.keyUp(60);
+ h.context.state='running';
+ h.gesture.flushQueuedKeys();
+ assert.deepEqual(h.played,[]);
+});
