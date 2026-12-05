@@ -37,6 +37,21 @@ Provide an independent, touch-first Project6581 workspace to inspect .sid music,
 - Defer direct preset transfer and deep synthesizer integration. File-based interchange can be designed later.
 - Complete the native capture-to-WAV proof before browser playback and UI work. A browser-compatible isolated playback backend remains a separate milestone.
 
+## Browser capture
+
+Build the native reference with `bash scripts/build-sid-lab-capture.sh`. With
+Emscripten active, run the same script with `--wasm` to build the worker's
+module and WASM in `dist/`. Both builds use the same instrumented libsidplayfp
+source and capture protocol. The WASM build runs its filter-table initialization serially.
+
+Use `createWorkerSidBackend()` with `captureSidRegisters()`. Each capture owns a
+short-lived worker and receives a copy of the input bytes. The host terminates
+the worker on success, error, timeout, or abort. The worker runs independently
+of the live AudioWorklet. Chromium CI compares the complete worker trace with
+native capture and exercises cancellation followed by another capture. To run
+that check locally, install Playwright and Chromium, then run
+`node scripts/sid-lab-browser-smoke.mjs` from the repository root.
+
 ## Architectural boundaries
 
 - Keep arbitrary SID 6510 program execution in a dedicated, sandboxed playback/emulation layer. **Never** execute SID music data in the live synth worklet.

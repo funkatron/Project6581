@@ -16,6 +16,7 @@
 #include <iomanip>
 #include <iostream>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -238,11 +239,11 @@ void onWrite(void *user, event_clock_t cycle, unsigned chip, unsigned reg, uint8
     trace.events.push_back({static_cast<uint64_t>(cycle - trace.origin), chip, reg, value});
 }
 
-void emit(const TraceCollector& trace)
+void emit(std::ostream& output, const TraceCollector& trace)
 {
     const char *reason = trace.stop == Stop::CycleBudget ? "cycle-budget"
         : trace.stop == Stop::EventLimit ? "event-limit" : "timeout";
-    std::cout << "{\"completion\":{\"reason\":\"" << reason
+    output << "{\"completion\":{\"reason\":\"" << reason
               << "\",\"elapsedCycles\":" << trace.elapsed
               << ",\"clockHz\":" << std::setprecision(12) << trace.clockHz
               << ",\"clock\":\"" << (trace.clockHz < 1'000'000 ? "PAL" : "NTSC")
@@ -252,62 +253,95 @@ void emit(const TraceCollector& trace)
     for (const SidEvent& event : trace.events)
     {
         if (!first)
-            std::cout << ',';
+            output << ',';
         first = false;
-        std::cout << "{\"cycle\":" << event.cycle
+        output << "{\"cycle\":" << event.cycle
                   << ",\"chip\":" << event.chip
                   << ",\"register\":" << event.registerIndex
                   << ",\"value\":" << event.value << '}';
     }
-    std::cout << "]}\n";
+    output << "]}\n";
 }
 
+void capture(std::string_view input, std::ostream& output)
+{
+    if (input.size() > maxRequestBytes)
+        throw std::runtime_error("Capture request too large");
+    const auto request = RequestParser(input).parse();
+    const auto sid = decodeBase64(request.sidBase64);
+    SidTune tune(sid.data(), static_cast<uint_least32_t>(sid.size()));
+    if (!tune.getStatus())
+        throw std::runtime_error(tune.statusString());
+    if (request.subtune > tune.getInfo()->songs())
+        throw std::runtime_error("Subtune out of range");
+    tune.selectSong(request.subtune);
+
+    ReSIDfpBuilder builder("Project6581 sid-lab-capture");
+    builder.create(static_cast<unsigned>(tune.getInfo()->sidChips()));
+    if (!builder.getStatus())
+        throw std::runtime_error(builder.error());
+
+    sidplayfp engine;
+    SidConfig config;
+    config.sidEmulation = &builder;
+    config.defaultC64Model = SidConfig::PAL;
+    config.frequency = 44100;
+    config.samplingMethod = SidConfig::INTERPOLATE;
+    config.playback = SidConfig::MONO;
+    config.powerOnDelay = 0;
+    if (!engine.config(config) || !engine.load(&tune))
+        throw std::runtime_error(engine.error());
+
+    TraceCollector trace{request, Clock::now() + std::chrono::milliseconds(request.timeoutMs), {}};
+    libsidplayfp::SidRegisterTraceSink sink{onWrite, beforeClock, &trace};
+    libsidplayfp::setSidRegisterTraceSink(&sink);
+    while (trace.stop == Stop::Running)
+    {
+        trace.deadlineReached = Clock::now() >= trace.deadline;
+        if (engine.play(4096) < 0)
+        {
+            libsidplayfp::setSidRegisterTraceSink(nullptr);
+            throw std::runtime_error(engine.error());
+        }
+    }
+    libsidplayfp::setSidRegisterTraceSink(nullptr);
+    emit(output, trace);
+}
 } // namespace
 
+#ifdef __EMSCRIPTEN__
+namespace
+{
+std::string result;
+std::string errorMessage;
+}
+
+extern "C" const char* sid_lab_capture(const char* input)
+{
+    try
+    {
+        std::ostringstream output;
+        capture(input, output);
+        result = output.str();
+        return result.c_str();
+    }
+    catch (const std::exception& error)
+    {
+        errorMessage = error.what();
+        return nullptr;
+    }
+}
+
+extern "C" const char* sid_lab_capture_error()
+{
+    return errorMessage.c_str();
+}
+#else
 int main()
 {
     try
     {
-        const auto input = readStdin();
-        const auto request = RequestParser(input).parse();
-        const auto sid = decodeBase64(request.sidBase64);
-        SidTune tune(sid.data(), static_cast<uint_least32_t>(sid.size()));
-        if (!tune.getStatus())
-            throw std::runtime_error(tune.statusString());
-        if (request.subtune > tune.getInfo()->songs())
-            throw std::runtime_error("Subtune out of range");
-        tune.selectSong(request.subtune);
-
-        ReSIDfpBuilder builder("Project6581 sid-lab-capture");
-        builder.create(static_cast<unsigned>(tune.getInfo()->sidChips()));
-        if (!builder.getStatus())
-            throw std::runtime_error(builder.error());
-
-        sidplayfp engine;
-        SidConfig config;
-        config.sidEmulation = &builder;
-        config.defaultC64Model = SidConfig::PAL;
-        config.frequency = 44100;
-        config.samplingMethod = SidConfig::INTERPOLATE;
-        config.playback = SidConfig::MONO;
-        config.powerOnDelay = 0;
-        if (!engine.config(config) || !engine.load(&tune))
-            throw std::runtime_error(engine.error());
-
-        TraceCollector trace{request, Clock::now() + std::chrono::milliseconds(request.timeoutMs), {}};
-        libsidplayfp::SidRegisterTraceSink sink{onWrite, beforeClock, &trace};
-        libsidplayfp::setSidRegisterTraceSink(&sink);
-        while (trace.stop == Stop::Running)
-        {
-            trace.deadlineReached = Clock::now() >= trace.deadline;
-            if (engine.play(4096) < 0)
-            {
-                libsidplayfp::setSidRegisterTraceSink(nullptr);
-                throw std::runtime_error(engine.error());
-            }
-        }
-        libsidplayfp::setSidRegisterTraceSink(nullptr);
-        emit(trace);
+        capture(readStdin(), std::cout);
         return std::cout ? 0 : 1;
     }
     catch (const std::exception& error)
@@ -316,3 +350,4 @@ int main()
         return 1;
     }
 }
+#endif
