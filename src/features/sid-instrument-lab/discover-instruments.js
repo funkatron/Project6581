@@ -2,18 +2,39 @@ import { extractSidNoteCandidates } from './extract-note-candidates.js?v=__BUILD
 
 const waveforms = ['Triangle', 'Saw', 'Pulse', 'Noise'];
 
+// Some players open the gate first and select the waveform one frame later.
+const WAVE_DELAY_CYCLES = 2 * 19656; // two PAL frames
+const SAME_UPDATE_CYCLES = 1000; // writes belonging to one player call
+
+/** Voice registers as the note first sounds; the gate-on state if it never does. */
+function soundingRegisters({ voice, startCycle, initialRegisters, events }) {
+  if (initialRegisters[4] & 0xf0) return initialRegisters;
+  const base = (voice - 1) * 7;
+  const registers = [...initialRegisters];
+  let soundCycle = null;
+  for (const { cycle, register, value } of events) {
+    if (cycle > (soundCycle === null ? startCycle + WAVE_DELAY_CYCLES : soundCycle + SAME_UPDATE_CYCLES)) break;
+    const offset = register - base;
+    if (offset === 4 && !(value & 1)) break;
+    registers[offset] = value;
+    if (soundCycle === null && offset === 4 && value & 0xf0) soundCycle = cycle;
+  }
+  return soundCycle === null ? initialRegisters : registers;
+}
+
 export function discoverSidInstruments(trace) {
   const { notes } = extractSidNoteCandidates(trace.events, { endCycle: trace.completion.elapsedCycles });
   const groups = new Map();
   for (const note of notes) {
     if (note.gateOffCycle === null || note.gateOffCycle === note.startCycle) continue;
-    const [, , widthLo, widthHi, control, attackDecay, sustainRelease] = note.initialRegisters;
+    const sounding = soundingRegisters(note);
+    const [, , widthLo, widthHi, control, attackDecay, sustainRelease] = sounding;
     const pulseWidth = control & 0x40 ? ((widthHi & 15) << 8) | widthLo : null;
     const signature = [note.chip, note.voice, control & 0xfe, attackDecay, sustainRelease, pulseWidth];
     const key = signature.join(':');
     if (!groups.has(key)) {
       const waveform = waveforms.filter((_, bit) => control & (0x10 << bit)).join(' + ') || 'No waveform';
-      groups.set(key, { representative: note, waveform, count: 0 });
+      groups.set(key, { representative: { ...note, soundingRegisters: sounding }, waveform, count: 0 });
     }
     groups.get(key).count++;
   }
