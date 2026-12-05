@@ -190,7 +190,7 @@ That command runs the Node.js test suite. Building the WASM binary separately re
 
 - Each of the **three SID engine cards** has independent filter, voice, pan, chip model, and pitch-envelope settings. **Note routing** chooses whether the keyboard uses SID 1 only, a shared voice pool, or **Layer** mode (one note per enabled chip). Master **Voices / Unison** still governs the shared pool in non-layer modes; changing allocation safely releases sounding notes.
 - Pulse-width modulation and live ADSR/detune update active stacks through SID registers without retriggering their envelopes. SID envelope rates and levels are quantized to hardware values. Legato pitch changes also avoid retriggering.
-- Three LFOs can route to 11 continuous sound parameters and use synchronized musical divisions. Discrete controls such as oscillator count, waveform and chip model are not modulation targets. Filter, volume and resonance modulation run on the audio clock; other targets use a 60 Hz main-thread scheduler, which can step audibly on busy mobile browsers. Known issue: an LFO routed to **Pan** does not change the pan in playback (see [ROADMAP](ROADMAP.md)).
+- Three LFOs can route to 11 continuous sound parameters and use synchronized musical divisions. Discrete controls such as oscillator count, waveform and chip model are not modulation targets. Filter, volume and resonance modulation run on the audio clock; other targets use a 60 Hz main-thread scheduler, which can step audibly on busy mobile browsers.
 - Very fast arpeggiator rates depend on browser scheduling and may sound uneven.
 - iPad Safari may require a user gesture to start its audio context.
 - Touch-to-sound latency is an active investigation; see [ROADMAP.md](ROADMAP.md).

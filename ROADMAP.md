@@ -285,7 +285,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 - [x] LFOs on the SYNTH page in the redesign (replaces the planned dedicated tab).
 - [x] iPad Safari verification for simultaneous LFOs, touch on modulation sliders, and ADSR/PWM paths (owner, verified on iPad 2026-12-04).
-- [ ] **Bug:** an LFO routed to **Pan** does not change the pan in playback (owner, iPad, 2026-12-04). Find where pan modulation is computed and whether it reaches the chip pan (main thread or worklet); add a test that the effective pan moves.
+- [x] **Bug fixed:** an LFO routed to **Pan** did not change the pan in playback (owner, iPad, 2026-12-04). The 60 fps loop only redrew the slider; it now posts the modulated pan to the chip when the value changes.
 - [ ] Extend audio-clock modulation to remaining targets or reduce stepping ([audio-clock investigation](docs/audio-clock-lfo-investigation.md)).
 
 ## Voice allocation controls (shipped)

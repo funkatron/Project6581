@@ -220,8 +220,17 @@ function scheduleUnisonFollowUp(run){
   run();
  });
 }
+// Last pan sent to each chip, so modulated pan is posted only when it changes.
+const sentChipPan=[];
+function sendChipPan(chip,pan){
+ const value=Math.round(pan);
+ if(sentChipPan[chip]===value)return;
+ sentChipPan[chip]=value;
+ sidAudio?.setPan?.(chip,value);
+}
 function syncEnginePans(){
- for(let chip=0;chip<engines.length;chip++)sidAudio?.setPan?.(chip,engines[chip].pan);
+ sentChipPan.length=0;
+ for(let chip=0;chip<engines.length;chip++)sendChipPan(chip,engines[chip].pan);
 }
 function syncEngineChipGains(){
  for(let chip=0;chip<engines.length;chip++){
@@ -1150,6 +1159,9 @@ function updateModulation({uiOnly=false}={}){
    globalDetuneLfos,time,{pulseActive:false,unisonActive}).detune
   :detuneBase.detune;
  presentModulatedSlider(detuneRoot,'detune',detuneBase.detune,globalDetune,detuneEnabled);
+ // Pan is a chip setting the worklet does not modulate, so the frame loop (uiOnly) must
+ // post the modulated value too; before, it only moved the slider (owner, iPad, 2026-12-04).
+ if(sidAudio)for(let chip=0;chip<engines.length;chip++)sendChipPan(chip,engineModValues[chip].pan);
  syncModulationUiLoop();
  if(!uiOnly){syncWorkletMirror();syncGeneratorConfig()}
  // Worklet note controller: its copy of the live settings, for notes the worklet starts itself.
@@ -1162,8 +1174,6 @@ function updateModulation({uiOnly=false}={}){
  }
  sidController.setLiveDetune(globalDetune);
  for(let chip=0;chip<engines.length;chip++){
-  const values=engineModValues[chip];
-  sidAudio?.setPan?.(chip,Math.round(values.pan));
   // Drum ADSR and pulse belong to the lane hit. Rewriting them from the
   // engine card voice (often a sustaining square) while the sequencer runs
   // turns hats into a stuck hiss.
