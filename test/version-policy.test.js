@@ -6,9 +6,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {calculateVersion,countsTowardVersion,gitCommitsSinceBaseline,resolveVersion,versionBaseline} from '../scripts/version-policy.mjs';
 
-test('patch for fixes and documentation',()=>{
+test('patch for fixes; documentation alone keeps the version',()=>{
   assert.equal(calculateVersion('0.1.0',['fix: resolve audio startup']),'0.1.1');
-  assert.equal(calculateVersion('0.1.0',['docs: beginner guide']),'0.1.1');
+  assert.equal(calculateVersion('0.1.0',['docs: beginner guide']),'0.1.0');
 });
 test('minor for features and reset patch',()=>{
   // git log returns newest first; the feature occurred after the fix.
