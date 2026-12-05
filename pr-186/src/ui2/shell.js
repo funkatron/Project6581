@@ -3,16 +3,16 @@
 // is adopted (moved, same node, same id and listeners), never duplicated.
 // Pages themselves are rebuilt in U3–U8; until then the v1 panels sit in the
 // page area. Changing page or drawer state never touches audio or the patch.
-import {setControlValue,setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
-import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
-import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
-import {onMasterLevel} from '../master-loudness-meter-ui.js?v=__BUILD_ID__';
-import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
-import {bindFullscreen} from './fullscreen.js?v=__BUILD_ID__';
-import {createMeter} from './meter.js?v=__BUILD_ID__';
-import {mountFader} from './fader.js?v=__BUILD_ID__';
-import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=__BUILD_ID__';
+import {setControlValue,setControlChecked} from '../ui-control.js?v=0.63.3+20261205T160225783Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.63.3+20261205T160225783Z';
+import {onPresetState} from '../preset-library-ui.js?v=0.63.3+20261205T160225783Z';
+import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.63.3+20261205T160225783Z';
+import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.63.3+20261205T160225783Z';
+import {bindFullscreen} from './fullscreen.js?v=0.63.3+20261205T160225783Z';
+import {createMeter} from './meter.js?v=0.63.3+20261205T160225783Z';
+import {mountFader} from './fader.js?v=0.63.3+20261205T160225783Z';
+import {mountReadout} from './readout.js?v=0.63.3+20261205T160225783Z';
+import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.63.3+20261205T160225783Z';
 
 export const FX_INPUTS=['fxInputKeys','fxInputDrums'];
 export const SLIM_KEY='project6581.ui2-slim';

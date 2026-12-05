@@ -2,8 +2,8 @@
  * Export a captured SID register trace as a mono PCM WAV using Project6581's
  * existing reSIDfp WASM build and WAV encoder.
  */
-import { createSidOfflineRenderer } from './render-residfp-offline.js?v=__BUILD_ID__';
-import { encodeWav } from '../../wav-encoder.js?v=__BUILD_ID__';
+import { createSidOfflineRenderer } from './render-residfp-offline.js?v=0.63.3+20261205T160225783Z';
+import { encodeWav } from '../../wav-encoder.js?v=0.63.3+20261205T160225783Z';
 
 export async function renderSidTraceWav(wasmBytes, events, {
   sampleRate = 48000, model = 6581, chip = 0, voice = null,

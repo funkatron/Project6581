@@ -5,7 +5,7 @@
 // breakpoint handles and inspector stay the v1 code. The sheet lives inside
 // #voicePanel, so edits still count toward the unsaved `*`.
 // Non-modal (plan A7): no focus trap; Close, Esc and a tap on the scrim close it.
-import {mountSwitch} from './switch.js?v=__BUILD_ID__';
+import {mountSwitch} from './switch.js?v=0.63.3+20261205T160225783Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TINTS=['sid1','sid2','sid3'];

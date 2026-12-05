@@ -1,11 +1,11 @@
-import {bindHelpGesture} from './ui-help-gesture.js?v=__BUILD_ID__';
+import {bindHelpGesture} from './ui-help-gesture.js?v=0.63.3+20261205T160225783Z';
 import {
   DRUM_LANE_COUNT,
   DRUM_LANE_IDS,
   DRUM_STEP_COUNT,
   defaultDrumSequence,
   validateDrumSequence,
-} from './drum-step-sequencer.js?v=__BUILD_ID__';
+} from './drum-step-sequencer.js?v=0.63.3+20261205T160225783Z';
 
 const LANE_LABEL = {
   kick: 'Kick',

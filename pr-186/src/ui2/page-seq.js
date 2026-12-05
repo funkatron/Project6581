@@ -6,11 +6,11 @@
 // `seq-steps-rendered` when it rebuilds the cells (pattern change, preset
 // load, reset) and the page re-skins them. Everything stays inside #playPanel,
 // so edits still mark the patch unsaved.
-import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
-import {mountFader} from './fader.js?v=__BUILD_ID__';
-import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
-import {createModule} from './module.js?v=__BUILD_ID__';
+import {openHelp} from '../ui-help-dialog.js?v=0.63.3+20261205T160225783Z';
+import {mountFader} from './fader.js?v=0.63.3+20261205T160225783Z';
+import {mountReadout} from './readout.js?v=0.63.3+20261205T160225783Z';
+import {mountLedToggle} from './led-toggle.js?v=0.63.3+20261205T160225783Z';
+import {createModule} from './module.js?v=0.63.3+20261205T160225783Z';
 
 /** Short field text for the arp readouts (the list keeps the full option text). */
 export function seqReadoutText(id,option){
