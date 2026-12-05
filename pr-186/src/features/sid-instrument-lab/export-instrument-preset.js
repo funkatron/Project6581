@@ -1,11 +1,12 @@
-import { defaultPresetSettings, exportPreset } from '../../preset-library.js?v=0.63.5+20261205T161233985Z';
-import { ADSR_MS, WAVE } from '../../sid-registers.js?v=0.63.5+20261205T161233985Z';
+import { defaultPresetSettings, exportPreset } from '../../preset-library.js?v=0.63.10+20261205T190755142Z';
+import { ADSR_MS, WAVE } from '../../sid-registers.js?v=0.63.10+20261205T190755142Z';
 
 const waveformNames = ['triangle', 'sawtooth', 'square', 'noise'];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function exportSidInstrumentPreset(candidate, { name, model }) {
-  const [, , pulseLo, pulseHi, control, attackDecay, sustainRelease] = candidate.representative.initialRegisters;
+  const [, , pulseLo, pulseHi, control, attackDecay, sustainRelease] = 
+    candidate.representative.soundingRegisters ?? candidate.representative.initialRegisters;
   const waves = waveformNames.filter(wave => control & WAVE[wave]);
   if (!waves.length) return null;
   const settings = defaultPresetSettings();

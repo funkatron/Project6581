@@ -5,8 +5,8 @@
  * and returns cycle-timestamped register writes. This adapter intentionally
  * does not assume any particular C64 emulator or SID audio renderer.
  */
-import { parseSidHeader } from './parse-sid-header.js?v=0.63.5+20261205T161233985Z';
-import { validateSidEvents } from './analyze-register-events.js?v=0.63.5+20261205T161233985Z';
+import { parseSidHeader } from './parse-sid-header.js?v=0.63.10+20261205T190755142Z';
+import { validateSidEvents } from './analyze-register-events.js?v=0.63.10+20261205T190755142Z';
 
 export const MAX_SID_BYTES = 1024 * 1024;
 export const MAX_CAPTURE_EVENTS = 1_000_000;
