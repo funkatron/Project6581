@@ -257,7 +257,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(!v||typeof v!=='object')return null;
     const n=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
     return {depth:n(v.depth,0,100,0),rate:n(v.rate,0.5,12,6),sync:v.sync===true,
-      division:[0.25,0.5,1,2,4,8,16,32].includes(v.division)?v.division:16,delay:n(v.delay,0,1000,0)};
+      division:Number.isFinite(v.division)&&v.division>=0.25&&v.division<=64?v.division:16,delay:n(v.delay,0,1000,0)};
   }
   // LFO offsets for the pitch targets on one melodic chip, in target units.
   pitchLfoOffsets(chip){
@@ -469,7 +469,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       const vib=state.vibrato;
       if(vib&&ms>vib.delay){
         const base=vib.sync?this.syncedLfoHz(this.modulationConfig?.bpm,vib.division):vib.rate;
-        const hz=Math.max(0.5,Math.min(32,base+(lfo?.vibratoRate??0)));
+        const hz=Math.max(0.5,Math.min(64,base+(lfo?.vibratoRate??0)));
         const depth=Math.max(0,Math.min(100,vib.depth+(lfo?.vibratoDepth??0)));
         const p=state.vibratoPhase-Math.floor(state.vibratoPhase);
         const tri=p<0.25?4*p:p<0.75?2-4*p:4*p-4;

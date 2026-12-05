@@ -4,8 +4,8 @@
 // Engines and Target selects through setControlValue (one `change` each), so
 // sid-studio's LFO listeners run exactly as with the v1 panel.
 // Opening reads layout once; nothing here runs on the audio path.
-import {setControlValue} from '../ui-control.js?v=0.64.1+20261205T202217430Z';
-import {LFO_TARGET_GROUPS,LFO_ENGINE_CHOICES,LFO_TARGET_LABELS_LONG,showPulseTargets,lfoEngineTint} from './synth-logic.js?v=0.64.1+20261205T202217430Z';
+import {setControlValue} from '../ui-control.js?v=0.65.0+20261205T203701373Z';
+import {LFO_TARGET_GROUPS,LFO_ENGINE_CHOICES,LFO_TARGET_LABELS_LONG,showPulseTargets,lfoEngineTint} from './synth-logic.js?v=0.65.0+20261205T203701373Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 

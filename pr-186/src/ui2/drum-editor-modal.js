@@ -11,16 +11,16 @@
 // The drum LFO (#drumLfoControls) moves into the editor; `drum-lfo-rendered`.
 // Modal: everything but Panic is inert while it is open; Esc and Done close it
 // and return focus.
-import {mountFader} from './fader.js?v=0.64.1+20261205T202217430Z';
-import {mountReadout} from './readout.js?v=0.64.1+20261205T202217430Z';
-import {mountSwitch} from './switch.js?v=0.64.1+20261205T202217430Z';
-import {mountLedToggle} from './led-toggle.js?v=0.64.1+20261205T202217430Z';
-import {createModule} from './module.js?v=0.64.1+20261205T202217430Z';
-import {createMeter} from './meter.js?v=0.64.1+20261205T202217430Z';
-import {WAVE_ICONS,FILTER_LABELS,LFO_WAVE_ICONS,formatHz,formatPercent,formatRate} from './synth-logic.js?v=0.64.1+20261205T202217430Z';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.64.1+20261205T202217430Z';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.64.1+20261205T202217430Z';
-import {DRUM_SIDS,DRUM_VOICE_FADERS,drumSidPeak,drumPlayLanes,inertSiblings} from './drums-logic.js?v=0.64.1+20261205T202217430Z';
+import {mountFader} from './fader.js?v=0.65.0+20261205T203701373Z';
+import {mountReadout} from './readout.js?v=0.65.0+20261205T203701373Z';
+import {mountSwitch} from './switch.js?v=0.65.0+20261205T203701373Z';
+import {mountLedToggle} from './led-toggle.js?v=0.65.0+20261205T203701373Z';
+import {createModule} from './module.js?v=0.65.0+20261205T203701373Z';
+import {createMeter} from './meter.js?v=0.65.0+20261205T203701373Z';
+import {WAVE_ICONS,FILTER_LABELS,LFO_WAVE_ICONS,formatHz,formatPercent,formatRate} from './synth-logic.js?v=0.65.0+20261205T203701373Z';
+import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.65.0+20261205T203701373Z';
+import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.65.0+20261205T203701373Z';
+import {DRUM_SIDS,DRUM_VOICE_FADERS,drumSidPeak,drumPlayLanes,inertSiblings} from './drums-logic.js?v=0.65.0+20261205T203701373Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const VOICE_HELP=['drum-bus-kick','drum-bus-sn','drum-bus-hat'];

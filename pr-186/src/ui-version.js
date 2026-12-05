@@ -3,11 +3,11 @@
 
 /** The stylesheets v2 adds on top of the base ones, in index.html order. */
 export const UI2_STYLESHEETS=[
- './src/ui2/tokens.css?v=0.64.1+20261205T202217430Z',
- './src/ui2/components.css?v=0.64.1+20261205T202217430Z',
- './src/ui2/components-local.css?v=0.64.1+20261205T202217430Z',
- './src/ui2/shell.css?v=0.64.1+20261205T202217430Z',
- './src/ui2/pages.css?v=0.64.1+20261205T202217430Z'
+ './src/ui2/tokens.css?v=0.65.0+20261205T203701373Z',
+ './src/ui2/components.css?v=0.65.0+20261205T203701373Z',
+ './src/ui2/components-local.css?v=0.65.0+20261205T203701373Z',
+ './src/ui2/shell.css?v=0.65.0+20261205T203701373Z',
+ './src/ui2/pages.css?v=0.65.0+20261205T203701373Z'
 ];
 
 /** Whether `?gallery=1` asks for the v2 component gallery. */

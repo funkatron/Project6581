@@ -1,10 +1,10 @@
-import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.64.1+20261205T202217430Z';
-import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=0.64.1+20261205T202217430Z';
-import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=0.64.1+20261205T202217430Z';
-import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=0.64.1+20261205T202217430Z';
-import {setLayoutInert} from './ui-layout.js?v=0.64.1+20261205T202217430Z';
+import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.65.0+20261205T203701373Z';
+import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=0.65.0+20261205T203701373Z';
+import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=0.65.0+20261205T203701373Z';
+import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=0.65.0+20261205T203701373Z';
+import {setLayoutInert} from './ui-layout.js?v=0.65.0+20261205T203701373Z';
 import {PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
- divisionLabel,formatPitchOffset,normalizePitchVibrato} from './pitch-vibrato.js?v=0.64.1+20261205T202217430Z';
+ divisionLabel,formatPitchOffset,normalizePitchVibrato} from './pitch-vibrato.js?v=0.65.0+20261205T203701373Z';
 
 const FILTER_MODES=['lowpass','bandpass','highpass'];
 

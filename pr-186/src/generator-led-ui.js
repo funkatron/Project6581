@@ -1,4 +1,4 @@
-import {bindHelpGesture} from './ui-help-gesture.js?v=0.64.1+20261205T202217430Z';
+import {bindHelpGesture} from './ui-help-gesture.js?v=0.65.0+20261205T203701373Z';
 
 const RATE_LABEL={0.25:'1/1',0.5:'1/2',1:'1/4',2:'1/8',4:'1/16',8:'1/32',16:'1/64',32:'1/128'};
 const HELP_BY_GEN={drum:'generator-led-drum',root:'generator-led-root',game:'generator-led-game',latch:'generator-led-latch'};
