@@ -1,4 +1,4 @@
-import {defaultDrumSequence, validateDrumSequence} from './drum-step-sequencer.js?v=0.63.10+20261205T190942119Z';
+import {defaultDrumSequence, validateDrumSequence} from './drum-step-sequencer.js?v=0.64.0+20261205T200707952Z';
 
 /** Merge a drum-audio JSON fixture into a validated sequence object. */
 export function drumSequenceFromFixture(fixture){

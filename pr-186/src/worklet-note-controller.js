@@ -1,5 +1,5 @@
-import {UnisonSidController} from './unison-sid-controller.js?v=0.63.10+20261205T190942119Z';
-import {slotRegister,noteFrequency} from './note-writes.js?v=0.63.10+20261205T190942119Z';
+import {UnisonSidController} from './unison-sid-controller.js?v=0.64.0+20261205T200707952Z';
+import {slotRegister,noteFrequency} from './note-writes.js?v=0.64.0+20261205T200707952Z';
 
 // Step G2 (Game Arp in the worklet): one writer for SID 1–3.
 //
@@ -111,8 +111,8 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
   return values;
  };
  const create=options=>new UnisonSidController((register,value)=>{writes++;write(register,value)},{...options,
-  onPitchStart:(slot,note,envelope)=>startPitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note),
-   points:envelope.points,interpolation:envelope.interpolation,end:envelope.end}),
+  onPitchStart:(slot,note,envelope,vibrato=null)=>startPitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note),
+   points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,...(vibrato?{vibrato}:{})}),
   onPitchRetune:(slot,note)=>retunePitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note)}),
   onPitchStop:slot=>stopPitchEnvelope({register:slotRegister(slot)})
  });

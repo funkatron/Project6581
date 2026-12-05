@@ -1,5 +1,6 @@
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.63.10+20261205T190942119Z';
-import {defaultDrumBusEngines} from './drum-bus-engines.js?v=0.63.10+20261205T190942119Z';
+import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.64.0+20261205T200707952Z';
+import {DEFAULT_PITCH_VIBRATO} from './pitch-vibrato.js?v=0.64.0+20261205T200707952Z';
+import {defaultDrumBusEngines} from './drum-bus-engines.js?v=0.64.0+20261205T200707952Z';
 
 export const SID_CHIP_COUNT=6;
 export const MELODIC_CHIP_COUNT=3;
@@ -32,7 +33,7 @@ export function defaultEngineSettings(model=6581){
   pan:0,
   outputBoostDb:0,
   voice:{wave:'square',attack:0.002,decay:0.12,sustain:0.8,release:0.12,pulse:50,pwmDepth:0,pwmRate:1,enabled:true,
-   pitchEnvelope:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE)},
+   pitchEnvelope:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE),...DEFAULT_PITCH_VIBRATO},
   filter:{cutoff:7000,resonance:10,volume:55,mode:'lowpass'}
  };
 }

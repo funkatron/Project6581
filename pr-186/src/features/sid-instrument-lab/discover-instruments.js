@@ -1,4 +1,4 @@
-import { extractSidNoteCandidates } from './extract-note-candidates.js?v=0.63.10+20261205T190942119Z';
+import { extractSidNoteCandidates } from './extract-note-candidates.js?v=0.64.0+20261205T200707952Z';
 
 const waveforms = ['Triangle', 'Saw', 'Pulse', 'Noise'];
 

@@ -5,7 +5,11 @@
 // breakpoint handles and inspector stay the v1 code. The sheet lives inside
 // #voicePanel, so edits still count toward the unsaved `*`.
 // Non-modal (plan A7): no focus trap; Close, Esc and a tap on the scrim close it.
-import {mountSwitch} from './switch.js?v=0.63.10+20261205T190942119Z';
+import {mountSwitch} from './switch.js?v=0.64.0+20261205T200707952Z';
+import {mountReadout} from './readout.js?v=0.64.0+20261205T200707952Z';
+import {mountFader} from './fader.js?v=0.64.0+20261205T200707952Z';
+import {mountLedToggle} from './led-toggle.js?v=0.64.0+20261205T200707952Z';
+import {formatPitchOffset,vibratoTriangle} from '../pitch-vibrato.js?v=0.64.0+20261205T200707952Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TINTS=['sid1','sid2','sid3'];
@@ -37,7 +41,7 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
  sheet.hidden=true;
  sheet.tabIndex=-1;
  const head=el(doc,'div','ss-module__head ss-pitchsheet__head');
- const title=el(doc,'h2','ss-pitchsheet__title','Pitch envelope');
+ const title=el(doc,'h2','ss-pitchsheet__title','Pitch');
  const tabs=el(doc,'div','ss-pitchsheet__tabs');
  tabs.setAttribute('role','tablist');
  tabs.setAttribute('aria-label','SID');
@@ -45,11 +49,11 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
  summary.setAttribute('aria-live','polite');
  const help=el(doc,'button','ss-module__help','?');
  help.type='button';
- help.setAttribute('aria-label','Help: pitch envelope');
+ help.setAttribute('aria-label','Help: pitch');
  help.addEventListener('click',()=>onHelp?.('pitch-envelope'));
  const close=el(doc,'button','ss-pitchsheet__close');
  close.type='button';
- close.setAttribute('aria-label','Close pitch envelope editor');
+ close.setAttribute('aria-label','Close pitch designer');
  const x=doc.createElementNS?doc.createElementNS(SVG_NS,'svg'):doc.createElement('svg');
  x.setAttribute('viewBox','0 0 24 24');x.setAttribute('aria-hidden','true');
  const xp=doc.createElementNS?doc.createElementNS(SVG_NS,'path'):doc.createElement('path');
@@ -57,6 +61,18 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
  x.append(xp);close.append(x);
  head.append(title,tabs,el(doc,'span','ss-pitchsheet__spacer'),summary,help,close);
  const body=el(doc,'div','ss-pitchsheet__body');
+ // Two groups (board VibDesigner): Envelope, then Pitch & vibrato.
+ const group=(label,modifier)=>{
+  const g=el(doc,'section','ss-pitchsheet__group ss-pitchsheet__group--'+modifier);
+  g.setAttribute('aria-label',label);
+  const h=el(doc,'div','ss-group__h ss-group__h--glob ss-pitchsheet__group-h',label);
+  const inner=el(doc,'div','ss-pitchsheet__group-body');
+  g.append(h,inner);
+  body.append(g);
+  return inner;
+ };
+ const envHost=group('Envelope','env');
+ const pvHost=group('Pitch & vibrato','pv');
  sheet.append(head,body);
  host.append(scrim,sheet);
 
@@ -87,8 +103,12 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
   side.append(custom);
   const editorSlot=el(doc,'div','ss-pitchsheet__editor');
   pane.append(side,editorSlot);
-  body.append(pane);
-  return {tab,pane,side,custom,editorSlot,editor:null,template:null,switches:[]};
+  envHost.append(pane);
+  const pv=el(doc,'div','ss-pitchsheet__pv');
+  pv.setAttribute('role','tabpanel');
+  pv.setAttribute('aria-labelledby',tab.id);
+  pvHost.append(pv);
+  return {tab,pane,side,custom,editorSlot,pv,editor:null,template:null,switches:[],pvParts:null};
  });
 
  const templateOf=chip=>panes[chip].template;
@@ -100,6 +120,8 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    p.tab.setAttribute('aria-selected',String(on));
    p.tab.tabIndex=on?0:-1;
    p.pane.hidden=!on;
+   p.pv.hidden=!on;
+   p.pvParts?.render();
    for(const sw of p.switches)sw.refresh();
    // Interpolation and End apply to Custom only: hidden in place (no reflow).
    const isCustom=templateOf(chip)?.value==='custom';
@@ -140,10 +162,11 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    const name='SID '+(chip+1);
    template?.closest?.('label')?.classList.add('ss-retired');
    if(template){
-    const sw=mountSwitch(template,{label:'',name:name+' pitch envelope shape',labels:PITCH_SHAPE_LABELS,doc});
-    sw.element.classList.add('ss-pitchsheet__shapes');
-    p.side.insertBefore(sw.element,p.custom);
-    p.switches.push(sw);
+    for(const option of template.options)option.textContent=PITCH_SHAPE_LABELS[option.value]??option.textContent;
+    const picker=mountReadout(template,{label:'',name:name+' pitch envelope shape',doc});
+    picker.element.classList.add('ss-pitchsheet__shape');
+    p.side.insertBefore(picker.element,p.custom);
+    p.switches.push(picker);
    }
    if(interp){
     const sw=mountSwitch(interp,{label:'Curve',name:name+' pitch envelope interpolation',labels:{linear:'Line',curve:'Smooth'},doc});
@@ -157,8 +180,18 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    editor.querySelector(':scope>legend')?.classList.add('ss-retired');
    editor.querySelector(':scope>[data-help]')?.classList.add('ss-retired');
    p.editorSlot.append(editor);
+   editor.querySelectorAll('.pitch-hint,.pitch-envelope-hint,small,p').forEach(node=>node.classList.add('ss-retired'));
    render();
   },
+  /** Adopts the v1 pitch offset and vibrato fieldset for one SID. */
+  adoptVibrato(chip,fieldset){
+   const p=panes[chip];
+   p.pv.replaceChildren();
+   p.pvParts=fieldset?mountPitchVibrato(doc,p.pv,fieldset,chip):null;
+   render();
+  },
+  /** Current pitch/vibrato values for a SID (for the Pitch readout). */
+  vibratoValues(chip){return panes[chip].pvParts?.values()??null},
   templateSelect:templateOf,
   points:pointsOf,
   select(chip){active=Math.max(0,Math.min(TINTS.length-1,chip));render();onChange(active)},
@@ -180,4 +213,95 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
  };
  render();
  return api;
+}
+
+const pvTint=chip=>TINTS[chip]??'global';
+/** Builds the Pitch & vibrato controls from the v1 fieldset (inputs keep their listeners). */
+function mountPitchVibrato(doc,host,fieldset,chip){
+ const color=pvTint(chip),name='SID '+(chip+1);
+ // Inputs move into the faders below, so keep references rather than querying the fieldset later.
+ const inputs=Object.fromEntries([...fieldset.querySelectorAll('[data-prop]')].map(input=>[input.dataset.prop,input]));
+ const find=prop=>inputs[prop]??null;
+ fieldset.classList.add('ss-retired');
+ const faders={};
+ const fader=(prop,label,spoken,format,defaultValue)=>{
+  const input=find(prop);
+  if(!input)return null;
+  input.closest('.param-row')?.classList.add('ss-retired');
+  const f=mountFader(input,{label,color,format,defaultValue,doc});
+  input.setAttribute('aria-label',name+' '+spoken);
+  faders[prop]=f;
+  return f;
+ };
+ const offsetCol=el(doc,'div','ss-pitchsheet__pv-col');
+ offsetCol.append(el(doc,'div','ss-group__h ss-group__h--'+color,'Pitch'));
+ const offsetRun=el(doc,'div','ss-run');
+ const off=fader('pitchOffset','Offset','pitch offset',formatPitchOffset,0);
+ if(off)offsetRun.append(off.element);
+ offsetCol.append(offsetRun);
+ const vibCol=el(doc,'div','ss-pitchsheet__pv-col ss-pitchsheet__pv-col--vib');
+ vibCol.append(el(doc,'div','ss-group__h ss-group__h--'+color,'Vibrato'));
+ const vibRow=el(doc,'div','ss-pitchsheet__vib');
+ const vibRun=el(doc,'div','ss-run');
+ const depth=fader('vibratoDepth','Depth','vibrato depth',v=>Math.round(v)+' ct',0);
+ const rate=fader('vibratoRate','Rate','vibrato rate',v=>Number(v).toFixed(1)+' Hz',6);
+ const delay=fader('vibratoDelay','Delay','vibrato delay',v=>Math.round(v)+' ms',0);
+ for(const f of [depth,rate,delay])if(f)vibRun.append(f.element);
+ // Sync: the Rate fader becomes a tempo-division picker while it is on.
+ const syncCol=el(doc,'div','ss-pitchsheet__sync');
+ const sync=find('vibratoSync');
+ const division=find('vibratoDivision');
+ let led=null,divisionPicker=null;
+ if(sync){
+  sync.closest('label')?.classList.add('ss-retired');
+  led=mountLedToggle(sync,{label:'Sync',name:name+' sync vibrato rate to tempo',events:['input','change'],doc});
+  syncCol.append(led.element,sync);
+ }
+ if(division){
+  division.closest('label')?.classList.add('ss-retired');
+  divisionPicker=mountReadout(division,{label:'Rate',name:name+' vibrato rate (tempo)',doc});
+  divisionPicker.element.classList.add('ss-pitchsheet__division');
+  syncCol.append(divisionPicker.element);
+ }
+ const preview=doc.createElementNS?doc.createElementNS(SVG_NS,'svg'):doc.createElement('svg');
+ preview.setAttribute('viewBox','0 0 240 40');
+ preview.setAttribute('preserveAspectRatio','none');
+ preview.setAttribute('class','ss-pitchsheet__preview');
+ preview.setAttribute('role','img');
+ const line=doc.createElementNS?doc.createElementNS(SVG_NS,'polyline'):doc.createElement('polyline');
+ preview.append(line);
+ vibRow.append(vibRun,syncCol,preview);
+ vibCol.append(vibRow);
+ host.append(offsetCol,vibCol);
+ const values=()=>({
+  pitchOffset:Number(find('pitchOffset')?.value)||0,
+  vibratoDepth:Number(find('vibratoDepth')?.value)||0,
+  vibratoRate:Number(find('vibratoRate')?.value)||0,
+  vibratoDelay:Number(find('vibratoDelay')?.value)||0,
+  vibratoSync:sync?.checked===true,
+  vibratoDivision:Number(division?.value)||16
+ });
+ const render=()=>{
+  const v=values();
+  const synced=v.vibratoSync;
+  if(rate)rate.element.hidden=synced;
+  if(divisionPicker){divisionPicker.element.hidden=!synced;divisionPicker.refresh()}
+  led?.refresh();
+  for(const f of Object.values(faders))f.refresh();
+  // One second of the note: flat until the delay, then the triangle (rate shown at 120 BPM when synced).
+  const hz=synced?120/240*v.vibratoDivision:v.vibratoRate;
+  const amp=Math.min(1,v.vibratoDepth/50)*16;
+  const points=[];
+  for(let x=0;x<=240;x+=2){
+   const ms=x/240*1000;
+   const y=ms>v.vibratoDelay&&v.vibratoDepth>0?vibratoTriangle((ms-v.vibratoDelay)/1000*hz)*amp:0;
+   points.push(x+','+(20-y).toFixed(1));
+  }
+  line.setAttribute('points',points.join(' '));
+  preview.setAttribute('aria-label',v.vibratoDepth>0
+   ?'Vibrato: ±'+Math.round(v.vibratoDepth)+' cents at '+(synced?divisionPicker?.element.textContent.trim()||'tempo':v.vibratoRate.toFixed(1)+' Hz')+', after '+Math.round(v.vibratoDelay)+' ms'
+   :'Vibrato off');
+ };
+ render();
+ return {render,values};
 }

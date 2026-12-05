@@ -1,6 +1,6 @@
 // UI v2 SYNTH page (U3a): pure helpers, no DOM. Value text for the faders, the
 // envelope shape under each SID's A/D/S/R, and the active-voices indicator.
-import {defaultEngineSettings} from '../sid-engines.js?v=0.63.10+20261205T190942119Z';
+import {defaultEngineSettings} from '../sid-engines.js?v=0.64.0+20261205T200707952Z';
 
 /** Wave switch icons (24 × 12 stroke paths), as on the SYNTH board. */
 export const WAVE_ICONS={
@@ -199,10 +199,12 @@ export const LFO_TARGET_GROUPS=[
  {label:'Envelope',targets:[['attack','Attack'],['decay','Decay'],['sustain','Sustain'],['release','Release']]},
  {label:'Filter',targets:[['cutoff','Cutoff'],['resonance','Resonance']]},
  {label:'Mix',targets:[['volume','Volume'],['pan','Pan']]},
- {label:'Voices',targets:[['detune','Detune']]}
+ {label:'Voices',targets:[['detune','Detune']]},
+ {label:'Pitch',targets:[['pitchOffset','Pitch offset'],['vibratoDepth','Vibrato depth'],['vibratoRate','Vibrato rate']]}
 ];
 export const LFO_TARGET_SHORT={pulse:'PW',pwmDepth:'PWM',pwmRate:'PWM Rt',attack:'Att',decay:'Dec',sustain:'Sus',release:'Rel',
- cutoff:'Cut',resonance:'Res',volume:'Vol',pan:'Pan',detune:'Det'};
+ cutoff:'Cut',resonance:'Res',volume:'Vol',pan:'Pan',detune:'Det',
+ pitchOffset:'Pitch',vibratoDepth:'Vib',vibratoRate:'Vib Rt'};
 export const LFO_ENGINE_CHOICES=[['all','All'],['1','SID 1'],['2','SID 2'],['3','SID 3']];
 
 /** Colour token for an LFO's engines: All → global, SID n → sidN. */
@@ -236,5 +238,5 @@ export function modulationBand({base,min,max,target,chip=null,lfos=[]}){
  const b=Number(base);
  return {lo:Math.max(min,b-swing),hi:Math.min(max,b+swing),tint:lfoEngineTint(hits[0].engines??'all')};
 }
-export const LFO_TARGET_LABELS_LONG={pulse:'Pulse width',pwmDepth:'PWM depth',pwmRate:'PWM rate',attack:'Attack',decay:'Decay',
+export const LFO_TARGET_LABELS_LONG={pitchOffset:'Pitch offset',vibratoDepth:'Vibrato depth',vibratoRate:'Vibrato rate',pulse:'Pulse width',pwmDepth:'PWM depth',pwmRate:'PWM rate',attack:'Attack',decay:'Decay',
  sustain:'Sustain',release:'Release',cutoff:'Cutoff',resonance:'Resonance',volume:'Volume',pan:'Pan',detune:'Detune'};

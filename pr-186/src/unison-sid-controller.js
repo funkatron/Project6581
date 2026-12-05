@@ -1,5 +1,9 @@
-import {SidRegisters} from './sid-registers.js?v=0.63.10+20261205T190942119Z';
-import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.63.10+20261205T190942119Z';
+import {SidRegisters} from './sid-registers.js?v=0.64.0+20261205T200707952Z';
+import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.64.0+20261205T200707952Z';
+import {normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=0.64.0+20261205T200707952Z';
+
+/** Sent with a pitch start when the voice has no envelope: holds the played pitch. */
+const FLAT_PITCH_ENVELOPE=Object.freeze({enabled:false,interpolation:'linear',end:'hold',points:Object.freeze([Object.freeze({ms:0,semitones:0})])});
 
 // Up to nine melodic oscillators on SID 1–3.
 // SID 4–6 are monophonic drum chips (kick, snare, cymbals), each using voice 0.
@@ -8,6 +12,7 @@ export class UnisonSidController {
  constructor(write,{voiceCount=1,unisonCount=1,mode='mono',detune=0,onPitchStart=()=>{},onPitchStop=()=>{},onPitchRetune=()=>{},onDrumNoteEvicted=()=>{}}={}){
   this.chips=Array.from({length:SID_CHIP_COUNT},(_,chip)=>new SidRegisters((reg,value)=>write(chip*0x20+reg,value)));
   this.onPitchStart=onPitchStart;this.onPitchStop=onPitchStop;this.onPitchRetune=onPitchRetune;
+  this.slotPitchOffset=[];
   this.onDrumNoteEvicted=onDrumNoteEvicted;
   this.voiceCount=1;this.unisonCount=1;this.mode='mono';
   this.detune=0;this.liveDetune=0;this.held=[];this.monoTokens=new Map();
@@ -75,10 +80,17 @@ export class UnisonSidController {
   const getter=typeof settings==='function'?settings:()=>settings;
   slots.forEach((slot,i)=>{
    const parameters=typeof settings==='function'?getter(slot):getter(0);
-   const tuned=note+this.offset(i);
+   // Pitch offset (±24 st) is part of the played pitch; vibrato and LFO pitch run in the worklet.
+   const pitch=isDrumChip(Math.floor(slot/3))?null:normalizePitchVibrato(parameters);
+   const pitchOffset=pitch?.pitchOffset??0;
+   this.slotPitchOffset[slot]=pitchOffset;
+   const tuned=note+this.offset(i)+pitchOffset;
    this.onPitchStop(slot);
    this.chip(slot).noteOn(this.voice(slot),tuned,parameters);
-   if(parameters.pitchEnvelope?.enabled===true)this.onPitchStart(slot,tuned,parameters.pitchEnvelope);
+   const envelope=parameters.pitchEnvelope?.enabled===true?parameters.pitchEnvelope:null;
+   // Started only when something moves the pitch: an envelope, vibrato or a pitch LFO (`pitchLfo`, set by the page).
+   if(envelope||(pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true)))this.onPitchStart(slot,tuned,envelope??FLAT_PITCH_ENVELOPE,
+    pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true)?vibratoCommand(pitch):null);
   });
   return getter;
  }
@@ -163,7 +175,7 @@ export class UnisonSidController {
   return false;
  }
  retuneSlots(slots,note){slots.forEach((slot,i)=>{
-  const tuned=note+this.offset(i);
+  const tuned=note+this.offset(i)+(this.slotPitchOffset[slot]??0);
   this.onPitchRetune(slot,tuned);
   this.chip(slot).setFrequency(this.voice(slot),tuned);
  })}

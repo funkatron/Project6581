@@ -1,64 +1,64 @@
-import {distortionPresenceDefault} from './master-fx.js?v=0.63.10+20261205T190942119Z';
-import {synthSidMute} from './synth-sid-mute.js?v=0.63.10+20261205T190942119Z';
-import {createSidEventLog} from './sid-event-log.js?v=0.63.10+20261205T190942119Z';
-import {createStudioTraceLog} from './studio-trace-log.js?v=0.63.10+20261205T190942119Z';
-import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=0.63.10+20261205T190942119Z';
-import {formatActiveSidStatus,formatPlaybackLatencyStatus,formatSidProgressMessage,shouldShowSidUnlock,sidLedAriaLabel,sidLedState} from './sid-engine-status-ui.js?v=0.63.10+20261205T190942119Z';
-import {canDispatchNote,needsAudioResume,shouldBlockMusicalInput} from './sid-note-gate.js?v=0.63.10+20261205T190942119Z';
-import {closeSidContext} from './sid-audio-lifecycle.js?v=0.63.10+20261205T190942119Z';
-import {createArpKeyVisual} from "./arp-key-visual.js?v=0.63.10+20261205T190942119Z";
-import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-track.js?v=0.63.10+20261205T190942119Z";
-import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS} from "./lfo-modulation.js?v=0.63.10+20261205T190942119Z";
-import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=0.63.10+20261205T190942119Z";
-import {validateSequence} from "./game-step-sequencer.js?v=0.63.10+20261205T190942119Z";
-import {mountPerformance} from "./performance-play.js?v=0.63.10+20261205T190942119Z";
-import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=0.63.10+20261205T190942119Z";
-import {mountPresetLibrary} from "./preset-library-ui.js?v=0.63.10+20261205T190942119Z";
-import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=0.63.10+20261205T190942119Z";
-import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountKeyboard} from "./keyboard-input.js?v=0.63.10+20261205T190942119Z";
-import {isPitchInScale} from "./western-scales.js?v=0.63.10+20261205T190942119Z";
-import {mountEditorTabs} from "./editor-tabs.js?v=0.63.10+20261205T190942119Z";
-import {mountDrumPanel} from "./drum-panel-ui.js?v=0.63.10+20261205T190942119Z";
-import {createPerformanceDrumState} from "./performance-drum-state.js?v=0.63.10+20261205T190942119Z";
-import {mountDrumPerformance,WORKLET_DRUM_LEAD_MS} from "./drum-performance.js?v=0.63.10+20261205T190942119Z";
-import {mountDrumGrooveIo} from "./drum-groove-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=0.63.10+20261205T190942119Z";
-import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=0.63.10+20261205T190942119Z";
-import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=0.63.10+20261205T190942119Z";
-import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=0.63.10+20261205T190942119Z";
-import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=0.63.10+20261205T190942119Z";
-import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=0.63.10+20261205T190942119Z";
-import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=0.63.10+20261205T190942119Z";
-import {drumSlotFilterRegisters} from "./drum-slot-filter.js?v=0.63.10+20261205T190942119Z";
-import {filterRegistersFromUi} from "./sid-filter-ui.js?v=0.63.10+20261205T190942119Z";
-import {projectedChipRenderMs} from "./sid-chip-render-diagnostic.js?v=0.63.10+20261205T190942119Z";
-import {mountGeneratorLeds} from "./generator-led-ui.js?v=0.63.10+20261205T190942119Z";
-import {createPerformanceArpState} from "./performance-arp-state.js?v=0.63.10+20261205T190942119Z";
-import {createTransportState,activeNotes as transportActiveNotes,phaseLocked} from "./transport-state.js?v=0.63.10+20261205T190942119Z";
-import {bindTransportDom} from "./transport-dom.js?v=0.63.10+20261205T190942119Z";
-import {createPerformanceRoutingState} from "./performance-routing-state.js?v=0.63.10+20261205T190942119Z";
-import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=0.63.10+20261205T190942119Z";
-import {setLayoutInert} from "./ui-layout.js?v=0.63.10+20261205T190942119Z";
-import {setControlChecked,setControlValue} from "./ui-control.js?v=0.63.10+20261205T190942119Z";
-import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=0.63.10+20261205T190942119Z';
-import {publishFxLevels} from './fx-levels.js?v=0.63.10+20261205T190942119Z';
-import {validateMasterFx} from "./master-fx.js?v=0.63.10+20261205T190942119Z";
-import {mountLfoPanel} from "./lfo-panel-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=0.63.10+20261205T190942119Z";
-import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=0.63.10+20261205T190942119Z";
-import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer} from "./sid-engines.js?v=0.63.10+20261205T190942119Z";
-import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=0.63.10+20261205T190942119Z";
-import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=0.63.10+20261205T190942119Z";
-import {mountMidiInput} from "./midi-input.js?v=0.63.10+20261205T190942119Z";
-import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=0.63.10+20261205T190942119Z";
-import {bindHelpGesture} from "./ui-help-gesture.js?v=0.63.10+20261205T190942119Z";
-import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=0.63.10+20261205T190942119Z";
-import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=0.63.10+20261205T190942119Z";
-import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=0.63.10+20261205T190942119Z";
+import {distortionPresenceDefault} from './master-fx.js?v=0.64.0+20261205T200707952Z';
+import {synthSidMute} from './synth-sid-mute.js?v=0.64.0+20261205T200707952Z';
+import {createSidEventLog} from './sid-event-log.js?v=0.64.0+20261205T200707952Z';
+import {createStudioTraceLog} from './studio-trace-log.js?v=0.64.0+20261205T200707952Z';
+import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=0.64.0+20261205T200707952Z';
+import {formatActiveSidStatus,formatPlaybackLatencyStatus,formatSidProgressMessage,shouldShowSidUnlock,sidLedAriaLabel,sidLedState} from './sid-engine-status-ui.js?v=0.64.0+20261205T200707952Z';
+import {canDispatchNote,needsAudioResume,shouldBlockMusicalInput} from './sid-note-gate.js?v=0.64.0+20261205T200707952Z';
+import {closeSidContext} from './sid-audio-lifecycle.js?v=0.64.0+20261205T200707952Z';
+import {createArpKeyVisual} from "./arp-key-visual.js?v=0.64.0+20261205T200707952Z";
+import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-track.js?v=0.64.0+20261205T200707952Z";
+import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS} from "./lfo-modulation.js?v=0.64.0+20261205T200707952Z";
+import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=0.64.0+20261205T200707952Z";
+import {validateSequence} from "./game-step-sequencer.js?v=0.64.0+20261205T200707952Z";
+import {mountPerformance} from "./performance-play.js?v=0.64.0+20261205T200707952Z";
+import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=0.64.0+20261205T200707952Z";
+import {mountPresetLibrary} from "./preset-library-ui.js?v=0.64.0+20261205T200707952Z";
+import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=0.64.0+20261205T200707952Z";
+import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountKeyboard} from "./keyboard-input.js?v=0.64.0+20261205T200707952Z";
+import {isPitchInScale} from "./western-scales.js?v=0.64.0+20261205T200707952Z";
+import {mountEditorTabs} from "./editor-tabs.js?v=0.64.0+20261205T200707952Z";
+import {mountDrumPanel} from "./drum-panel-ui.js?v=0.64.0+20261205T200707952Z";
+import {createPerformanceDrumState} from "./performance-drum-state.js?v=0.64.0+20261205T200707952Z";
+import {mountDrumPerformance,WORKLET_DRUM_LEAD_MS} from "./drum-performance.js?v=0.64.0+20261205T200707952Z";
+import {mountDrumGrooveIo} from "./drum-groove-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=0.64.0+20261205T200707952Z";
+import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=0.64.0+20261205T200707952Z";
+import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=0.64.0+20261205T200707952Z";
+import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=0.64.0+20261205T200707952Z";
+import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=0.64.0+20261205T200707952Z";
+import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=0.64.0+20261205T200707952Z";
+import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=0.64.0+20261205T200707952Z";
+import {drumSlotFilterRegisters} from "./drum-slot-filter.js?v=0.64.0+20261205T200707952Z";
+import {filterRegistersFromUi} from "./sid-filter-ui.js?v=0.64.0+20261205T200707952Z";
+import {projectedChipRenderMs} from "./sid-chip-render-diagnostic.js?v=0.64.0+20261205T200707952Z";
+import {mountGeneratorLeds} from "./generator-led-ui.js?v=0.64.0+20261205T200707952Z";
+import {createPerformanceArpState} from "./performance-arp-state.js?v=0.64.0+20261205T200707952Z";
+import {createTransportState,activeNotes as transportActiveNotes,phaseLocked} from "./transport-state.js?v=0.64.0+20261205T200707952Z";
+import {bindTransportDom} from "./transport-dom.js?v=0.64.0+20261205T200707952Z";
+import {createPerformanceRoutingState} from "./performance-routing-state.js?v=0.64.0+20261205T200707952Z";
+import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=0.64.0+20261205T200707952Z";
+import {setLayoutInert} from "./ui-layout.js?v=0.64.0+20261205T200707952Z";
+import {setControlChecked,setControlValue} from "./ui-control.js?v=0.64.0+20261205T200707952Z";
+import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=0.64.0+20261205T200707952Z';
+import {publishFxLevels} from './fx-levels.js?v=0.64.0+20261205T200707952Z';
+import {validateMasterFx} from "./master-fx.js?v=0.64.0+20261205T200707952Z";
+import {mountLfoPanel} from "./lfo-panel-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=0.64.0+20261205T200707952Z";
+import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=0.64.0+20261205T200707952Z";
+import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer} from "./sid-engines.js?v=0.64.0+20261205T200707952Z";
+import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=0.64.0+20261205T200707952Z";
+import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=0.64.0+20261205T200707952Z";
+import {mountMidiInput} from "./midi-input.js?v=0.64.0+20261205T200707952Z";
+import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=0.64.0+20261205T200707952Z";
+import {bindHelpGesture} from "./ui-help-gesture.js?v=0.64.0+20261205T200707952Z";
+import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=0.64.0+20261205T200707952Z";
+import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=0.64.0+20261205T200707952Z";
+import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=0.64.0+20261205T200707952Z";
 
 export function startSidStudio(){
 const $=id=>document.getElementById(id);
@@ -293,6 +293,7 @@ enginePanelsUi=mountSidEnginePanels({
 });
 syncVoiceCountOptions();
 syncUnisonCountOptions();
+const PITCH_LFO_TARGETS=['pitchOffset','vibratoDepth','vibratoRate'];
 const lfoState=Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',engines:'all',phase:0,seed:i}));
 const syncedRates=[{value:0.25,label:'4/1'},{value:0.5,label:'2/1'},...([1,2,4,8,16,32].map(value=>({value,label:'1/'+value})))];
 // One LFO per drum SID (index 0–2 = SID 4–6). E1.
@@ -1153,7 +1154,8 @@ function updateModulation({uiOnly=false}={}){
   const livePulse=pulseActive&&modulation
    ?modulation.pulseWithPwm(values.pulse,values.pwmDepth,values.pwmRate,time):values.pulse;
   const live={...sound,pitchEnvelope:sound.pitchEnvelope,pulse:livePulse,
-   attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release};
+   attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release,
+   pitchLfo:chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
   engineLiveSettings[chip]=live;
   if(chip===0)currentSidSettings=live;
   const card=querySidEngineCard(chip);
@@ -1279,8 +1281,8 @@ async function startSid({gesture=false}={}){
     progress('Loading SID JavaScript modules…');
     let moduleTimeout;
     const modules=Promise.all([
-      import('./create-residfp-audio.js?v=0.63.10+20261205T190942119Z'),import('./unison-sid-controller.js?v=0.63.10+20261205T190942119Z'),import('./lfo-modulation.js?v=0.63.10+20261205T190942119Z'),
-      import('./worklet-note-controller.js?v=0.63.10+20261205T190942119Z')]);
+      import('./create-residfp-audio.js?v=0.64.0+20261205T200707952Z'),import('./unison-sid-controller.js?v=0.64.0+20261205T200707952Z'),import('./lfo-modulation.js?v=0.64.0+20261205T200707952Z'),
+      import('./worklet-note-controller.js?v=0.64.0+20261205T200707952Z')]);
     const [{createReSidFpAudio},{UnisonSidController},lfoModule,noteControllerModule]=await Promise.race([
       modules,
       new Promise((_,reject)=>{moduleTimeout=setTimeout(()=>reject(new Error('SID JavaScript module loading timed out after 15 seconds')),15000)})
@@ -1403,7 +1405,7 @@ async function startSid({gesture=false}={}){
     $('recordToggle').disabled=false;
     $('recordStatus').textContent='';
     noteControllers={
-     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope)=>audio.startPitchEnvelope(slot,note,envelope),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
+     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope,vibrato)=>audio.startPitchEnvelope(slot,note,envelope,vibrato),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
      worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
      supported:noteControllerModule.workletNotesSupported
     };

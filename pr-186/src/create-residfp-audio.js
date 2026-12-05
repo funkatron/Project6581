@@ -1,8 +1,8 @@
-import {SID_CHIP_COUNT} from './sid-engines.js?v=0.63.10+20261205T190942119Z';
-import {closeSidContext} from './sid-audio-lifecycle.js?v=0.63.10+20261205T190942119Z';
-import {loadSidWasm} from './sid-wasm-cache.js?v=0.63.10+20261205T190942119Z';
-import {createSidWriteBatcher} from './sid-write-batcher.js?v=0.63.10+20261205T190942119Z';
-import {createMasterFxBus} from './master-fx-bus.js?v=0.63.10+20261205T190942119Z';
+import {SID_CHIP_COUNT} from './sid-engines.js?v=0.64.0+20261205T200707952Z';
+import {closeSidContext} from './sid-audio-lifecycle.js?v=0.64.0+20261205T200707952Z';
+import {loadSidWasm} from './sid-wasm-cache.js?v=0.64.0+20261205T200707952Z';
+import {createSidWriteBatcher} from './sid-write-batcher.js?v=0.64.0+20261205T200707952Z';
+import {createMasterFxBus} from './master-fx-bus.js?v=0.64.0+20261205T200707952Z';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
   let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null;
@@ -19,7 +19,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     onContext(context);
     // Do not resume here. A resume started outside a user gesture can stay
     // pending on iPad and swallow later presses that wait on that promise.
-    const version='0.63.10+20261205T190942119Z';
+    const version='0.64.0+20261205T200707952Z';
     const deadline=async(promise,label,seconds=15)=>{
       let timer;
       try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after '+seconds+' seconds')),seconds*1000)})])}
@@ -244,14 +244,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       sendSequencerMirror(message){if(!closed&&node)node.port.postMessage(message);},
       // Step G3: generator control goes after any queued note ops, so the worklet applies them in order.
       sendGenerators(message){if(!closed&&node){batcher.flush();node.port.postMessage(message)}},
-      startPitchEnvelope(slot,note,envelope){
+      startPitchEnvelope(slot,note,envelope,vibrato=null){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;
         // Flush the note-on frequency and gate before starting modulation.
         batcher.flush();
         const baseFrequency=Math.max(0,Math.min(65535,Math.round(440*2**((note-69)/12)*16777216/985248)));
         node.port.postMessage({type:'pitch-envelope-start',register,baseFrequency,
-          points:envelope.points,interpolation:envelope.interpolation,end:envelope.end});
+          points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,vibrato});
       },
       retunePitchEnvelope(slot,note){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;

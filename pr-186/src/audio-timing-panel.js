@@ -1,8 +1,8 @@
-import {formatSidDiagnosticReport} from './sid-event-log.js?v=0.63.10+20261205T190942119Z';
-import {formatPlaybackLatencyStatus} from './sid-engine-status-ui.js?v=0.63.10+20261205T190942119Z';
-import {formatChipRenderDiagnosticLines} from './sid-chip-render-diagnostic.js?v=0.63.10+20261205T190942119Z';
-import {formatSequencerMirror} from './sequencer-mirror.js?v=0.63.10+20261205T190942119Z';
-import {formatDrumShadow} from './sequencer-shadow.js?v=0.63.10+20261205T190942119Z';
+import {formatSidDiagnosticReport} from './sid-event-log.js?v=0.64.0+20261205T200707952Z';
+import {formatPlaybackLatencyStatus} from './sid-engine-status-ui.js?v=0.64.0+20261205T200707952Z';
+import {formatChipRenderDiagnosticLines} from './sid-chip-render-diagnostic.js?v=0.64.0+20261205T200707952Z';
+import {formatSequencerMirror} from './sequencer-mirror.js?v=0.64.0+20261205T200707952Z';
+import {formatDrumShadow} from './sequencer-shadow.js?v=0.64.0+20261205T200707952Z';
 
 /** One diagnostics line for the worklet sequencer probe (step 3). */
 /** Step G3: who plays the Game Arp, and how the worklet's run went. */
