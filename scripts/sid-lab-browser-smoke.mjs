@@ -20,14 +20,18 @@ const native = await captureSidRegisters(
   fixture, options,
 );
 
-const mimeTypes = { js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm' };
+const mimeTypes = {
+  js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm',
+  html: 'text/html', css: 'text/css',
+};
 const server = createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
+  let { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>SID Lab worker test</title>');
     return;
   }
-  if (!/^\/(?:dist\/sid-lab-capture|src\/features\/sid-instrument-lab\/[a-z-]+)\.(?:m?js|wasm)$/.test(pathname)) {
+  if (pathname === '/lab/') pathname = '/lab/index.html';
+  if (!/^\/(?:dist\/(?:sid-lab-capture|residfp)\.(?:mjs|wasm)|src\/(?:wav-encoder|features\/sid-instrument-lab\/[a-z-]+)\.js|lab\/(?:index\.html|lab\.(?:js|css)))$/.test(pathname)) {
     res.writeHead(404).end();
     return;
   }
@@ -85,6 +89,49 @@ try {
   assert.deepEqual(results.trace, native);
   assert.deepEqual(results.defaultTrace, native);
   console.log(`Browser worker matched all ${native.events.length} native writes at ${options.maxCycles} cycles. Active cancellation and restart passed.`);
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto('http://127.0.0.1:' + server.address().port + '/lab/');
+  await page.locator('#file').setInputFiles({ name: 'broken.sid', mimeType: 'application/octet-stream', buffer: Buffer.from('bad') });
+  await page.waitForFunction(() => document.querySelector('#status').textContent !== 'Reading SID file…');
+  assert.equal(await page.locator('#play').isDisabled(), true);
+  await page.locator('#file').setInputFiles({ name: 'original-music.sid', mimeType: 'application/octet-stream', buffer: Buffer.from(fixture) });
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to play.');
+  assert.equal(await page.locator('#song').inputValue(), '1');
+  const transport = await page.locator('#play').boundingBox();
+
+  await page.locator('#play').click();
+  await page.locator('#stop').click();
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  await page.locator('#play').click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Playing full chip');
+  await page.waitForFunction(() => Number.parseFloat(document.querySelector('#elapsed').value) >= 0.4);
+  await page.getByText('Voice 2', { exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Playing voice 2');
+  assert.ok(Number.parseFloat(await page.locator('#elapsed').textContent()) >= 0.3);
+  assert.deepEqual(await page.locator('#play').boundingBox(), transport);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.locator('#save').click(),
+  ]);
+  assert.match(download.suggestedFilename(), /voice-2\.wav$/);
+  const wav = await readFile(await download.path());
+  assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(wav.readUInt32LE(40), 20 * 48_000 * 2);
+  await page.locator('#stop').click();
+  assert.equal(await page.locator('#elapsed').textContent(), '0.0 s');
+  assert.equal(await page.locator('#stop').isDisabled(), true);
+  // The fixture's init accepts either subtune index and uses the same pattern.
+  const twoSongs = Buffer.from(fixture);
+  twoSongs.writeUInt16BE(2, 14);
+  await page.locator('#file').setInputFiles({ name: 'two-subtunes.sid', mimeType: 'application/octet-stream', buffer: twoSongs });
+  await page.locator('#song').selectOption('2');
+  await page.locator('#play').click();
+  await page.waitForFunction(() => document.querySelector('#save').getAttribute('download')?.includes('-subtune-2-'));
+  await page.locator('#file').setInputFiles({ name: 'original-music.sid', mimeType: 'application/octet-stream', buffer: Buffer.from(fixture) });
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to play.');
+  assert.equal(await page.locator('#stop').isDisabled(), true);
+  assert.equal(await page.locator('#save').getAttribute('href'), null);
+  console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls and WAV export.');
 } finally {
   try { await browser?.close(); } finally { server.close(); }
 }

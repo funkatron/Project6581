@@ -9,7 +9,7 @@ SID Audio Lab is the standalone Project6581 workspace for C64 digital audio and 
 | Digital audio | PAL VICE playback of the corrected drum and speech programs, three native SAM recordings, reSIDfp comparisons on 6581 and 8580 | Physical C64, NTSC digital playback, and ROM-backed Magic Voice |
 | SID capture | Native 6510 capture, bounded execution, and a Chromium worker that matches all 493 writes of the three-voice fixture and passes cancellation and restart | Wider tune coverage and iPad Safari verification |
 | SID replay | Isolated WAV level correction and cycle-timed sinc replay verified in WASM | Listening checks on iPad |
-| Instrument tools | Metadata, register analysis, and note candidates via CLI | Browser voice audition, reusable instrument extraction, and export workflow |
+| Instrument tools | CLI metadata, register analysis, and note candidates. The standalone Lab auditions single-chip PAL PSID files and exports WAVs. | Physical iPad audition checks and reusable instrument extraction |
 
 The [replay measurements](sid-lab-replay-fidelity.md) separate output-level correction from write timing and resampling. Implementation is tracked in [draft PR #186](https://github.com/funkatron/Project6581/pull/186).
 
@@ -44,7 +44,7 @@ flowchart TD
 | --- | --- |
 | 1. Verify replay | Build and exercise real WASM in CI. Compare the original fixture on both models with native PCM, and retain the traces and WAVs. |
 | 2. Run a SID tune in the browser | Verified in Chromium with the original fixture. The worker matches the native trace for the same subtune and cycle budget, terminates on cancellation, and can capture again afterward. |
-| 3. Audition on iPad | Open a local SID file, choose a subtune, play and stop, and audition individual voices. Verify touch controls, stable layout, and WAV download on iPad Safari. |
+| 3. Audition on iPad | Open a local SID file, choose a subtune, play and stop, and audition individual voices. [iPad Safari checklist](sid-audio-lab-ipad-qa.md). |
 | 4. Extract instruments | Find recurring candidates, audition them against the source voice, and export WAVs and register sequences. Compare reconstructed audio with the original. |
 
 Digital sample audition can use known-good traces first. Hardware verification and Magic Voice ROM capture can proceed alongside browser work. Check concurrent music, model differences, and NTSC timing as distinct experiments. Keep ROMs and commercial tune binaries external.
