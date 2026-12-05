@@ -250,7 +250,30 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(!points.every(p=>p&&typeof p==='object'&&!Array.isArray(p)&&Number.isFinite(p.ms)&&p.ms>=0&&p.ms<=10000&&p.ms>previous&&
       (previous=p.ms)>=0&&Number.isFinite(p.semitones)&&Math.abs(p.semitones)<=48)||points[0].ms!==0)return;
     this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
-      interpolation,end,startFrame:null,lastFrequency:null});
+      interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0});
+  }
+  // Per-note vibrato (pitch designer): depth in cents, rate in Hz or a tempo division, delay in ms.
+  validVibrato(v){
+    if(!v||typeof v!=='object')return null;
+    const n=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
+    return {depth:n(v.depth,0,100,0),rate:n(v.rate,0.5,12,6),sync:v.sync===true,
+      division:[0.25,0.5,1,2,4,8,16,32].includes(v.division)?v.division:16,delay:n(v.delay,0,1000,0)};
+  }
+  // LFO offsets for the pitch targets on one melodic chip, in target units.
+  pitchLfoOffsets(chip){
+    const offsets={pitchOffset:0,vibratoDepth:0,vibratoRate:0};
+    const config=this.modulationConfig;
+    if(!config||!Array.isArray(config.lfos)||chip>=DRUM_CHIP_START)return offsets;
+    const ranges={pitchOffset:[-24,24],vibratoDepth:[0,100],vibratoRate:[0.5,12]};
+    for(const [index,lfo] of config.lfos.entries()){
+      if(!lfo.enabled||!lfo.depth||!ranges[lfo.target])continue;
+      const scope=lfo.engines??'all';
+      if(scope!=='all'&&Number(scope)!==chip+1)continue;
+      const [min,max]=ranges[lfo.target];
+      const depth=Math.max(0,Math.min(1,Number(lfo.depth)||0));
+      offsets[lfo.target]+=this.lfoWaveValue(lfo.wave,(this.lfoPhase[index]??0)+(lfo.phase??0),lfo.seed??0)*depth*(max-min)/2;
+    }
+    return offsets;
   }
   retunePitchEnvelope(data){
     const state=this.pitchEnvelopes.get(data.register);
@@ -439,6 +462,19 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
             break;
           }
         }
+      }
+      const chip=Math.floor(register/0x20);
+      const lfo=state.vibrato||chip<DRUM_CHIP_START?this.pitchLfoOffsets(chip):null;
+      if(lfo)semitones+=Math.max(-24,Math.min(24,lfo.pitchOffset));
+      const vib=state.vibrato;
+      if(vib&&ms>vib.delay){
+        const base=vib.sync?this.syncedLfoHz(this.modulationConfig?.bpm,vib.division):vib.rate;
+        const hz=Math.max(0.5,Math.min(32,base+(lfo?.vibratoRate??0)));
+        const depth=Math.max(0,Math.min(100,vib.depth+(lfo?.vibratoDepth??0)));
+        const p=state.vibratoPhase-Math.floor(state.vibratoPhase);
+        const tri=p<0.25?4*p:p<0.75?2-4*p:4*p-4;
+        semitones+=depth/100*tri;
+        state.vibratoPhase+=hz*128/sampleRate;
       }
       const frequency=Math.max(0,Math.min(65535,Math.round(state.baseFrequency*2**(semitones/12))));
       if(frequency!==state.lastFrequency){

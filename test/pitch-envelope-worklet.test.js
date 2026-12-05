@@ -75,3 +75,32 @@ test('audio-clock filter stomp skips drum chip filter registers',()=>{
  const melodic=h.writes.filter(([reg])=>reg>=0x15&&reg<=0x18);
  assert.ok(melodic.length>0);
 });
+
+const flat={type:'pitch-envelope-start',register:0,baseFrequency:10000,
+ points:[{ms:0,semitones:0}],interpolation:'linear',end:'hold'};
+const freqOf=writes=>writes.at(-2)[1]|(writes.at(-1)[1]<<8);
+
+test('worklet vibrato waits for its delay, then rises as a triangle',()=>{
+ const h=harness();
+ h.send({...flat,vibrato:{depth:100,rate:12,sync:false,division:16,delay:10}});
+ h.render(0);assert.equal(freqOf(h.writes),10000);
+ h.render(240);assert.equal(freqOf(h.writes),10000); // 5 ms: still inside the delay
+ let peak=0;
+ for(let frame=640;frame<=640+4000;frame+=128){h.render(frame);peak=Math.max(peak,freqOf(h.writes))}
+ // ±100 cents peaks near one semitone up (10595).
+ assert.ok(peak>10500&&peak<=10595,String(peak));
+});
+
+test('a pitch-offset LFO moves a melodic voice; drum chips ignore it',()=>{
+ const h=harness();
+ h.send({type:'modulation-config',bpm:120,engines:[],lfos:[{enabled:true,depth:0.5,wave:'square',rate:0.001,target:'pitchOffset',engines:'all'}]});
+ h.send({...flat,vibrato:{depth:0,rate:6,sync:false,division:16,delay:0}});
+ h.render(0);
+ // Square at phase 0 is +1: +12 semitones at half depth of ±24.
+ assert.equal(freqOf(h.writes),20000);
+ const d=harness();
+ d.send({type:'modulation-config',bpm:120,engines:[],lfos:[{enabled:true,depth:0.5,wave:'square',rate:0.001,target:'pitchOffset',engines:'all'}]});
+ d.send({...flat,register:3*0x20});
+ d.render(0);
+ assert.equal(d.writes.at(-2)[1]|(d.writes.at(-1)[1]<<8),10000);
+});
