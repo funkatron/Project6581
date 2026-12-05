@@ -55,7 +55,7 @@ test('disabling or retargeting an LFO restores every former target to its base v
 
 
 test('synchronized LFO rates correspond to musical note lengths',()=>{
- assert.deepEqual(SYNCED_LFO_DIVISIONS,[0.25,0.5,1,2,4,8,16,32]);
+ assert.deepEqual(SYNCED_LFO_DIVISIONS,[0.25,0.5,1,2,8/3,4,16/3,6,8,32/3,12,16,64/3,24,32,48,64]);
  // 120 BPM = two beats per second; a whole note spans four beats.
  assert.equal(syncedLfoHz(120,0.25),0.125); // 4/1
  assert.equal(syncedLfoHz(120,0.5),0.25);    // 2/1

@@ -1,6 +1,6 @@
 // Per-oscillator pitch offset and vibrato (board `VibDesigner`). Pure helpers shared by
 // the page, presets and tests; the worklet keeps its own copy of the vibrato maths.
-import {SYNCED_LFO_DIVISIONS,syncedLfoHz} from './lfo-modulation.js?v=__BUILD_ID__';
+import {SYNCED_LFO_DIVISIONS,syncDivisionLabel,syncedLfoHz} from './lfo-modulation.js?v=__BUILD_ID__';
 
 export const PITCH_OFFSET_RANGE=Object.freeze([-24,24]);
 /** Vibrato depth in cents (0 = off). */
@@ -60,11 +60,7 @@ export function formatPitchOffset(semitones){
  return (value>0?'+':value<0?'−':'')+Math.abs(value)+' st';
 }
 
-export function divisionLabel(division){
- if(division===0.25)return '4/1';
- if(division===0.5)return '2/1';
- return '1/'+division;
-}
+export const divisionLabel=syncDivisionLabel;
 
 /** Short Pitch readout text: "Off", "+12", "Env · Vib", "−5 · Vib". */
 export function pitchReadoutSummary(template,voice){
