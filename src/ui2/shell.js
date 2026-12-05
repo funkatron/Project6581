@@ -214,7 +214,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const panicLabel=el(doc,'span','ss-shell-panic__label','Panic');
  panicLabel.setAttribute('aria-hidden','true');
  panic.append(panicLabel);
- for(const id of ['sidStart','sidUnlock'])$(id)?.classList.add('ss-shell-textbtn');
+ $('sidStart')?.classList.add('ss-shell-textbtn');
  // Full screen uses the build version's slot. The version stays visible in Prefs.
  const fullscreen=skinBarButton(doc,el(doc,'button','ss-shell-fullscreen'),{label:'Full Screen'});
  fullscreen.type='button';
@@ -243,7 +243,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   const title=$('preferencesDialogTitle');
   if(title)title.append(el(doc,'span','ss-shell-version ss-shell-version--title',' · '+label));
  }
- right.append($('sidStart'),$('sidUnlock'),keyBtn,bpmBtn,rec,panic);
+ right.append($('sidStart'),keyBtn,bpmBtn,rec,panic);
  bar.append(left,center,right);
 
  // ── Master meter under the bar (mono: the engine reports one mixed peak) ─
@@ -370,6 +370,22 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const oldHeading=drawer.querySelector('.keyboard-heading');
  if(oldHeading)oldHeading.hidden=true;
  drawer.prepend(head);
+
+ // Enable audio covers the playing surface until the context runs. sid-studio.js
+ // still owns the button's hidden state; the hatched cover follows it in CSS.
+ const unlock=$('sidUnlock');
+ if(unlock){
+  const lock=el(doc,'div','ss-audio-lock');
+  lock.append(unlock);
+  drawer.append(lock);
+  const placeLock=()=>{lock.style.top=head.offsetHeight+'px'};
+  if(typeof win.ResizeObserver==='function'){
+   const sizes=new win.ResizeObserver(placeLock);
+   sizes.observe(head);
+   cleanups.push(()=>sizes.disconnect());
+  }
+  placeLock();
+ }
 
  // Preset loads write controls without events: refresh everything the shell mirrors.
  cleanups.push(onPresetState(state=>{renderPatch(state);renderKey();renderBpm();renderFx()}));

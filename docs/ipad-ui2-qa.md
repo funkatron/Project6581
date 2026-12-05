@@ -182,3 +182,9 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 - [ ] Open Chord settings in landscape and portrait. The piano keys and octave buttons stay in place. Choose **Minor**, **First inversion** and confirm the bass is the minor third. Select **In Key** and confirm D plays D minor in C major.
 - [ ] Enable Root Arp and test Latch and Clear latch. Enable Game Arp and confirm the chord pauses. Turn off Game Arp from Chord settings and confirm the current Root Arp setting takes effect.
 - [ ] Save a preset with Chord on and reload it. Playback remains silent until the next press. Load an older preset and confirm Chord is off.
+
+## Audio lock cover
+
+- [ ] Fresh load in iPad Safari: hatched cover and centred Enable audio over the keys; one tap removes it and the next key sounds.
+- [ ] Pads mode and hidden keyboard (monitor view) are covered the same way.
+- [ ] Background the app, return: if audio was interrupted the cover returns and one tap restores sound.
