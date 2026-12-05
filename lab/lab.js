@@ -6,6 +6,9 @@ import { discoverSidInstruments, createSidInstrumentExcerpt } from '../src/featu
 
 import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/export-instrument-preset.js?v=__BUILD_ID__';
 
+import { mountReadout } from '../src/ui2/readout.js?v=__BUILD_ID__';
+import { openHelp } from '../src/ui-help-dialog.js?v=__BUILD_ID__';
+
 const byId = id => document.getElementById(id);
 const file = byId('file');
 const labPanel = byId('labPanel');
@@ -42,8 +45,12 @@ let auditionKind = 'tune';
 let applying = false;
 let activePreset;
 
+// Picker fields over the Lab selects (integrated Studio page only).
+let readouts = [];
+
 function setMessage(message) {
   status.textContent = message;
+  for (const readout of readouts) readout.refresh();
   play.disabled = !bytes || Boolean(job || playing);
   stop.disabled = !job && !playing;
   discover.disabled = !bytes || Boolean(job);
@@ -368,6 +375,11 @@ function renderSelection(candidate) {
 }
 
 if (labPanel) {
+  readouts = [song, model, byId('labVoice')].map(select =>
+    mountReadout(select, { name: select.getAttribute('aria-label') }));
+  for (const button of labPanel.querySelectorAll('[data-help]')) {
+    button.addEventListener('click', () => openHelp(button.dataset.help));
+  }
   byId('labOpen').addEventListener('click', () => file.click());
   byId('labDemo').addEventListener('click', async () => {
     const demo = byId('labDemo');

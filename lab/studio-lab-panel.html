@@ -1,22 +1,22 @@
 <section id="labPanel" class="design-lab" role="tabpanel" aria-labelledby="tabLab" hidden>
-  <section class="design-bay" aria-labelledby="labSourceHeading">
-    <h2 id="labSourceHeading">Source</h2>
-    <div class="design-content">
+  <section class="design-bay ss-module" aria-labelledby="labSourceHeading">
+    <div class="ss-module__head"><h2 class="ss-module__title" id="labSourceHeading">Source</h2><button class="ss-module__help" type="button" data-help="lab-source" aria-label="Help: Source">?</button></div>
+    <div class="design-content ss-module__body">
       <div class="design-double"><button id="labOpen" type="button">Open SID file…</button><button id="labDemo" type="button">Open demo</button></div>
       <input id="file" type="file" accept=".sid" hidden>
       <div class="design-file"><strong id="title">No SID file open</strong><div id="author"></div><span id="released" hidden></span></div>
       <div class="design-double">
-        <label>Subtune<select id="song" disabled><option value="">—</option></select></label>
-        <label>Chip model<select id="model"><option value="6581">6581</option><option value="8580">8580</option></select></label>
+        <div class="lab-field"><span aria-hidden="true">Subtune</span><select id="song" aria-label="Subtune" disabled><option value="">—</option></select></div>
+        <div class="lab-field"><span aria-hidden="true">Chip model</span><select id="model" aria-label="Chip model"><option value="6581">6581</option><option value="8580">8580</option></select></div>
       </div>
-      <label>Playback voice<select id="labVoice"><option value="">Full chip</option><option value="1">Voice 1</option><option value="2">Voice 2</option><option value="3">Voice 3</option></select></label>
+      <div class="lab-field"><span aria-hidden="true">Playback voice</span><select id="labVoice" aria-label="Playback voice"><option value="">Full chip</option><option value="1">Voice 1</option><option value="2">Voice 2</option><option value="3">Voice 3</option></select></div>
       <div class="design-double"><button id="play" disabled>Play tune</button><button id="discover" disabled>Find instruments</button></div>
       <div class="design-status"><span id="status" role="status">Open a single-chip PAL SID file or try the demo.</span><output id="elapsed" aria-label="Playback position">0.0 s</output></div>
     </div>
   </section>
-  <section class="design-bay" aria-labelledby="labSoundsHeading">
-    <h2 id="labSoundsHeading">Instruments</h2>
-    <div class="design-content">
+  <section class="design-bay ss-module" aria-labelledby="labSoundsHeading">
+    <div class="ss-module__head"><h2 class="ss-module__title" id="labSoundsHeading">Instruments</h2><button class="ss-module__help" type="button" data-help="lab-instruments" aria-label="Help: Instruments">?</button></div>
+    <div class="design-content ss-module__body">
       <select id="instrument" aria-label="Recurring sounds" hidden disabled></select>
       <div class="design-table">
         <div class="row head" aria-hidden="true"><span>Voice</span><span>Waveform</span><span class="num">Notes</span></div>
@@ -24,9 +24,9 @@
       </div>
     </div>
   </section>
-  <section class="design-bay" aria-labelledby="labAuditionHeading">
-    <h2 id="labAuditionHeading">Audition</h2>
-    <div class="design-content">
+  <section class="design-bay ss-module" aria-labelledby="labAuditionHeading">
+    <div class="ss-module__head"><h2 class="ss-module__title" id="labAuditionHeading">Audition</h2><button class="ss-module__help" type="button" data-help="lab-audition" aria-label="Help: Audition">?</button></div>
+    <div class="design-content ss-module__body">
       <div class="design-monitor"><b id="labSelection">No instrument selected</b>
         <svg class="design-canvas" viewBox="0 0 450 100" preserveAspectRatio="none" role="img" aria-label="Illustrative ADSR envelope">
           <path d="M0 24H450 M0 50H450 M0 76H450 M90 0V100 M180 0V100 M270 0V100 M360 0V100" stroke="#51483f" fill="none"/>
@@ -39,6 +39,7 @@
       <p class="design-status">Loads the instrument’s starting settings as an unsaved patch.</p>
     </div>
     <dialog id="labExports" aria-label="Export Lab audio or instrument">
+      <div class="ss-module__head"><span class="ss-module__title">Export</span></div>
       <div class="design-content"><a id="save" aria-disabled="true" download>Save WAV</a><a id="save-registers" aria-disabled="true" download>Save registers</a><a id="save-preset" aria-disabled="true" download>Export preset</a><form method="dialog"><button>Close</button></form></div>
     </dialog>
   </section>
