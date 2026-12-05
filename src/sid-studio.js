@@ -397,14 +397,26 @@ function syncWorkletMirror(){
  }
 }
 const drumChipFilterStamp=['','','','','',''];
+// Drum LFO offsets (cutoff, resonance, volume) per drum chip, from the frame loop. The
+// worklet skips drum chips, so the main thread adds these on top of the bus/lane filter.
+const drumLfoFilterDelta=[];
+// Volume the last lane hit chose for each drum chip (lane level), so LFO volume rides on it.
+const drumLaneVolume=[];
 function applyDrumChipFilter(chip,overrides={}){
  if(!sidController||!isDrumChip(chip))return false;
  const filter={...engines[chip].filter,...overrides};
- const stamp=[filter.cutoff,filter.resonance,filter.volume,filter.mode].join(':');
+ const delta=drumLfoFilterDelta[chip];
+ if(delta){
+  filter.cutoff=Math.max(50,Math.min(10000,Number(filter.cutoff)+delta.cutoff));
+  filter.resonance=Math.max(0,Math.min(100,Number(filter.resonance)+delta.resonance));
+  filter.volume=Math.max(0,Math.min(100,Number(filter.volume)+delta.volume));
+ }
+ // Stamp the registers, not the floats, so a slow LFO only writes when the chip value changes.
+ const registers=drumSlotFilterRegisters(filterRegistersFromUi(filter),0);
+ const stamp=JSON.stringify(registers);
  if(drumChipFilterStamp[chip]===stamp)return false;
  drumChipFilterStamp[chip]=stamp;
- const regs=filterRegistersFromUi(filter);
- sidController.setFilter(drumSlotFilterRegisters(regs,0),chip);
+ sidController.setFilter(registers,chip);
  return true;
 }
 function applyDrumEngineFilterForLane(laneId){
@@ -415,6 +427,7 @@ function applyDrumEngineFilterForLane(laneId){
  const volume=drumBusVolumeForLane(engines[chip].filter,lane,laneId);
  const filter={...engines[chip].filter,volume};
  if(!sidController)return;
+ drumLaneVolume[chip]=volume;
  const wrote=applyDrumChipFilter(chip,{volume});
  if(!wrote)return;
  traceStudio('drum-bus-apply',{lane:laneId,bus:busIndex,chip,volume:filter.volume,cutoff:filter.cutoff,mode:filter.mode});
@@ -1159,6 +1172,17 @@ function updateModulation({uiOnly=false}={}){
    globalDetuneLfos,time,{pulseActive:false,unisonActive}).detune
   :detuneBase.detune;
  presentModulatedSlider(detuneRoot,'detune',detuneBase.detune,globalDetune,detuneEnabled);
+ // Drum LFOs on cutoff/resonance/volume: the worklet skips drum chips, so write them here
+ // (applyDrumChipFilter only writes when the registers change).
+ for(let chip=0;chip<engines.length;chip++){
+  if(!isDrumChip(chip))continue;
+  const base=modulationBaseForEngine(chip),values=engineModValues[chip];
+  const delta={cutoff:values.cutoff-base.cutoff,resonance:values.resonance-base.resonance,volume:values.volume-base.volume};
+  const moving=delta.cutoff||delta.resonance||delta.volume;
+  if(!moving&&!drumLfoFilterDelta[chip])continue;
+  drumLfoFilterDelta[chip]=moving?delta:undefined;
+  applyDrumChipFilter(chip,drumLaneVolume[chip]===undefined?{}:{volume:drumLaneVolume[chip]});
+ }
  // Pan is a chip setting the worklet does not modulate, so the frame loop (uiOnly) must
  // post the modulated value too; before, it only moved the slider (owner, iPad, 2026-12-04).
  if(sidAudio)for(let chip=0;chip<engines.length;chip++)sendChipPan(chip,engineModValues[chip].pan);
