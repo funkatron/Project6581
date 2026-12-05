@@ -8,7 +8,7 @@ This is a **device test plan**, not evidence that any test has passed. Automated
 
 - [ ] iPad Safari, portrait, default browser text size; reload from a clean tab.
 - [ ] iPad Safari, landscape; rotate once while the keyboard is displayed.
-- [ ] Narrow viewport (e.g. iPhone Safari or Safari responsive mode); check both tabs.
+- [ ] Narrow viewport (e.g. iPhone Safari or Safari responsive mode); check navigation between Synth, Seq, Drums, and FX.
 - [ ] Desktop browser, using a mouse and physical keyboard for comparison.
 
 ## SID startup recovery (issue #58; pending device verification)

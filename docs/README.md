@@ -2,7 +2,7 @@
 
 Central index for maintainer and device-verification docs. User-facing synth help lives in the [README](../README.md).
 
-**Last synced with `main`:** 2026-11-17
+Start with the [playable synth](https://funkatron.github.io/Project6581/) or the [three-step quick start](../README.md#quick-start).
 
 ## Product and releases
 
@@ -26,13 +26,19 @@ Central index for maintainer and device-verification docs. User-facing synth hel
 | Doc | Purpose |
 | --- | --- |
 | [ipad-safari-qa.md](ipad-safari-qa.md) | Manual device checklist (required for audio claims) |
-| [drum-sequencer-ipad-qa.md](drum-sequencer-ipad-qa.md) | Drum tab / SID 4 device verification |
+| [drum-sequencer-ipad-qa.md](drum-sequencer-ipad-qa.md) | Drum sequencer device checks |
 | [desktop-chromium-qa.md](desktop-chromium-qa.md) | Desktop Chrome/Edge baseline before MIDI and cross-browser latency claims |
 | [ipad-safari-automation-map.md](ipad-safari-automation-map.md) | What CI/browser smoke can vs cannot cover |
 | [c64-factory-bank.md](c64-factory-bank.md) | Factory sound bank notes and audition status |
 | [triple-sid-ui-mockup.md](triple-sid-ui-mockup.md) | Triple-SID design reference (implementation status) |
 | [interface-refinement-plan.md](interface-refinement-plan.md) | Control-width and LFO-tab layout plan |
 | [voice-allocation-layout.md](voice-allocation-layout.md) | Voice Assign / Unison UI spec |
+
+## Additional guides
+
+- [Landscape interface checklist](ipad-ui2-qa.md)
+- [Sound effects bank](sfx-factory-bank.md)
+- [Software notices](software-notices.md)
 
 ## Agent notes
 

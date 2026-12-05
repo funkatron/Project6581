@@ -8,7 +8,7 @@ Route the touch keyboard, arpeggiators, presets, and all voice/filter controls t
 
 | Layer | Location | Role |
 | --- | --- | --- |
-| WASM bridge | `native/sid_bridge.cpp` | Three `reSIDfp::SID` instances; panned stereo mix + per-chip peak meters (each chip’s peak is its **post-pan ÷3 bus contribution**, same scale as the header master meter on mixed PCM) |
+| WASM bridge | `native/sid_bridge.cpp` | Six emulated SID chips, stereo mixing, and per-chip peak meters |
 | Build | `scripts/build-residfp.sh` | Emscripten compile; artifact `dist/residfp.wasm` |
 | Audio thread | `src/residfp-worklet.js` | WASM render, write queue, pitch envelopes, LFO filter path, PCM recording |
 | Main thread bootstrap | `src/create-residfp-audio.js` | `AudioContext`, worklet module, WASM fetch/compile, diagnostics |
@@ -23,7 +23,9 @@ There is **no** silent Web Audio oscillator fallback. If WASM download, compile,
 
 **Do not** use libsidplayfp-wasm `SidAudioEngine` for live keys: that stack targets C64 tune players, not per-register interactive chips.
 
-## Three chips and voice budget
+## Keyboard and drum chips
+
+SID 1–3 provide nine keyboard oscillators. SID 4–6 handle kick, snare, and hats. The diagram shows the keyboard allocation.
 
 ```text
 Chip 0 (SID 1)  voices 0,1,2  ─┐
@@ -31,7 +33,7 @@ Chip 1 (SID 2)  voices 3,4,5  ├─ UnisonSidController slot map (up to 9 slots
 Chip 2 (SID 3)  voices 6,7,8  ─┘
 ```
 
-- **`engines[0..2]`** hold independent model, pan, filter, and voice settings (preset v5).
+- **`engines[0..2]`** hold independent model, pan, filter, and voice settings.
 - **`UnisonSidController.buildSlotMap(chipMask)`** chooses which physical slots participate. With `chipMask=[0,1,2]`, slots fill chip order until the **Voices** budget is reached.
 - **`sid_set_chip_model(chip, model)`** and **`sid_set_pan(chip, percent)`** in WASM configure chips without reinitializing siblings.
 

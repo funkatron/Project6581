@@ -1,10 +1,12 @@
 # C64-inspired factory sound bank
 
-**Status:** **30-sound core bank** — 24 original new presets across Bass, Keys, Leads and Drums (six per group), plus the six original Project6581 factory sounds. **Ten additional layer presets** (IDs `complex-layer-*`) demonstrate **Layer (per SID)** routing; see the README factory section. **40 factory sounds total** on `main`. **Owner iPad listening (2026-11-16):** presets reported sounding fine in regular use; formal per-preset audition matrix still optional for HVSC-close tuning.
+The original bank contains 30 sounds. The current preset library contains **76 factory sounds**, including 16 one-shot effects. [Factory definitions](../src/preset-library.js) · [SFX guide](sfx-factory-bank.md)
 
-These are **original patches**, not reproductions or extracted settings from commercial games. **Step D references:** [c64-soundtrack-references.md](c64-soundtrack-references.md) (HVSC subtunes / listen windows) and [factory-audition-matrix.js](../src/factory-audition-matrix.js) (low/mid/high phrases per preset). Register traces remain manual when tuning a patch toward a reference.
+- **Browse** by Showcase, Bass, Keys, Leads, Drums, SFX, or FX.
+- **Layer presets** demonstrate how the three keyboard chips can contribute different sounds to one note.
+- **Export** writes preset format v6. Import accepts v3 through v6.
 
-The preset browser groups sounds as **Bass / Keys / Leads / Drums / Pad / FX**. Legacy Lead, Pluck and Pad presets appear under Leads or Keys without changing their stored metadata or preset IDs. Factory entries are defined in code and save/load through preset JSON **schema version 5** (imports still accept v3/v4).
+These original patches take inspiration from C64 music. The listening notes below refer to the original bank. [Soundtrack references](c64-soundtrack-references.md)
 
 ## Expanded sound selection
 
