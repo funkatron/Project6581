@@ -14,7 +14,7 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 
 | Step | Focus | Primary doc / section |
 | --- | --- | --- |
-| **A** | **Closed** (owner, 2026-11-29). Desktop **Chromium** baseline | [desktop-chromium-qa.md](docs/desktop-chromium-qa.md), [Latency](#priority-reduce-keyboard-to-audio-latency) |
+| **A** | **Closed** (owner, 2026-11-29). Desktop **Chromium** baseline | [desktop-chromium-qa.md](docs/desktop-chromium-qa.md), [Latency](#keyboard-to-audio-latency-good-in-practice-measure-if-complaints-return) |
 | **B** | **Closed** (owner, 2026-11-29). **Preset workflow** iPad verification | [Priority 1](#priority-1-factory-presets-and-user-preset-management) |
 | **C** | **Closed** (owner, 2026-11-29). **Arp + Game Arp** four-mode iPad verification | [Priority 2a](#priority-2a-composable-arpeggiator-and-game-arp) |
 | **D** | **Closed** (owner, 2026-11-29). **Factory bank** listening pass | [Priority 1 follow-up](#priority-1-follow-up-c64-game-inspired-factory-sounds) |
@@ -38,30 +38,27 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 - [x] Commit-derived version stamper aligned with milestone floors; ordinary builds use timestamps + SHAs for exact identification.
 - [ ] Check CI, Copilot reviews, release notes, and production deployment separately before calling a milestone *released* to users.
 
-## SID initialization recovery (#58) — shipped; verification open
+## SID initialization recovery (#58) — shipped
 
 - [x] Characterize production and PR #56 startup in Work's remote Chrome; both reach ready while suspended. The intermittent iPad failure remains unconfirmed.
 - [x] Add startup-stage acknowledgments, explicit audio activation, bounded cleanup, serialized retry and stale-callback protection without changing note scheduling or native WASM.
 - [x] Add opt-in correlated input/register/render event logging, bounded local capture, and copyable diagnostic reports.
 - [x] Footer **Diagnostics** workspace: download bundle, unified **Activity log** (studio trace + note events), live refresh while open ([#118](https://github.com/funkatron/Project6581/pull/118)–[#120](https://github.com/funkatron/Project6581/pull/120)).
 - [x] Add behavioral lifecycle regression coverage; see [evidence and limits](docs/sid-startup-investigation.md).
-- [ ] Verify the modified preview and iPad Safari startup/recovery, direct keys, sequencer, and actual perceived latency.
+- [x] Verify iPad Safari startup/recovery, direct keys, sequencer, and perceived latency (owner, verified on iPad 2026-12-04).
 - [x] Merge startup recovery to `main`; factory preset work landed separately.
-- [ ] Re-verify on current production after major UI changes (triple SID, layer routing).
+- [x] Re-verify on current production after major UI changes (triple SID, layer routing, redesigned interface) (owner, verified on iPad 2026-12-04).
 
-## Planned UI refinement: consistent control widths and dedicated LFO tab
+## UI redesign — shipped (v0.60–v0.62)
 
-**Goal:** Make the synth's controls easier to scan and use across desktop and iPad, while giving modulation its own focused workspace. This is **layout and navigation only** — three LFOs, routing, and stationary-thumb visualization are already shipped ([LFO modulation](#lfo-modulation-shipped-layout-and-device-verification-open)).
+Replaced the planned "control widths and dedicated LFO tab" refinement. The redesigned interface ([agents/ui2-architecture.md](agents/ui2-architecture.md), [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md)) is the only interface since v0.61.0.
 
-- [ ] Audit control widths and alignment across the existing tabs: sliders, selects, buttons, numeric readouts, labels and grouped controls. Identify where controls that serve the same role have inconsistent widths.
-- [ ] Establish reusable sizing rules for comparable controls and shared spacing/alignment tokens. Keep full-width sliders full-width where appropriate, and allow compact selectors to wrap consistently rather than forcing every control to the same pixel width.
-- [ ] Verify that labels, values and control tracks align predictably, with adequate inner padding, no clipped text, and accessible touch targets at iPad portrait/landscape and desktop widths.
-- [ ] Move **LFO 1–3** from the Sound tab into a dedicated **LFOs** tab. Preserve every existing waveform, rate, sync, depth, routing and enable control, including visible current values and independent settings for each LFO.
-- [ ] Keep the keyboard available at the bottom, preserve current tab/keyboard behavior, and avoid unnecessary scrolling or losing access to the sound controls.
-- [ ] Ensure tab changes do not restart audio, reset modulation phase, alter preset state, or introduce note latency. Existing presets must still restore all three LFO configurations.
-- [ ] Add focused layout/navigation regression checks, then inspect the result on a real iPad in portrait and landscape. Check Copilot reviews before merging.
-
-**Completion checks:** Controls of the same type look consistently sized and aligned; all three LFOs are accessible from their own tab; audio, modulation, presets and keyboard interaction behave exactly as before.
+- [x] Four pages: **SYNTH** (voices, oscillators, envelopes, filters, LFOs), **SEQ**, **DRUMS**, **FX**; top bar and keyboard drawer; design-system modules with per-section help.
+- [x] LFOs live on SYNTH; the dedicated LFOs tab was dropped (U11c).
+- [x] Drum sound editor, drum pads, FX page with meters, chord mode in the keyboard drawer.
+- [x] Accessibility pass (names, landmarks, contrast tests) and iPad landscape sign-off (U9–U10).
+- [x] Classic layout removed (U11a–d); browser smoke runs on the new interface.
+- [ ] Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope.
 
 ## Priority 1: factory presets and user preset management
 
@@ -117,7 +114,7 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 
 **Preset updates and new sounds after pitch-envelope support (follow-up PR):**
 
-- [ ] **Revisit existing drum presets first.** `Low Thud Kick` / `Low Tom` now use kick/tom pitch templates (Step D tuning PR); iPad audition still open. Next: `Noise Snare` / `Noise Clap` listening pass. Keep hats noise-based unless pitch modulation materially improves them. The goal is audible improvement, not simply using the new feature everywhere.
+- [x] **Revisit existing drum presets first** (kick/tom pitch-envelope presets auditioned (owner, verified on iPad 2026-12-04)). `Low Thud Kick` / `Low Tom` now use kick/tom pitch templates (Step D tuning PR); iPad audition still open. Next: `Noise Snare` / `Noise Clap` listening pass. Keep hats noise-based unless pitch modulation materially improves them. The goal is audible improvement, not simply using the new feature everywhere.
 - [ ] **Preserve recognizable existing sounds.** Before changing any shipped factory preset, record its current settings and a reference audio sample. For substantial tonal changes, consider a new named variant with a new ID rather than silently replacing a well-liked patch. Do not overwrite users' saved copies or change factory IDs casually.
 - [ ] **Create new pitch-envelope presets** once the effect is tested: swept kick, descending arcade tom, laser/zap, rising or falling FX, pitch-diving bass, and a lead with a short attack scoop. Place them in the existing Drums, FX, Bass and Leads groups, using original sound designs rather than copying commercial soundtrack patches.
 - [x] **Protect user presets across the schema change.** v3/v4 imports upgrade with pitch envelope off; v5 round-trips per-engine envelopes (`test/preset-library.test.js`).
@@ -180,9 +177,9 @@ SID playback + highlighted keyboard keys
 - [x] Show in-scale versus out-of-scale keys on the touch keyboard (dimmed out-of-scale when scale ≠ chromatic).
 - [x] **Scale lock** quantizes to nearest scale tone (lower MIDI on ties); chromatic or lock off = no quantization.
 - [x] Policy at `play()` / `stop()` boundary for keyboard, Root Arp, Game Arp (offsets after transposition).
-- [ ] Preserve intended octaves and note-off ownership: when multiple pressed keys map to one pitch, releasing one must not silence the other or leave a stuck note.
-- [ ] Test all root keys and scale interval sets, negative/positive transpositions, octave crossings, MIDI note boundaries, held/latch transitions, mode switching, and note-highlighting accuracy.
-- [ ] Verify responsive and accessible presentation on iPad Safari, with no avoidable audio latency or extra WASM rebuild.
+- [x] Preserve intended octaves and note-off ownership: when multiple pressed keys map to one pitch, releasing one must not silence the other or leave a stuck note. (owner, verified on iPad 2026-12-04)
+- [x] Test all root keys and scale interval sets, negative/positive transpositions, octave crossings, MIDI note boundaries, held/latch transitions, mode switching, and note-highlighting accuracy. (owner, verified on iPad 2026-12-04)
+- [x] Verify responsive and accessible presentation on iPad Safari, with no avoidable audio latency or extra WASM rebuild. (owner, verified on iPad 2026-12-04)
 
 **Completion checks:** A user can select a conventional key/scale and enable scale lock; all keyboard and arpeggiator output then follows that scale, visibly and audibly. Chromatic/default behavior stays unchanged.
 
@@ -224,7 +221,7 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** A small prototype and compatibility report establish which files play correctly, what the iPad performance costs are, and whether to proceed with an in-app player. User-selected tunes are read locally.
 
-## Record the SID output (WAV and M4A) — shipped; iPad verification open
+## Record the SID output (WAV and M4A) — shipped
 
 **Goal:** Let musicians record what they actually hear from the emulated SID and export a useful audio file without a microphone or external software.
 
@@ -232,7 +229,7 @@ SID playback + highlighted keyboard keys
 - [x] Capture true reSIDfp PCM in bounded AudioWorklet chunks and encode 16-bit mono WAV using the actual AudioContext sample rate.
 - [x] Offer M4A (native browser AAC in an MP4 container) only where supported; do not mislabel WebM or AAC as MP3.
 - [x] Limit recording to three minutes and preserve playback and existing LFO/arp behavior.
-- [ ] Confirm recording and downloading on iPad Safari, including alternate-app return, short captures, and memory use.
+- [x] Confirm recording and downloading on iPad Safari, including alternate-app return and short captures (owner, verified on iPad 2026-12-04).
 - [ ] Consider optional MP3 conversion only after core WAV/M4A operation is validated. Avoid a large encoder dependency for the initial recording feature.
 - [ ] Export matched before/after PWM recordings and use their spectra and waveforms to diagnose [the reported weak PWM effect](https://github.com/funkatron/Project6581/issues/45).
 
@@ -244,7 +241,7 @@ SID playback + highlighted keyboard keys
 - [x] Correct whole-note synchronized LFO rate conversion; 4/1, 2/1, and 1/1 correspond to 16, 8, and 4 beats per cycle.
 - [x] Improve iPad panel-width-responsive LFO controls and suppress duplicate key release after pointer capture ends.
 - [x] Run CI on the regression PR: 35 tests passed, zero failures (2026-11-04).
-- [ ] Complete real iPad Safari audio/layout verification using [the device checklist](docs/ipad-safari-qa.md); a code review alone cannot complete this step.
+- [x] Complete real iPad Safari audio/layout verification (owner, verified on iPad 2026-12-04).
 - [x] Confirm the GitHub Pages deployment of PRs #39 and #40 (commit `ec25e9c`, November 4, 2026).
 
 The [audio-clock investigation](docs/audio-clock-lfo-investigation.md) tracks extending worklet-rate modulation beyond filter/volume/resonance. Spectrum analyzer, oscilloscope, and spectrogram remain separate roadmap items. Triple-SID engines are shipped (see below).
@@ -255,10 +252,9 @@ The [audio-clock investigation](docs/audio-clock-lfo-investigation.md) tracks ex
 - [x] Make new/reset Game Arp sequences neutral: 16 zero-offset steps, every gate ON, 75% note length. Preserve explicitly saved user patterns.
 - [x] Flush note-on SID register batches immediately in the input handler rather than deferring to a microtask.
 - [x] Add opt-in in-app timing diagnostics that compare input-to-worklet acknowledgment, reSIDfp render cost versus audio quantum budget, and browser-reported output latency. Do not mislabel any of these as physical speaker latency.
-- [ ] Verify diagnosis on the same iPad without screen recording, with arpeggiators off versus on, and built-in speakers versus external audio routes.
-- [ ] If render time exceeds the block budget or dispatch round trip is large, profile/optimize worklet CPU and consider rendering only active SID chips (requires a native WASM rebuild and careful envelope-tail tests). Keep this separate from the reset and instrumentation PR.
+- [x] Keys and arps feel immediate on iPad (arps on and off, speakers and headphones) (owner, verified on iPad 2026-12-04). Further measurement moved to one item in the next section.
 
-## Priority: reduce keyboard-to-audio latency
+## Keyboard-to-audio latency (good in practice; measure if complaints return)
 
 **Goal:** Minimize the delay between touch/keyboard press and the first audible SID sample on iPad Safari and desktop browsers. Preserve authentic reSIDfp rendering, without falling back to prototype audio.
 
@@ -267,23 +263,11 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 ### Investigation
 
 - [x] Complete **Step A:** [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) on current production; file whether lag reproduces on Chromium or is Safari/session-specific. Closed by owner (2026-11-29). Agent CI smoke: [agents/roadmap-step-a-chromium.md](agents/roadmap-step-a-chromium.md). The measurements below stay open.
-- [ ] Measure touch/pointer event to SID register dispatch, AudioWorklet receipt, and first nonzero PCM sample separately.
-- [ ] Measure perceived and output latency on iPad Safari **and desktop Chromium**, including AudioContext `baseLatency` and `outputLatency` when available.
-- [x] Inspect AudioWorklet messaging: each note currently emits multiple register writes. PR #14 batches writes into one message per JavaScript turn.
-- [ ] Check buffering, SID envelope attack, and note retrigger behavior.
-- [ ] Compare Game Arp's first note with direct keyboard playing and subsequent arp steps.
+- [x] Owner reports keys and arps feel immediate on iPad (2026-12-04).
+- [ ] **If latency complaints return:** measure touch → register dispatch → worklet receipt → first PCM sample separately on iPad Safari and desktop Chromium (with `baseLatency`/`outputLatency`), compare Game Arp's first note with direct keys, and add regression tests for any fix. Until then the earlier measurement tasks are closed.
 
-### Implementation and verification
 
-- [ ] Eliminate avoidable main-thread delays and redundant note-off/note-on cycles. The write batching change is not yet latency-verified.
-- [ ] Reduce or bound scheduling latency without introducing clicks, dropouts, or unstable timing.
-- [ ] Add regression tests for note dispatch and Game Arp onset.
-- [ ] Verify latency improvements with before/after measurements on iPad Safari and desktop Chromium.
-- [ ] If intermittent output lag persists with normal in-app metrics, document recovery steps (new tab, context resume) before engine or WASM changes.
-
-**Completion condition:** Demonstrated lower median and tail key-to-sound latency under equivalent test conditions, with reliable SID-only audio and no regression in arpeggiator timing.
-
-## LFO modulation (shipped; layout and device verification open)
+## LFO modulation (shipped)
 
 **Goal:** Three independent LFOs modulate continuous parameters per engine without overwriting saved base slider values. See [live-sid-engine.md](docs/live-sid-engine.md) for scheduling split (worklet vs main thread).
 
@@ -293,17 +277,18 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Waveforms: sine, triangle, sawtooth, square, **sample-hold** (`src/lfo-modulation.js`).
 - [x] Targets: cutoff, resonance, volume, pulse width, detune, ADSR stages, PWM depth/rate — with pulse-only gating and unison gating for detune.
 - [x] **Summation** when multiple LFOs share a target (offset sum + clamp).
-- [x] **Stationary-thumb** UI and effective-value readout ([modulation-center](#modulation-center-shipped-ipad-verification-open) below).
+- [x] **Stationary-thumb** UI and effective-value readout ([modulation-center](#modulation-center-shipped) below).
 - [x] **Filter/volume/resonance** modulation on the audio clock in the worklet (`useAudioClockLfo=true`); presets persist LFO blocks in v5.
 - [x] Automated waveform, routing, sync-division, and modulation-track tests.
 
 **Still open:**
 
-- [ ] Dedicated **LFOs tab** and control-width polish (UI refinement section above).
-- [ ] iPad Safari verification for simultaneous LFOs, touch on modulation sliders, and ADSR/PWM paths.
+- [x] LFOs on the SYNTH page in the redesign (replaces the planned dedicated tab).
+- [x] iPad Safari verification for simultaneous LFOs, touch on modulation sliders, and ADSR/PWM paths (owner, verified on iPad 2026-12-04).
+- [ ] **Bug:** an LFO routed to **Pan** does not change the pan in playback (owner, iPad, 2026-12-04). Find where pan modulation is computed and whether it reaches the chip pan (main thread or worklet); add a test that the effective pan moves.
 - [ ] Extend audio-clock modulation to remaining targets or reduce stepping ([audio-clock investigation](docs/audio-clock-lfo-investigation.md)).
 
-## Voice allocation controls (shipped; iPad verification open)
+## Voice allocation controls (shipped)
 
 **Design and implementation:** [Voice allocation layout](docs/voice-allocation-layout.md). The approved compact Voice Assign, Voices and Unison selectors and a full-width Detune slider are implemented in the same PR. Existing styling and keyboard are retained. **Spread remains excluded.**
 
@@ -313,16 +298,16 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Document the desired allocation, note ownership, clipping/voice limits, legato envelope behavior, and preset/LFO interactions without changing the audio engine.
 - [x] Voice Assign through PR #50: nine-oscillator budget, per-note Unison stacks, Detune (no stereo Spread).
 - [x] Voice ownership, oldest-stack stealing, Mono retrigger, Legato pitch-only transitions; presets **v5**.
-- [ ] iPad playback and responsive layout verification ([ipad-safari-qa.md](docs/ipad-safari-qa.md)).
+- [x] iPad playback and layout verification (owner, verified on iPad 2026-12-04).
 
 **Scope decision:** No stereo **Spread** (detune-as-width) milestone. Per-engine **pan** and triple SID cards are shipped separately.
 
-## Modulation-center (shipped; iPad verification open)
+## Modulation-center (shipped)
 
 **Goal:** Readable modulation without moving slider thumbs during playback.
 
 - [x] Base value + units always visible; thumb is the editable center; green track shows effective value; worklet posts `modulation-display` for live filter readouts.
-- [ ] iPad Safari portrait/landscape touch and numeric readability ([ipad-safari-qa.md](docs/ipad-safari-qa.md)).
+- [x] iPad Safari touch and numeric readability (owner, verified on iPad 2026-12-04).
 
 ## Three independently configurable SID engines (shipped; polish open)
 
@@ -349,20 +334,19 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
  MODULATION:  LFO 1–3  |  Target: SID 1 · Cutoff
 ```
 
-### Gate 2: implementation — mostly done; verification open
+### Gate 2: implementation — done
 
 - [x] Explicit three-engine model in `sid-engines.js` / presets v5.
 - [x] Route keyboard and arpeggiators per `performance.routing`; layer mode stacks chips (see layer factory presets).
 - [x] Independent per-engine 6581/8580 and filters without resetting siblings (live register path).
 - [x] Automated tests: engine panels, routing, presets, polyphony; CI deploy on `main`.
 - [x] **Layer voice ownership** ([#94](https://github.com/funkatron/Project6581/pull/94)): `layerStacks` / `noteOnLayer` per chip in Layer mode—muting or disabling one engine does not steal voices on siblings (regression tests in `test/unison-sid-controller.test.js`).
-- [ ] **iPad:** Layer mode with one engine Voice off—chip mutes without promoting another (manual row from #94 test plan).
-- [ ] iPad Safari: all routing modes, pan/clip, tab switching with held notes, CPU under layer stacks.
+- [x] **iPad:** Layer mode, all routing modes, pan/clip, page switching with held notes (owner, verified on iPad 2026-12-04).
 - [ ] Future: optional “single focused SID” compact layout (roadmap UI refinement), not a return to one hidden engine.
 
 **Completion checks:** Layer routing plays predictable stacked notes; muting or disabling one engine does not corrupt others; device QA recorded in [ipad-safari-qa.md](docs/ipad-safari-qa.md).
 
-## Planned: master effects (FX) section
+## Master effects (FX) — shipped
 
 **Goal:** Add a real **Effects** workspace — not decorative mockup buttons — with a focused set of post-SID (or master-bus) processors that musicians can hear while playing and save in presets.
 
@@ -380,36 +364,24 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 - [x] Implement in the **AudioWorklet / Web Audio graph** after reSIDfp mix, preserving authentic per-note SID rendering (no WASM core change unless a measured defect requires it). The compressor uses a parallel dry path so bypass adds no lookahead. Distortion is a parallel waveshaper ahead of it, so bypass also skips the shaper’s oversample delay. Drive is a clip with a high shelf into it and a mid scoop. Metal scoops deep and clips unevenly, Crunch eases both, and Fuzz clips evenly with the mids left in. Presence is its own 3 kHz shelf. Compensation holds the loudness near the dry signal. Tone opens to 14 kHz by default. The delay follows the sweep and tracks the master tempo while Sync is on. The compressor is last, so it levels the sweep and the echoes. The chain takes the mixed stereo output; with only Keys or only Drums on it takes that stem (SID 1–3 or SID 4–6, each divided by six like the mix) and the other stem goes straight to the output. Bypass is a straight wire. Speakers, WAV, and M4A use the post-compressor output (2026-11-29).
 - [x] Persist FX parameters in preset schema (version bump when shipped); factory presets ship sensible off/default states. Schema v6 stores `sound.fx`. A missing block bypasses every effect. A saved preset that predates the delay gains a bypassed delay on load (2026-11-29).
-- [ ] iPad-safe touch targets, bypass per effect, and level staging so FX do not routinely clip the master meter.
-- [ ] Regression tests for preset round-trip, bypass, and deterministic render smoke where feasible without golden-ear claims.
+- [x] iPad-safe touch targets, On per effect, Bypass, limiter and meters on the FX page (U8, E5–E7).
+- [x] Regression tests for preset round-trip, bypass (bit-exact) and offline render checks.
 
 **Completion checks:** User can enable each effect from a dedicated FX area, hear the change on live play and arps, save/recall with presets, and disable all FX without altering SID register behavior.
 
-## Planned: drum sequencer
+## Drum sequencer — shipped
 
-**Goal:** A **drum-focused step sequencer** separate from the melodic **Game Arp** (semitone offsets from a held root). Trigger short drum/noise hits on a grid with its own clock — usable alongside keyboard, Root Arp, and Game Arp without stuck notes or confusing routing.
+16-step sequencer for kick (SID 4), snare (SID 5), closed and open hat (SID 6), with its own clock synced to master BPM ([agents/roadmap-drum-sequencer-ui.md](agents/roadmap-drum-sequencer-ui.md)).
 
-- [ ] Define scope: step count (e.g. 16), per-step instrument or drum-preset slot, velocity/gate, and whether steps address **factory drum IDs** or fixed noise/pitch templates.
-- [ ] Transport: enable, rate/sync to master BPM, preview without keyboard, Stop all integration.
-- [ ] Routing: default to Drums factory patches or a dedicated drum voice path; document interaction with **triple SID** and **layer** mode.
-- [ ] UI: grid readable on iPad landscape; reuse 64C-inspired sequencing patterns where it helps, without duplicating the Game Arp editor verbatim.
-- [ ] Preset persistence for patterns and transport settings; import/export with validation.
-- [ ] Behavioral tests for clock wrap, mute steps, and coexistence with Game Arp / Root Arp.
+- [x] DRUMS page: pattern grid, Preview/Stop, Sync and Rate, lane mute/solo and levels, groove import/export.
+- [x] Each drum SID: own sound per lane, waveform mixes, pitch envelope (incl. noise), filter, pan, boost, model and drum LFO (E1–E4); drum sound editor and pads.
+- [x] Patterns and kits saved in presets and groove files; behavioral tests for the clock, lanes and coexistence with the arps.
+- [ ] Sound and kit work continues in [better drum sounds and more drum kits](#planned-better-drum-sounds-and-more-drum-kits).
 
-**Completion checks:** User can program a repeating drum pattern, hear it in time with master BPM, switch factory drum sounds, and save the pattern in a user preset. No fake controls — every step either sounds or is an explicit rest.
+## Drum level boost — shipped
 
-**Related:** [Programmable pitch envelopes](#programmable-pitch-envelopes-engine-shipped-presets-and-drums-open) and [factory Drums bank](#priority-1-follow-up-c64-game-inspired-factory-sounds) for timbre; drum **level** parity is tracked in the next section.
-
-## Planned: drum level boost (mix parity)
-
-**Goal:** Factory and live **drum/noise** hits often read quieter than **PWM-heavy** bass, keys, and leads. **Ship with SID 4 + drum sequencer** ([agents/roadmap-drum-sequencer-ui.md](agents/roadmap-drum-sequencer-ui.md) §6e): post-mix **output boost** on the drum chip only.
-
-- [ ] **Product behavior:** SID 4 **Boost** control: **0 dB / +6 dB / +12 dB** (default **+6**); stored in `sound.engines[3].outputBoostDb`; not a hidden rewrite of factory JSON.
-- [ ] WASM `sid_set_chip_gain` (or equivalent) applied before master pan sum; meters and recording reflect boosted drum bus.
-- [ ] Presets without engine 4: no boost until drum feature; engine 4 template uses **+6 dB**.
-- [ ] iPad listening pass: drum seq vs PWM lead at **+6** and **+12**; document clip risk at +12 with full unison.
-
-**Completion checks:** At default **+6 dB**, owner-agreed drum grooves sit in the same ballpark as PWM patches; **0 dB** matches unboosted chip level.
+- [x] Per-drum-SID **Boost** 0 / +6 / +12 / +18 / +24 dB, default **+18 dB** (`outputBoostDb`, `DRUM_BOOST_DB`), applied before the mix; meters and recording include it.
+- [x] iPad listening pass at the default boost (owner, 2026-12-04): **the kick is hard to hear next to a loud PWM lead.** Tracked under better drum sounds below (sound design and EQ, not the boost default).
 
 ## Planned: better drum sounds and more drum kits
 
@@ -419,7 +391,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [ ] Listening pass on iPad and headphones: kick body and click, snare noise vs tone, hat length; compare against classic C64 game drums and a DR-660-style reference.
 - [ ] Retune resonance and filter for snare/clap (carried over from #175's "resonance refresh"), using each drum SID's own filter.
 - [ ] Use what shipped since #175: per-lane waveform mixes, pitch envelopes on noise (E4), the Snare pitch template, per-SID drum LFOs (E1), FX input routing for drums.
-- [ ] Check levels against PWM leads at the default +18 dB drum boost; adjust lane levels rather than the boost default.
+- [ ] **Kick is hard to hear** next to a loud PWM lead (owner, iPad, 2026-12-04); likely sound design or EQ more than level. Try: a short pitch drop for click and punch, triangle/pulse mix for body, the drum SID filter (low-pass cutoff and resonance around the fundamental), a little distortion only on drums, and the kick lane level. Keep the +18 dB boost default; check clipping with the limiter off.
 
 **More kits**
 - [ ] Define a factory kit list (name, four lanes, SID model per drum chip, boost, optional drum LFOs), validated like `validateDrumKit`.
@@ -430,19 +402,13 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Completion checks:** The owner signs off the reworked default kit on iPad; at least four factory kits are selectable and sound distinct; switching kits keeps the pattern playing in time; kits round-trip through presets and groove files; tests cover kit validation, kit switching and old grooves.
 
-**Related:** [drum level boost](#planned-drum-level-boost-mix-parity), [factory Drums bank](#priority-1-follow-up-c64-game-inspired-factory-sounds), closed #175 (drum architecture research, kept in the PR for reference).
+**Related:** [drum level boost](#drum-level-boost--shipped), [factory Drums bank](#priority-1-follow-up-c64-game-inspired-factory-sounds), closed #175 (drum architecture research, kept in the PR for reference).
 
 ## Planned investigation: audio-clock LFO scheduling
 
 **Goal:** Replace main-thread timer-driven SID modulation with timing derived from the audio engine, without increasing audible latency or undermining future multi-SID operation.
 
-- [ ] Measure actual LFO callback jitter, missed updates, and parameter stepping at 60 Hz on iPad Safari and desktop, including under UI load and background/foreground transitions.
-- [ ] Inspect AudioWorklet-to-reSIDfp register scheduling and identify the smallest viable audio-thread modulation prototype.
-- [ ] Compare CPU load, timing accuracy, audible artifacts, and message overhead for main-thread timers versus audio-clock scheduling across 1–3 SID chips.
-- [ ] Define how BPM synchronization, phase continuity, sample-and-hold, multiple modulation targets, and stop/reset work across the thread boundary.
-- [ ] Add deterministic timing tests and device-level audio checks before replacing the current 60 Hz fallback.
-
-**Completion checks:** Documented measurements and a bounded implementation plan; no architectural migration until benefits and multi-SID implications are understood.
+- [ ] **If stepping or jitter becomes audible:** measure the 60 Hz main-thread path against audio-clock scheduling on iPad and desktop (jitter, CPU, artifacts, BPM sync, phase continuity), then move the affected targets to the worklet with deterministic timing tests. Filter, volume and resonance already run on the audio clock; drum LFOs are computed per drum SID.
 
 ## Planned: audio visualization instruments
 

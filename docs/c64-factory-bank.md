@@ -46,7 +46,7 @@ The six original presets remain unchanged: Deep Bass, Arcade Lead, Chiptune Pluc
 - **Tremolo is not vibrato:** The Tremolo Pulse Lead modulates **volume**; it does not modulate pitch.
 - **No sampled soundtracks:** The presets use the existing SID controls and reSIDfp engine. No game music or copyrighted instrument samples are bundled.
 
-See the [programmable pitch envelopes roadmap](../ROADMAP.md#planned-synthesis-feature-programmable-pitch-envelopes) for the separate feature needed to recreate fast kick/tom pitch falls and more expressive lead effects.
+See the [programmable pitch envelopes roadmap](../ROADMAP.md#programmable-pitch-envelopes-engine-shipped-presets-and-drums-open) for the separate feature needed to recreate fast kick/tom pitch falls and more expressive lead effects.
 
 ## iPad listening and interaction checks
 
@@ -62,4 +62,4 @@ See the [programmable pitch envelopes roadmap](../ROADMAP.md#planned-synthesis-f
 
 ## Later improvements
 
-Develop [programmable pitch envelopes](../ROADMAP.md#planned-synthesis-feature-programmable-pitch-envelopes) as an independent PR. Once available, revise kick/tom patches using genuine frequency sweeps. Investigate sequenced noise bursts or waveform changes only if the current controls cannot produce an adequate snare/clap. Subsequent expansion should be based on listening rather than patch counts alone.
+Develop [programmable pitch envelopes](../ROADMAP.md#programmable-pitch-envelopes-engine-shipped-presets-and-drums-open) as an independent PR. Once available, revise kick/tom patches using genuine frequency sweeps. Investigate sequenced noise bursts or waveform changes only if the current controls cannot produce an adequate snare/clap. Subsequent expansion should be based on listening rather than patch counts alone.
