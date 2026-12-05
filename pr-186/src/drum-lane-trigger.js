@@ -1,4 +1,4 @@
-import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.63.10+20261205T190755142Z';
+import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.63.10+20261205T190942119Z';
 
 export function drumOwnerKey(laneId) {
   if (!DRUM_LANE_IDS.includes(laneId)) throw new RangeError('Unknown drum lane: ' + laneId);

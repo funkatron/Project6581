@@ -1,8 +1,8 @@
-import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.63.10+20261205T190755142Z';
-import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=0.63.10+20261205T190755142Z';
-import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=0.63.10+20261205T190755142Z';
-import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=0.63.10+20261205T190755142Z';
-import {setLayoutInert} from './ui-layout.js?v=0.63.10+20261205T190755142Z';
+import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.63.10+20261205T190942119Z';
+import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=0.63.10+20261205T190942119Z';
+import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=0.63.10+20261205T190942119Z';
+import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=0.63.10+20261205T190942119Z';
+import {setLayoutInert} from './ui-layout.js?v=0.63.10+20261205T190942119Z';
 
 const FILTER_MODES=['lowpass','bandpass','highpass'];
 

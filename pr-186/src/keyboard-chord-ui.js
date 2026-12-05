@@ -1,4 +1,4 @@
-import {setControlValue} from './ui-control.js?v=0.63.10+20261205T190755142Z';
+import {setControlValue} from './ui-control.js?v=0.63.10+20261205T190942119Z';
 
 export function mountKeyboardChordUi($,{onChange,turnOffGame}){
  const toggle=$('chordToggle'),options=$('chordOptions'),panel=$('chordSettings');
