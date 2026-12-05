@@ -11,16 +11,16 @@
 // The drum LFO (#drumLfoControls) moves into the editor; `drum-lfo-rendered`.
 // Modal: everything but Panic is inert while it is open; Esc and Done close it
 // and return focus.
-import {mountFader} from './fader.js?v=__BUILD_ID__';
-import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {mountSwitch} from './switch.js?v=__BUILD_ID__';
-import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
-import {createModule} from './module.js?v=__BUILD_ID__';
-import {createMeter} from './meter.js?v=__BUILD_ID__';
-import {WAVE_ICONS,FILTER_LABELS,LFO_WAVE_ICONS,formatHz,formatPercent,formatRate} from './synth-logic.js?v=__BUILD_ID__';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
-import {DRUM_SIDS,DRUM_VOICE_FADERS,drumSidPeak,drumPlayLanes,inertSiblings} from './drums-logic.js?v=__BUILD_ID__';
+import {mountFader} from './fader.js?v=0.63.5+20261205T161233985Z';
+import {mountReadout} from './readout.js?v=0.63.5+20261205T161233985Z';
+import {mountSwitch} from './switch.js?v=0.63.5+20261205T161233985Z';
+import {mountLedToggle} from './led-toggle.js?v=0.63.5+20261205T161233985Z';
+import {createModule} from './module.js?v=0.63.5+20261205T161233985Z';
+import {createMeter} from './meter.js?v=0.63.5+20261205T161233985Z';
+import {WAVE_ICONS,FILTER_LABELS,LFO_WAVE_ICONS,formatHz,formatPercent,formatRate} from './synth-logic.js?v=0.63.5+20261205T161233985Z';
+import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.63.5+20261205T161233985Z';
+import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.63.5+20261205T161233985Z';
+import {DRUM_SIDS,DRUM_VOICE_FADERS,drumSidPeak,drumPlayLanes,inertSiblings} from './drums-logic.js?v=0.63.5+20261205T161233985Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const VOICE_HELP=['drum-bus-kick','drum-bus-sn','drum-bus-hat'];

@@ -1,9 +1,9 @@
-import {DRUM_STEP_COUNT} from './drum-step-sequencer.js?v=__BUILD_ID__';
-import {createGridTimer} from './grid-timer.js?v=__BUILD_ID__';
-import {drumStep} from './sequencer-steps.js?v=__BUILD_ID__';
-import {stepMilliseconds} from './arp-composition.js?v=__BUILD_ID__';
-import {drumBpm} from './drum-lane-trigger.js?v=__BUILD_ID__';
-import {drumSequence} from './transport-state.js?v=__BUILD_ID__';
+import {DRUM_STEP_COUNT} from './drum-step-sequencer.js?v=0.63.5+20261205T161233985Z';
+import {createGridTimer} from './grid-timer.js?v=0.63.5+20261205T161233985Z';
+import {drumStep} from './sequencer-steps.js?v=0.63.5+20261205T161233985Z';
+import {stepMilliseconds} from './arp-composition.js?v=0.63.5+20261205T161233985Z';
+import {drumBpm} from './drum-lane-trigger.js?v=0.63.5+20261205T161233985Z';
+import {drumSequence} from './transport-state.js?v=0.63.5+20261205T161233985Z';
 
 /**
  * "Worklet drum timing": the page asks the worklet to play steps from this far

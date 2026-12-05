@@ -11,20 +11,20 @@
 //   SID's drum LFO On switch (#drumLfoOn0–2, E1).
 // - Edit sound… and the SID name open the drum sound editor (drum-editor-modal.js, U6).
 // Everything stays inside #drumPanel.
-import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
-import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
-import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=__BUILD_ID__';
-import {mountFader} from './fader.js?v=__BUILD_ID__';
-import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=__BUILD_ID__';
-import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
-import {createMeter} from './meter.js?v=__BUILD_ID__';
-import {createDrumEditor} from './drum-editor-modal.js?v=__BUILD_ID__';
-import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
+import {openHelp} from '../ui-help-dialog.js?v=0.63.5+20261205T161233985Z';
+import {setControlChecked} from '../ui-control.js?v=0.63.5+20261205T161233985Z';
+import {onChipLevels} from '../sid-engine-panels-ui.js?v=0.63.5+20261205T161233985Z';
+import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=0.63.5+20261205T161233985Z';
+import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.63.5+20261205T161233985Z';
+import {mountFader} from './fader.js?v=0.63.5+20261205T161233985Z';
+import {mountReadout} from './readout.js?v=0.63.5+20261205T161233985Z';
+import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.63.5+20261205T161233985Z';
+import {createModule,tintBackground} from './module.js?v=0.63.5+20261205T161233985Z';
+import {createMeter} from './meter.js?v=0.63.5+20261205T161233985Z';
+import {createDrumEditor} from './drum-editor-modal.js?v=0.63.5+20261205T161233985Z';
+import {formatPan} from './synth-logic.js?v=0.63.5+20261205T161233985Z';
 import {DRUM_SIDS,LANE_NAMES,LANE_SHORT,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
- silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
+ silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=0.63.5+20261205T161233985Z';
 
 
 function el(doc,tag,className='',text=''){

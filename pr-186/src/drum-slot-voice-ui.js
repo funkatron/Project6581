@@ -1,8 +1,8 @@
-import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=__BUILD_ID__';
-import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
-import {drumLaneTimbre} from './drum-lane-trigger.js?v=__BUILD_ID__';
-import {applyDrumVoiceColorTokens} from './drum-voice-colors.js?v=__BUILD_ID__';
-import {DRUM_PITCH_OFFSET_SEMITONES} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.63.5+20261205T161233985Z';
+import {setLayoutInert} from './ui-layout.js?v=0.63.5+20261205T161233985Z';
+import {drumLaneTimbre} from './drum-lane-trigger.js?v=0.63.5+20261205T161233985Z';
+import {applyDrumVoiceColorTokens} from './drum-voice-colors.js?v=0.63.5+20261205T161233985Z';
+import {DRUM_PITCH_OFFSET_SEMITONES} from './drum-step-sequencer.js?v=0.63.5+20261205T161233985Z';
 import {
   DRUM_BUS_LANES,
   DRUM_VOICE_ADSR_FIELDS,
@@ -16,7 +16,7 @@ import {
   DRUM_WAVE_BUTTONS,
   drumWaveParts,
   toggleDrumWavePart,
-} from './drum-voice-ui-policy.js?v=__BUILD_ID__';
+} from './drum-voice-ui-policy.js?v=0.63.5+20261205T161233985Z';
 
 const BUS_TAB_BUS = Object.freeze(['kick', 'sn', 'hat']);
 

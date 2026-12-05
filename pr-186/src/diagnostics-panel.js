@@ -1,6 +1,6 @@
-import {formatSidDiagnosticReport} from './sid-event-log.js?v=__BUILD_ID__';
-import {formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
-import {formatDiagnosticActivityText} from './diagnostics-format.js?v=__BUILD_ID__';
+import {formatSidDiagnosticReport} from './sid-event-log.js?v=0.63.5+20261205T161233985Z';
+import {formatStudioTraceReport} from './studio-trace-log.js?v=0.63.5+20261205T161233985Z';
+import {formatDiagnosticActivityText} from './diagnostics-format.js?v=0.63.5+20261205T161233985Z';
 
 const EDITOR_TABS=['voice','play','drum','fx','lab'];
 
