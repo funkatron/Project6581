@@ -369,6 +369,12 @@ function renderSelection(candidate) {
   byId('labAdsr').textContent = voice
     ? `A ${Math.round(voice.attack*1000)} ms　D ${Math.round(voice.decay*1000)} ms　S ${Math.round(voice.sustain*100)}%　R ${Math.round(voice.release*1000)} ms`
     : 'A —　D —　S —　R —';
+  const { vibrato, glide } = candidate?.pitchModulation ?? {};
+  const extras = [
+    vibrato && `Vib ±${vibrato.depth} ct ${vibrato.rate.toFixed(1)} Hz${vibrato.delay ? ' after ' + vibrato.delay + ' ms' : ''}`,
+    glide && `Glide ${glide.ms} ms`,
+  ].filter(Boolean);
+  if (extras.length) byId('labAdsr').textContent += '　' + extras.join('　');
   const sustainY = voice ? 94 - voice.sustain * 86 : 94;
   byId('labEnvelope').setAttribute('points', voice ? `0,94 88,8 177,${sustainY} 315,${sustainY} 449,94` : '');
 }
