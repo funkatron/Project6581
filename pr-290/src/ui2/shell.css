@@ -1,0 +1,190 @@
+/* UI v2 app shell (U2): top bar, master meter, page area and keyboard drawer bar.
+   Every rule is scoped to v2. Lengths use --u so the 1366 × 1024 design scales. */
+
+:root[data-ui="2"]{--readout-bg:#1a1714;--readout-ink:#ffd27a}
+:root[data-ui="2"] body{margin:0;padding:0;background:var(--case);overflow:hidden}
+
+/* Frame: bar, meter, page area, drawer. Portrait scales the whole frame to fit the width. */
+:root[data-ui="2"] main.ss-shell{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:none;width:calc(1366 * var(--u));height:calc(1024 * var(--u));max-width:none;margin:0 auto;padding:0;gap:0;border:0;border-radius:0;box-shadow:none;outline:0;overflow:hidden;background:var(--panel);color:var(--ink)}
+:root[data-ui="2"] main.ss-shell>[hidden],:root[data-ui="2"] main.ss-shell>header{display:none}
+:root[data-ui="2"] main.ss-shell>*{grid-column:1}
+:root[data-ui="2"] main.ss-shell>.ss-shell-bar{grid-row:1}
+:root[data-ui="2"] main.ss-shell>.ss-shell-meter{grid-row:2}
+:root[data-ui="2"] main.ss-shell>#workspace{grid-row:3;min-height:0;height:auto;margin:0;padding:var(--space-3);overflow:auto;-webkit-overflow-scrolling:touch}
+:root[data-ui="2"] main.ss-shell>#keyboardPanel{grid-row:4}
+
+/* LFOs live on SYNTH in v2 (moved under #voicePanel by shell.js). */
+:root[data-ui="2"] main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
+
+/* Top bar */
+:root[data-ui="2"] .ss-shell-bar{position:relative;z-index:2}
+:root[data-ui="2"] .ss-shell-group{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+:root[data-ui="2"] .ss-shell-right{margin-left:auto}
+:root[data-ui="2"] .ss-shell-version{font-family:var(--font-mono,ui-monospace,monospace);font-size:calc(11 * var(--u));color:var(--bar-ink);opacity:.55;white-space:nowrap;margin-right:var(--space-2)}
+:root[data-ui="2"] .ss-shell-version--title{color:inherit;font-size:.7em;margin:0;text-transform:none;letter-spacing:0}
+:root[data-ui="2"] .ss-shell-center{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);display:flex;align-items:center;gap:calc(14 * var(--u))}
+:root[data-ui="2"] .ss-shell-sep{flex:none;width:1px;height:calc(28 * var(--u));background:var(--bar-ink);opacity:.3}
+
+/* Bar buttons (adopted ones keep their id; their v1 children are hidden). */
+:root[data-ui="2"] .ss-shell-bar .ss-shell-btn{width:calc(48 * var(--u));min-width:0;height:calc(40 * var(--u));min-height:0;padding:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(2 * var(--u));border:0;box-shadow:none;background:var(--control);color:var(--bar-ink);border-radius:var(--radius-3)}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-btn>:not(.ss-shell-btn__glyph):not(.ss-shell-btn__label){display:none}
+:root[data-ui="2"] .ss-shell-btn__glyph{font:700 calc(16 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] .ss-shell-btn__label{font:700 calc(9 * var(--u))/calc(10 * var(--u)) var(--font-sans);letter-spacing:.04em;text-transform:uppercase}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-btn--small{width:calc(44 * var(--u));height:calc(36 * var(--u))}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-btn--small .ss-shell-btn__glyph{font-size:calc(12 * var(--u))}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-btn:disabled{opacity:.45}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-btn.is-alert .ss-shell-btn__glyph{color:var(--led-on);text-shadow:0 0 calc(6 * var(--u)) var(--led-on)}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-rec .ss-shell-btn__glyph{color:#e2422c}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-fullscreen{flex:none}
+:root[data-ui="2"] .ss-shell-fullscreen .ss-shell-btn__label{font-size:calc(8 * var(--u));letter-spacing:0}
+:root[data-ui="2"] .ss-shell-fullscreen__icon{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(5 * var(--u));width:calc(17 * var(--u));height:calc(17 * var(--u))}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span{border:solid currentColor;border-width:2px 0 0 2px;transform:rotate(calc(var(--corner,0deg) + var(--direction,0deg)))}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span:nth-child(2){--corner:90deg}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span:nth-child(3){--corner:270deg}
+:root[data-ui="2"] .ss-shell-fullscreen__icon span:nth-child(4){--corner:180deg}
+:root[data-ui="2"] .ss-shell-fullscreen.is-fullscreen .ss-shell-fullscreen__icon{--direction:180deg}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-panic{width:auto;min-width:0;height:calc(40 * var(--u));min-height:0;padding:0 calc(12 * var(--u));margin:0;border:0;box-shadow:none;background:#b3261e;color:#fff;border-radius:var(--radius-3);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-panic>:not(.ss-shell-panic__label){display:none}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-textbtn{height:calc(36 * var(--u));min-height:0;padding:0 calc(10 * var(--u));border:0;box-shadow:none;border-radius:var(--radius-3);background:var(--accent);color:#fff;font:700 calc(12 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] .ss-shell-bar .ss-shell-textbtn[hidden]{display:none}
+
+/* Patch: PATCH chip, name capped at 220 px, orange * when unsaved. */
+:root[data-ui="2"] .ss-shell-bar .ss-shell-patch{flex:0 1 auto;max-width:calc(220 * var(--u));min-width:calc(120 * var(--u));min-height:0;margin:0;padding:0 var(--space-2) 0 0;border:0;box-shadow:none;color:var(--bar-ink);text-align:left;overflow:hidden}
+:root[data-ui="2"] .ss-shell-patch>:not(.ss-preset__bank):not(.ss-preset__name){display:none}
+:root[data-ui="2"] .ss-shell-patch .ss-preset__name{min-width:0}
+:root[data-ui="2"] .ss-shell-patch__dirty{margin-left:calc(3 * var(--u));color:var(--accent)}
+:root[data-ui="2"] .ss-shell-patch__dirty[hidden]{display:none}
+
+/* Page switch: the adopted v1 tablist. */
+:root[data-ui="2"] .ss-shell-bar .tabbar.ss-pages{margin:0;padding:0;border:0;box-shadow:none;position:static;width:auto;align-self:flex-start;flex-wrap:nowrap}
+:root[data-ui="2"] .ss-shell-bar .ss-pages button{min-height:0;margin:0;box-shadow:none;border-top:0;border-right:0;border-bottom:0;flex:none}
+:root[data-ui="2"] .ss-shell-bar .ss-pages button[hidden]{display:none}
+
+/* KEY and BPM readouts on the bar. */
+:root[data-ui="2"] .ss-shell-bar .ss-bar-readout{min-height:0;margin:0;box-shadow:none;white-space:nowrap}
+
+/* Popovers (KEY, BPM). */
+:root[data-ui="2"] .ss-shell-pop{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2)}
+:root[data-ui="2"] .ss-shell-pop[hidden]{display:none}
+:root[data-ui="2"] .ss-shell-keygrid{display:grid;grid-template-columns:repeat(6,calc(44 * var(--u)));gap:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-shell-scalelist{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(4 * var(--u));max-height:calc(300 * var(--u));overflow:auto}
+:root[data-ui="2"] .ss-shell-pop [role=radio]{min-height:calc(40 * var(--u));padding:0 var(--space-2);border:1px solid var(--control-edge);border-radius:var(--radius-2);background:var(--panel-raised);color:var(--ink);box-shadow:none;font:700 calc(12 * var(--u))/1.1 var(--font-sans);text-align:center}
+:root[data-ui="2"] .ss-shell-pop [role=radio][aria-checked=true]{background:var(--control);color:var(--control-ink)}
+:root[data-ui="2"] .ss-shell-pop .ss-led{width:auto;padding:0 var(--space-3);flex-direction:row;align-self:flex-start}
+:root[data-ui="2"] .ss-shell-bpmpop{align-items:center;padding:var(--space-2) var(--space-3)}
+
+/* Master meter strip under the bar. */
+:root[data-ui="2"] .ss-shell-meter{background:var(--readout-bg);padding:calc(3 * var(--u)) var(--space-2)}
+:root[data-ui="2"] .ss-shell-meter .ss-meter__ch i{height:calc(12 * var(--u))}
+
+/* Keyboard drawer: 300 px full, shorter in Slim, just the bar when the keyboard is hidden. */
+:root[data-ui="2"] .ss-shell-drawer{display:flex;flex-direction:column;height:calc(300 * var(--u));margin:0;padding:0;border:0;border-top:2px solid var(--rule);border-radius:0;background:var(--panel-raised);color:var(--ink);box-shadow:none;min-height:0}
+:root[data-ui="2"] .ss-shell-drawer.is-slim{height:calc(220 * var(--u))}
+:root[data-ui="2"] .ss-shell-drawer.is-collapsed{height:auto}
+:root[data-ui="2"] .ss-shell-drawer>.keyboard-heading[hidden]{display:none}
+:root[data-ui="2"] .ss-shell-drawer>#keyboard{flex:1;min-height:0;height:auto;margin:0 var(--space-2) var(--space-2)}
+:root[data-ui="2"] .ss-shell-drawer-head{position:relative;gap:calc(6 * var(--u));flex:none}
+:root[data-ui="2"] .ss-shell-sep--drawer{background:var(--control-edge);opacity:.6;margin:0 var(--space-2)}
+
+/* Audio lock: hatched cover over keys, pads or monitor while the context is not running. */
+:root[data-ui="2"] .ss-shell-drawer{position:relative}
+:root[data-ui="2"] .ss-audio-lock{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,rgba(0,0,0,.55) 0 calc(8 * var(--u)),rgba(0,0,0,.3) calc(8 * var(--u)) calc(16 * var(--u)))}
+:root[data-ui="2"] .ss-audio-lock:has(>#sidUnlock[hidden]){display:none}
+:root[data-ui="2"] .ss-audio-lock>#sidUnlock{min-width:calc(200 * var(--u));min-height:calc(56 * var(--u));margin:0;padding:0 var(--space-3);border:0;border-radius:var(--radius-3);background:var(--accent);color:#fff;font:700 calc(16 * var(--u))/1 var(--font-sans);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+
+/* Generator LEDs (built by generator-led-ui.js) in the LED-button look. */
+:root[data-ui="2"] .ss-shell-genleds{display:flex;gap:calc(6 * var(--u));margin:0;padding:0}
+:root[data-ui="2"] .ss-shell-genleds .gen-led{width:var(--fader-pitch);height:calc(44 * var(--u));min-width:0;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(4 * var(--u));border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(9 * var(--u))/calc(10 * var(--u)) var(--font-sans);letter-spacing:0;text-transform:uppercase}
+:root[data-ui="2"] .ss-shell-genleds .gen-led-dot{width:calc(11 * var(--u));height:calc(11 * var(--u));border-radius:50%;background:var(--led-off);box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+:root[data-ui="2"] .ss-shell-genleds .gen-led[aria-pressed=true] .gen-led-dot{background:var(--led-on);box-shadow:0 0 calc(8 * var(--u)) var(--led-on)}
+:root[data-ui="2"] .ss-shell-genleds .gen-led-detail{display:none}
+:root[data-ui="2"] .ss-shell-genleds .gen-led-label{font:inherit;letter-spacing:0}
+
+/* Play target, octave, Slim, Hide keyboard, help. */
+:root[data-ui="2"] .ss-shell-play{width:calc(150 * var(--u));margin-left:var(--space-3)}
+:root[data-ui="2"] .ss-shell-play .ss-readout__lab{width:auto}
+:root[data-ui="2"] .ss-shell-play .ss-readout__lcd{height:calc(44 * var(--u));line-height:calc(42 * var(--u));box-sizing:border-box;text-align:center}
+:root[data-ui="2"] .ss-shell-octave{display:flex;align-items:center;gap:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-shell-octave .ss-shell-octbtn{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;padding:0;margin:0;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(18 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] .ss-shell-octave #octaveLabel{width:calc(56 * var(--u));text-align:center;font:700 calc(12 * var(--u)) var(--font-mono);color:var(--ink)}
+:root[data-ui="2"] .ss-shell-drawer-head .ss-shell-textbtn{height:calc(44 * var(--u));min-height:0;margin:0;padding:0 var(--space-2);border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(10 * var(--u))/1.1 var(--font-sans)}
+:root[data-ui="2"] .ss-shell-drawer-head .ss-shell-help{width:calc(32 * var(--u));height:calc(32 * var(--u));min-height:0;padding:0;margin:0;border-radius:50%;box-shadow:none}
+
+/* Recording status and download link, shown only while they have something to say. */
+:root[data-ui="2"] .ss-shell-toast{position:fixed;z-index:940;top:calc(68 * var(--u));right:var(--space-2);display:flex;gap:var(--space-2);align-items:center;padding:calc(6 * var(--u)) calc(10 * var(--u));border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:600 calc(12 * var(--u))/1.3 var(--font-sans)}
+:root[data-ui="2"] .ss-shell-toast:not(:has(#recordStatus:not(:empty),#recordDownload:not([hidden]),#ui2FullscreenStatus:not(:empty))){display:none}
+:root[data-ui="2"] .ss-shell-toast a{color:var(--readout-ink)}
+:root[data-ui="2"] .ss-shell-toast #recordStatus:empty,:root[data-ui="2"] .ss-shell-toast #ui2FullscreenStatus:empty{display:none}
+
+/* Portrait note. */
+:root[data-ui="2"] .ss-shell-portrait{position:fixed;z-index:950;left:50%;bottom:var(--space-3);transform:translateX(-50%);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:700 calc(14 * var(--u))/1.2 var(--font-sans)}
+:root[data-ui="2"] .ss-shell-portrait[hidden],:root[data-ui="2"] .ss-shell-portrait button[hidden]{display:none}
+:root[data-ui="2"] .ss-shell-portrait button{min-height:calc(36 * var(--u));padding:0 var(--space-3);border:0;border-radius:var(--radius-3);background:var(--control);color:var(--bar-ink);box-shadow:none;font:inherit}
+
+/* Help popup (#studioHelp): a design-system sheet — panel colour, module header bar, design buttons. */
+:root[data-ui="2"] .help-popover{box-sizing:border-box;width:calc(460 * var(--u));max-width:calc(100vw - 48 * var(--u));max-height:calc(100dvh - 120 * var(--u));padding:0 0 calc(16 * var(--u));border:0;border-radius:calc(12 * var(--u));overflow:auto;background:var(--panel);color:var(--ink);font-family:var(--font-sans);box-shadow:0 calc(20 * var(--u)) calc(48 * var(--u)) rgba(0,0,0,.4)}
+:root[data-ui="2"] .help-popover::backdrop{background:rgba(28,22,18,.5)}
+:root[data-ui="2"] .help-popover-header{position:sticky;top:0;display:flex;align-items:center;gap:var(--space-2);min-height:calc(40 * var(--u));margin:0 0 calc(12 * var(--u));padding:0 calc(8 * var(--u)) 0 calc(16 * var(--u));background:var(--block);color:var(--block-ink)}
+:root[data-ui="2"] .help-popover-header h2{flex:1;margin:0;font:700 calc(13 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:inherit}
+:root[data-ui="2"] #studioHelpClose{width:calc(36 * var(--u));height:calc(36 * var(--u));min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:var(--block-ink);font:700 calc(20 * var(--u))/1 var(--font-sans);cursor:pointer}
+:root[data-ui="2"] #studioHelpClose:focus-visible{outline:2px solid var(--block-ink);outline-offset:-2px}
+:root[data-ui="2"] .help-popover-lead{margin:0 calc(16 * var(--u)) calc(8 * var(--u));font:italic 400 calc(13 * var(--u))/1.4 var(--font-sans);color:var(--ink-muted)}
+:root[data-ui="2"] .help-popover-body{padding:0 calc(16 * var(--u));font:400 calc(14 * var(--u))/1.45 var(--font-sans);color:var(--ink)}
+:root[data-ui="2"] .help-popover-body ul{margin:0;padding-left:1.2em}
+:root[data-ui="2"] .help-popover-body li+li{margin-top:calc(6 * var(--u))}
+:root[data-ui="2"] .help-popover-go{display:block;height:calc(44 * var(--u));min-height:0;margin:calc(16 * var(--u)) calc(16 * var(--u)) 0;padding:0 calc(12 * var(--u));border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase}
+:root[data-ui="2"] .help-popover-go[hidden]{display:none}
+
+/* Prefs (#preferencesDialog): a design-system sheet like the drum sound editor.
+   Each section is a module (orange header bar); switches are LED buttons. */
+:root[data-ui="2"] #preferencesDialog{box-sizing:border-box;width:calc(760 * var(--u));max-width:calc(100vw - 48 * var(--u));max-height:calc(100dvh - 80 * var(--u));padding:calc(16 * var(--u));border:0;border-radius:calc(12 * var(--u));background:var(--panel);color:var(--ink);font:400 calc(13 * var(--u))/1.4 var(--font-sans);box-shadow:0 calc(20 * var(--u)) calc(48 * var(--u)) rgba(0,0,0,.4)}
+:root[data-ui="2"] #preferencesDialog[open]{display:flex;flex-direction:column;gap:calc(12 * var(--u))}
+:root[data-ui="2"] #preferencesDialog::backdrop{background:rgba(28,22,18,.5)}
+:root[data-ui="2"] #preferencesDialog .preset-dialog-header{position:sticky;top:calc(-16 * var(--u));z-index:1;margin:calc(-16 * var(--u)) calc(-16 * var(--u)) 0;padding:calc(12 * var(--u)) calc(16 * var(--u));background:var(--panel)}
+:root[data-ui="2"] #preferencesDialog h2{margin:0;font:700 calc(15 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+:root[data-ui="2"] #preferencesClose{height:calc(44 * var(--u));min-height:0;margin:0;padding:0 calc(16 * var(--u));border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase}
+:root[data-ui="2"] #preferencesDialog .preferences-section{margin:0;padding:0 calc(12 * var(--u)) calc(12 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--rule)}
+:root[data-ui="2"] #preferencesDialog h3{margin:0 calc(-12 * var(--u)) calc(10 * var(--u));padding:0 calc(12 * var(--u));min-height:calc(26 * var(--u));display:flex;align-items:center;background:var(--block);color:var(--block-ink);font:700 calc(11 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+:root[data-ui="2"] #preferencesDialog .preferences-hint{margin:0 0 calc(10 * var(--u));color:var(--ink-muted);font-size:calc(13 * var(--u))}
+:root[data-ui="2"] #preferencesDialog .midi-status{margin-top:calc(8 * var(--u));color:var(--ink-muted);opacity:1;font:600 calc(12 * var(--u))/1.3 var(--font-mono)}
+:root[data-ui="2"] #preferencesDialog .preferences-grid{gap:calc(10 * var(--u))}
+:root[data-ui="2"] #preferencesDialog label{color:var(--ink);font-weight:700;gap:calc(10 * var(--u))}
+:root[data-ui="2"] #preferencesDialog input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;width:calc(44 * var(--u));height:calc(44 * var(--u));flex:none;margin:0;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);box-shadow:0 1px 0 rgba(0,0,0,.18);transition:none}
+:root[data-ui="2"] #preferencesDialog input[type=checkbox]::before{content:"";position:absolute;top:50%;left:50%;width:calc(14 * var(--u));height:calc(14 * var(--u));border-radius:50%;background:var(--led-off);transform:translate(-50%,-50%);transition:none}
+:root[data-ui="2"] #preferencesDialog input[type=checkbox]:checked{background:var(--panel-raised);border-color:var(--control-edge)}
+:root[data-ui="2"] #preferencesDialog input[type=checkbox]:checked::before{background:var(--led-on);box-shadow:0 0 calc(8 * var(--u)) var(--led-on);transform:translate(-50%,-50%)}
+:root[data-ui="2"] #preferencesDialog :is(input,select,button,summary):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] #preferencesDialog select{min-height:calc(40 * var(--u));padding:0 calc(10 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);font:600 calc(13 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] #preferencesDialog :is(button:not(#preferencesClose),textarea){border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:none}
+:root[data-ui="2"] #preferencesDialog footer{position:static;padding:0;margin:0;border:0;background:none;color:var(--ink)}
+:root[data-ui="2"] #preferencesDialog footer :is(p,span,summary,div){color:var(--ink)}
+:root[data-ui="2"] #preferencesDialog footer button{min-height:calc(36 * var(--u));padding:0 calc(12 * var(--u));font:700 calc(12 * var(--u))/1 var(--font-sans);text-decoration:none}
+
+/* Chord mode: an LED button (Slim style), a ▾ settings button (octave-button style) and a mono
+   readout like the octave range. The readout reserves its width even while idle. */
+:root[data-ui="2"] .chord-controls{display:flex;align-items:center;flex:none;gap:calc(4 * var(--u))}
+:root[data-ui="2"] #chordOptions{width:calc(44 * var(--u));height:calc(44 * var(--u));min-width:0;min-height:0;margin:0;padding:0;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(14 * var(--u))/1 var(--font-sans);color:var(--ink)}
+:root[data-ui="2"] #chordReadout{width:calc(74 * var(--u));text-align:center;font:700 calc(12 * var(--u))/1.1 var(--font-mono);color:var(--ink)}
+:root[data-ui="2"] .keyboard-panel:is(.is-collapsed,.is-pads) .chord-controls,:root[data-ui="2"] .ss-shell-drawer:is(.is-collapsed,.is-pads) .chord-controls{visibility:hidden}
+/* Settings popover: the LFO target picker (.ss-picker in pages.css), opening above ▾. */
+:root[data-ui="2"] .chord-settings{inset:auto;margin:0;border:0;overflow:visible;max-width:calc(100vw - 16px)}
+:root[data-ui="2"] .chord-settings:not(:popover-open){display:none}
+:root[data-ui="2"] .chord-settings .ss-picker__grid{width:calc(372 * var(--u))}
+:root[data-ui="2"] .chord-settings__native{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:root[data-ui="2"] .chord-settings__detail{margin:0;min-height:2.5em;font:400 calc(12 * var(--u))/1.3 var(--font-sans);color:var(--bar-ink);opacity:.8}
+:root[data-ui="2"] .chord-settings__game[hidden]{display:none}
+:root[data-ui="2"] .chord-settings__needs{margin:0;padding:0;list-style:none;display:grid;gap:calc(4 * var(--u));width:calc(464 * var(--u));font:400 calc(12 * var(--u))/1.3 var(--font-sans);color:var(--bar-ink)}
+:root[data-ui="2"] .chord-settings__needs li{display:flex;gap:calc(8 * var(--u))}
+:root[data-ui="2"] .chord-settings__needs li::before{flex:none;width:calc(14 * var(--u));font-weight:700;text-align:center}
+:root[data-ui="2"] .chord-settings__needs .is-ok::before{content:"✓";color:var(--sid3)}
+:root[data-ui="2"] .chord-settings__needs .is-warn::before{content:"!";color:var(--accent)}
+:root[data-ui="2"] .chord-settings__needs .is-info::before{content:"i";color:var(--sid2)}
+:root[data-ui="2"] .chord-settings .chord-settings__arrow{left:var(--arrow-x,50%);top:auto;bottom:calc(-8 * var(--u));margin-left:calc(-8 * var(--u))}
+/* Chord tones that sound without their own key held: an accent ring and tint (held keys keep their own colour). */
+:root[data-ui="2"] .key.chord-playing{box-shadow:inset 0 0 0 calc(3 * var(--u)) var(--accent)}
+:root[data-ui="2"] .key.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 28%,var(--panel-raised));color:var(--ink)}
+:root[data-ui="2"] .key.black.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 55%,#202c3b);color:#fff}
+
+:root[data-ui="2"] #preferencesDialog .software-notices{margin:0 0 calc(10 * var(--u));padding-inline-start:1.3em;font-size:calc(13 * var(--u));line-height:1.5}
+:root[data-ui="2"] #preferencesDialog .software-notices li+li{margin-top:calc(6 * var(--u))}
+:root[data-ui="2"] #preferencesDialog [aria-labelledby="softwareNoticesTitle"] a{color:var(--ink);text-decoration:underline}
