@@ -9,7 +9,7 @@ import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
-import {formatPitchOffset,vibratoTriangle} from '../pitch-vibrato.js?v=__BUILD_ID__';
+import {VIBRATO_DIVISIONS,divisionLabel,formatPitchOffset,vibratoTriangle} from '../pitch-vibrato.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TINTS=['sid1','sid2','sid3'];
@@ -247,11 +247,12 @@ function mountPitchVibrato(doc,host,fieldset,chip){
  const rate=fader('vibratoRate','Rate','vibrato rate',v=>Number(v).toFixed(1)+' Hz',6);
  const delay=fader('vibratoDelay','Delay','vibrato delay',v=>Math.round(v)+' ms',0);
  for(const f of [depth,rate,delay])if(f)vibRun.append(f.element);
- // Sync: the Rate fader becomes a tempo-division picker while it is on.
+ // Sync: the same Rate position steps through tempo divisions while it is on.
+ // A proxy range (division index) drives the v1 division select.
  const syncCol=el(doc,'div','ss-pitchsheet__sync');
  const sync=find('vibratoSync');
  const division=find('vibratoDivision');
- let led=null,divisionPicker=null;
+ let led=null,divisionFader=null;
  if(sync){
   sync.closest('label')?.classList.add('ss-retired');
   led=mountLedToggle(sync,{label:'Sync',name:name+' sync vibrato rate to tempo',events:['input','change'],doc});
@@ -259,9 +260,22 @@ function mountPitchVibrato(doc,host,fieldset,chip){
  }
  if(division){
   division.closest('label')?.classList.add('ss-retired');
-  divisionPicker=mountReadout(division,{label:'Rate',name:name+' vibrato rate (tempo)',doc});
-  divisionPicker.element.classList.add('ss-pitchsheet__division');
-  syncCol.append(divisionPicker.element);
+  const proxy=doc.createElement('input');
+  proxy.type='range';proxy.min='0';proxy.max=String(VIBRATO_DIVISIONS.length-1);proxy.step='1';
+  proxy.value=String(Math.max(0,VIBRATO_DIVISIONS.indexOf(Number(division.value))));
+  proxy.addEventListener('input',()=>{
+   const value=String(VIBRATO_DIVISIONS[Number(proxy.value)]);
+   if(division.value===value)return;
+   division.value=value;
+   division.dispatchEvent(new Event('input',{bubbles:true}));
+   division.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  vibRun.append(proxy);
+  divisionFader=mountFader(proxy,{label:'Rate',color,format:v=>divisionLabel(VIBRATO_DIVISIONS[Number(v)]),
+   defaultValue:VIBRATO_DIVISIONS.indexOf(16),doc});
+  proxy.setAttribute('aria-label',name+' vibrato rate (tempo division)');
+  if(rate)rate.element.after(divisionFader.element);
+  divisionFader.sync=()=>{proxy.value=String(Math.max(0,VIBRATO_DIVISIONS.indexOf(Number(division.value))));divisionFader.refresh()};
  }
  const preview=doc.createElementNS?doc.createElementNS(SVG_NS,'svg'):doc.createElement('svg');
  preview.setAttribute('viewBox','0 0 240 40');
@@ -285,7 +299,7 @@ function mountPitchVibrato(doc,host,fieldset,chip){
   const v=values();
   const synced=v.vibratoSync;
   if(rate)rate.element.hidden=synced;
-  if(divisionPicker){divisionPicker.element.hidden=!synced;divisionPicker.refresh()}
+  if(divisionFader){divisionFader.element.hidden=!synced;divisionFader.sync()}
   led?.refresh();
   for(const f of Object.values(faders))f.refresh();
   // One second of the note: flat until the delay, then the triangle (rate shown at 120 BPM when synced).
@@ -299,7 +313,7 @@ function mountPitchVibrato(doc,host,fieldset,chip){
   }
   line.setAttribute('points',points.join(' '));
   preview.setAttribute('aria-label',v.vibratoDepth>0
-   ?'Vibrato: ±'+Math.round(v.vibratoDepth)+' cents at '+(synced?divisionPicker?.element.textContent.trim()||'tempo':v.vibratoRate.toFixed(1)+' Hz')+', after '+Math.round(v.vibratoDelay)+' ms'
+   ?'Vibrato: ±'+Math.round(v.vibratoDepth)+' cents at '+(synced?divisionLabel(v.vibratoDivision):v.vibratoRate.toFixed(1)+' Hz')+', after '+Math.round(v.vibratoDelay)+' ms'
    :'Vibrato off');
  };
  render();
