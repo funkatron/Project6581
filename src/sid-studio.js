@@ -1401,7 +1401,7 @@ async function startSid({gesture=false}={}){
     $('recordFormat').querySelector('[value="m4a"]').disabled=!sidRecorder.supportsM4a;
     if(!sidRecorder.supportsM4a)$('recordFormat').value='wav';
     $('recordToggle').disabled=false;
-    $('recordStatus').textContent=sidRecorder.supportsM4a?'WAV / M4A ready':'WAV ready';
+    $('recordStatus').textContent='';
     noteControllers={
      direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope)=>audio.startPitchEnvelope(slot,note,envelope),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
      worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
