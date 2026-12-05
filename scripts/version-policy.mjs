@@ -26,6 +26,8 @@ export function versionBaseline(){
 const RELEASE_FLOOR=/^chore(?:\([^)]+\))?:\s*release\b/i;
 const RELEASE_TAG=/^release v\d+\.\d+\.\d+/i;
 const VERSION_SYNC=/^chore(?:\([^)]+\))?:\s*sync package\.json\b/i;
+// Documentation-only changes (docs: titles) do not bump the version (owner, 2026-12-04).
+const DOCS_ONLY=/^docs(?:\([^)]+\))?:/i;
 
 export function commitTitle(message){
   const subject=message.split('\n')[0].trim();
@@ -46,6 +48,7 @@ export function countsTowardVersion(message){
   if(RELEASE_FLOOR.test(title))return false;
   if(RELEASE_TAG.test(title))return false;
   if(VERSION_SYNC.test(title))return false;
+  if(DOCS_ONLY.test(title))return false;
   return true;
 }
 

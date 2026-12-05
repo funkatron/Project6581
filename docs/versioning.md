@@ -3,7 +3,8 @@
 ## Owner policy (2026-11-17)
 
 1. **`package.json` tracks the true app version** — it must match `node scripts/resolve-version.mjs` on every merge to `main`. Run `node scripts/sync-package-version.mjs` after shipping code and commit the result when the version changes.
-2. **Patch (micro, rightmost):** bug fixes, docs, and any shipped change that is not a feature — use **`fix:`** in commit/PR titles so patch bumps stay visible in history.
+2. **Patch (micro, rightmost):** bug fixes and any shipped change that is not a feature — use **`fix:`** in commit/PR titles so patch bumps stay visible in history.
+   Documentation-only changes titled **`docs:`** do not change the version.
 3. **Minor (middle):** new features or **behavior changes** — use **`feat:`** in commit/PR titles so version history stays honest.
 
 Displayed footer: `Project6581 vX.Y.Z · Built … (UTC)` from [stamp-build.mjs](../scripts/stamp-build.mjs). Cache-bust id is `version+timestamp` on module URLs.

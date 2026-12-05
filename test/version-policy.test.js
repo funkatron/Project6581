@@ -6,9 +6,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {calculateVersion,countsTowardVersion,gitCommitsSinceBaseline,resolveVersion,versionBaseline} from '../scripts/version-policy.mjs';
 
-test('patch for fixes and documentation',()=>{
+test('patch for fixes; documentation alone keeps the version',()=>{
   assert.equal(calculateVersion('0.1.0',['fix: resolve audio startup']),'0.1.1');
-  assert.equal(calculateVersion('0.1.0',['docs: beginner guide']),'0.1.1');
+  assert.equal(calculateVersion('0.1.0',['docs: beginner guide']),'0.1.0');
 });
 test('minor for features and reset patch',()=>{
   // git log returns newest first; the feature occurred after the fix.
@@ -121,4 +121,12 @@ test('package.json edits that leave the version alone do not move the baseline',
     git('add','.');git('commit','-qm','chore: add test script');
     assert.equal(resolveVersion(),'0.1.2');
   });
+});
+
+test('docs: titles do not bump the version (owner, 2026-12-04)',()=>{
+ assert.equal(countsTowardVersion('docs: roadmap item for drum kits\n'),false);
+ assert.equal(countsTowardVersion('docs(readme): quick start\n'),false);
+ assert.equal(countsTowardVersion('Merge pull request #1 from x/y\n\ndocs: roadmap\n'),false);
+ assert.equal(countsTowardVersion('fix: docs link in help\n'),true);
+ assert.equal(calculateVersion('0.62.2',['docs: roadmap','docs: notes']),'0.62.2');
 });
