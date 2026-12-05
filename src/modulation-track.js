@@ -37,7 +37,7 @@ export function formatControlValue(target,value) {
  if(target==='pitchOffset')return (n>0?'+':n<0?'−':'')+Math.abs(Math.round(n))+' st';
  if(target==='vibratoDepth')return Math.round(n)+' ct';
  if(target==='vibratoRate')return n.toFixed(1)+' Hz';
- if(target==='vibratoDelay')return Math.round(n)+' ms';
+ if(target==='vibratoDelay'||target==='glideTime')return Math.round(n)+' ms';
  if(target==='sustain')return Math.round(n*100)+'%';
  if(target==='detune')return n.toFixed(1).replace(/\.0$/,'')+'¢';
  if(target==='pan')return formatPanBrief(n);

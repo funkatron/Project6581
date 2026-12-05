@@ -1,6 +1,6 @@
 import {SidRegisters} from './sid-registers.js?v=__BUILD_ID__';
 import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
-import {normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=__BUILD_ID__';
+import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=__BUILD_ID__';
 
 /** Sent with a pitch start when the voice has no envelope: holds the played pitch. */
 const FLAT_PITCH_ENVELOPE=Object.freeze({enabled:false,interpolation:'linear',end:'hold',points:Object.freeze([Object.freeze({ms:0,semitones:0})])});
@@ -13,6 +13,8 @@ export class UnisonSidController {
   this.chips=Array.from({length:SID_CHIP_COUNT},(_,chip)=>new SidRegisters((reg,value)=>write(chip*0x20+reg,value)));
   this.onPitchStart=onPitchStart;this.onPitchStop=onPitchStop;this.onPitchRetune=onPitchRetune;
   this.slotPitchOffset=[];
+  // Glide: last played pitch per SID (offset included), each slot's glide settings, and sounding slots.
+  this.chipLastNote=[];this.slotGlide=[];this.sounding=new Set();
   this.onDrumNoteEvicted=onDrumNoteEvicted;
   this.voiceCount=1;this.unisonCount=1;this.mode='mono';
   this.detune=0;this.liveDetune=0;this.held=[];this.monoTokens=new Map();
@@ -78,6 +80,8 @@ export class UnisonSidController {
  }
  trigger(slots,note,settings){
   const getter=typeof settings==='function'?settings:()=>settings;
+  // Unison layers of one note glide alike: read last pitch and sounding voices before any slot updates them.
+  const lastBefore=[...this.chipLastNote],soundingBefore=new Set(this.sounding);
   slots.forEach((slot,i)=>{
    const parameters=typeof settings==='function'?getter(slot):getter(0);
    // Pitch offset (±24 st) is part of the played pitch; vibrato and LFO pitch run in the worklet.
@@ -85,17 +89,32 @@ export class UnisonSidController {
    const pitchOffset=pitch?.pitchOffset??0;
    this.slotPitchOffset[slot]=pitchOffset;
    const tuned=note+this.offset(i)+pitchOffset;
+   const chip=Math.floor(slot/3);
+   const target=note+pitchOffset;
+   // Glide from the SID's last pitch: Always, or Legato only while another note sounds on that SID.
+   const previous=lastBefore[chip];
+   const overlapping=this.glideOverlap||[...soundingBefore].some(other=>other!==slot&&Math.floor(other/3)===chip);
+   const glideOn=pitch&&pitch.glideTime>0&&previous!==undefined&&(pitch.glideMode==='always'||overlapping);
+   const glideSemitones=glideOn?previous-target:0;
+   const glideMs=glideOn?glideMilliseconds(pitch,glideSemitones):0;
+   this.slotGlide[slot]=pitch&&pitch.glideTime>0?pitch:null;
+   this.chipLastNote[chip]=target;
+   this.sounding.add(slot);
    this.onPitchStop(slot);
-   this.chip(slot).noteOn(this.voice(slot),tuned,parameters);
+   // The gate opens at the glide's start pitch; the worklet then slides to `tuned`.
+   this.chip(slot).noteOn(this.voice(slot),glideMs>0?tuned+glideSemitones:tuned,parameters);
    const envelope=parameters.pitchEnvelope?.enabled===true?parameters.pitchEnvelope:null;
-   // Started only when something moves the pitch: an envelope, vibrato or a pitch LFO (`pitchLfo`, set by the page).
-   if(envelope||(pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true)))this.onPitchStart(slot,tuned,envelope??FLAT_PITCH_ENVELOPE,
-    pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true)?vibratoCommand(pitch):null);
+   const wantsVibrato=pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true);
+   // Started only when something moves the pitch: an envelope, vibrato, glide or a pitch LFO (`pitchLfo`, set by the page).
+   if(envelope||wantsVibrato||this.slotGlide[slot])this.onPitchStart(slot,tuned,envelope??FLAT_PITCH_ENVELOPE,
+    wantsVibrato?vibratoCommand(pitch):null,glideMs>0?{semitones:glideSemitones,ms:glideMs}:null);
   });
+  this.glideOverlap=false;
   return getter;
  }
  releaseSlots(slots){
   for(const slot of slots){
+   this.sounding.delete(slot);
    this.onPitchStop(slot);
    const voice=this.voice(slot);
    const chip=this.chip(slot);
@@ -144,10 +163,11 @@ export class UnisonSidController {
    const prior=this.layerStacks[chip];
    if(mode==='legato'&&prior){
     prior.note=note;prior.token=token;prior.getter=getter;prior.slotMap=slotMap;
-    this.retuneSlots(this.stackSlots(0,slotMap),note);
+    this.retuneSlots(this.stackSlots(0,slotMap),note,{legato:true});
     return token;
    }
-   if(prior)this.releaseLayerStack(chip);
+   // Mono: a new key while one is held counts as overlapping for Legato glide.
+   if(prior){this.glideOverlap=true;this.releaseLayerStack(chip);}
    const applied=this.trigger(this.stackSlots(0,slotMap),note,getter);
    this.layerStacks[chip]={note,token,slotMap,getter:applied};
    return token;
@@ -174,10 +194,20 @@ export class UnisonSidController {
   }
   return false;
  }
- retuneSlots(slots,note){slots.forEach((slot,i)=>{
-  const tuned=note+this.offset(i)+(this.slotPitchOffset[slot]??0);
-  this.onPitchRetune(slot,tuned);
-  this.chip(slot).setFrequency(this.voice(slot),tuned);
+ /** `legato`: a played note change (may glide); otherwise a detune change (never glides). */
+ retuneSlots(slots,note,{legato=false}={}){
+  const lastBefore=[...this.chipLastNote];
+  slots.forEach((slot,i)=>{
+  const pitchOffset=this.slotPitchOffset[slot]??0;
+  const tuned=note+this.offset(i)+pitchOffset;
+  const chip=Math.floor(slot/3);
+  const glide=legato?this.slotGlide[slot]:null;
+  const previous=lastBefore[chip];
+  const glideMs=glide&&previous!==undefined?glideMilliseconds(glide,previous-(note+pitchOffset)):0;
+  if(legato)this.chipLastNote[chip]=note+pitchOffset;
+  this.onPitchRetune(slot,tuned,glideMs>0?{ms:glideMs}:null);
+  // A gliding voice is moved by the worklet; writing the target now would jump.
+  if(!(glideMs>0))this.chip(slot).setFrequency(this.voice(slot),tuned);
  })}
  noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null}={}){
   if(!Number.isFinite(note))throw new RangeError('MIDI note');
@@ -195,8 +225,9 @@ export class UnisonSidController {
    this.monoTokens.set(note,{token,getter,slotMap});
    if(this.mode==='legato'&&this.current!==null){
     this.current=note;this.currentToken=token;this.settings=getter;this.currentSlotMap=slotMap;
-    this.retuneSlots(this.stackSlots(0,slotMap),note);
+    this.retuneSlots(this.stackSlots(0,slotMap),note,{legato:true});
    }else{
+    if(this.current!==null)this.glideOverlap=true;
     this.releaseVoices();
     this.current=note;this.currentToken=token;this.currentSlotMap=slotMap;
     this.settings=this.trigger(this.stackSlots(0,slotMap),note,getter);
@@ -234,9 +265,9 @@ export class UnisonSidController {
     this.currentSlotMap=next.slotMap;
     if(this.mode==='legato'){
      this.current=fallback;this.currentToken=next.token;this.settings=next.getter;
-     this.retuneSlots(this.stackSlots(0,next.slotMap),fallback);
+     this.retuneSlots(this.stackSlots(0,next.slotMap),fallback,{legato:true});
     }else{
-     this.releaseVoices();this.current=fallback;this.currentToken=next.token;
+     this.glideOverlap=true;this.releaseVoices();this.current=fallback;this.currentToken=next.token;
      this.settings=this.trigger(this.stackSlots(0,next.slotMap),fallback,next.getter);
     }
    }else this.releaseVoices();
