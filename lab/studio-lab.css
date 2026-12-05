@@ -72,3 +72,5 @@
 #labPanel dialog a{display:grid;place-items:center;min-height:44px;border:1px solid var(--control-edge);color:var(--ink);background:var(--panel-raised)}
 #labPanel dialog a[aria-disabled=true]{opacity:.38}
 #labPanel dialog button{width:100%}
+#labPanel .design-bay,#labPanel .design-bay:not(:first-child) .design-content{min-height:0}
+#labPanel .design-table{overscroll-behavior:contain}
