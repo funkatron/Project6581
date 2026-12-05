@@ -122,3 +122,11 @@ test('package.json edits that leave the version alone do not move the baseline',
     assert.equal(resolveVersion(),'0.1.2');
   });
 });
+
+test('docs: titles do not bump the version (owner, 2026-12-04)',()=>{
+ assert.equal(countsTowardVersion('docs: roadmap item for drum kits\n'),false);
+ assert.equal(countsTowardVersion('docs(readme): quick start\n'),false);
+ assert.equal(countsTowardVersion('Merge pull request #1 from x/y\n\ndocs: roadmap\n'),false);
+ assert.equal(countsTowardVersion('fix: docs link in help\n'),true);
+ assert.equal(calculateVersion('0.62.2',['docs: roadmap','docs: notes']),'0.62.2');
+});
