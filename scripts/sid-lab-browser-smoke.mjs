@@ -131,7 +131,32 @@ try {
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to play.');
   assert.equal(await page.locator('#stop').isDisabled(), true);
   assert.equal(await page.locator('#save').getAttribute('href'), null);
-  console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls and WAV export.');
+  await page.locator('#discover').click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Found '));
+  assert.match(await page.locator('#instrument option').first().textContent(), /Voice 1/);
+  await page.locator('#audition-note').click();
+  await page.waitForFunction(() => document.querySelector('#save').getAttribute('download')?.includes('-instrument-'));
+  const [noteDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
+  const noteWav = await readFile(await noteDownload.path());
+  assert.ok(noteWav.length < wav.length / 2);
+  let peak = 0;
+  let low = 0;
+  for (let i = 44; i < noteWav.length; i += 2) {
+    const sample = noteWav.readInt16LE(i);
+    peak = Math.max(peak, sample);
+    low = Math.min(low, sample);
+  }
+  assert.ok(peak - low > 100, 'Reconstructed note should contain audible AC signal');
+  const [jsonDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#save-registers').click()]);
+  const excerpt = JSON.parse(await readFile(await jsonDownload.path(), 'utf8'));
+  assert.equal(excerpt.kind, 'sid-instrument-excerpt');
+  assert.equal(excerpt.instrument.voice, 1);
+  assert.ok(excerpt.instrument.matches > 1);
+  assert.ok(excerpt.events.some(event => event.register === 4 && event.value & 1));
+  await page.locator('#hear-source').click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Playing the note in the tune');
+  assert.deepEqual(await page.locator('#play').boundingBox(), transport);
+  console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls, instrument discovery and WAV/JSON export.');
 } finally {
   try { await browser?.close(); } finally { server.close(); }
 }

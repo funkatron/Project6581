@@ -49,6 +49,21 @@
       </div>
       <p>Plays up to 20 seconds from the start. Shared SID circuitry can affect solo playback.</p>
     </fieldset>
+    <section class="instruments" aria-labelledby="instruments-heading">
+      <h2 id="instruments-heading">Instruments</h2>
+      <div class="instrument-select">
+        <button id="discover" disabled>Find instruments</button>
+        <label>Recurring sounds
+          <select id="instrument" disabled><option value="">—</option></select>
+        </label>
+      </div>
+      <div class="instrument-actions">
+        <button id="audition-note" disabled>Audition note</button>
+        <button id="hear-source" disabled>Hear in tune</button>
+        <a id="save-registers" class="button" aria-disabled="true" download>Save registers</a>
+      </div>
+      <p>Groups share a starting waveform, ADSR, and pulse width. Reconstructed notes may sound different when voices share SID circuitry.</p>
+    </section>
   </main>
 </body>
 </html>

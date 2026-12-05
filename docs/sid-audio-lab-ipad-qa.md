@@ -7,3 +7,9 @@ The audition build accepts single-chip PAL PSID files. It renders the first 20 s
 3. Tap **Save WAV** and open the download from Files. Tap **Stop** during playback and during capture on a fresh file. Confirm playback or capture stops and **Play** becomes available again. Try another file or subtune to check the previous audio does not resume.
 
 Record the iPadOS version, audio output device, which checks passed, and the exact status text for any failure. Repeat in portrait and landscape if the controls shift or become hard to tap.
+
+## Instrument discovery
+
+Open the original music fixture and tap **Find instruments**. Select a recurring sound, tap **Audition note**, and use the transport's **Save WAV** to save that note. Tap **Hear in tune** to hear the original passage at the same note onset. **Save registers** exports the selected note as a timestamped JSON excerpt for replay.
+
+Discovery groups complete gate intervals within each voice using their initial control, ADSR and, for pulse waveforms, pulse width. Pitch and duration can vary within a group. The audition reconstructs a representative note from a reset SID, including recorded voice and filter writes and up to a quarter second of release. Shared circuitry and other voices can make the original passage sound different.

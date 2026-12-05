@@ -27,7 +27,7 @@ export function extractSidNoteCandidates(events, { endCycle } = {}) {
     return states.get(key);
   }
 
-  for (const event of trace) {
+  for (const [startEventIndex, event] of trace.entries()) {
     const { chip, cycle, register, value } = event;
     if (register >= 21 && register <= 24) {
       if (!filters.has(chip)) filters.set(chip, []);
@@ -51,7 +51,7 @@ export function extractSidNoteCandidates(events, { endCycle } = {}) {
       state.active = null;
     } else if (!wasGated && isGated) {
       const note = {
-        chip, voice: voiceIndex + 1, startCycle: cycle,
+        chip, voice: voiceIndex + 1, startCycle: cycle, startEventIndex,
         gateOffCycle: null, endCycle: null,
         initialRegisters: Array.from(state.registers),
         events: [event],

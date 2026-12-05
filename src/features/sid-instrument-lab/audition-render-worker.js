@@ -5,7 +5,8 @@ globalThis.addEventListener('message', async ({ data: { trace, model, voice } })
     const response = await fetch(new URL('../../../dist/residfp.wasm?v=__BUILD_ID__', import.meta.url));
     if (!response.ok) throw new Error('SID audio engine could not load');
     const { wav } = await renderSidTraceWav(await response.arrayBuffer(), trace.events, {
-      model, voice, endCycle: trace.completion.elapsedCycles, clock: trace.completion.clock,
+      model, voice, chip: trace.instrument?.chip ?? 0,
+      endCycle: trace.completion.elapsedCycles, clock: trace.completion.clock,
     });
     globalThis.postMessage({ wav }, [wav.buffer]);
   } catch (error) {

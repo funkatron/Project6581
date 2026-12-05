@@ -2,6 +2,8 @@ import { captureSidRegisters, MAX_SID_BYTES } from '../src/features/sid-instrume
 import { createWorkerSidBackend } from '../src/features/sid-instrument-lab/capture-worker-backend.js?v=__BUILD_ID__';
 import { parseSidHeader } from '../src/features/sid-instrument-lab/parse-sid-header.js?v=__BUILD_ID__';
 
+import { discoverSidInstruments, createSidInstrumentExcerpt } from '../src/features/sid-instrument-lab/discover-instruments.js?v=__BUILD_ID__';
+
 const byId = id => document.getElementById(id);
 const file = byId('file');
 const song = byId('song');
@@ -11,6 +13,11 @@ const stop = byId('stop');
 const status = byId('status');
 const elapsed = byId('elapsed');
 const save = byId('save');
+const discover = byId('discover');
+const instrument = byId('instrument');
+const auditionNote = byId('audition-note');
+const hearSource = byId('hear-source');
+const saveRegisters = byId('save-registers');
 const backend = createWorkerSidBackend();
 const maxCycles = 20 * 985248;
 const renderUrl = new URL('../src/features/sid-instrument-lab/audition-render-worker.js?v=__BUILD_ID__', import.meta.url);
@@ -23,11 +30,18 @@ let playing;
 let fileRevision = 0;
 let wavUrl;
 let animation;
+let instruments = [];
+let selectedExcerpt;
+let registerUrl;
+let auditionKind = 'tune';
 
 function setMessage(message) {
   status.textContent = message;
   play.disabled = !bytes || Boolean(job || playing);
   stop.disabled = !job && !playing;
+  discover.disabled = !bytes || Boolean(job);
+  auditionNote.disabled = !selectedExcerpt || Boolean(job);
+  hearSource.disabled = !selectedExcerpt || Boolean(job);
 }
 
 function position() {
@@ -62,6 +76,73 @@ function clearWav() {
   save.setAttribute('aria-disabled', 'true');
 }
 
+function clipName(subtune, label) {
+  return (metadata.title || 'sid-audio').replace(/[^a-z0-9_-]+/gi, '-') +
+    '-subtune-' + subtune + '-' + label;
+}
+
+function selectInstrument() {
+  if (registerUrl) URL.revokeObjectURL(registerUrl);
+  registerUrl = undefined;
+  selectedExcerpt = undefined;
+  saveRegisters.removeAttribute('href');
+  saveRegisters.setAttribute('aria-disabled', 'true');
+  const candidate = instrument.value === '' ? null : instruments[Number(instrument.value)];
+  if (!candidate) return;
+  selectedExcerpt = createSidInstrumentExcerpt(cachedTrace.trace, candidate, Number(model.value));
+  registerUrl = URL.createObjectURL(new Blob([JSON.stringify(selectedExcerpt, null, 2)], {
+    type: 'application/json',
+  }));
+  saveRegisters.href = registerUrl;
+  saveRegisters.download = clipName(Number(song.value), 'instrument-' + (Number(instrument.value) + 1)) + '.json';
+  saveRegisters.setAttribute('aria-disabled', 'false');
+}
+
+function resetInstruments() {
+  instruments = [];
+  instrument.replaceChildren(new globalThis.Option('—', ''));
+  instrument.disabled = true;
+  selectInstrument();
+}
+
+async function getTrace(subtune, pending) {
+  if (cachedTrace?.subtune === subtune) return cachedTrace.trace;
+  setMessage('Capturing subtune ' + subtune + '…');
+  const trace = await captureSidRegisters(backend, bytes, { subtune, maxCycles, signal: pending.signal });
+  if (job !== pending) return null;
+  if (trace.completion.clock !== 'PAL') throw new Error('This preview plays PAL tunes. This subtune uses NTSC.');
+  if (trace.completion.truncated) throw new Error('Capture ended early (' + trace.completion.reason + ').');
+  cachedTrace = { subtune, trace };
+  return trace;
+}
+
+async function findInstruments() {
+  if (!bytes) return;
+  stopPlayback();
+  clearWav();
+  resetInstruments();
+  auditionKind = 'analysis';
+  const pending = new AbortController();
+  job = pending;
+  setMessage('Finding recurring sounds…');
+  try {
+    const trace = await getTrace(Number(song.value), pending);
+    if (!trace || job !== pending) return;
+    instruments = discoverSidInstruments(trace);
+    instrument.replaceChildren(...instruments.map(({ representative, waveform, count }, i) =>
+      new globalThis.Option('Voice ' + representative.voice + ' · ' + waveform + ' · ' + count + ' notes', String(i))));
+    instrument.disabled = !instruments.length;
+    if (!instruments.length) instrument.add(new globalThis.Option('—', ''));
+    selectInstrument();
+    job = undefined;
+    setMessage(instruments.length
+      ? 'Found ' + instruments.length + ' recurring sounds.'
+      : 'No recurring sounds found in the captured passage.');
+  } catch (error) {
+    if (job === pending) stopPlayback(error.message || 'Instrument analysis failed.');
+  }
+}
+
 function renderWav(trace, voice, signal) {
   return new Promise((resolve, reject) => {
     const worker = new globalThis.Worker(renderUrl, { type: 'module', name: 'sid-lab-audition' });
@@ -89,10 +170,12 @@ function renderWav(trace, voice, signal) {
   });
 }
 
-async function startPlayback(offset = 0) {
+async function startPlayback(offset = 0, kind = 'tune') {
   if (!bytes) return;
   stopPlayback();
   clearWav();
+  auditionKind = kind;
+  const excerpt = selectedExcerpt;
   const pending = new AbortController();
   job = pending;
   setMessage('Preparing audio…');
@@ -104,17 +187,10 @@ async function startPlayback(offset = 0) {
     // Resume while handling the original tap, before waiting on either worker.
     await context.resume();
     if (job !== pending) return;
-    let trace = cachedTrace?.subtune === subtune ? cachedTrace.trace : null;
-    if (!trace) {
-      setMessage('Capturing subtune ' + subtune + '…');
-      trace = await captureSidRegisters(backend, bytes, { subtune, maxCycles, signal: pending.signal });
-      if (job !== pending) return;
-      if (trace.completion.clock !== 'PAL') throw new Error('This preview plays PAL tunes. This subtune uses NTSC.');
-      if (trace.completion.truncated) throw new Error('Capture ended early (' + trace.completion.reason + ').');
-      cachedTrace = { subtune, trace };
-    }
-    setMessage('Rendering ' + (voice ? 'voice ' + voice : 'the full chip') + '…');
-    const wav = await renderWav(trace, voice, pending.signal);
+    const trace = kind === 'note' ? excerpt : await getTrace(subtune, pending);
+    if (!trace || job !== pending) return;
+    setMessage(kind === 'note' ? 'Rendering the instrument…' : 'Rendering ' + (voice ? 'voice ' + voice : 'the full chip') + '…');
+    const wav = await renderWav(trace, kind === 'note' ? excerpt.instrument.voice : kind === 'source' ? null : voice, pending.signal);
     if (job !== pending) return;
     const clip = new Blob([wav], { type: 'audio/wav' });
     const audio = await context.decodeAudioData(wav.buffer);
@@ -134,10 +210,12 @@ async function startPlayback(offset = 0) {
     job = undefined;
     wavUrl = URL.createObjectURL(clip);
     save.href = wavUrl;
-    save.download = (metadata.title || 'sid-audio').replace(/[^a-z0-9_-]+/gi, '-') +
-      '-subtune-' + subtune + (voice ? '-voice-' + voice : '-full') + '.wav';
+    const label = kind === 'note' ? 'instrument-' + (Number(instrument.value) + 1)
+      : kind === 'source' ? 'source' : voice ? 'voice-' + voice : 'full';
+    save.download = clipName(subtune, label) + '.wav';
     save.setAttribute('aria-disabled', 'false');
-    setMessage(voice ? 'Playing voice ' + voice : 'Playing full chip');
+    setMessage(kind === 'note' ? 'Playing the reconstructed note'
+      : kind === 'source' ? 'Playing the note in the tune' : voice ? 'Playing voice ' + voice : 'Playing full chip');
     showPosition();
   } catch (error) {
     if (job === pending) stopPlayback(error.message || 'Playback failed.');
@@ -151,6 +229,7 @@ file.addEventListener('change', async () => {
   bytes = undefined;
   metadata = undefined;
   cachedTrace = undefined;
+  resetInstruments();
   clearWav();
   stopPlayback('Reading SID file…');
   song.replaceChildren(new Option('—', ''));
@@ -179,14 +258,37 @@ file.addEventListener('change', async () => {
 });
 
 function selectionChanged(preservePosition) {
-  if (playing || job) void startPlayback(preservePosition ? position() : 0);
+  if (playing || (job && auditionKind !== 'analysis')) {
+    void startPlayback(preservePosition && auditionKind === 'tune' ? position() : 0);
+  }
   else { clearWav(); if (bytes) setMessage('Ready to play.'); }
 }
 
 play.addEventListener('click', () => { void startPlayback(); });
 stop.addEventListener('click', () => stopPlayback());
-song.addEventListener('change', () => selectionChanged(false));
-model.addEventListener('change', () => selectionChanged(true));
+song.addEventListener('change', () => {
+  if (auditionKind !== 'tune') stopPlayback();
+  resetInstruments();
+  selectionChanged(false);
+});
+model.addEventListener('change', () => {
+  if (auditionKind === 'note') stopPlayback();
+  selectInstrument();
+  selectionChanged(true);
+});
+discover.addEventListener('click', () => { void findInstruments(); });
+instrument.addEventListener('change', () => {
+  if (auditionKind === 'note' || auditionKind === 'source') {
+    stopPlayback();
+    clearWav();
+  }
+  selectInstrument();
+  setMessage('Instrument selected.');
+});
+auditionNote.addEventListener('click', () => { void startPlayback(0, 'note'); });
+hearSource.addEventListener('click', () => {
+  void startPlayback(selectedExcerpt.sourceStartCycle / selectedExcerpt.completion.clockHz, 'source');
+});
 for (const radio of document.querySelectorAll('input[name=voice]')) {
   radio.addEventListener('change', () => selectionChanged(true));
 }
