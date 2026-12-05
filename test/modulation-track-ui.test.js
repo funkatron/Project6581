@@ -27,7 +27,8 @@ test('twelve continuous sound controls have numeric base values that remain visi
  assert.match(enginePanels,/input\.dataset\.filter=filter/);
  assert.match(script,/valueHost\.querySelector\('output:not\(\.modulated-value\)'\)/);
  assert.match(script,/if\(baseDisplay\.textContent!==baseText\)baseDisplay\.textContent=baseText/);
- assert.deepEqual(new Set(targetNames).size,12);
+ // Twelve card sliders plus three pitch-designer targets (pitch offset, vibrato depth and rate).
+ assert.deepEqual(new Set(targetNames).size,15);
 });
 
 test('modulation colors the track, not an extra moving thumb or the slider value',()=>{

@@ -293,6 +293,7 @@ enginePanelsUi=mountSidEnginePanels({
 });
 syncVoiceCountOptions();
 syncUnisonCountOptions();
+const PITCH_LFO_TARGETS=['pitchOffset','vibratoDepth','vibratoRate'];
 const lfoState=Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',engines:'all',phase:0,seed:i}));
 const syncedRates=[{value:0.25,label:'4/1'},{value:0.5,label:'2/1'},...([1,2,4,8,16,32].map(value=>({value,label:'1/'+value})))];
 // One LFO per drum SID (index 0–2 = SID 4–6). E1.
@@ -1153,7 +1154,8 @@ function updateModulation({uiOnly=false}={}){
   const livePulse=pulseActive&&modulation
    ?modulation.pulseWithPwm(values.pulse,values.pwmDepth,values.pwmRate,time):values.pulse;
   const live={...sound,pitchEnvelope:sound.pitchEnvelope,pulse:livePulse,
-   attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release};
+   attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release,
+   pitchLfo:chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
   engineLiveSettings[chip]=live;
   if(chip===0)currentSidSettings=live;
   const card=querySidEngineCard(chip);
@@ -1403,7 +1405,7 @@ async function startSid({gesture=false}={}){
     $('recordToggle').disabled=false;
     $('recordStatus').textContent='';
     noteControllers={
-     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope)=>audio.startPitchEnvelope(slot,note,envelope),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
+     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope,vibrato)=>audio.startPitchEnvelope(slot,note,envelope,vibrato),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
      worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
      supported:noteControllerModule.workletNotesSupported
     };

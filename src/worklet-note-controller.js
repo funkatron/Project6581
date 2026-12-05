@@ -111,8 +111,8 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
   return values;
  };
  const create=options=>new UnisonSidController((register,value)=>{writes++;write(register,value)},{...options,
-  onPitchStart:(slot,note,envelope)=>startPitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note),
-   points:envelope.points,interpolation:envelope.interpolation,end:envelope.end}),
+  onPitchStart:(slot,note,envelope,vibrato=null)=>startPitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note),
+   points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,...(vibrato?{vibrato}:{})}),
   onPitchRetune:(slot,note)=>retunePitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note)}),
   onPitchStop:slot=>stopPitchEnvelope({register:slotRegister(slot)})
  });

@@ -3,7 +3,8 @@ import {LFO_TARGET_ORDER} from './lfo-modulation.js?v=__BUILD_ID__';
 
 // Presentation-only helpers for continuously modulated UI range controls.
 // MIDI/SID sound parameters must not be derived from a CSS position.
-export const SLIDER_TARGETS = LFO_TARGET_ORDER;
+// Pitch offset and vibrato live in the pitch designer, not on the card sliders.
+export const SLIDER_TARGETS = LFO_TARGET_ORDER.filter(target=>!['pitchOffset','vibratoDepth','vibratoRate'].includes(target));
 
 function clamp(value, min, max) {
  return Math.max(min, Math.min(max, value));
@@ -33,6 +34,10 @@ export function formatControlValue(target,value) {
  if(['attack','decay','release'].includes(target))return n.toFixed(Math.abs(n)>0&&Math.abs(n)<0.01?3:2)+' s';
  if(target==='cutoff')return Math.round(n)+' Hz';
  if(target==='pwmRate')return n.toFixed(2)+' Hz';
+ if(target==='pitchOffset')return (n>0?'+':n<0?'−':'')+Math.abs(Math.round(n))+' st';
+ if(target==='vibratoDepth')return Math.round(n)+' ct';
+ if(target==='vibratoRate')return n.toFixed(1)+' Hz';
+ if(target==='vibratoDelay')return Math.round(n)+' ms';
  if(target==='sustain')return Math.round(n*100)+'%';
  if(target==='detune')return n.toFixed(1).replace(/\.0$/,'')+'¢';
  if(target==='pan')return formatPanBrief(n);
