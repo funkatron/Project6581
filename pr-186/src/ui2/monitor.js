@@ -3,9 +3,9 @@
 // instead of an empty bar. Same data as the Mix SCOPE: the selected wave's
 // shape at the SID's live level (the engine sends levels, not samples).
 // Repaints on the shared meter frame and only while visible.
-import {litCells,cellColor,UNLIT_OPACITY} from './meter.js?v=0.63.3+20261205T160225783Z';
-import {meterDisplayFraction} from '../sid-meter-display.js?v=0.63.3+20261205T160225783Z';
-import {scopePoints} from './synth-logic.js?v=0.63.3+20261205T160225783Z';
+import {litCells,cellColor,UNLIT_OPACITY} from './meter.js?v=__BUILD_ID__';
+import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
+import {scopePoints} from './synth-logic.js?v=__BUILD_ID__';
 
 export const MONITOR_SCOPE_BOX={width:300,height:100,left:0,right:300,mid:50,swing:34};
 export const MONITOR_CELLS=24;

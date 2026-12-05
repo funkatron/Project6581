@@ -5,8 +5,8 @@
 // lowest latency. A muted or soloed-out lane still plays from its pad and says
 // so. Pads have no octave or play target: those keep their space but hide.
 // The keyboard-hidden monitor view wins over Pads.
-import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.63.3+20261205T160225783Z';
-import {LANE_NAMES,LANE_TINT,normalizeMix,laneAudible} from './drums-logic.js?v=0.63.3+20261205T160225783Z';
+import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=__BUILD_ID__';
+import {LANE_NAMES,LANE_TINT,normalizeMix,laneAudible} from './drums-logic.js?v=__BUILD_ID__';
 
 export const PADS_KEY='project6581.ui2-pads';
 export const PAD_SID={kick:4,sn:5,ch:6,oh:6};

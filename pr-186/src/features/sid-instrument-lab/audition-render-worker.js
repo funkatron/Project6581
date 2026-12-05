@@ -1,8 +1,8 @@
-import { renderSidTraceWav } from './render-trace-wav.js?v=0.63.3+20261205T160225783Z';
+import { renderSidTraceWav } from './render-trace-wav.js?v=__BUILD_ID__';
 
 globalThis.addEventListener('message', async ({ data: { trace, model, voice } }) => {
   try {
-    const response = await fetch(new URL('../../../dist/residfp.wasm?v=0.63.3+20261205T160225783Z', import.meta.url));
+    const response = await fetch(new URL('../../../dist/residfp.wasm?v=__BUILD_ID__', import.meta.url));
     if (!response.ok) throw new Error('SID audio engine could not load');
     const { wav } = await renderSidTraceWav(await response.arrayBuffer(), trace.events, {
       model, voice, chip: trace.instrument?.chip ?? 0,
