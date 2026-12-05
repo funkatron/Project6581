@@ -72,7 +72,7 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
   return inner;
  };
  const envHost=group('Envelope','env');
- const pvHost=group('Pitch & vibrato','pv');
+ const pvHost=group('Pitch, glide & vibrato','pv');
  sheet.append(head,body);
  host.append(scrim,sheet);
 
@@ -239,6 +239,25 @@ function mountPitchVibrato(doc,host,fieldset,chip){
  const off=fader('pitchOffset','Offset','pitch offset',formatPitchOffset,0);
  if(off)offsetRun.append(off.element);
  offsetCol.append(offsetRun);
+ // Glide (portamento): Time fader, Mode and Curve switches.
+ const glideCol=el(doc,'div','ss-pitchsheet__pv-col ss-pitchsheet__pv-col--glide');
+ glideCol.append(el(doc,'div','ss-group__h ss-group__h--'+color,'Glide'));
+ const glideRow=el(doc,'div','ss-pitchsheet__glide');
+ const glideRun=el(doc,'div','ss-run');
+ const glideTime=fader('glideTime','Time','glide time',v=>Math.round(v)?Math.round(v)+' ms':'Off',0);
+ if(glideTime)glideRun.append(glideTime.element);
+ const glideSwitches=el(doc,'div','ss-pitchsheet__glide-sw');
+ const switches=[];
+ for(const [prop,label,labels] of [['glideMode','Mode',{always:'Always',legato:'Legato'}],['glideCurve','Curve',{time:'Time',rate:'Rate'}]]){
+  const select=find(prop);
+  if(!select)continue;
+  select.closest('label')?.classList.add('ss-retired');
+  const sw=mountSwitch(select,{label,name:name+' glide '+label.toLowerCase(),labels,doc});
+  glideSwitches.append(sw.element);
+  switches.push(sw);
+ }
+ glideRow.append(glideRun,glideSwitches);
+ glideCol.append(glideRow);
  const vibCol=el(doc,'div','ss-pitchsheet__pv-col ss-pitchsheet__pv-col--vib');
  vibCol.append(el(doc,'div','ss-group__h ss-group__h--'+color,'Vibrato'));
  const vibRow=el(doc,'div','ss-pitchsheet__vib');
@@ -286,8 +305,11 @@ function mountPitchVibrato(doc,host,fieldset,chip){
  preview.append(line);
  vibRow.append(vibRun,syncCol,preview);
  vibCol.append(vibRow);
- host.append(offsetCol,vibCol);
+ host.append(offsetCol,glideCol,vibCol);
  const values=()=>({
+  glideTime:Number(find('glideTime')?.value)||0,
+  glideMode:find('glideMode')?.value,
+  glideCurve:find('glideCurve')?.value,
   pitchOffset:Number(find('pitchOffset')?.value)||0,
   vibratoDepth:Number(find('vibratoDepth')?.value)||0,
   vibratoRate:Number(find('vibratoRate')?.value)||0,
@@ -301,6 +323,7 @@ function mountPitchVibrato(doc,host,fieldset,chip){
   if(rate)rate.element.hidden=synced;
   if(divisionFader){divisionFader.element.hidden=!synced;divisionFader.sync()}
   led?.refresh();
+  for(const sw of switches)sw.refresh();
   for(const f of Object.values(faders))f.refresh();
   // One second of the note: flat until the delay, then the triangle (rate shown at 120 BPM when synced).
   const hz=synced?120/240*v.vibratoDivision:v.vibratoRate;

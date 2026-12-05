@@ -9,9 +9,14 @@ export const VIBRATO_RATE_RANGE=Object.freeze([0.5,12]);
 /** Delay after note-on before the vibrato starts, in milliseconds. */
 export const VIBRATO_DELAY_RANGE=Object.freeze([0,1000]);
 export const VIBRATO_DIVISIONS=SYNCED_LFO_DIVISIONS;
+/** Glide (portamento) time in ms; 0 = off. */
+export const GLIDE_TIME_RANGE=Object.freeze([0,2000]);
+export const GLIDE_MODES=Object.freeze(['always','legato']);
+export const GLIDE_CURVES=Object.freeze(['time','rate']);
 
 export const DEFAULT_PITCH_VIBRATO=Object.freeze({
- pitchOffset:0,vibratoDepth:0,vibratoRate:6,vibratoSync:false,vibratoDivision:16,vibratoDelay:0
+ pitchOffset:0,vibratoDepth:0,vibratoRate:6,vibratoSync:false,vibratoDivision:16,vibratoDelay:0,
+ glideTime:0,glideMode:'legato',glideCurve:'time'
 });
 
 const clamp=(value,[min,max],fallback)=>{
@@ -30,7 +35,10 @@ export function normalizePitchVibrato(voice={}){
   vibratoRate:clamp(source.vibratoRate,VIBRATO_RATE_RANGE,d.vibratoRate),
   vibratoSync:source.vibratoSync===true,
   vibratoDivision:VIBRATO_DIVISIONS.includes(division)?division:d.vibratoDivision,
-  vibratoDelay:clamp(source.vibratoDelay,VIBRATO_DELAY_RANGE,d.vibratoDelay)
+  vibratoDelay:clamp(source.vibratoDelay,VIBRATO_DELAY_RANGE,d.vibratoDelay),
+  glideTime:clamp(source.glideTime,GLIDE_TIME_RANGE,d.glideTime),
+  glideMode:GLIDE_MODES.includes(source.glideMode)?source.glideMode:d.glideMode,
+  glideCurve:GLIDE_CURVES.includes(source.glideCurve)?source.glideCurve:d.glideCurve
  };
 }
 
@@ -67,7 +75,15 @@ export function pitchReadoutSummary(template,voice){
  const v=normalizePitchVibrato(voice);
  const parts=[];
  if(v.pitchOffset)parts.push(formatPitchOffset(v.pitchOffset).replace(' st',''));
+ if(v.glideTime>0)parts.push('Gl');
  if(template&&template!=='off')parts.push('Env');
  if(v.vibratoDepth>0)parts.push('Vib');
  return parts.length?parts.join(' · '):'Off';
+}
+
+/** Glide length in ms for a jump of `semitones`: fixed (Time) or per octave (Rate). */
+export function glideMilliseconds(glide,semitones){
+ const time=Number(glide?.glideTime)||0;
+ if(!(time>0)||!semitones)return 0;
+ return glide.glideCurve==='rate'?time*Math.abs(semitones)/12:time;
 }

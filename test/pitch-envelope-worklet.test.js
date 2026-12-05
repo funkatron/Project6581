@@ -104,3 +104,18 @@ test('a pitch-offset LFO moves a melodic voice; drum chips ignore it',()=>{
  d.render(0);
  assert.equal(d.writes.at(-2)[1]|(d.writes.at(-1)[1]<<8),10000);
 });
+
+test('worklet glide falls from the start offset to the target, and a legato retune continues from the current pitch',()=>{
+ const h=harness();
+ h.send({...flat,glide:{semitones:12,ms:100}});
+ h.render(0);assert.equal(freqOf(h.writes),20000);
+ h.render(2400);assert.equal(freqOf(h.writes),14142); // 50 ms: 6 semitones above
+ h.render(4800);assert.equal(freqOf(h.writes),10000);
+ const r=harness();
+ r.send({...flat,glide:{semitones:12,ms:100}});
+ r.render(0);r.render(2400); // halfway: 14142
+ r.send({type:'pitch-envelope-retune',register:0,baseFrequency:5000,glide:{ms:100}});
+ r.render(2400+128);
+ const f=freqOf(r.writes);
+ assert.ok(f>13500&&f<14200,String(f)); // no jump to 5000
+});

@@ -3,7 +3,7 @@ import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDr
 import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=__BUILD_ID__';
 import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=__BUILD_ID__';
 import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
-import {PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
+import {GLIDE_TIME_RANGE,PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
  divisionLabel,formatPitchOffset,normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
 
 const FILTER_MODES=['lowpass','bandpass','highpass'];
@@ -264,7 +264,8 @@ export function mountSidEnginePanels({
      ['pitchOffset','Pitch offset',...PITCH_OFFSET_RANGE,1,formatPitchOffset],
      ['vibratoDepth','Vibrato depth',...VIBRATO_DEPTH_RANGE,1,v=>Math.round(v)+' ct'],
      ['vibratoRate','Vibrato rate',...VIBRATO_RATE_RANGE,0.1,v=>Number(v).toFixed(1)+' Hz'],
-     ['vibratoDelay','Vibrato delay',...VIBRATO_DELAY_RANGE,10,v=>Math.round(v)+' ms']
+     ['vibratoDelay','Vibrato delay',...VIBRATO_DELAY_RANGE,10,v=>Math.round(v)+' ms'],
+     ['glideTime','Glide time',...GLIDE_TIME_RANGE,10,v=>Math.round(v)+' ms']
     ];
     for(const [prop,name,min,max,step,formatFn] of rows){
      const row=appendParamRow(fieldset,name,{value:pv[prop],min,max,step,prop,formatFn});
@@ -284,7 +285,22 @@ export function mountSidEnginePanels({
     }
     division.value=String(pv.vibratoDivision);
     divisionLabel_.append('Vibrato division ',division);
-    fieldset.append(syncLabel,divisionLabel_);
+    const glideSelect=(prop,label,options)=>{
+     const wrap=document.createElement('label');
+     const select=document.createElement('select');
+     select.dataset.prop=prop;
+     for(const [value,text] of options){
+      const option=document.createElement('option');
+      option.value=value;option.textContent=text;
+      select.append(option);
+     }
+     select.value=pv[prop];
+     wrap.append(label+' ',select);
+     return wrap;
+    };
+    fieldset.append(syncLabel,divisionLabel_,
+     glideSelect('glideMode','Glide mode',[['always','Always'],['legato','Legato']]),
+     glideSelect('glideCurve','Glide curve',[['time','Time'],['rate','Rate']]));
     voiceHost.append(fieldset);
    }
    const updatePulse=()=>{

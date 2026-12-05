@@ -10,7 +10,8 @@ import {LFO_TARGET_ORDER} from '../src/lfo-modulation.js';
 test('pitch/vibrato fields default, clamp and round',()=>{
  assert.deepEqual(normalizePitchVibrato({}),{...DEFAULT_PITCH_VIBRATO});
  assert.deepEqual(normalizePitchVibrato({pitchOffset:30.4,vibratoDepth:-5,vibratoRate:99,vibratoSync:'yes',vibratoDivision:3,vibratoDelay:2000}),
-  {pitchOffset:24,vibratoDepth:0,vibratoRate:12,vibratoSync:false,vibratoDivision:16,vibratoDelay:1000});
+  {pitchOffset:24,vibratoDepth:0,vibratoRate:12,vibratoSync:false,vibratoDivision:16,vibratoDelay:1000,
+   glideTime:0,glideMode:'legato',glideCurve:'time'});
  assert.equal(normalizePitchVibrato({pitchOffset:-4.6}).pitchOffset,-5);
 });
 
@@ -63,4 +64,36 @@ test('presets keep pitch/vibrato fields and old presets load with defaults',()=>
  assert.deepEqual(normalizePitchVibrato(engines[0].voice),{...DEFAULT_PITCH_VIBRATO});
  for(const target of ['pitchOffset','vibratoDepth','vibratoRate'])assert.ok(LFO_TARGET_ORDER.includes(target));
  assert.equal(typeof validatePresetSettings,'function');
+});
+
+test('glide: Always slides from the last note; Legato only while notes overlap',()=>{
+ const voices=createDefaultEngines().map(engine=>({...engine.voice}));
+ voices[0]={...voices[0],glideTime:200,glideMode:'always'};
+ const writer=createNoteWriter({voiceCount:3,mode:'poly',settings:voices});
+ let {commands,token}=writer.noteOn(60,{chipMask:[0]});
+ assert.equal(commands.find(c=>c.type==='pitch-envelope-start').glide,undefined); // first note: nothing to glide from
+ writer.noteOff(60,token);
+ ({commands}=writer.noteOn(67,{chipMask:[0]}));
+ const start=commands.find(c=>c.type==='pitch-envelope-start');
+ assert.deepEqual(start.glide,{semitones:-7,ms:200});
+ assert.equal(start.baseFrequency,noteFrequency(67));
+ // The gate opens at the start pitch (60), not the target.
+ const low=noteFrequency(60)&255;
+ assert.ok(commands.some(c=>c.type==='write'&&c.register===0&&c.value===low||c.type==='write'&&c.register===7&&c.value===low));
+
+ voices[0]={...voices[0],glideMode:'legato',glideCurve:'rate'};
+ const legato=createNoteWriter({voiceCount:3,mode:'poly',settings:voices});
+ const a=legato.noteOn(60,{chipMask:[0]});
+ legato.noteOff(60,a.token);
+ let r=legato.noteOn(72,{chipMask:[0]});
+ assert.equal(r.commands.find(c=>c.type==='pitch-envelope-start').glide,undefined); // not overlapping
+ r=legato.noteOn(48,{chipMask:[0]});
+ // Overlapping, Rate curve: 24 semitones at 200 ms per octave.
+ assert.deepEqual(r.commands.find(c=>c.type==='pitch-envelope-start').glide,{semitones:24,ms:400});
+});
+
+test('glide fields: defaults, clamp, and the Gl readout',()=>{
+ assert.deepEqual(normalizePitchVibrato({glideTime:5000,glideMode:'x',glideCurve:'rate'}).glideTime,2000);
+ assert.equal(normalizePitchVibrato({glideMode:'x'}).glideMode,'legato');
+ assert.equal(pitchReadoutSummary('off',{glideTime:100,vibratoDepth:10}),'Gl · Vib');
 });

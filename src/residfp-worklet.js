@@ -250,7 +250,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(!points.every(p=>p&&typeof p==='object'&&!Array.isArray(p)&&Number.isFinite(p.ms)&&p.ms>=0&&p.ms<=10000&&p.ms>previous&&
       (previous=p.ms)>=0&&Number.isFinite(p.semitones)&&Math.abs(p.semitones)<=48)||points[0].ms!==0)return;
     this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
-      interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0});
+      interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0,
+      glide:this.validGlide(data.glide?.semitones,data.glide?.ms)});
   }
   // Per-note vibrato (pitch designer): depth in cents, rate in Hz or a tempo division, delay in ms.
   validVibrato(v){
@@ -275,9 +276,25 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     }
     return offsets;
   }
+  // Glide: an offset in semitones that falls to zero over `ms`, timed from the next block.
+  validGlide(semitones,ms){
+    return Number.isFinite(semitones)&&semitones!==0&&Math.abs(semitones)<=96&&Number.isFinite(ms)&&ms>0&&ms<=20000
+      ?{semitones,ms,startFrame:null}:null;
+  }
+  glideOffset(glide,frame){
+    if(!glide)return 0;
+    if(glide.startFrame===null)return glide.semitones;
+    const ms=(frame-glide.startFrame)*1000/sampleRate;
+    return ms>=glide.ms?0:glide.semitones*(1-ms/glide.ms);
+  }
   retunePitchEnvelope(data){
     const state=this.pitchEnvelopes.get(data.register);
     if(state&&Number.isInteger(data.baseFrequency)&&data.baseFrequency>=0&&data.baseFrequency<=65535){
+      // A legato glide continues from wherever the pitch is now.
+      if(data.glide&&state.baseFrequency>0&&data.baseFrequency>0){
+        const residual=this.glideOffset(state.glide,currentFrame)+12*Math.log2(state.baseFrequency/data.baseFrequency);
+        state.glide=this.validGlide(residual,data.glide.ms);
+      }
       state.baseFrequency=data.baseFrequency;
       state.lastFrequency=null;
     }
@@ -462,6 +479,11 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
             break;
           }
         }
+      }
+      if(state.glide){
+        if(state.glide.startFrame===null)state.glide.startFrame=currentFrame;
+        semitones+=this.glideOffset(state.glide,currentFrame);
+        if(currentFrame-state.glide.startFrame>=state.glide.ms*sampleRate/1000)state.glide=null;
       }
       const chip=Math.floor(register/0x20);
       const lfo=state.vibrato||chip<DRUM_CHIP_START?this.pitchLfoOffsets(chip):null;

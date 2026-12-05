@@ -244,21 +244,21 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       sendSequencerMirror(message){if(!closed&&node)node.port.postMessage(message);},
       // Step G3: generator control goes after any queued note ops, so the worklet applies them in order.
       sendGenerators(message){if(!closed&&node){batcher.flush();node.port.postMessage(message)}},
-      startPitchEnvelope(slot,note,envelope,vibrato=null){
+      startPitchEnvelope(slot,note,envelope,vibrato=null,glide=null){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;
         // Flush the note-on frequency and gate before starting modulation.
         batcher.flush();
         const baseFrequency=Math.max(0,Math.min(65535,Math.round(440*2**((note-69)/12)*16777216/985248)));
         node.port.postMessage({type:'pitch-envelope-start',register,baseFrequency,
-          points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,vibrato});
+          points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,vibrato,glide});
       },
-      retunePitchEnvelope(slot,note){
+      retunePitchEnvelope(slot,note,glide=null){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;
         const baseFrequency=Math.max(0,Math.min(65535,Math.round(440*2**((note-69)/12)*16777216/985248)));
         batcher.flush();
-        node.port.postMessage({type:'pitch-envelope-retune',register,baseFrequency});
+        node.port.postMessage({type:'pitch-envelope-retune',register,baseFrequency,glide});
       },
       stopPitchEnvelope(slot){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3)return;

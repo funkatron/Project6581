@@ -1405,7 +1405,7 @@ async function startSid({gesture=false}={}){
     $('recordToggle').disabled=false;
     $('recordStatus').textContent='';
     noteControllers={
-     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope,vibrato)=>audio.startPitchEnvelope(slot,note,envelope,vibrato),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
+     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope,vibrato,glide)=>audio.startPitchEnvelope(slot,note,envelope,vibrato,glide),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note,glide)=>audio.retunePitchEnvelope(slot,note,glide)}),
      worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
      supported:noteControllerModule.workletNotesSupported
     };

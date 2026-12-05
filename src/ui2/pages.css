@@ -147,6 +147,9 @@
 :root[data-ui="2"] .ss-pitchsheet__pv[hidden]{display:none}
 :root[data-ui="2"] .ss-pitchsheet__pv-col{display:flex;flex-direction:column;gap:calc(6 * var(--u))}
 :root[data-ui="2"] .ss-pitchsheet__pv-col--vib{flex:1;min-width:0}
+:root[data-ui="2"] .ss-pitchsheet__glide{flex:1;display:flex;gap:calc(12 * var(--u));align-items:stretch}
+:root[data-ui="2"] .ss-pitchsheet__glide-sw{display:flex;flex-direction:column;justify-content:flex-end;gap:calc(8 * var(--u));padding-bottom:calc(22 * var(--u));width:calc(120 * var(--u))}
+:root[data-ui="2"] .ss-pitchsheet__glide-sw .ss-switch{width:100%}
 :root[data-ui="2"] .ss-pitchsheet__vib{flex:1;display:flex;gap:calc(14 * var(--u));align-items:stretch}
 :root[data-ui="2"] .ss-pitchsheet__vib .ss-fader[hidden]{display:none}
 :root[data-ui="2"] .ss-pitchsheet__sync{display:flex;flex-direction:column;justify-content:flex-end;gap:calc(8 * var(--u));padding-bottom:calc(22 * var(--u))}
