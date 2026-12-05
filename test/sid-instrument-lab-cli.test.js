@@ -133,3 +133,18 @@ test('CLI wav writes rendered audio with configurable chip and voice', async () 
   assert.equal(saved[0][1].length, 4);
   assert.match(output[0], /Wrote tone.wav/);
 });
+
+test('CLI wav reuses the model and voice stored in an instrument excerpt', async () => {
+  await runSidLab(['wav', 'note.json', '--out', 'note.wav'], {
+    read: async filename => filename.endsWith('.wasm') ? new Uint8Array() : new TextEncoder().encode(JSON.stringify({
+      kind: 'sid-instrument-excerpt', events: [], instrument: { model: 8580, chip: 1, voice: 3 },
+      completion: { clock: 'PAL', elapsedCycles: 200 },
+    })),
+    save: async () => {},
+    write: () => {},
+    wavRenderer: async (_wasm, _events, options) => {
+      assert.deepEqual(options, { chip: 1, voice: 3, model: 8580, clock: 'PAL', endCycle: 200 });
+      return { wav: new Uint8Array(), frames: 0, sampleRate: 48000 };
+    },
+  });
+});

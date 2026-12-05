@@ -13,3 +13,5 @@ Record the iPadOS version, audio output device, which checks passed, and the exa
 Open the original music fixture and tap **Find instruments**. Select a recurring sound, tap **Audition note**, and use the transport's **Save WAV** to save that note. Tap **Hear in tune** to hear the original passage at the same note onset. **Save registers** exports the selected note as a timestamped JSON excerpt for replay.
 
 Discovery groups complete gate intervals within each voice using their initial control, ADSR and, for pulse waveforms, pulse width. Pitch and duration can vary within a group. The audition reconstructs a representative note from a reset SID, including recorded voice and filter writes and up to a quarter second of release. Shared circuitry and other voices can make the original passage sound different.
+
+To replay an exported excerpt from the repository, run `node scripts/sid-lab.mjs wav instrument.json --out instrument.wav` with `dist/residfp.wasm` available. The CLI uses the model, voice and clock saved in the excerpt.

@@ -39,7 +39,7 @@ export async function runSidLab(args, { read = readFile, write = console.log, sa
     }
     if (!backendPath) backendPath = 'auto';
   } else if (command === 'wav') {
-    wavOptions = { wasm: 'dist/residfp.wasm', chip: 0, voice: null };
+    wavOptions = { wasm: 'dist/residfp.wasm' };
     for (let i = 0; i < options.length; i++) {
       const flag = options[i];
       if (!['--out', '--wasm', '--chip', '--voice'].includes(flag) || !options[i + 1]) throw new Error(usage);
@@ -51,8 +51,8 @@ export async function runSidLab(args, { read = readFile, write = console.log, sa
         wavOptions[flag.slice(2)] = Number(value);
       }
     }
-    if (!wavOptions.out || !/^[0-2]$/.test(String(wavOptions.chip)) ||
-        (wavOptions.voice !== null && !/^[1-3]$/.test(String(wavOptions.voice)))) throw new Error(usage);
+    if (!wavOptions.out || !/^[0-2]$/.test(String(wavOptions.chip ?? 0)) ||
+        (wavOptions.voice !== undefined && !/^[1-3]$/.test(String(wavOptions.voice)))) throw new Error(usage);
   } else if (options.some(option => option !== '--json')) throw new Error(usage);
   const bytes = await read(filename);
   let result;
@@ -70,9 +70,11 @@ export async function runSidLab(args, { read = readFile, write = console.log, sa
     const events = Array.isArray(trace) ? trace : trace?.events;
     const wasm = await read(wavOptions.wasm);
     const completion = trace?.completion;
+    const instrument = trace?.kind === 'sid-instrument-excerpt' ? trace.instrument : undefined;
     result = await wavRenderer(wasm, events, {
-      chip: wavOptions.chip,
-      voice: wavOptions.voice,
+      chip: wavOptions.chip ?? instrument?.chip ?? 0,
+      voice: wavOptions.voice ?? instrument?.voice ?? null,
+      ...(instrument ? { model: instrument.model } : {}),
       endCycle: completion?.elapsedCycles ?? trace?.maxCycles,
       ...(completion ? { clock: completion.clock } : {}),
     });
