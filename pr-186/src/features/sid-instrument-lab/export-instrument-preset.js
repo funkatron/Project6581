@@ -1,5 +1,5 @@
-import { defaultPresetSettings, exportPreset } from '../../preset-library.js?v=0.67.0+20261205T204610262Z';
-import { ADSR_MS, WAVE } from '../../sid-registers.js?v=0.67.0+20261205T204610262Z';
+import { defaultPresetSettings, exportPreset } from '../../preset-library.js?v=0.68.0+20261205T214131100Z';
+import { ADSR_MS, WAVE } from '../../sid-registers.js?v=0.68.0+20261205T214131100Z';
 
 const waveformNames = ['triangle', 'sawtooth', 'square', 'noise'];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -19,6 +19,13 @@ export function exportSidInstrumentPreset(candidate, { name, model }) {
     sustain: (sustainRelease >>> 4) / 15,
     release: clamp(ADSR_MS[sustainRelease & 15] / 1000, 0.01, 4),
   });
+  // Pitch movement found in the tune: vibrato and glide (see detect-pitch-modulation.js).
+  const { vibrato, glide } = candidate.pitchModulation ?? {};
+  if (vibrato) Object.assign(engine.voice, {
+    vibratoDepth: clamp(vibrato.depth, 0, 100), vibratoRate: clamp(vibrato.rate, 0.5, 12),
+    vibratoSync: false, vibratoDelay: clamp(vibrato.delay, 0, 1000),
+  });
+  if (glide) Object.assign(engine.voice, { glideTime: clamp(glide.ms, 0, 2000), glideMode: 'always', glideCurve: 'time' });
   if (control & WAVE.square) {
     const width = ((pulseHi & 15) << 8) | pulseLo;
     engine.voice.pulse = clamp(width * 100 / 4095, 5, 95);

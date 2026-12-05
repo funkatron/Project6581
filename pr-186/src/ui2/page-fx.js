@@ -7,19 +7,19 @@
 // - Post meters and the compressor and limiter Reduction readouts are live
 //   (E7): levels arrive through fx-levels.js at UI rate.
 // Everything stays inside #fxPanel.
-import {openHelp} from '../ui-help-dialog.js?v=0.67.0+20261205T204610262Z';
-import {setControlChecked} from '../ui-control.js?v=0.67.0+20261205T204610262Z';
-import {setLayoutInert} from '../ui-layout.js?v=0.67.0+20261205T204610262Z';
-import {onPresetState} from '../preset-library-ui.js?v=0.67.0+20261205T204610262Z';
-import {MASTER_FX_RANGE_FORMATS} from '../master-fx-format.js?v=0.67.0+20261205T204610262Z';
-import {mountFader} from './fader.js?v=0.67.0+20261205T204610262Z';
-import {mountReadout} from './readout.js?v=0.67.0+20261205T204610262Z';
-import {mountLedToggle} from './led-toggle.js?v=0.67.0+20261205T204610262Z';
-import {createModule} from './module.js?v=0.67.0+20261205T204610262Z';
-import {createMeter} from './meter.js?v=0.67.0+20261205T204610262Z';
-import {meterDisplayFraction} from '../sid-meter-display.js?v=0.67.0+20261205T204610262Z';
-import {onFxLevels,formatReduction} from '../fx-levels.js?v=0.67.0+20261205T204610262Z';
-import {fxBypassState,FX_SECTIONS} from './fx-logic.js?v=0.67.0+20261205T204610262Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.68.0+20261205T214131100Z';
+import {setControlChecked} from '../ui-control.js?v=0.68.0+20261205T214131100Z';
+import {setLayoutInert} from '../ui-layout.js?v=0.68.0+20261205T214131100Z';
+import {onPresetState} from '../preset-library-ui.js?v=0.68.0+20261205T214131100Z';
+import {MASTER_FX_RANGE_FORMATS} from '../master-fx-format.js?v=0.68.0+20261205T214131100Z';
+import {mountFader} from './fader.js?v=0.68.0+20261205T214131100Z';
+import {mountReadout} from './readout.js?v=0.68.0+20261205T214131100Z';
+import {mountLedToggle} from './led-toggle.js?v=0.68.0+20261205T214131100Z';
+import {createModule} from './module.js?v=0.68.0+20261205T214131100Z';
+import {createMeter} from './meter.js?v=0.68.0+20261205T214131100Z';
+import {meterDisplayFraction} from '../sid-meter-display.js?v=0.68.0+20261205T214131100Z';
+import {onFxLevels,formatReduction} from '../fx-levels.js?v=0.68.0+20261205T214131100Z';
+import {fxBypassState,FX_SECTIONS} from './fx-logic.js?v=0.68.0+20261205T214131100Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 

@@ -1,6 +1,6 @@
 // UI v2 SYNTH page (U3a): pure helpers, no DOM. Value text for the faders, the
 // envelope shape under each SID's A/D/S/R, and the active-voices indicator.
-import {defaultEngineSettings} from '../sid-engines.js?v=0.67.0+20261205T204610262Z';
+import {defaultEngineSettings} from '../sid-engines.js?v=0.68.0+20261205T214131100Z';
 
 /** Wave switch icons (24 × 12 stroke paths), as on the SYNTH board. */
 export const WAVE_ICONS={

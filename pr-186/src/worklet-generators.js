@@ -1,7 +1,7 @@
-import {createWorkletGameArp} from './worklet-game-arp.js?v=0.67.0+20261205T204610262Z';
-import {arpNotes,activeNotes,resolveNote,arpStepMs,gameStepMs} from './transport-state.js?v=0.67.0+20261205T204610262Z';
-import {routeMask,dispatchUsesLayer} from './sid-engines.js?v=0.67.0+20261205T204610262Z';
-import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=0.67.0+20261205T204610262Z';
+import {createWorkletGameArp} from './worklet-game-arp.js?v=0.68.0+20261205T214131100Z';
+import {arpNotes,activeNotes,resolveNote,arpStepMs,gameStepMs} from './transport-state.js?v=0.68.0+20261205T214131100Z';
+import {routeMask,dispatchUsesLayer} from './sid-engines.js?v=0.68.0+20261205T214131100Z';
+import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=0.68.0+20261205T214131100Z';
 
 // Step G3 (Game Arp in the worklet): "Worklet Game Arp timing".
 //
