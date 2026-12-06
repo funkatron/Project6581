@@ -334,7 +334,23 @@ export function createMasterFxBus(context,source){
  drumsInput.connect(drumsChain);
  drumsInput.connect(drumsDry);
  for(const gate of [mixChain,keysChain,drumsChain])gate.connect(chainIn);
- for(const gate of [mixDry,keysDry,drumsDry])gate.connect(output);
+ // Dry (bypassed) sound gets the same 20 Hz low cut, so the SID chips' own DC can't reach the
+ // output or a recording. The same preference switches it (setDcBlock).
+ const dryIn=stereoGain(context);
+ const dryLowCut=stereoProcessor(context.createBiquadFilter());
+ dryLowCut.type='highpass';
+ dryLowCut.frequency.setValueAtTime(20,0);
+ dryLowCut.Q.setValueAtTime(0.707,0);
+ const dryDcOn=stereoGain(context);
+ const dryDcOff=stereoGain(context);
+ dryDcOn.gain.setValueAtTime(1,0);
+ dryDcOff.gain.setValueAtTime(0,0);
+ for(const gate of [mixDry,keysDry,drumsDry])gate.connect(dryIn);
+ dryIn.connect(dryLowCut);
+ dryLowCut.connect(dryDcOn);
+ dryDcOn.connect(output);
+ dryIn.connect(dryDcOff);
+ dryDcOff.connect(output);
  chainIn.connect(both.distDry);
  chainIn.connect(both.drive);
  compIn.connect(dry);
@@ -403,7 +419,12 @@ export function createMasterFxBus(context,source){
   output,apply,setStemsAvailable,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
   compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
-  chainSum:both.chainSum,dcBlock:both.dcBlock,dcOn:both.dcOn,dcOff:both.dcOff,setDcBlock:enabled=>both.setDcBlock(enabled),
+  chainSum:both.chainSum,dcBlock:both.dcBlock,dcOn:both.dcOn,dcOff:both.dcOff,setDcBlock:enabled=>{
+   both.setDcBlock(enabled);
+   const now=context.currentTime||0;
+   dryDcOn.gain.setValueAtTime(enabled===false?0:1,now);
+   dryDcOff.gain.setValueAtTime(enabled===false?1:0,now);
+  },dryIn,dryLowCut,dryDcOn,dryDcOff,
   /** Post-effect meter taps, in chain order (E7). Nothing is connected to them here. */
   meterTaps:[both.sum,both.post,both.chainOut,limitIn,limitOut],
   /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
