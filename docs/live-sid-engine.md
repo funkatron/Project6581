@@ -1,14 +1,12 @@
 # Live SID engine integration
 
-## Goal
+Playing a key or an arpeggiator sends register writes to the reSIDfp emulator. Each chip produces audio using its selected MOS 6581 or 8580 model.
 
-Route the touch keyboard, arpeggiators, presets, and all voice/filter controls through **cycle-accurate reSIDfp** emulation (MOS 6581 or 8580). **Interactive register writes** are the primary mode; HVSC `.sid` tune playback is a separate roadmap investigation, not the live instrument.
-
-## Current state (implemented)
+## Engine components
 
 | Layer | Location | Role |
 | --- | --- | --- |
-| WASM bridge | `native/sid_bridge.cpp` | Three `reSIDfp::SID` instances; panned stereo mix + per-chip peak meters (each chip’s peak is its **post-pan ÷3 bus contribution**, same scale as the header master meter on mixed PCM) |
+| WASM bridge | `native/sid_bridge.cpp` | Six emulated SID chips, stereo mixing, and per-chip peak meters |
 | Build | `scripts/build-residfp.sh` | Emscripten compile; artifact `dist/residfp.wasm` |
 | Audio thread | `src/residfp-worklet.js` | WASM render, write queue, pitch envelopes, LFO filter path, PCM recording |
 | Main thread bootstrap | `src/create-residfp-audio.js` | `AudioContext`, worklet module, WASM fetch/compile, diagnostics |
@@ -23,7 +21,9 @@ There is **no** silent Web Audio oscillator fallback. If WASM download, compile,
 
 **Do not** use libsidplayfp-wasm `SidAudioEngine` for live keys: that stack targets C64 tune players, not per-register interactive chips.
 
-## Three chips and voice budget
+## Keyboard and drum chips
+
+SID 1–3 provide nine keyboard oscillators. SID 4–6 handle kick, snare, and hats. The diagram shows the keyboard allocation.
 
 ```text
 Chip 0 (SID 1)  voices 0,1,2  ─┐
@@ -31,7 +31,7 @@ Chip 1 (SID 2)  voices 3,4,5  ├─ UnisonSidController slot map (up to 9 slots
 Chip 2 (SID 3)  voices 6,7,8  ─┘
 ```
 
-- **`engines[0..2]`** hold independent model, pan, filter, and voice settings (preset v5).
+- **`engines[0..2]`** hold independent model, pan, filter, and voice settings.
 - **`UnisonSidController.buildSlotMap(chipMask)`** chooses which physical slots participate. With `chipMask=[0,1,2]`, slots fill chip order until the **Voices** budget is reached.
 - **`sid_set_chip_model(chip, model)`** and **`sid_set_pan(chip, percent)`** in WASM configure chips without reinitializing siblings.
 
@@ -66,13 +66,13 @@ From `native/sid_bridge.cpp`:
 - `sid_init(model, sample_rate)` — legacy all-chips-same-model bootstrap
 - `sid_set_chip_model(chip, model)` — per-chip 6581/8580
 - `sid_set_pan(chip, panPercent)` — stereo pan for that chip's contribution
-- `sid_write(reg, value)` — global register `0x00–0x5F` (three chips in `0x20`-byte banks)
-- `sid_render(frames)` — mix three chips into stereo `int16` PCM (max 4096 frames per call)
+- `sid_write(reg, value)` — six chip banks spaced by `0x20`, each with writable offsets `0x00–0x18`
+- `sid_render(frames)` — mix six chips into stereo `int16` PCM (max 4096 frames per call)
 - `sid_pcm_ptr()` — pointer into mixed buffer for the worklet
 - `sid_reset()` — reset all chips; worklet also clears pitch-envelope state on `{type:'reset'}`
 - `sid_init_stage()`, `sid_init_error()` — staged init diagnostics for failed startup
 
-GPL-2.0-or-later applies via libresidfp; see repository README and build workflow obligations.
+See [software notices](software-notices.md) for the emulator license and build notices.
 
 ## Real-time scheduling (as built)
 
@@ -94,11 +94,11 @@ Ring mod, sync, and test bit are not exposed in the current UI; gate retrigger a
 
 ## Pitch envelope (audio path)
 
-When `voice.pitchEnvelope.enabled` is true, `UnisonSidController` invokes worklet start/stop/retune hooks. Preset **v5** stores the envelope on each engine's `voice` block; imports from v3/v4 default it off.
+When `voice.pitchEnvelope.enabled` is true, `UnisonSidController` invokes worklet start/stop/retune hooks. Preset formats **v5 and v6** store the envelope on each engine's `voice` block; imports from v3/v4 default it off.
 
 ## Presets and engine snapshot
 
-- **v5** `sound.engines[]` + `performance.routing` + global `lfos[]` and performance arp/seq state.
+- Presets store per-chip sounds, note routing, LFO settings, and sequencer state. See [preset format compatibility](versioning.md).
 - Loading applies all three engines, chip models, pans, and routes; may call `ensureSidModel` when the primary chip model changes.
 
 ## Verification checklist
@@ -117,7 +117,7 @@ Automated coverage mapping: [ipad-safari-automation-map.md](ipad-safari-automati
 
 ## Related documents
 
-- [README](../README.md) — user-facing audio path diagram
+- [README](../README.md) — quick start and workspace guide
 - [ROADMAP](../ROADMAP.md) — latency, MIDI, PWA, factory bank
 - [SID startup investigation](sid-startup-investigation.md)
 - [Audio-clock LFO investigation](audio-clock-lfo-investigation.md)
