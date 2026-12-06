@@ -122,7 +122,7 @@ export function mountWorkletGameArpTimingPref($,{storage=globalThis.localStorage
 export const FX_DC_BLOCK_KEY='project6581.fx-dc-block';
 
 export function fxDcBlockStatus(enabled){
- return enabled?'On: a 20 Hz low cut ends the effects chain.':'Off: the effects chain ends without a low cut.';
+ return enabled?'On: a 20 Hz low cut ends the effects chain and the bypassed sound, so recordings carry no DC offset.':'Off: no low cut. A DC offset from the chips can reach the output and recordings.';
 }
 
 /**

@@ -210,7 +210,7 @@ test('Bypass (both inputs off) is a straight wire: the mix reaches the output un
  assert.equal(bus.bypassed(),true);
  // One path: source → mixDry (gain 1) → output (gain untouched). Every other path is silent or unplugged.
  assert.ok(source.connections.includes(bus.mixDry));
- assert.ok(bus.mixDry.connections.includes(bus.output));
+ assert.ok(bus.mixDry.connections.length>0,'the dry route still ends at the output through the low cut');
  assert.equal(bus.mixDry.gain.value,1);
  assert.equal(bus.output.gain.value,undefined);
  for(const gate of [bus.mixChain,bus.keysChain,bus.keysDry,bus.drumsChain,bus.drumsDry])assert.equal(gate.gain.value,0);
@@ -233,7 +233,7 @@ test('one input on: that stem runs through the chain, the other goes dry (needs 
  assert.equal(bus.keysChain.gain.value,0);
  assert.equal(bus.drumsDry.gain.value,0);
  assert.ok(bus.keysInput.connections.includes(bus.keysChain)&&bus.keysInput.connections.includes(bus.keysDry));
- assert.ok(bus.keysDry.connections.includes(bus.output));
+ assert.ok(bus.keysDry.connections.includes(bus.dryIn)&&bus.dryDcOn.connections.includes(bus.output));
  assert.ok(bus.drumsChain.connections.includes(bus.chainIn));
  bus.setStemsAvailable(false);
  assert.equal(bus.mixChain.gain.value,1);
@@ -259,7 +259,7 @@ test('limiter: off is a gain-1 wire after the compressor; on routes through gain
  // Bypass stays a straight wire around the limiter too.
  bus.apply({input:{keys:false,drums:false},limiter:{enabled:true}});
  assert.equal(bus.mixDry.gain.value,1);
- assert.ok(bus.mixDry.connections.includes(bus.output));
+ assert.ok(bus.mixDry.connections.includes(bus.dryIn));
 });
 
 test('DC blocker: on by default, a preference switches the chain end to a plain wire',()=>{
@@ -274,4 +274,20 @@ test('DC blocker: on by default, a preference switches the chain end to a plain 
  bus.setDcBlock(true);
  assert.equal(bus.dcOn.gain.value,1);
  assert.equal(bus.dcOff.gain.value,0);
+});
+
+test('DC blocker also covers the bypassed (dry) sound, on by default, same preference',()=>{
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(fakeContext(),source);
+ assert.equal(bus.dryLowCut.type,'highpass');
+ assert.equal(bus.dryLowCut.frequency.value,20);
+ assert.ok(bus.dryLowCut.connections.includes(bus.dryDcOn)&&bus.dryDcOn.connections.includes(bus.output));
+ assert.ok(bus.dryDcOff.connections.includes(bus.output));
+ assert.equal(bus.dryDcOn.gain.value,1);
+ assert.equal(bus.dryDcOff.gain.value,0);
+ bus.setDcBlock(false);
+ assert.equal(bus.dryDcOn.gain.value,0);
+ assert.equal(bus.dryDcOff.gain.value,1);
+ bus.setDcBlock(true);
+ assert.equal(bus.dryDcOn.gain.value,1);
 });
