@@ -31,3 +31,18 @@ test('excerpt pitch is the note frequency at gate-on', () => {
   };
   assert.ok(Math.abs(excerptPitchNote(excerpt) - 69) < 0.05);
 });
+
+import {decodePcmWav} from '../src/lab-audition-keyboard.js';
+import {encodeWav} from '../src/wav-encoder.js';
+
+test('decodePcmWav returns the rendered samples exactly, at their own rate', () => {
+  const source = Int16Array.from([0, 1, -1, 32767, -32768, 1234, -4321]);
+  const wav = new Uint8Array(encodeWav([source], 48000));
+  const {pcm, sampleRate} = decodePcmWav(wav);
+  assert.equal(sampleRate, 48000);
+  assert.deepEqual(Array.from(pcm), Array.from(source, v => v / 32768));
+});
+
+test('decodePcmWav rejects non-WAV data', () => {
+  assert.throws(() => decodePcmWav(new Uint8Array(32)), /Not a WAV/);
+});

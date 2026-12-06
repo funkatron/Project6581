@@ -4,6 +4,27 @@
 export const AUDITION_KEY_LAYOUT='awsedftgyhujkolp;';
 const MIN_OCTAVE=0,MAX_OCTAVE=7;
 
+/** Samples of a 16-bit PCM WAV as floats (all channels averaged), exactly as rendered; no resampling. */
+export function decodePcmWav(bytes){
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const tag=(at)=>String.fromCharCode(view.getUint8(at),view.getUint8(at+1),view.getUint8(at+2),view.getUint8(at+3));
+  if(bytes.byteLength<12||tag(0)!=='RIFF'||tag(8)!=='WAVE')throw new Error('Not a WAV file');
+  let channels=1,sampleRate=0,bits=0,at=12;
+  while(at+8<=bytes.byteLength){
+    const size=view.getUint32(at+4,true),body=at+8;
+    if(tag(at)==='fmt '){channels=view.getUint16(body+2,true);sampleRate=view.getUint32(body+4,true);bits=view.getUint16(body+14,true)}
+    if(tag(at)==='data'){
+      if(bits!==16||!sampleRate)throw new Error('Expected 16-bit PCM');
+      const frames=Math.floor(Math.min(size,bytes.byteLength-body)/(2*channels));
+      const pcm=new Float32Array(frames);
+      for(let i=0;i<frames;i++){let sum=0;for(let c=0;c<channels;c++)sum+=view.getInt16(body+(i*channels+c)*2,true);pcm[i]=sum/channels/32768}
+      return {pcm,sampleRate};
+    }
+    at=body+size+(size&1);
+  }
+  throw new Error('WAV has no audio data');
+}
+
 /** MIDI note for a computer key at an octave, or null if the key is not a note key. */
 export function auditionNoteForKey(key,octave){
   const index=AUDITION_KEY_LAYOUT.indexOf(String(key).toLowerCase());
@@ -94,11 +115,20 @@ export function createLabAuditionKeyboard({panel,names,startOctave=3,isBusy=()=>
 }
 
 /**
- * Plays a rendered sample ({audio, note, level}) at a key, like a sampler: pitch follows the
+ * Plays a rendered sample ({pcm, sampleRate, note, level}) at a key, like a sampler: pitch follows the
  * playback rate. One note at a time; a new key cuts the previous one with a short fade.
  */
 export function createLabSamplePlayer(getContext){
   let current=null;
+  const buffers=new WeakMap();
+  /** The rendered samples as an AudioBuffer at their own rate (built once per sample and context). */
+  const bufferFor=(context,sample)=>{
+    let byContext=buffers.get(sample);
+    if(!byContext){byContext=new WeakMap();buffers.set(sample,byContext)}
+    let buffer=byContext.get(context);
+    if(!buffer){buffer=context.createBuffer(1,sample.pcm.length,sample.sampleRate);buffer.copyToChannel(sample.pcm,0);byContext.set(context,buffer)}
+    return buffer;
+  };
   const FADE=0.01;
   const DC_BLOCK_HZ=30;
   function cut(){
@@ -115,15 +145,15 @@ export function createLabSamplePlayer(getContext){
   return {
     play(sample,note){
       const context=getContext();
-      if(!context||context.state!=='running'||!sample?.audio)return;
+      if(!context||context.state!=='running'||!sample?.pcm)return;
       cut();
       const source=context.createBufferSource();
-      source.buffer=sample.audio;
+      source.buffer=bufferFor(context,sample);
       source.playbackRate.value=2**((note-sample.note)/12);
       const gain=context.createGain();
       const level=sample.level??1;
       // Short fades hide the clicks at the cut ends of the recording.
-      const end=context.currentTime+sample.audio.duration/source.playbackRate.value;
+      const end=context.currentTime+source.buffer.duration/source.playbackRate.value;
       gain.gain.setValueAtTime(0,context.currentTime);
       gain.gain.linearRampToValueAtTime(level,context.currentTime+0.003);
       gain.gain.setValueAtTime(level,Math.max(context.currentTime+0.003,end-FADE));
@@ -132,6 +162,7 @@ export function createLabSamplePlayer(getContext){
       const block=context.createBiquadFilter();
       block.type='highpass';
       block.frequency.value=DC_BLOCK_HZ;
+      block.Q.value=Math.SQRT1_2;
       source.connect(block).connect(gain).connect(context.destination);
       const entry={source,gain,context};
       current=entry;

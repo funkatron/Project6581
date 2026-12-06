@@ -8,6 +8,7 @@ import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/ex
 
 import { mountReadout } from '../src/ui2/readout.js?v=__BUILD_ID__';
 import { openHelp } from '../src/ui-help-dialog.js?v=__BUILD_ID__';
+import { decodePcmWav } from '../src/lab-audition-keyboard.js?v=__BUILD_ID__';
 
 const byId = id => document.getElementById(id);
 const file = byId('file');
@@ -348,11 +349,9 @@ async function sendKeyboardSample() {
   try {
     const excerpt = createSidInstrumentExcerpt(cachedTrace.trace, selectedCandidate, Number(model.value), { tailSeconds: 3 });
     const wav = await renderWav(excerpt, excerpt.instrument.voice, job.signal);
-    const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
-    context ??= new Context();
-    const audio = await context.decodeAudioData(wav.buffer);
+    const { pcm, sampleRate } = decodePcmWav(wav);
     if (job.signal.aborted) return;
-    send({ audio, note: excerptPitchNote(excerpt), level: SYNTH_CHIP_LEVEL });
+    send({ pcm, sampleRate, note: excerptPitchNote(excerpt), level: SYNTH_CHIP_LEVEL });
     setMessage('The keyboard plays this sound as a recording; the synth chips are off.');
   } catch (error) {
     if (job.signal.aborted) return;
