@@ -277,6 +277,13 @@ function mountPitchVibrato(doc,host,fieldset,chip){
   led=mountLedToggle(sync,{label:'Sync',name:name+' sync vibrato rate to tempo',events:['input','change'],doc});
   syncCol.append(led.element,sync);
  }
+ const stepHz=find('vibratoStepHz');
+ let stepLed=null;
+ if(stepHz){
+  stepHz.closest('label')?.classList.add('ss-retired');
+  stepLed=mountLedToggle(stepHz,{label:'Step Hz',name:name+' Step Hz vibrato (fixed frequency steps, 50 per second)',events:['input','change'],doc});
+  syncCol.append(stepLed.element,stepHz);
+ }
  if(division){
   division.closest('label')?.classList.add('ss-retired');
   const proxy=doc.createElement('input');
@@ -323,6 +330,7 @@ function mountPitchVibrato(doc,host,fieldset,chip){
   if(rate)rate.element.hidden=synced;
   if(divisionFader){divisionFader.element.hidden=!synced;divisionFader.sync()}
   led?.refresh();
+  stepLed?.refresh();
   for(const sw of switches)sw.refresh();
   for(const f of Object.values(faders))f.refresh();
   // One second of the note: flat until the delay, then the triangle (rate shown at 120 BPM when synced).
