@@ -46,11 +46,11 @@
  </section>
  <section class="preferences-section" aria-labelledby="fxDcBlockPrefsTitle">
   <h3 id="fxDcBlockPrefsTitle">Master effects</h3>
-  <p class="preferences-hint">A gentle 20 Hz low cut at the end of the effects chain removes offset from distortion and phaser feedback. Turn it off for the chain without it. Bypass never uses it.</p>
+  <p class="preferences-hint">A gentle 20 Hz low cut at the end of the master section removes offset: from distortion and phaser feedback, and the chips' own DC, which also reaches recordings when effects are bypassed. On by default.</p>
   <div class="preferences-grid">
    <label><input id="fxDcBlock" type="checkbox" checked> Low cut (DC blocker)</label>
   </div>
-  <p id="fxDcBlockStatus" class="midi-status" role="status">On: a 20 Hz low cut ends the effects chain.</p>
+  <p id="fxDcBlockStatus" class="midi-status" role="status">On: a 20 Hz low cut ends the effects chain and the bypassed sound, so recordings carry no DC offset.</p>
  </section>
  <section class="preferences-section" aria-labelledby="softwareNoticesTitle">
   <h3 id="softwareNoticesTitle">About and licenses</h3>
