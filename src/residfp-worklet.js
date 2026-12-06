@@ -18,6 +18,10 @@ function zeroBusOutput(output){
   if(!output)return;
   for(const channel of output)channel.fill(0);
 }
+// The engine mixes six chips at 1/6 so a full mix cannot clip, which leaves one SID
+// very quiet. Bus outputs get +18 dB; a safety limiter after the FX keeps peaks
+// under 0 dBFS (create-residfp-audio.js).
+const BUS_OUTPUT_GAIN=10**(18/20);
 function copyBusStem(output,exports,ptr,frames){
   if(!output?.[0])return;
   const memory=exports?.memory?.buffer;
@@ -28,8 +32,8 @@ function copyBusStem(output,exports,ptr,frames){
   }
   const pcm=new Float32Array(memory,ptr,frames*2);
   for(let i=0;i<frames;i++){
-    output[0][i]=pcm[i*2];
-    if(output[1])output[1][i]=pcm[i*2+1];
+    output[0][i]=pcm[i*2]*BUS_OUTPUT_GAIN;
+    if(output[1])output[1][i]=pcm[i*2+1]*BUS_OUTPUT_GAIN;
   }
 }
 class ReSidFpProcessor extends AudioWorkletProcessor {
@@ -560,8 +564,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       const right=stereo?pcm[i*2+1]/32768:left;
       const value=Math.max(Math.abs(left),Math.abs(right));
       peak=Math.max(peak,value);
-      if(channels[0])channels[0][i]=left;
-      if(channels[1])channels[1][i]=right;
+      if(channels[0])channels[0][i]=left*BUS_OUTPUT_GAIN;
+      if(channels[1])channels[1][i]=right*BUS_OUTPUT_GAIN;
     }
     copyBusStem(outputs[1],e,e.sid_keys_pcm_ptr?.(),frames);
     copyBusStem(outputs[2],e,e.sid_drums_pcm_ptr?.(),frames);
