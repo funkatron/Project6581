@@ -1,6 +1,6 @@
-import {SidRegisters} from './sid-registers.js?v=0.68.0+20261205T214131100Z';
-import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.68.0+20261205T214131100Z';
-import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=0.68.0+20261205T214131100Z';
+import {SidRegisters} from './sid-registers.js?v=0.69.0+20261206T001007536Z';
+import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.69.0+20261206T001007536Z';
+import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=0.69.0+20261206T001007536Z';
 
 /** Sent with a pitch start when the voice has no envelope: holds the played pitch. */
 const FLAT_PITCH_ENVELOPE=Object.freeze({enabled:false,interpolation:'linear',end:'hold',points:Object.freeze([Object.freeze({ms:0,semitones:0})])});

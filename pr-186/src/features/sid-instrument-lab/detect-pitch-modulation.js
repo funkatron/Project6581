@@ -112,3 +112,69 @@ export function summarizePitchModulation(results) {
     glide: glides && { ms: Math.round(median(glides.map(g => g.ms)) / 10) * 10 },
   };
 }
+
+/** Pulse width (percent) once per frame, like notePitchTrack. `voiceEvents` are that voice's pulse writes. */
+export function notePulseTrack(note, voiceEvents, endCycle) {
+  const base = (note.voice - 1) * 7;
+  let width = note.initialRegisters[2] | ((note.initialRegisters[3] & 15) << 8);
+  let index = 0;
+  while (index < voiceEvents.length && voiceEvents[index].cycle <= note.startCycle) index++;
+  const track = [];
+  const frames = Math.min(Math.max(0, Math.floor((endCycle - note.startCycle - (FRAME_CYCLES >> 1) - 1) / FRAME_CYCLES) + 1), 500);
+  for (let frame = 0; frame < frames; frame++) {
+    const at = note.startCycle + frame * FRAME_CYCLES + (FRAME_CYCLES >> 1);
+    for (; index < voiceEvents.length && voiceEvents[index].cycle <= at; index++) {
+      const { register, value } = voiceEvents[index];
+      if (register === base + 2) width = (width & 0xf00) | value;
+      else if (register === base + 3) width = (width & 0xff) | ((value & 15) << 8);
+    }
+    track.push(width * 100 / 4095);
+  }
+  return track;
+}
+
+/**
+ * Pulse-width sweep within a note: {center, depth, rate} in synth units
+ * (percent, ± percent, Hz), or null. Ping-pong sweeps give their own period;
+ * one-way sweeps give the rate a sine would need to cover the same range.
+ */
+export function detectPwm(track) {
+  // Ignore the frames before the player sets a width (often 0 at note-on).
+  const start = track.findIndex(v => v > 0.5);
+  const values = start < 0 ? [] : track.slice(start);
+  if (values.length < 4) return null;
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = max - min;
+  if (range < 2) return null;
+  const turns = [];
+  let direction = 0;
+  for (let i = 1; i < values.length; i++) {
+    const step = Math.sign(values[i] - values[i - 1]);
+    if (step && direction && step !== direction) turns.push(i - 1);
+    if (step) direction = step;
+  }
+  let rate;
+  if (turns.length >= 2) rate = 50 / (2 * (turns.at(-1) - turns[0]) / (turns.length - 1));
+  else {
+    const speed = Math.abs(values.at(-1) - values[0]) / ((values.length - 1) / 50);
+    if (!(speed > 0)) return null;
+    rate = speed / (2 * range);
+  }
+  return {
+    center: Math.round((min + max) / 2 * 10) / 10,
+    depth: Math.round(range / 2 * 10) / 10,
+    rate: Math.round(Math.max(0.1, Math.min(12, rate)) * 10) / 10,
+  };
+}
+
+/** Median pulse-width sweep when most notes have one, else null. */
+export function summarizePwm(results) {
+  const usable = results.filter(r => r !== undefined);
+  const found = usable.filter(Boolean);
+  if (!usable.length || found.length * 2 < usable.length) return null;
+  return {
+    center: Math.round(median(found.map(r => r.center)) * 10) / 10,
+    depth: Math.round(median(found.map(r => r.depth)) * 10) / 10,
+    rate: Math.round(median(found.map(r => r.rate)) * 10) / 10,
+  };
+}

@@ -1,6 +1,6 @@
 // Per-oscillator pitch offset and vibrato (board `VibDesigner`). Pure helpers shared by
 // the page, presets and tests; the worklet keeps its own copy of the vibrato maths.
-import {SYNCED_LFO_DIVISIONS,syncDivisionLabel,syncedLfoHz} from './lfo-modulation.js?v=0.68.0+20261205T214131100Z';
+import {SYNCED_LFO_DIVISIONS,syncDivisionLabel,syncedLfoHz} from './lfo-modulation.js?v=0.69.0+20261206T001007536Z';
 
 export const PITCH_OFFSET_RANGE=Object.freeze([-24,24]);
 /** Vibrato depth in cents (0 = off). */

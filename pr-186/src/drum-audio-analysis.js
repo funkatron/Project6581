@@ -1,4 +1,4 @@
-import {stepMilliseconds} from './arp-composition.js?v=0.68.0+20261205T214131100Z';
+import {stepMilliseconds} from './arp-composition.js?v=0.69.0+20261206T001007536Z';
 
 /** Decode 16-bit PCM mono WAV produced by encodeWav (44-byte header). */
 export function decodeWavMonoPcm(wavBytes){

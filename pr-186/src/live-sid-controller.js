@@ -1,5 +1,5 @@
-import {SidRegisters} from './sid-registers.js?v=0.68.0+20261205T214131100Z';
-import {VoiceAllocator} from './voice-allocator.js?v=0.68.0+20261205T214131100Z';
+import {SidRegisters} from './sid-registers.js?v=0.69.0+20261206T001007536Z';
+import {VoiceAllocator} from './voice-allocator.js?v=0.69.0+20261206T001007536Z';
 
 // Event-driven front end. The sink may be a worklet port or a test recorder.
 // No audio approximation is silently substituted for a missing SID engine.
