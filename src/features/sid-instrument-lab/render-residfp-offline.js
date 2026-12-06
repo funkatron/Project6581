@@ -9,6 +9,8 @@ import { validateSidEvents } from './analyze-register-events.js?v=__BUILD_ID__';
 const PAL_CLOCK = 985248;
 const MAX_SECONDS = 60;
 const BLOCK_SIZE = 4096;
+// Half a PAL second of silent clocking before each exact render (see render()).
+const SETTLE_CYCLES = 492624;
 // A centered chip contributes PCM / (sqrt(2) * 6 * 32768) per channel
 // to the live bridge's float keys stem. Undo that scaling before rounding to PCM.
 const KEYS_STEM_TO_PCM = 6 * Math.SQRT2 * 32768;
@@ -66,6 +68,13 @@ export async function createSidOfflineRenderer(wasmBytes, {
         // SID reset does not restore every piece of resampler and chip state.
         if (hasRendered && init(model, sampleRate) !== 1) throw new Error('reSIDfp initialization failed');
         hasRendered = true;
+        // A fresh chip's output starts with a large DC offset that takes a few hundred ms to
+        // settle (heard as a thump). Run it silently first, at the trace's first volume.
+        const volume = trace.find(event => event.chip === chip && event.register === 24);
+        if (volume) e.sid_lab_write(24, volume.value);
+        for (let left = SETTLE_CYCLES; left > 0; left -= BLOCK_SIZE) {
+          if (e.sid_lab_clock(Math.min(BLOCK_SIZE, left)) < 0) throw new Error('reSIDfp cycle rendering failed');
+        }
       } else {
         e.sid_reset();
         for (let i = 0; i < 6; i++) {

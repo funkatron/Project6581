@@ -14,3 +14,20 @@ test('non-note keys are ignored', () => {
   assert.equal(auditionNoteForKey('Enter', 3), null);
   assert.equal(auditionNoteForKey('', 3), null);
 });
+
+import {excerptPitchNote} from '../src/features/sid-instrument-lab/discover-instruments.js';
+
+test('excerpt pitch is the note frequency at gate-on', () => {
+  // Voice 1, A4 (440 Hz) on a PAL clock: 440 * 2^24 / 985248 = 7493 (0x1D45).
+  const excerpt = {
+    instrument: { voice: 1 },
+    completion: { clockHz: 985248 },
+    events: [
+      { cycle: 0, register: 0, value: 0x45 },
+      { cycle: 4, register: 1, value: 0x1d },
+      { cycle: 8, register: 4, value: 0x41 },
+      { cycle: 5000, register: 1, value: 0x30 },
+    ],
+  };
+  assert.ok(Math.abs(excerptPitchNote(excerpt) - 69) < 0.05);
+});

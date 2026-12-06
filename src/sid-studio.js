@@ -17,7 +17,7 @@ import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
-import {createLabAuditionKeyboard} from './lab-audition-keyboard.js?v=__BUILD_ID__';
+import {createLabAuditionKeyboard,createLabSamplePlayer} from './lab-audition-keyboard.js?v=__BUILD_ID__';
 import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
 import {mountEditorTabs} from "./editor-tabs.js?v=__BUILD_ID__";
 import {mountDrumPanel} from "./drum-panel-ui.js?v=__BUILD_ID__";
@@ -246,8 +246,8 @@ function syncEngineChipGains(){
 }
 /** Synth SID mute/solo (live state, not in presets) → engine. Re-sent when audio starts. */
 function syncSynthSidMutes(silenced=synthSidMute.get().silenced){
- // Lab audition: SID 1 only.
- silenced.forEach((muted,chip)=>sidAudio?.setChipMute?.(chip,labAuditionActive?chip!==0:muted));
+ // Lab audition plays a recording: every chip is muted.
+ silenced.forEach((muted,chip)=>sidAudio?.setChipMute?.(chip,labAuditionActive||muted));
 }
 synthSidMute.subscribe(({silenced})=>syncSynthSidMutes(silenced));
 async function syncEngineChipModels(){
@@ -1913,35 +1913,29 @@ presetLibrary=mountPresetLibrary({
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading
 });
-// Lab "Audition on keyboard": a separate keyboard replays the tune's note on SID 1 voice 1.
-// The main keyboard is hidden and every other sound source is stopped and muted.
+// Lab "Audition on keyboard": a separate keyboard plays a rendering of the Lab's sound
+// (a recording, transposed per key). The main keyboard is hidden, and every other sound
+// source, including all SID chips, is stopped and muted.
+const labSamples=createLabSamplePlayer(()=>sidAudio?.context);
 const labAudition=createLabAuditionKeyboard({
  panel:$('keyboardPanel'),names,startOctave:keyboardState.octave,
  isBusy:sidEngineBusy,
- play:(script,note)=>{
-  restoreSidOutput();
-  sidAudio?.playRegisterScript?.(script.writes,2**((note-script.note)/12));
- },
+ play:(sample,note)=>labSamples.play(sample,note),
  onExit:()=>$('audition-note')?.click(),
  compact:()=>matchMedia('(max-width:900px), (max-height:620px)').matches
 });
 $('labPanel')?.addEventListener('lab-keyboard',event=>{
- const script=event.detail?.script??null;
+ const sample=event.detail?.sample??null;
  const wasActive=labAuditionActive;
- labAuditionActive=Boolean(script);
+ labAuditionActive=Boolean(sample);
  if(labAuditionActive&&!wasActive){
   clearQueuedKeys();panic('lab-audition');transport.clearHeld();seqPreview=false;setSeqTransportLabel();
   drumStop();
+  sidController?.releaseVoices?.();
  }
- sidController?.releaseVoices?.();
- labAudition.set(script);
+ if(!sample)labSamples.stop();
+ labAudition.set(sample);
  syncSynthSidMutes();
- if(script&&sidAudio?.setChipModel)sidAudio.setChipModel(0,script.model).catch(()=>{});
- if(!script){
-  // Back to the patch: restore SID 1's model and filter.
-  sidAudio?.setChipModel?.(0,engines[0].model)?.catch?.(()=>{});
-  updateSidFilter({},0);
- }
 });
 $('labPanel')?.addEventListener('lab-apply-preset',event=>{
  const {preset,resolve,reject}=event.detail;

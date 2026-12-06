@@ -2,7 +2,7 @@ import { captureSidRegisters, MAX_SID_BYTES } from '../src/features/sid-instrume
 import { createWorkerSidBackend } from '../src/features/sid-instrument-lab/capture-worker-backend.js?v=__BUILD_ID__';
 import { parseSidHeader } from '../src/features/sid-instrument-lab/parse-sid-header.js?v=__BUILD_ID__';
 
-import { discoverSidInstruments, createSidInstrumentExcerpt, excerptKeyboardScript } from '../src/features/sid-instrument-lab/discover-instruments.js?v=__BUILD_ID__';
+import { discoverSidInstruments, createSidInstrumentExcerpt, excerptPitchNote } from '../src/features/sid-instrument-lab/discover-instruments.js?v=__BUILD_ID__';
 
 import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/export-instrument-preset.js?v=__BUILD_ID__';
 
@@ -115,7 +115,7 @@ function selectInstrument() {
   if (!candidate) { if (labPanel) renderSelection(); return; }
   selectedExcerpt = createSidInstrumentExcerpt(cachedTrace.trace, candidate, Number(model.value));
   selectedCandidate = candidate;
-  if (keyboardAudition) sendKeyboardScript();
+  if (keyboardAudition) void sendKeyboardSample();
   registerUrl = URL.createObjectURL(new Blob([JSON.stringify(selectedExcerpt, null, 2)], {
     type: 'application/json',
   }));
@@ -335,20 +335,35 @@ instrument.addEventListener('change', () => {
   selectInstrument();
   setMessage('Instrument selected.');
 });
-// Audition is a toggle: while on, the keyboard replays this sound exactly as the tune
-// played it (register writes, gate and release), moved to the key pressed.
-function sendKeyboardScript() {
+// Audition is a toggle: while on, the keyboard plays a rendering of this sound (the same
+// exact render as before, not the live synth chips), transposed to the key pressed.
+let keyboardJob;
+async function sendKeyboardSample() {
   if (!labPanel) return;
-  const script = keyboardAudition && selectedCandidate && cachedTrace
-    ? excerptKeyboardScript(createSidInstrumentExcerpt(cachedTrace.trace, selectedCandidate, Number(model.value), { tailSeconds: 3 }))
-    : null;
-  labPanel.dispatchEvent(new CustomEvent('lab-keyboard', { detail: { script } }));
+  keyboardJob?.abort();
+  const send = sample => labPanel.dispatchEvent(new CustomEvent('lab-keyboard', { detail: { sample } }));
+  if (!keyboardAudition || !selectedCandidate || !cachedTrace) { send(null); return; }
+  const job = keyboardJob = new AbortController();
+  setMessage('Rendering the sound for the keyboard…');
+  try {
+    const excerpt = createSidInstrumentExcerpt(cachedTrace.trace, selectedCandidate, Number(model.value), { tailSeconds: 3 });
+    const wav = await renderWav(excerpt, excerpt.instrument.voice, job.signal);
+    const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+    context ??= new Context();
+    const audio = await context.decodeAudioData(wav.buffer);
+    if (job.signal.aborted) return;
+    send({ audio, note: excerptPitchNote(excerpt), level: SYNTH_CHIP_LEVEL });
+    setMessage('The keyboard plays this sound as a recording; the synth chips are off.');
+  } catch (error) {
+    if (job.signal.aborted) return;
+    setKeyboardAudition(false);
+    setMessage(error.message || 'Could not render the sound for the keyboard.');
+  }
 }
 function setKeyboardAudition(on) {
   keyboardAudition = on;
   auditionNote.setAttribute('aria-pressed', String(on));
-  sendKeyboardScript();
-  if (on) setMessage('The keyboard now plays only this sound (SID 1); other sounds are muted.');
+  void sendKeyboardSample();
 }
 auditionNote.setAttribute('aria-pressed', 'false');
 auditionNote.addEventListener('click', () => {

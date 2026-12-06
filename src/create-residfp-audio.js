@@ -256,10 +256,6 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       sendSequencerMirror(message){if(!closed&&node)node.port.postMessage(message);},
       // Step G3: generator control goes after any queued note ops, so the worklet applies them in order.
       sendGenerators(message){if(!closed&&node){batcher.flush();node.port.postMessage(message)}},
-      /** Lab: play [seconds, register, value] writes on SID 1 voice 1 (registers 0–6, 21–24). */
-      playRegisterScript(writes,ratio=1){
-        node?.port.postMessage({type:'register-script',writes,ratio});
-      },
       startPitchEnvelope(slot,note,envelope,vibrato=null,glide=null){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;
         const register=Math.floor(slot/3)*0x20+(slot%3)*7;

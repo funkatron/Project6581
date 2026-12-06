@@ -1,6 +1,6 @@
 // SID Lab "Audition on keyboard": a keyboard of its own that replaces the main keyboard
-// and its toolbar while audition is on. It only replays the tune's note (SID 1, voice 1);
-// the studio mutes everything else while it is shown.
+// and its toolbar while audition is on. It plays a recording of the tune's note, transposed
+// per key; the studio mutes every SID chip and all other sound sources while it is shown.
 export const AUDITION_KEY_LAYOUT='awsedftgyhujkolp;';
 const MIN_OCTAVE=0,MAX_OCTAVE=7;
 
@@ -49,7 +49,7 @@ export function createLabAuditionKeyboard({panel,names,startOctave=3,isBusy=()=>
     root=el('div','lab-audition');
     root.hidden=true;
     const bar=el('div','lab-audition__bar');
-    info=el('span','lab-audition__info','Audition · SID 1 · voice 1');
+    info=el('span','lab-audition__info','Audition · recorded sound');
     const downBtn=el('button','','−');downBtn.type='button';downBtn.dataset.act='down';downBtn.setAttribute('aria-label','Previous octave');
     octaveLabel=el('output','lab-audition__octave');
     const upBtn=el('button','','+');upBtn.type='button';upBtn.dataset.act='up';upBtn.setAttribute('aria-label','Next octave');
@@ -86,9 +86,58 @@ export function createLabAuditionKeyboard({panel,names,startOctave=3,isBusy=()=>
       if(!root)return;
       root.hidden=!active;
       if(active){
-        info.textContent='Audition · SID 1 · voice 1'+(next.model?' · '+next.model:'');
+        info.textContent='Audition · recorded sound (SID chips off)';
         renderKeys();
       }
     },
+  };
+}
+
+/**
+ * Plays a rendered sample ({audio, note, level}) at a key, like a sampler: pitch follows the
+ * playback rate. One note at a time; a new key cuts the previous one with a short fade.
+ */
+export function createLabSamplePlayer(getContext){
+  let current=null;
+  const FADE=0.01;
+  const DC_BLOCK_HZ=30;
+  function cut(){
+    if(!current)return;
+    const {source,gain,context}=current;
+    current=null;
+    try{
+      gain.gain.cancelScheduledValues(context.currentTime);
+      gain.gain.setValueAtTime(gain.gain.value,context.currentTime);
+      gain.gain.linearRampToValueAtTime(0,context.currentTime+FADE);
+      source.stop(context.currentTime+FADE+0.005);
+    }catch{/* already stopped */}
+  }
+  return {
+    play(sample,note){
+      const context=getContext();
+      if(!context||context.state!=='running'||!sample?.audio)return;
+      cut();
+      const source=context.createBufferSource();
+      source.buffer=sample.audio;
+      source.playbackRate.value=2**((note-sample.note)/12);
+      const gain=context.createGain();
+      const level=sample.level??1;
+      // Short fades hide the clicks at the cut ends of the recording.
+      const end=context.currentTime+sample.audio.duration/source.playbackRate.value;
+      gain.gain.setValueAtTime(0,context.currentTime);
+      gain.gain.linearRampToValueAtTime(level,context.currentTime+0.003);
+      gain.gain.setValueAtTime(level,Math.max(context.currentTime+0.003,end-FADE));
+      gain.gain.linearRampToValueAtTime(0,end);
+      // A SID's output sits on a DC level that settles slowly; blocking it removes the pop at each note start.
+      const block=context.createBiquadFilter();
+      block.type='highpass';
+      block.frequency.value=DC_BLOCK_HZ;
+      source.connect(block).connect(gain).connect(context.destination);
+      const entry={source,gain,context};
+      current=entry;
+      source.onended=()=>{source.disconnect();block.disconnect();gain.disconnect();if(current===entry)current=null};
+      source.start();
+    },
+    stop:cut,
   };
 }

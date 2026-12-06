@@ -124,7 +124,6 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
           }
         }
       }
-      else if(data?.type==='register-script')this.startRegisterScript(data);
       else if(data?.type==='pitch-envelope-start')this.startPitchEnvelope(data);
       else if(data?.type==='pitch-envelope-retune')this.retunePitchEnvelope(data);
       else if(data?.type==='pitch-envelope-stop')this.stopPitchEnvelope(data);
@@ -259,30 +258,6 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
       interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0,
       glide:this.validGlide(data.glide?.semitones,data.glide?.ms)});
-  }
-  // Lab "Audition on keyboard": replay a tune note's register writes on SID 1 voice 1,
-  // timed from now, with its frequency writes scaled to the played key.
-  startRegisterScript(data){
-    const writes=Array.isArray(data.writes)?data.writes.filter(w=>Array.isArray(w)&&Number.isFinite(w[0])
-      &&Number.isInteger(w[1])&&(w[1]>=0&&w[1]<=6||w[1]>=21&&w[1]<=24)&&Number.isInteger(w[2])&&w[2]>=0&&w[2]<=255):[];
-    const ratio=Number.isFinite(data.ratio)&&data.ratio>0?data.ratio:1;
-    this.pitchEnvelopes.delete(0);
-    this.registerScript=writes.length?{writes,ratio,index:0,start:null,frequency:0}:null;
-  }
-  runRegisterScript(e){
-    const script=this.registerScript;
-    if(!script)return;
-    if(script.start===null)script.start=currentFrame;
-    const now=(currentFrame-script.start+128)/sampleRate;
-    for(;script.index<script.writes.length&&script.writes[script.index][0]<=now;script.index++){
-      const [,register,value]=script.writes[script.index];
-      if(register<=1){
-        script.frequency=register===0?(script.frequency&0xff00)|value:(script.frequency&0xff)|(value<<8);
-        const frequency=Math.max(0,Math.min(65535,Math.round(script.frequency*script.ratio)));
-        e.sid_write(0,frequency&255);e.sid_write(1,frequency>>8);
-      }else e.sid_write(register,value);
-    }
-    if(script.index>=script.writes.length)this.registerScript=null;
   }
   // Per-note vibrato (pitch designer): depth in cents, rate in Hz or a tempo division, delay in ms.
   validVibrato(v){
@@ -494,7 +469,6 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     }
     // Frequency updates occur at render-block boundaries, using the audio frame
     // clock. Max scheduling granularity is one render quantum (128 frames).
-    this.runRegisterScript(e);
     for(const [register,state] of this.pitchEnvelopes){
       if(state.startFrame===null)state.startFrame=currentFrame;
       const ms=(currentFrame-state.startFrame)*1000/sampleRate;
