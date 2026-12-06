@@ -1,5 +1,7 @@
 name: Build PR preview
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -21,6 +23,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'build-preview' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    env:
+      PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
+      PR_ACTION: ${{ inputs.operation || 'publish' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,10 +38,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Validate requested PR and check out its source
-        if: inputs.operation == 'publish'
+        if: env.PR_ACTION == 'publish'
+        id: preview-source
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pr_number }}
         run: |
           set -euo pipefail
           head_repo=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRepository --jq '.headRepository.nameWithOwner')
@@ -40,22 +49,25 @@ jobs:
           head_sha=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq '.headRefOid')
           git fetch origin "$head_sha"
           git checkout --detach "$head_sha"
+          if [ -f lab/studio-lab-panel.html ]; then
+            echo "lab=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore compiled SID engine
-        if: inputs.operation == 'publish'
+        if: env.PR_ACTION == 'publish'
         id: sid-cache
         uses: actions/cache@v4
         with:
           path: dist/residfp.wasm
           key: sid-wasm-emsdk-4.0.15-linux-v1-${{ hashFiles('scripts/build-residfp.sh', 'native/**') }}
       - uses: mymindstorm/setup-emsdk@v14
-        if: inputs.operation == 'publish' && steps.sid-cache.outputs.cache-hit != 'true'
+        if: env.PR_ACTION == 'publish' && (steps.sid-cache.outputs.cache-hit != 'true' || steps.preview-source.outputs.lab == 'true')
         with:
           version: '4.0.15'
       - name: Install SID build dependencies
-        if: inputs.operation == 'publish' && steps.sid-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
+        if: env.PR_ACTION == 'publish' && (steps.sid-cache.outputs.cache-hit != 'true' || steps.preview-source.outputs.lab == 'true')
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config xa65
       - name: Build and test authentic SID
-        if: inputs.operation == 'publish'
+        if: env.PR_ACTION == 'publish'
         run: |
           if [ '${{ steps.sid-cache.outputs.cache-hit }}' != 'true' ]; then bash scripts/build-residfp.sh; fi
           test -s dist/residfp.wasm
@@ -63,8 +75,17 @@ jobs:
           node scripts/check-wasm-imports.mjs
           node scripts/smoke-test-sid.mjs
           node scripts/stamp-build.mjs
-      - name: Stage preview content
-        if: inputs.operation == 'publish'
+      - name: Build and stage the SID Lab preview
+        if: env.PR_ACTION == 'publish' && steps.preview-source.outputs.lab == 'true'
+        run: |
+          set -euo pipefail
+          bash scripts/build-sid-lab-capture.sh --wasm
+          node scripts/sid-lab-stage-preview.mjs
+          test -s tmp/sid-lab-ipad-preview/dist/sid-lab-capture.wasm
+          mkdir -p "$RUNNER_TEMP/pr-content"
+          cp -R tmp/sid-lab-ipad-preview/. "$RUNNER_TEMP/pr-content/"
+      - name: Stage synth-only preview content
+        if: env.PR_ACTION == 'publish' && steps.preview-source.outputs.lab != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/pr-content"
           cp index.html "$RUNNER_TEMP/pr-content/"
@@ -73,16 +94,15 @@ jobs:
           import os
           p = Path(os.environ["RUNNER_TEMP"]) / "pr-content" / "index.html"
           s = p.read_text()
-          s = s.replace("<h1>Project6581</h1>", "<h1>Project6581 · PR #${{ inputs.pr_number }} preview</h1>", 1)
+          number = int(os.environ["PR_NUMBER"])
+          s = s.replace("<h1>Project6581</h1>", f"<h1>Project6581 · PR #{number} preview</h1>", 1)
           p.write_text(s)
           PY
-          cp -R src dist "$RUNNER_TEMP/pr-content/"
-          printf '%s\n' 'PR #${{ inputs.pr_number }} preview' > "$RUNNER_TEMP/pr-content/PREVIEW.txt"
+          cp -R src dist assets "$RUNNER_TEMP/pr-content/"
+          printf '%s\n' "PR #${PR_NUMBER} preview" > "$RUNNER_TEMP/pr-content/PREVIEW.txt"
       - name: Publish preview to preview-assets branch
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          PR_ACTION: ${{ inputs.operation }}
         run: |
           set -euo pipefail
           git config --global user.name "github-actions[bot]"

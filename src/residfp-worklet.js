@@ -18,6 +18,12 @@ function zeroBusOutput(output){
   if(!output)return;
   for(const channel of output)channel.fill(0);
 }
+// The engine mixes six chips at 1/6 so a full mix cannot clip, which leaves one SID
+// very quiet. Bus outputs get +18 dB; a safety limiter after the FX keeps peaks
+// under 0 dBFS (create-residfp-audio.js).
+const BUS_OUTPUT_GAIN=10**(18/20);
+// Middle C (261.63 Hz) as a PAL SID frequency register: Step Hz vibrato depth is set here.
+const VIBRATO_STEP_REFERENCE=Math.round(261.6256*16777216/985248);
 function copyBusStem(output,exports,ptr,frames){
   if(!output?.[0])return;
   const memory=exports?.memory?.buffer;
@@ -28,8 +34,8 @@ function copyBusStem(output,exports,ptr,frames){
   }
   const pcm=new Float32Array(memory,ptr,frames*2);
   for(let i=0;i<frames;i++){
-    output[0][i]=pcm[i*2];
-    if(output[1])output[1][i]=pcm[i*2+1];
+    output[0][i]=pcm[i*2]*BUS_OUTPUT_GAIN;
+    if(output[1])output[1][i]=pcm[i*2+1]*BUS_OUTPUT_GAIN;
   }
 }
 class ReSidFpProcessor extends AudioWorkletProcessor {
@@ -250,11 +256,51 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(!points.every(p=>p&&typeof p==='object'&&!Array.isArray(p)&&Number.isFinite(p.ms)&&p.ms>=0&&p.ms<=10000&&p.ms>previous&&
       (previous=p.ms)>=0&&Number.isFinite(p.semitones)&&Math.abs(p.semitones)<=48)||points[0].ms!==0)return;
     this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
-      interpolation,end,startFrame:null,lastFrequency:null});
+      interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0,
+      glide:this.validGlide(data.glide?.semitones,data.glide?.ms)});
+  }
+  // Per-note vibrato (pitch designer): depth in cents, rate in Hz or a tempo division, delay in ms.
+  validVibrato(v){
+    if(!v||typeof v!=='object')return null;
+    const n=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
+    return {depth:n(v.depth,0,100,0),rate:n(v.rate,0.5,12,6),sync:v.sync===true,stepHz:v.stepHz===true,
+      division:Number.isFinite(v.division)&&v.division>=0.25&&v.division<=64?v.division:16,delay:n(v.delay,0,1000,0)};
+  }
+  // LFO offsets for the pitch targets on one melodic chip, in target units.
+  pitchLfoOffsets(chip){
+    const offsets={pitchOffset:0,vibratoDepth:0,vibratoRate:0};
+    const config=this.modulationConfig;
+    if(!config||!Array.isArray(config.lfos)||chip>=DRUM_CHIP_START)return offsets;
+    const ranges={pitchOffset:[-24,24],vibratoDepth:[0,100],vibratoRate:[0.5,12]};
+    for(const [index,lfo] of config.lfos.entries()){
+      if(!lfo.enabled||!lfo.depth||!ranges[lfo.target])continue;
+      const scope=lfo.engines??'all';
+      if(scope!=='all'&&Number(scope)!==chip+1)continue;
+      const [min,max]=ranges[lfo.target];
+      const depth=Math.max(0,Math.min(1,Number(lfo.depth)||0));
+      offsets[lfo.target]+=this.lfoWaveValue(lfo.wave,(this.lfoPhase[index]??0)+(lfo.phase??0),lfo.seed??0)*depth*(max-min)/2;
+    }
+    return offsets;
+  }
+  // Glide: an offset in semitones that falls to zero over `ms`, timed from the next block.
+  validGlide(semitones,ms){
+    return Number.isFinite(semitones)&&semitones!==0&&Math.abs(semitones)<=96&&Number.isFinite(ms)&&ms>0&&ms<=20000
+      ?{semitones,ms,startFrame:null}:null;
+  }
+  glideOffset(glide,frame){
+    if(!glide)return 0;
+    if(glide.startFrame===null)return glide.semitones;
+    const ms=(frame-glide.startFrame)*1000/sampleRate;
+    return ms>=glide.ms?0:glide.semitones*(1-ms/glide.ms);
   }
   retunePitchEnvelope(data){
     const state=this.pitchEnvelopes.get(data.register);
     if(state&&Number.isInteger(data.baseFrequency)&&data.baseFrequency>=0&&data.baseFrequency<=65535){
+      // A legato glide continues from wherever the pitch is now.
+      if(data.glide&&state.baseFrequency>0&&data.baseFrequency>0){
+        const residual=this.glideOffset(state.glide,currentFrame)+12*Math.log2(state.baseFrequency/data.baseFrequency);
+        state.glide=this.validGlide(residual,data.glide.ms);
+      }
       state.baseFrequency=data.baseFrequency;
       state.lastFrequency=null;
     }
@@ -440,6 +486,31 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
           }
         }
       }
+      if(state.glide){
+        if(state.glide.startFrame===null)state.glide.startFrame=currentFrame;
+        semitones+=this.glideOffset(state.glide,currentFrame);
+        if(currentFrame-state.glide.startFrame>=state.glide.ms*sampleRate/1000)state.glide=null;
+      }
+      const chip=Math.floor(register/0x20);
+      const lfo=state.vibrato||chip<DRUM_CHIP_START?this.pitchLfoOffsets(chip):null;
+      if(lfo)semitones+=Math.max(-24,Math.min(24,lfo.pitchOffset));
+      const vib=state.vibrato;
+      if(vib&&ms>vib.delay){
+        const base=vib.sync?this.syncedLfoHz(this.modulationConfig?.bpm,vib.division):vib.rate;
+        const hz=Math.max(0.5,Math.min(64,base+(lfo?.vibratoRate??0)));
+        const depth=Math.max(0,Math.min(100,vib.depth+(lfo?.vibratoDepth??0)));
+        // Step Hz: hold each value for a 50 Hz frame, and swing a fixed frequency step set at middle C.
+        const at=vib.stepHz?Math.floor((state.vibratoTime??0)*50)/50*hz:state.vibratoPhase;
+        const p=at-Math.floor(at);
+        const tri=p<0.25?4*p:p<0.75?2-4*p:4*p-4;
+        if(vib.stepHz){
+          const step=VIBRATO_STEP_REFERENCE*(2**(depth/1200)-1);
+          const ratio=1+tri*step/Math.max(1,state.baseFrequency);
+          semitones+=ratio>0?12*Math.log2(ratio):0;
+        }else semitones+=depth/100*tri;
+        state.vibratoPhase+=hz*128/sampleRate;
+        state.vibratoTime=(state.vibratoTime??0)+128/sampleRate;
+      }
       const frequency=Math.max(0,Math.min(65535,Math.round(state.baseFrequency*2**(semitones/12))));
       if(frequency!==state.lastFrequency){
         e.sid_write(register,frequency&255);e.sid_write(register+1,frequency>>8);
@@ -502,8 +573,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       const right=stereo?pcm[i*2+1]/32768:left;
       const value=Math.max(Math.abs(left),Math.abs(right));
       peak=Math.max(peak,value);
-      if(channels[0])channels[0][i]=left;
-      if(channels[1])channels[1][i]=right;
+      if(channels[0])channels[0][i]=left*BUS_OUTPUT_GAIN;
+      if(channels[1])channels[1][i]=right*BUS_OUTPUT_GAIN;
     }
     copyBusStem(outputs[1],e,e.sid_keys_pcm_ptr?.(),frames);
     copyBusStem(outputs[2],e,e.sid_drums_pcm_ptr?.(),frames);

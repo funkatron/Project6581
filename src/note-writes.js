@@ -26,9 +26,9 @@ export function createNoteWriter({voiceCount=1,unisonCount=1,mode='mono',detune=
  let commands=[];
  const controller=new UnisonSidController((register,value)=>commands.push({type:'write',register,value}),{
   voiceCount,unisonCount,mode,detune,
-  onPitchStart:(slot,note,envelope)=>commands.push({type:'pitch-envelope-start',register:slotRegister(slot),
-   baseFrequency:noteFrequency(note),points:envelope.points,interpolation:envelope.interpolation,end:envelope.end}),
-  onPitchRetune:(slot,note)=>commands.push({type:'pitch-envelope-retune',register:slotRegister(slot),baseFrequency:noteFrequency(note)}),
+  onPitchStart:(slot,note,envelope,vibrato=null,glide=null)=>commands.push({type:'pitch-envelope-start',register:slotRegister(slot),
+   baseFrequency:noteFrequency(note),points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,...(vibrato?{vibrato}:{}),...(glide?{glide}:{})}),
+  onPitchRetune:(slot,note,glide=null)=>commands.push({type:'pitch-envelope-retune',register:slotRegister(slot),baseFrequency:noteFrequency(note),...(glide?{glide}:{})}),
   onPitchStop:slot=>commands.push({type:'pitch-envelope-stop',register:slotRegister(slot)}),
   onDrumNoteEvicted:note=>commands.push({type:'drum-note-evicted',note})
  });

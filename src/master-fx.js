@@ -1,7 +1,8 @@
 // Master-bus effects after the SID mix. Each bypass keeps its own dry path,
 // so a disabled compressor adds no lookahead and a disabled waveshaper adds no oversample delay.
 
-export const DELAY_DIVISIONS=Object.freeze([2,1,0.75,0.5,0.375,0.25]);
+// Beats per echo, longest first: dotted (D) ×1.5, triplet (T) ×⅔, as on the LFO and vibrato sync.
+export const DELAY_DIVISIONS=Object.freeze([3,2,3/2,4/3,1,3/4,2/3,1/2,3/8,1/3,1/4,3/16,1/6,1/8,1/12,1/16]);
 export const DELAY_MAX_SECONDS=4;
 export const DISTORTION_VOICES=Object.freeze(['metal','crunch','fuzz']);
 export const SWEEP_MODES=Object.freeze(['phaser','flanger']);
@@ -65,7 +66,7 @@ function delayDivision(value){
  for(const option of DELAY_DIVISIONS){
   if(value===option)return option;
  }
- throw new RangeError('delay division must be 1/2, 1/4, dotted 1/8, 1/8, dotted 1/16, or 1/16');
+ throw new RangeError('delay division must be a listed note value (1/2D to 1/64)');
 }
 
 function distortionVoice(value){
