@@ -1,11 +1,19 @@
-import {SID_CHIP_COUNT} from './sid-engines.js?v=0.69.0+20261206T001007536Z';
-import {closeSidContext} from './sid-audio-lifecycle.js?v=0.69.0+20261206T001007536Z';
-import {loadSidWasm} from './sid-wasm-cache.js?v=0.69.0+20261206T001007536Z';
-import {createSidWriteBatcher} from './sid-write-batcher.js?v=0.69.0+20261206T001007536Z';
-import {createMasterFxBus} from './master-fx-bus.js?v=0.69.0+20261206T001007536Z';
+import {SID_CHIP_COUNT} from './sid-engines.js?v=0.70.0+20261206T002209584Z';
+import {closeSidContext} from './sid-audio-lifecycle.js?v=0.70.0+20261206T002209584Z';
+import {loadSidWasm} from './sid-wasm-cache.js?v=0.70.0+20261206T002209584Z';
+import {createSidWriteBatcher} from './sid-write-batcher.js?v=0.70.0+20261206T002209584Z';
+import {createMasterFxBus} from './master-fx-bus.js?v=0.70.0+20261206T002209584Z';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
-  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null;
+  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null;
+  // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
+  const safetyLimiter=()=>{
+    if(typeof context.createDynamicsCompressor!=='function')return context.destination;
+    safety=context.createDynamicsCompressor();
+    safety.threshold.value=-1;safety.knee.value=0;safety.ratio.value=20;
+    safety.attack.value=0.002;safety.release.value=0.1;
+    return safety;
+  };
   const dispose=()=>{
     if(closed)return;
     closed=true;
@@ -13,13 +21,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     try{tap?.disconnect()}catch{}
     if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
+    try{safety?.disconnect()}catch{}
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
   try {
     onContext(context);
     // Do not resume here. A resume started outside a user gesture can stay
     // pending on iPad and swallow later presses that wait on that promise.
-    const version='0.69.0+20261206T001007536Z';
+    const version='0.70.0+20261206T002209584Z';
     const deadline=async(promise,label,seconds=15)=>{
       let timer;
       try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after '+seconds+' seconds')),seconds*1000)})])}
@@ -59,8 +68,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       bus=createMasterFxBus(context,node);
       node.connect(bus.keysInput,1);
       node.connect(bus.drumsInput,2);
-      bus.output.connect(context.destination);
-    }else node.connect(context.destination);
+      // Safety limiter: catches peaks from the +18 dB output gain (residfp-worklet.js) before 0 dBFS.
+      {const out=safetyLimiter();bus.output.connect(out);if(out!==context.destination)out.connect(context.destination)}
+    }else{
+      const out=safetyLimiter();node.connect(out);if(out!==context.destination)out.connect(context.destination);
+    }
     // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
     if(bus?.meterTaps&&!meterLoadError){
       try{

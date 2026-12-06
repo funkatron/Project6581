@@ -1,5 +1,5 @@
-import { extractSidNoteCandidates } from './extract-note-candidates.js?v=0.69.0+20261206T001007536Z';
-import { detectGlide, detectPwm, detectVibrato, notePitchTrack, notePulseTrack, summarizePitchModulation, summarizePwm } from './detect-pitch-modulation.js?v=0.69.0+20261206T001007536Z';
+import { extractSidNoteCandidates } from './extract-note-candidates.js?v=0.70.0+20261206T002209584Z';
+import { detectGlide, detectPwm, detectVibrato, notePitchTrack, notePulseTrack, summarizePitchModulation, summarizePwm } from './detect-pitch-modulation.js?v=0.70.0+20261206T002209584Z';
 
 const waveforms = ['Triangle', 'Saw', 'Pulse', 'Noise'];
 

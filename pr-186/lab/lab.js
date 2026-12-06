@@ -27,7 +27,7 @@ const saveRegisters = byId('save-registers');
 const savePreset = byId('save-preset');
 const backend = createWorkerSidBackend();
 const maxCycles = 20 * 985248;
-const SYNTH_CHIP_LEVEL = 1 / (6 * Math.SQRT2);
+const SYNTH_CHIP_LEVEL = 10 ** (18 / 20) / (6 * Math.SQRT2); // with the synth's +18 dB bus gain
 const renderUrl = new URL('../src/features/sid-instrument-lab/audition-render-worker.js?v=__BUILD_ID__', import.meta.url);
 let bytes;
 let metadata;
@@ -232,8 +232,8 @@ async function startPlayback(offset = 0, kind = 'tune') {
     if (job !== pending) return;
     const source = context.createBufferSource();
     source.buffer = audio;
-    // Play at the synth's level: the render restores a full chip, but the synth mixes
-    // each chip at 1/(6·√2) (see render-residfp-offline.js), about 18.6 dB lower.
+    // Play at the synth's level: the render restores a full chip; the synth mixes each chip
+    // at 1/(6·√2) (render-residfp-offline.js) and then adds 18 dB (residfp-worklet.js).
     const level = context.createGain();
     level.gain.value = SYNTH_CHIP_LEVEL;
     source.connect(level).connect(context.destination);

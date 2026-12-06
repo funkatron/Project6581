@@ -3,16 +3,16 @@
 // is adopted (moved, same node, same id and listeners), never duplicated.
 // Pages themselves are rebuilt in U3–U8; until then the v1 panels sit in the
 // page area. Changing page or drawer state never touches audio or the patch.
-import {setControlValue,setControlChecked} from '../ui-control.js?v=0.69.0+20261206T001007536Z';
-import {openHelp} from '../ui-help-dialog.js?v=0.69.0+20261206T001007536Z';
-import {onPresetState} from '../preset-library-ui.js?v=0.69.0+20261206T001007536Z';
-import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.69.0+20261206T001007536Z';
-import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.69.0+20261206T001007536Z';
-import {bindFullscreen} from './fullscreen.js?v=0.69.0+20261206T001007536Z';
-import {createMeter} from './meter.js?v=0.69.0+20261206T001007536Z';
-import {mountFader} from './fader.js?v=0.69.0+20261206T001007536Z';
-import {mountReadout} from './readout.js?v=0.69.0+20261206T001007536Z';
-import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.69.0+20261206T001007536Z';
+import {setControlValue,setControlChecked} from '../ui-control.js?v=0.70.0+20261206T002209584Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.70.0+20261206T002209584Z';
+import {onPresetState} from '../preset-library-ui.js?v=0.70.0+20261206T002209584Z';
+import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.70.0+20261206T002209584Z';
+import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.70.0+20261206T002209584Z';
+import {bindFullscreen} from './fullscreen.js?v=0.70.0+20261206T002209584Z';
+import {createMeter} from './meter.js?v=0.70.0+20261206T002209584Z';
+import {mountFader} from './fader.js?v=0.70.0+20261206T002209584Z';
+import {mountReadout} from './readout.js?v=0.70.0+20261206T002209584Z';
+import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.70.0+20261206T002209584Z';
 
 export const FX_INPUTS=['fxInputKeys','fxInputDrums'];
 export const SLIM_KEY='project6581.ui2-slim';
