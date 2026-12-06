@@ -80,8 +80,11 @@ test('cycle bridge keeps writes one cycle apart and preserves same-cycle order',
     event(3, 24, 0),
   ], { chip: 1, endCycle: 4100 });
   assert.equal(result.timing, 'cycle-timed');
+  // Settling first: the first volume, then half a PAL second of silent clocking in 4096-cycle blocks.
+  const settle = [['write', 24, 12]];
+  for (let left = 492624; left > 0; left -= 4096) settle.push(['clock', Math.min(4096, left)]);
   assert.deepEqual(operations, [
-    ['init'], ['clock', 1], ['write', 24, 12], ['clock', 1],
+    ['init'], ...settle, ['clock', 1], ['write', 24, 12], ['clock', 1],
     ['write', 24, 9], ['write', 4, 0x21], ['clock', 4096], ['clock', 2],
   ]);
 });
