@@ -1,5 +1,5 @@
 import { extractSidNoteCandidates } from './extract-note-candidates.js?v=__BUILD_ID__';
-import { detectGlide, detectVibrato, notePitchTrack, summarizePitchModulation } from './detect-pitch-modulation.js?v=__BUILD_ID__';
+import { detectGlide, detectPwm, detectVibrato, notePitchTrack, notePulseTrack, summarizePitchModulation, summarizePwm } from './detect-pitch-modulation.js?v=__BUILD_ID__';
 
 const waveforms = ['Triangle', 'Saw', 'Pulse', 'Noise'];
 
@@ -23,18 +23,41 @@ function soundingRegisters({ voice, startCycle, initialRegisters, events }) {
   return soundCycle === null ? initialRegisters : registers;
 }
 
+/**
+ * The chip's shared filter and volume a frame into the representative note
+ * (registers 21–24): whether this voice is routed through it, cutoff (0–2047),
+ * resonance (0–15), mode bits and volume (0–15).
+ */
+function filterAt(events, note) {
+  const at = note.startCycle + 19656;
+  const registers = [0, 0, 0, 0];
+  for (const event of events) {
+    if (event.cycle > at) break;
+    if (event.chip === note.chip && event.register >= 21 && event.register <= 24) registers[event.register - 21] = event.value;
+  }
+  const [low, high, routing, modeVolume] = registers;
+  return {
+    routed: Boolean(routing & (1 << (note.voice - 1))),
+    cutoff: (high << 3) | (low & 7),
+    resonance: routing >> 4,
+    mode: modeVolume & 0x70,
+    volume: modeVolume & 15,
+  };
+}
+
 export function discoverSidInstruments(trace) {
   const { notes } = extractSidNoteCandidates(trace.events, { endCycle: trace.completion.elapsedCycles });
   const groups = new Map();
   const lastPitch = new Map();
   // Each voice's frequency writes, and each note's end of release (the next note on that voice).
   const voiceKeyOf = (chip, voice) => chip + ':' + voice;
-  const frequencyWrites = new Map();
+  const frequencyWrites = new Map(), pulseWrites = new Map();
   for (const event of trace.events) {
-    if (event.register > 20 || event.register % 7 > 1) continue;
+    if (event.register > 20 || event.register % 7 > 3) continue;
     const key = voiceKeyOf(event.chip, Math.floor(event.register / 7) + 1);
-    if (!frequencyWrites.has(key)) frequencyWrites.set(key, []);
-    frequencyWrites.get(key).push(event);
+    const writes = event.register % 7 <= 1 ? frequencyWrites : pulseWrites;
+    if (!writes.has(key)) writes.set(key, []);
+    writes.get(key).push(event);
   }
   const nextStart = new Map();
   for (let i = notes.length - 1; i >= 0; i--) {
@@ -50,6 +73,7 @@ export function discoverSidInstruments(trace) {
     if (last != null) lastPitch.set(voiceKey, last);
     if (note.gateOffCycle === null || note.gateOffCycle === note.startCycle) continue;
     const glide = detectGlide(track, previous);
+    const pulse = detectPwm(notePulseTrack(note, pulseWrites.get(voiceKeyOf(note.chip, note.voice)) ?? [], note.releaseEndCycle));
     const pitch = track.length >= 8
       ? { glide, vibrato: detectVibrato(track, glide ? Math.round(glide.ms / 20) : 0) } : null;
     const sounding = soundingRegisters(note);
@@ -59,15 +83,19 @@ export function discoverSidInstruments(trace) {
     const key = signature.join(':');
     if (!groups.has(key)) {
       const waveform = waveforms.filter((_, bit) => control & (0x10 << bit)).join(' + ') || 'No waveform';
-      groups.set(key, { representative: { ...note, soundingRegisters: sounding }, waveform, count: 0, pitches: [] });
+      groups.set(key, { representative: { ...note, soundingRegisters: sounding }, waveform, count: 0, pitches: [], pulses: [] });
     }
     const group = groups.get(key);
     group.count++;
     group.pitches.push(pitch);
+    group.pulses.push(pulse);
   }
   for (const group of groups.values()) {
     group.pitchModulation = summarizePitchModulation(group.pitches);
+    group.pwm = summarizePwm(group.pulses);
+    group.filter = filterAt(trace.events, group.representative);
     delete group.pitches;
+    delete group.pulses;
   }
   return [...groups.values()]
     .filter(group => group.count >= 2)
