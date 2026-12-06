@@ -202,15 +202,18 @@ try {
   await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Found '));
   const firstResult = page.locator('#labResults button').first();
   assert.equal(await firstResult.getAttribute('aria-pressed'), 'true');
+  // Audition is a toggle in the integrated Lab: the keyboard plays the tune's note while it is on.
   await page.locator('#audition-note').click();
-  await page.waitForFunction(() => document.querySelector('#save').hasAttribute('href'));
+  assert.equal(await page.locator('#audition-note').getAttribute('aria-pressed'), 'true');
+  await page.locator('#audition-note').click();
+  assert.equal(await page.locator('#audition-note').getAttribute('aria-pressed'), 'false');
   await page.locator('#labApply').click();
   await page.waitForFunction(() => document.querySelector('#tabVoice').getAttribute('aria-selected') === 'true');
   assert.match(await page.locator('#presetOpen').getAttribute('aria-label'), /unsaved changes/);
   assert.deepEqual(await page.locator('#keyboardPanel').boundingBox(), keyboardBefore);
   await page.locator('#tabLab').click();
   assert.equal(await firstResult.getAttribute('aria-pressed'), 'true');
-  console.log('Integrated Lab preview passed demo analysis, audition, unsaved patch handoff, and stable keyboard layout.');
+  console.log('Integrated Lab preview passed demo analysis, keyboard audition toggle, unsaved patch handoff, and stable keyboard layout.');
 
   console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls, instrument discovery and WAV/JSON export.');
 } finally {

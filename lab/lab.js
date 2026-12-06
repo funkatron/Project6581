@@ -2,7 +2,7 @@ import { captureSidRegisters, MAX_SID_BYTES } from '../src/features/sid-instrume
 import { createWorkerSidBackend } from '../src/features/sid-instrument-lab/capture-worker-backend.js?v=__BUILD_ID__';
 import { parseSidHeader } from '../src/features/sid-instrument-lab/parse-sid-header.js?v=__BUILD_ID__';
 
-import { discoverSidInstruments, createSidInstrumentExcerpt } from '../src/features/sid-instrument-lab/discover-instruments.js?v=__BUILD_ID__';
+import { discoverSidInstruments, createSidInstrumentExcerpt, excerptKeyboardScript } from '../src/features/sid-instrument-lab/discover-instruments.js?v=__BUILD_ID__';
 
 import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/export-instrument-preset.js?v=__BUILD_ID__';
 
@@ -22,6 +22,8 @@ const save = byId('save');
 const discover = byId('discover');
 const instrument = byId('instrument');
 const auditionNote = byId('audition-note');
+let selectedCandidate;
+let keyboardAudition = false;
 const hearSource = byId('hear-source');
 const saveRegisters = byId('save-registers');
 const savePreset = byId('save-preset');
@@ -105,12 +107,15 @@ function selectInstrument() {
   savePreset.removeAttribute('href');
   savePreset.setAttribute('aria-disabled', 'true');
   selectedExcerpt = undefined;
+  selectedCandidate = undefined;
   activePreset = undefined;
   saveRegisters.removeAttribute('href');
   saveRegisters.setAttribute('aria-disabled', 'true');
   const candidate = instrument.value === '' ? null : instruments[Number(instrument.value)];
   if (!candidate) { if (labPanel) renderSelection(); return; }
   selectedExcerpt = createSidInstrumentExcerpt(cachedTrace.trace, candidate, Number(model.value));
+  selectedCandidate = candidate;
+  if (keyboardAudition) sendKeyboardScript();
   registerUrl = URL.createObjectURL(new Blob([JSON.stringify(selectedExcerpt, null, 2)], {
     type: 'application/json',
   }));
@@ -268,6 +273,7 @@ async function openFile(selected) {
   bytes = undefined;
   metadata = undefined;
   cachedTrace = undefined;
+  if (keyboardAudition) setKeyboardAudition(false);
   resetInstruments();
   clearWav();
   stopPlayback('Reading SID file…');
@@ -329,7 +335,26 @@ instrument.addEventListener('change', () => {
   selectInstrument();
   setMessage('Instrument selected.');
 });
-auditionNote.addEventListener('click', () => { void startPlayback(0, 'note'); });
+// Audition is a toggle: while on, the keyboard replays this sound exactly as the tune
+// played it (register writes, gate and release), moved to the key pressed.
+function sendKeyboardScript() {
+  if (!labPanel) return;
+  const script = keyboardAudition && selectedCandidate && cachedTrace
+    ? excerptKeyboardScript(createSidInstrumentExcerpt(cachedTrace.trace, selectedCandidate, Number(model.value), { tailSeconds: 3 }))
+    : null;
+  labPanel.dispatchEvent(new CustomEvent('lab-keyboard', { detail: { script } }));
+}
+function setKeyboardAudition(on) {
+  keyboardAudition = on;
+  auditionNote.setAttribute('aria-pressed', String(on));
+  sendKeyboardScript();
+  if (on) setMessage('Play the keyboard to hear this sound as the tune plays it.');
+}
+auditionNote.setAttribute('aria-pressed', 'false');
+auditionNote.addEventListener('click', () => {
+  if (!labPanel) { void startPlayback(0, 'note'); return; }
+  setKeyboardAudition(!keyboardAudition);
+});
 hearSource.addEventListener('click', () => {
   void startPlayback(selectedExcerpt.sourceStartCycle / selectedExcerpt.completion.clockHz, 'source');
 });

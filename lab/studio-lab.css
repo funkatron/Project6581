@@ -57,3 +57,6 @@
 :root[data-ui="2"] #labPanel .design-bay:first-child button:not(.ss-readout,.ss-module__help){padding:0 calc(4 * var(--u))}
 :root[data-ui="2"] #labPanel .design-bay:first-child .ss-readout__lcd{padding:0 calc(18 * var(--u)) 0 calc(6 * var(--u))}
 :root[data-ui="2"] #labPanel .design-bay:first-child .ss-readout__lcd::after{right:calc(6 * var(--u))}
+
+/* Audition on keyboard is a toggle: lit while the keyboard plays the tune's note. */
+:root[data-ui="2"] #labPanel #audition-note[aria-pressed="true"]{background:var(--control);color:var(--control-ink)}

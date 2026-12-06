@@ -103,7 +103,8 @@ export function discoverSidInstruments(trace) {
       a.representative.voice - b.representative.voice || b.count - a.count);
 }
 
-export function createSidInstrumentExcerpt(trace, candidate, model) {
+/** `tailSeconds`: how much release to keep after gate-off (stops early at the voice's next note). */
+export function createSidInstrumentExcerpt(trace, candidate, model, { tailSeconds = 0.25 } = {}) {
   const { chip, voice, startCycle, gateOffCycle, startEventIndex, initialRegisters } = candidate.representative;
   const base = (voice - 1) * 7;
   const { clock, clockHz, elapsedCycles } = trace.completion;
@@ -115,7 +116,7 @@ export function createSidInstrumentExcerpt(trace, candidate, model) {
     }
   }
 
-  let stopCycle = Math.min(elapsedCycles, gateOffCycle + Math.round(clockHz * 0.25));
+  let stopCycle = Math.min(elapsedCycles, gateOffCycle + Math.round(clockHz * tailSeconds));
   // Keep setup writes distinct on the emulated bus before replaying the gate.
   const setup = [
     ...initialRegisters.map((value, i) => [base + i, i === 4 ? value & 0xfe : value]),
@@ -154,4 +155,37 @@ export function createSidInstrumentExcerpt(trace, candidate, model) {
     events,
     note: 'Reconstructed from a reset SID. Shared filter, ring modulation and oscillator sync may sound different from the source.',
   };
+}
+
+/**
+ * The excerpt as a keyboard script for SID 1 voice 1: [seconds, register, value] with voice
+ * registers as 0–6 and the routing bit moved to voice 1, plus the tune note (MIDI, fractional).
+ */
+export function excerptKeyboardScript(excerpt) {
+  const { voice, model } = excerpt.instrument;
+  const base = (voice - 1) * 7;
+  const clockHz = excerpt.completion.clockHz;
+  let frequency = 0;
+  const writes = [];
+  for (const { cycle, register, value } of excerpt.events) {
+    let target = register;
+    let byte = value;
+    if (register >= base && register <= base + 6) target = register - base;
+    else if (register === 23) byte = (value & 0xf0) | (value & (1 << (voice - 1)) ? 1 : 0);
+    else if (register < 21 || register > 24) continue;
+    if (target === 0) frequency = (frequency & 0xff00) | value;
+    if (target === 1) frequency = (frequency & 0xff) | (value << 8);
+    writes.push([cycle / clockHz, target, byte]);
+  }
+  const first = excerpt.events.find(e => e.register === base + 4 && e.value & 1);
+  // Pitch at gate-on (frequency registers are set before the gate).
+  const hz = frequency * clockHz / 16777216;
+  let gateFrequency = 0;
+  for (const e of excerpt.events) {
+    if (first && e.cycle > first.cycle) break;
+    if (e.register === base) gateFrequency = (gateFrequency & 0xff00) | e.value;
+    if (e.register === base + 1) gateFrequency = (gateFrequency & 0xff) | (e.value << 8);
+  }
+  const gateHz = (gateFrequency || frequency) * clockHz / 16777216 || hz;
+  return { writes, model, note: gateHz > 0 ? 69 + 12 * Math.log2(gateHz / 440) : 60 };
 }

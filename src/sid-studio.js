@@ -537,8 +537,15 @@ function playOne(note,ownerKey,chipMask,{layer=false,flush=true}={}){
  diagnosticsUi.afterNoteEvent?.();
  return token;
 }
+// Lab "Audition on keyboard": while set, keyboard keys replay the tune's note on SID 1.
+let labKeyboardScript=null;
 function play(note,source='key:'+note,{resolved=false}={}){
  if(!resolved)note=transport.resolveNote(note);
+ if(labKeyboardScript&&typeof source==='string'&&source.startsWith('key:')){
+  restoreSidOutput();
+  sidAudio?.playRegisterScript?.(labKeyboardScript.writes,2**((note-labKeyboardScript.note)/12));
+  return;
+ }
  restoreSidOutput();
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -551,6 +558,8 @@ function play(note,source='key:'+note,{resolved=false}={}){
 }
 function stop(note,source='key:'+note,{resolved=false}={}){
  if(!resolved)note=transport.resolveNote(note);
+ // The tune's note plays out its own gate and release.
+ if(labKeyboardScript&&typeof source==='string'&&source.startsWith('key:'))return;
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source,action:'off',inputEventId:sidInputEvent}):null;
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -1905,6 +1914,17 @@ presetLibrary=mountPresetLibrary({
  applySettings:applyPresetSettings,
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading
+});
+$('labPanel')?.addEventListener('lab-keyboard',event=>{
+ const script=event.detail?.script??null;
+ sidController?.releaseVoices?.();
+ labKeyboardScript=script;
+ if(script&&sidAudio?.setChipModel)sidAudio.setChipModel(0,script.model).catch(()=>{});
+ if(!script){
+  // Back to the patch: restore SID 1's model and filter.
+  sidAudio?.setChipModel?.(0,engines[0].model)?.catch?.(()=>{});
+  updateSidFilter({},0);
+ }
 });
 $('labPanel')?.addEventListener('lab-apply-preset',event=>{
  const {preset,resolve,reject}=event.detail;
