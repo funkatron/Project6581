@@ -188,3 +188,11 @@
 :root[data-ui="2"] #preferencesDialog .software-notices{margin:0 0 calc(10 * var(--u));padding-inline-start:1.3em;font-size:calc(13 * var(--u));line-height:1.5}
 :root[data-ui="2"] #preferencesDialog .software-notices li+li{margin-top:calc(6 * var(--u))}
 :root[data-ui="2"] #preferencesDialog [aria-labelledby="softwareNoticesTitle"] a{color:var(--ink);text-decoration:underline}
+
+/* SID Lab "Audition on keyboard": the drawer shows only the audition keyboard (SID 1 voice 1). */
+:root[data-ui="2"] .lab-audition{display:none;flex-direction:column;flex:1;min-height:0;gap:calc(6 * var(--u))}
+:root[data-ui="2"] .lab-audition__bar{display:flex;align-items:center;gap:calc(8 * var(--u));padding:calc(6 * var(--u)) var(--space-2) 0}
+:root[data-ui="2"] .lab-audition__info{flex:1;font:700 calc(14 * var(--u))/1 var(--font-sans,system-ui)}
+:root[data-ui="2"] .lab-audition .keyboard{flex:1;min-height:0;height:auto;margin:0 var(--space-2) var(--space-2)}
+:root[data-ui="2"] .keyboard-panel.is-lab-audition>:not(.lab-audition):not(.ss-audio-lock){display:none!important}
+:root[data-ui="2"] .keyboard-panel.is-lab-audition>.lab-audition:not([hidden]){display:flex}

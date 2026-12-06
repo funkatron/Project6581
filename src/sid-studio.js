@@ -17,6 +17,7 @@ import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
+import {createLabAuditionKeyboard} from './lab-audition-keyboard.js?v=__BUILD_ID__';
 import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
 import {mountEditorTabs} from "./editor-tabs.js?v=__BUILD_ID__";
 import {mountDrumPanel} from "./drum-panel-ui.js?v=__BUILD_ID__";
@@ -116,7 +117,12 @@ function traceInput(note,source,action,run){
  sidInputEvent=sidEventLog.begin('input',{note,source,action,contextState:sidContext?.state??'unavailable'});
  try{return run()}finally{sidInputEvent=previous;diagnosticsUi.afterNoteEvent?.()}
 }
+// Lab audition keyboard on: only the audition keyboard sounds; arps, drums, sequencer and MIDI stay silent.
+let labAuditionActive=false;
 function sidMusicalInputBlocked(){
+ return labAuditionActive||sidEngineBusy();
+}
+function sidEngineBusy(){
  return shouldBlockMusicalInput({
   pendingStartup:Boolean(pendingSidStartup),
   pendingClose:Boolean(pendingSidClose),
@@ -240,7 +246,8 @@ function syncEngineChipGains(){
 }
 /** Synth SID mute/solo (live state, not in presets) → engine. Re-sent when audio starts. */
 function syncSynthSidMutes(silenced=synthSidMute.get().silenced){
- silenced.forEach((muted,chip)=>sidAudio?.setChipMute?.(chip,muted));
+ // Lab audition: SID 1 only.
+ silenced.forEach((muted,chip)=>sidAudio?.setChipMute?.(chip,labAuditionActive?chip!==0:muted));
 }
 synthSidMute.subscribe(({silenced})=>syncSynthSidMutes(silenced));
 async function syncEngineChipModels(){
@@ -537,15 +544,8 @@ function playOne(note,ownerKey,chipMask,{layer=false,flush=true}={}){
  diagnosticsUi.afterNoteEvent?.();
  return token;
 }
-// Lab "Audition on keyboard": while set, keyboard keys replay the tune's note on SID 1.
-let labKeyboardScript=null;
 function play(note,source='key:'+note,{resolved=false}={}){
  if(!resolved)note=transport.resolveNote(note);
- if(labKeyboardScript&&typeof source==='string'&&source.startsWith('key:')){
-  restoreSidOutput();
-  sidAudio?.playRegisterScript?.(labKeyboardScript.writes,2**((note-labKeyboardScript.note)/12));
-  return;
- }
  restoreSidOutput();
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -558,8 +558,6 @@ function play(note,source='key:'+note,{resolved=false}={}){
 }
 function stop(note,source='key:'+note,{resolved=false}={}){
  if(!resolved)note=transport.resolveNote(note);
- // The tune's note plays out its own gate and release.
- if(labKeyboardScript&&typeof source==='string'&&source.startsWith('key:'))return;
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source,action:'off',inputEventId:sidInputEvent}):null;
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
@@ -762,7 +760,7 @@ transport.subscribe(()=>{
 // Step G3, "Worklet Game Arp timing": the worklet plays the Game Arp and picks the
 // Root Arp root on the audio clock. Control messages go after queued note ops.
 let generatorRun=0,generatorConfigStamp=null;
-function sendGenerators(message){sidAudio?.sendGenerators?.({type:'sequencer-generators',...message})}
+function sendGenerators(message){if(labAuditionActive&&message.action!=='stop')return;sidAudio?.sendGenerators?.({type:'sequencer-generators',...message})}
 function generatorConfig(){
  return {seqPreview,previewRootMidi:(keyboardState.octave+1)*12,route:performanceRouting.getState().game,
   voiceEnabled:[0,1,2].map(chip=>Boolean(engines[chip].voice.enabled))};
@@ -1915,10 +1913,29 @@ presetLibrary=mountPresetLibrary({
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading
 });
+// Lab "Audition on keyboard": a separate keyboard replays the tune's note on SID 1 voice 1.
+// The main keyboard is hidden and every other sound source is stopped and muted.
+const labAudition=createLabAuditionKeyboard({
+ panel:$('keyboardPanel'),names,startOctave:keyboardState.octave,
+ isBusy:sidEngineBusy,
+ play:(script,note)=>{
+  restoreSidOutput();
+  sidAudio?.playRegisterScript?.(script.writes,2**((note-script.note)/12));
+ },
+ onExit:()=>$('audition-note')?.click(),
+ compact:()=>matchMedia('(max-width:900px), (max-height:620px)').matches
+});
 $('labPanel')?.addEventListener('lab-keyboard',event=>{
  const script=event.detail?.script??null;
+ const wasActive=labAuditionActive;
+ labAuditionActive=Boolean(script);
+ if(labAuditionActive&&!wasActive){
+  clearQueuedKeys();panic('lab-audition');transport.clearHeld();seqPreview=false;setSeqTransportLabel();
+  drumStop();
+ }
  sidController?.releaseVoices?.();
- labKeyboardScript=script;
+ labAudition.set(script);
+ syncSynthSidMutes();
  if(script&&sidAudio?.setChipModel)sidAudio.setChipModel(0,script.model).catch(()=>{});
  if(!script){
   // Back to the patch: restore SID 1's model and filter.

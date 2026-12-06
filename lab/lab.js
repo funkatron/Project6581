@@ -348,7 +348,7 @@ function setKeyboardAudition(on) {
   keyboardAudition = on;
   auditionNote.setAttribute('aria-pressed', String(on));
   sendKeyboardScript();
-  if (on) setMessage('Play the keyboard to hear this sound as the tune plays it.');
+  if (on) setMessage('The keyboard now plays only this sound (SID 1); other sounds are muted.');
 }
 auditionNote.setAttribute('aria-pressed', 'false');
 auditionNote.addEventListener('click', () => {
