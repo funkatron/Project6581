@@ -103,7 +103,8 @@ export function discoverSidInstruments(trace) {
       a.representative.voice - b.representative.voice || b.count - a.count);
 }
 
-export function createSidInstrumentExcerpt(trace, candidate, model) {
+/** `tailSeconds`: how much release to keep after gate-off (stops early at the voice's next note). */
+export function createSidInstrumentExcerpt(trace, candidate, model, { tailSeconds = 0.25 } = {}) {
   const { chip, voice, startCycle, gateOffCycle, startEventIndex, initialRegisters } = candidate.representative;
   const base = (voice - 1) * 7;
   const { clock, clockHz, elapsedCycles } = trace.completion;
@@ -115,7 +116,7 @@ export function createSidInstrumentExcerpt(trace, candidate, model) {
     }
   }
 
-  let stopCycle = Math.min(elapsedCycles, gateOffCycle + Math.round(clockHz * 0.25));
+  let stopCycle = Math.min(elapsedCycles, gateOffCycle + Math.round(clockHz * tailSeconds));
   // Keep setup writes distinct on the emulated bus before replaying the gate.
   const setup = [
     ...initialRegisters.map((value, i) => [base + i, i === 4 ? value & 0xfe : value]),
@@ -154,4 +155,22 @@ export function createSidInstrumentExcerpt(trace, candidate, model) {
     events,
     note: 'Reconstructed from a reset SID. Shared filter, ring modulation and oscillator sync may sound different from the source.',
   };
+}
+
+/** MIDI pitch (fractional) of the excerpt's note at gate-on, used to transpose it on the keyboard. */
+export function excerptPitchNote(excerpt) {
+  const { voice } = excerpt.instrument;
+  const base = (voice - 1) * 7;
+  const clockHz = excerpt.completion.clockHz;
+  let frequency = 0;
+  let gateFrequency = 0;
+  let gated = false;
+  for (const { register, value } of excerpt.events) {
+    if (register === base) frequency = (frequency & 0xff00) | value;
+    if (register === base + 1) frequency = (frequency & 0xff) | (value << 8);
+    if (register === base + 4 && value & 1) gated = true;
+    if (!gated) gateFrequency = frequency;
+  }
+  const hz = (gateFrequency || frequency) * clockHz / 16777216;
+  return hz > 0 ? 69 + 12 * Math.log2(hz / 440) : 60;
 }
