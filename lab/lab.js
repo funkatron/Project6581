@@ -27,6 +27,7 @@ const saveRegisters = byId('save-registers');
 const savePreset = byId('save-preset');
 const backend = createWorkerSidBackend();
 const maxCycles = 20 * 985248;
+const SYNTH_CHIP_LEVEL = 1 / (6 * Math.SQRT2);
 const renderUrl = new URL('../src/features/sid-instrument-lab/audition-render-worker.js?v=__BUILD_ID__', import.meta.url);
 let bytes;
 let metadata;
@@ -231,13 +232,18 @@ async function startPlayback(offset = 0, kind = 'tune') {
     if (job !== pending) return;
     const source = context.createBufferSource();
     source.buffer = audio;
-    source.connect(context.destination);
+    // Play at the synth's level: the render restores a full chip, but the synth mixes
+    // each chip at 1/(6·√2) (see render-residfp-offline.js), about 18.6 dB lower.
+    const level = context.createGain();
+    level.gain.value = SYNTH_CHIP_LEVEL;
+    source.connect(level).connect(context.destination);
     const start = offset < audio.duration ? offset : 0;
     source.start(0, start);
     playing = { source, startedAt: context.currentTime - start };
     source.onended = () => {
       if (playing?.source !== source) return;
       source.disconnect();
+      level.disconnect();
       playing = undefined;
       stopPlayback('Playback finished.');
     };
@@ -367,7 +373,8 @@ function renderSelection(candidate) {
     ? 'Voice ' + candidate.representative.voice + ' · ' + candidate.waveform : 'No instrument selected';
   const voice = activePreset?.settings.sound.engines[0].voice;
   byId('labAdsr').textContent = voice
-    ? `A ${Math.round(voice.attack*1000)} ms　D ${Math.round(voice.decay*1000)} ms　S ${Math.round(voice.sustain*100)}%　R ${Math.round(voice.release*1000)} ms`
+    // The SID's decay and release run 3× slower than attack for the same setting.
+    ? `A ${Math.round(voice.attack*1000)} ms　D ${Math.round(voice.decay*3000)} ms　S ${Math.round(voice.sustain*100)}%　R ${Math.round(voice.release*3000)} ms`
     : 'A —　D —　S —　R —';
   const { vibrato, glide } = candidate?.pitchModulation ?? {};
   const extras = [

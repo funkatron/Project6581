@@ -29,6 +29,22 @@ export function exportSidInstrumentPreset(candidate, { name, model }) {
   if (control & WAVE.square) {
     const width = ((pulseHi & 15) << 8) | pulseLo;
     engine.voice.pulse = clamp(width * 100 / 4095, 5, 95);
+    // Pulse-width sweep: the synth's PWM is a sine around the centre of the tune's sweep.
+    const pwm = candidate.pwm;
+    if (pwm) Object.assign(engine.voice, {
+      pulse: clamp(pwm.center, 5, 95), pwmDepth: clamp(pwm.depth, 0, 45), pwmRate: clamp(pwm.rate, 0.1, 12),
+    });
+  }
+  // Filter and volume as the tune set them. A voice the tune leaves unfiltered gets the
+  // widest low-pass (the synth always routes its voices through the filter).
+  const filter = candidate.filter;
+  if (filter) {
+    const routed = filter.routed && filter.mode !== 0;
+    const mode = filter.mode & 0x10 ? 'lowpass' : filter.mode & 0x20 ? 'bandpass' : 'highpass';
+    Object.assign(engine.filter, routed
+      ? { cutoff: Math.round(50 + filter.cutoff / 2047 * 9950), resonance: Math.round(filter.resonance * 100 / 15), mode }
+      : { cutoff: 10000, resonance: 0, mode: 'lowpass' });
+    if (filter.volume > 0) engine.filter.volume = Math.round(filter.volume * 100 / 15);
   }
   return exportPreset({ name, settings });
 }

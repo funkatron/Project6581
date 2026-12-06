@@ -49,3 +49,24 @@ test('a sound keeps vibrato only when most of its notes have it; the preset carr
  assert.equal(voice.glideTime,80);
  assert.equal(voice.glideMode,'always');
 });
+
+import {detectPwm,summarizePwm} from '../src/features/sid-instrument-lab/detect-pitch-modulation.js';
+
+test('pulse-width sweep: ping-pong period, one-way speed, and the preset fields',()=>{
+ // 57.5 ↔ 70 % in 10-frame halves: 2.5 Hz.
+ const pingPong=Array.from({length:40},(_,i)=>{const p=i%20;return 57.5+1.25*(p<=10?p:20-p)});
+ assert.deepEqual(detectPwm(pingPong),{center:63.8,depth:6.3,rate:2.5});
+ assert.equal(detectPwm(Array(20).fill(50)),null);
+ const oneWay=[0,13.3,14.2,15,15.8,16.7,17.5,18.3,19.1,20,20.8];
+ const sweep=detectPwm(oneWay);
+ assert.equal(sweep.center,17.1);
+ assert.equal(summarizePwm([sweep,null,sweep]).depth,sweep.depth);
+ assert.equal(summarizePwm([sweep,null,null]),null);
+ const candidate={representative:{initialRegisters:[0,0,0,8,0x41,0x09,0xa9]},pwm:{center:63.8,depth:6.3,rate:2.5},
+  filter:{routed:false,cutoff:544,resonance:0,mode:0x30,volume:15}};
+ const voice=JSON.parse(exportSidInstrumentPreset(candidate,{name:'T',model:8580})).preset.settings.sound.engines[0];
+ assert.deepEqual([voice.voice.pulse,voice.voice.pwmDepth,voice.voice.pwmRate],[63.8,6.3,2.5]);
+ assert.deepEqual(voice.filter,{cutoff:10000,resonance:0,volume:100,mode:'lowpass'});
+ const routed=JSON.parse(exportSidInstrumentPreset({...candidate,filter:{...candidate.filter,routed:true,resonance:6}},{name:'T',model:8580})).preset.settings.sound.engines[0].filter;
+ assert.deepEqual(routed,{cutoff:2694,resonance:40,volume:100,mode:'lowpass'});
+});
