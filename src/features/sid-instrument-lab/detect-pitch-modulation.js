@@ -7,6 +7,8 @@ const FRAME_CYCLES = 19656; // one PAL frame (50 Hz player call)
 const MIN_FRAMES = 8;
 const QUIET_SEMITONES = 0.03; // ±3 cents counts as steady
 const MAX_VIBRATO_SEMITONES = 1; // wider swings are arpeggios or trills, not vibrato
+// Middle C (261.63 Hz) as a PAL frequency register: Step Hz depth is given here.
+const MIDDLE_C_REGISTER = Math.round(261.6256 * 16777216 / 985248);
 
 const semitonesOf = frequency => 12 * Math.log2(frequency);
 const median = values => {
@@ -87,8 +89,11 @@ export function detectVibrato(track, settleFrame = 0) {
   if (frames <= 0) return null;
   const rate = halfCycles / 2 / (frames / 50);
   const firstMove = offsets.findIndex(v => Math.abs(v - offsets[0]) > QUIET_SEMITONES);
+  // Players add a fixed register step, so express that step as cents at middle C too.
+  const step = 2 ** (centre / 12) * (2 ** (amplitude / 12) - 1);
   return {
     depth: Math.round(amplitude * 100),
+    stepDepth: Math.round(1200 * Math.log2(1 + step / MIDDLE_C_REGISTER)),
     rate: Math.round(rate * 10) / 10,
     delay: Math.max(0, (settleFrame + Math.max(0, firstMove - 1)) * 20),
   };
@@ -106,6 +111,7 @@ export function summarizePitchModulation(results) {
   return {
     vibrato: vibratos && {
       depth: Math.round(median(vibratos.map(v => v.depth))),
+      stepDepth: Math.round(median(vibratos.map(v => v.stepDepth ?? v.depth))),
       rate: Math.round(median(vibratos.map(v => v.rate)) * 10) / 10,
       delay: Math.round(median(vibratos.map(v => v.delay)) / 10) * 10,
     },

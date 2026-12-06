@@ -275,6 +275,10 @@ export function mountSidEnginePanels({
     const sync=document.createElement('input');
     sync.type='checkbox';sync.dataset.prop='vibratoSync';sync.checked=pv.vibratoSync;
     syncLabel.append(sync,' Sync vibrato rate');
+    const stepLabel=document.createElement('label');
+    const step=document.createElement('input');
+    step.type='checkbox';step.dataset.prop='vibratoStepHz';step.checked=pv.vibratoStepHz;
+    stepLabel.append(step,' Step Hz vibrato');
     const divisionLabel_=document.createElement('label');
     const division=document.createElement('select');
     division.dataset.prop='vibratoDivision';
@@ -298,7 +302,7 @@ export function mountSidEnginePanels({
      wrap.append(label+' ',select);
      return wrap;
     };
-    fieldset.append(syncLabel,divisionLabel_,
+    fieldset.append(syncLabel,stepLabel,divisionLabel_,
      glideSelect('glideMode','Glide mode',[['always','Always'],['legato','Legato']]),
      glideSelect('glideCurve','Glide curve',[['time','Time'],['rate','Rate']]));
     voiceHost.append(fieldset);

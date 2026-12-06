@@ -21,9 +21,10 @@ export function exportSidInstrumentPreset(candidate, { name, model }) {
   });
   // Pitch movement found in the tune: vibrato and glide (see detect-pitch-modulation.js).
   const { vibrato, glide } = candidate.pitchModulation ?? {};
+  // Step Hz copies the player's fixed frequency step (depth given at middle C).
   if (vibrato) Object.assign(engine.voice, {
-    vibratoDepth: clamp(vibrato.depth, 0, 100), vibratoRate: clamp(vibrato.rate, 0.5, 12),
-    vibratoSync: false, vibratoDelay: clamp(vibrato.delay, 0, 1000),
+    vibratoDepth: clamp(vibrato.stepDepth ?? vibrato.depth, 0, 100), vibratoRate: clamp(vibrato.rate, 0.5, 12),
+    vibratoSync: false, vibratoDelay: clamp(vibrato.delay, 0, 1000), vibratoStepHz: vibrato.stepDepth != null,
   });
   if (glide) Object.assign(engine.voice, { glideTime: clamp(glide.ms, 0, 2000), glideMode: 'always', glideCurve: 'time' });
   if (control & WAVE.square) {
