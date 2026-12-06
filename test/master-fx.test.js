@@ -247,7 +247,7 @@ test('distortion settings outside the sliders are rejected',()=>{
 });
 
 test('delay settings outside the note values are rejected',()=>{
- assert.throws(()=>validateMasterFx({delay:{enabled:true,sync:true,division:3,timeMs:375,feedback:0.2,mix:0.2}}),RangeError);
+ assert.throws(()=>validateMasterFx({delay:{enabled:true,sync:true,division:5,timeMs:375,feedback:0.2,mix:0.2}}),RangeError);
  assert.throws(()=>validateMasterFx({delay:{enabled:true,sync:false,division:0.75,timeMs:10,feedback:0.2,mix:0.2}}),RangeError);
 });
 

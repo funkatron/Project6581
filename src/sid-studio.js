@@ -8,7 +8,7 @@ import {canDispatchNote,needsAudioResume,shouldBlockMusicalInput} from './sid-no
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {createArpKeyVisual} from "./arp-key-visual.js?v=__BUILD_ID__";
 import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-track.js?v=__BUILD_ID__";
-import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS} from "./lfo-modulation.js?v=__BUILD_ID__";
+import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS,SYNCED_DIVISION_OPTIONS} from "./lfo-modulation.js?v=__BUILD_ID__";
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
@@ -293,8 +293,9 @@ enginePanelsUi=mountSidEnginePanels({
 });
 syncVoiceCountOptions();
 syncUnisonCountOptions();
+const PITCH_LFO_TARGETS=['pitchOffset','vibratoDepth','vibratoRate'];
 const lfoState=Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',engines:'all',phase:0,seed:i}));
-const syncedRates=[{value:0.25,label:'4/1'},{value:0.5,label:'2/1'},...([1,2,4,8,16,32].map(value=>({value,label:'1/'+value})))];
+const syncedRates=SYNCED_DIVISION_OPTIONS;
 // One LFO per drum SID (index 0–2 = SID 4–6). E1.
 const drumLfoStates=validateDrumLfos(null);
 function refreshDrumTuningUi(){
@@ -1153,7 +1154,8 @@ function updateModulation({uiOnly=false}={}){
   const livePulse=pulseActive&&modulation
    ?modulation.pulseWithPwm(values.pulse,values.pwmDepth,values.pwmRate,time):values.pulse;
   const live={...sound,pitchEnvelope:sound.pitchEnvelope,pulse:livePulse,
-   attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release};
+   attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release,
+   pitchLfo:chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
   engineLiveSettings[chip]=live;
   if(chip===0)currentSidSettings=live;
   const card=querySidEngineCard(chip);
@@ -1401,9 +1403,9 @@ async function startSid({gesture=false}={}){
     $('recordFormat').querySelector('[value="m4a"]').disabled=!sidRecorder.supportsM4a;
     if(!sidRecorder.supportsM4a)$('recordFormat').value='wav';
     $('recordToggle').disabled=false;
-    $('recordStatus').textContent=sidRecorder.supportsM4a?'WAV / M4A ready':'WAV ready';
+    $('recordStatus').textContent='';
     noteControllers={
-     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope)=>audio.startPitchEnvelope(slot,note,envelope),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note)=>audio.retunePitchEnvelope(slot,note)}),
+     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope,vibrato,glide)=>audio.startPitchEnvelope(slot,note,envelope,vibrato,glide),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note,glide)=>audio.retunePitchEnvelope(slot,note,glide)}),
      worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
      supported:noteControllerModule.workletNotesSupported
     };
@@ -1903,6 +1905,10 @@ presetLibrary=mountPresetLibrary({
  applySettings:applyPresetSettings,
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading
+});
+$('labPanel')?.addEventListener('lab-apply-preset',event=>{
+ const {preset,resolve,reject}=event.detail;
+ presetLibrary.loadLabDraft(preset).then(resolve,reject);
 });
 const startupPreset=FACTORY_PRESETS.find(preset=>preset.id===STARTUP_FACTORY_PRESET_ID);
 if(startupPreset){

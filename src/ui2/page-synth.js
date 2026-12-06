@@ -23,7 +23,8 @@ import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFa
  filterResponsePoints,scopePoints,LFO_WAVE_ICONS,LFO_WAVE_NAMES,lfoEngineTint,lfoReadoutText,modulationBand,
  LFO_TARGET_LABELS_LONG} from './synth-logic.js?v=__BUILD_ID__';
 import {createLfoPicker} from './lfo-picker.js?v=__BUILD_ID__';
-import {createPitchSheet,pitchReadoutText,pitchSummary} from './pitch-sheet.js?v=__BUILD_ID__';
+import {createPitchSheet,pitchSummary} from './pitch-sheet.js?v=__BUILD_ID__';
+import {pitchReadoutSummary} from '../pitch-vibrato.js?v=__BUILD_ID__';
 import {mountMonitor} from './monitor.js?v=__BUILD_ID__';
 import {LFO_TARGETS} from '../lfo-modulation.js?v=__BUILD_ID__';
 import {setControlValue} from '../ui-control.js?v=__BUILD_ID__';
@@ -285,15 +286,16 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  const pitchReadouts=[];
  const renderPitchReadouts=()=>pitchReadouts.forEach((r,chip)=>{
   const template=sheet.templateSelect(chip)?.value??'off';
-  r.lcd.textContent=pitchReadoutText(template);
-  r.button.setAttribute('aria-label',engineName(chip)+' pitch envelope: '+pitchSummary(template,sheet.points(chip)));
+  const text=pitchReadoutSummary(template,sheet.vibratoValues(chip));
+  r.lcd.textContent=text;
+  r.button.setAttribute('aria-label',engineName(chip)+' pitch: '+(text==='Off'?'off':text+', envelope '+pitchSummary(template,sheet.points(chip)))+'. Opens the pitch designer');
  });
  const sheet=createPitchSheet({doc,host:page,onHelp,onChange:()=>renderPitchReadouts()});
  SYNTH_CHIPS.forEach(chip=>{
   const button=el(doc,'button','ss-readout ss-synth-penv');
   button.type='button';
   button.setAttribute('aria-haspopup','dialog');
-  const lab=el(doc,'span','ss-readout__lab','P.Env');
+  const lab=el(doc,'span','ss-readout__lab','Pitch');
   lab.setAttribute('aria-hidden','true');
   const lcd=el(doc,'span','ss-readout__lcd','Off');
   button.append(lab,lcd);
@@ -384,6 +386,7 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   }
   column.ro.append(pitchReadouts[chip].button);
   sheet.adopt(chip,card.querySelector('fieldset.pitch-envelope-editor'));
+  sheet.adoptVibrato(chip,card.querySelector('fieldset.pitch-vibrato-editor'));
 
   // Filter: Type switch, Cutoff (log), Resonance; the response follows them.
   column.filter.run.replaceChildren();

@@ -1,0 +1,38 @@
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -27,6 +27,7 @@
+ #include "sidplayfp/sidbuilder.h"
+
+ #include "sidemu.h"
++#include "SidRegisterTrace.h"
+ #include "psiddrv.h"
+ #include "romCheck.h"
+
+@@ -245,8 +246,16 @@
+
+     try
+     {
++        EventScheduler &scheduler = *m_c64.getEventScheduler();
++        SidRegisterTraceSink *trace = sidRegisterTraceSink();
+         for (unsigned int i = 0; i < cycles; i++)
++        {
++            if (trace && trace->beforeClock &&
++                !trace->beforeClock(trace->user, scheduler.getTime(EVENT_CLOCK_PHI2),
++                    scheduler.nextPhi2Time(), m_c64.getMainCpuSpeed()))
++                break;
+             m_c64.clock();
++        }
+
+         int sampleCount = 0;
+         for (unsigned int i = 0; i < Mixer::MAX_SIDS; i++)
+--- a/src/EventScheduler.h
++++ b/src/EventScheduler.h
+@@ -167,5 +167,8 @@
+      */
+     event_phase_t phase() const { return static_cast<event_phase_t>(currentTime & 1); }
+
++    // PHI2 timestamp of the next scheduled event, before it executes.
++    event_clock_t nextPhi2Time() const { return firstEvent->triggerTime >> 1; }
++
+     event_clock_t remaining(Event &event) const { return event.triggerTime - currentTime; }
+ };

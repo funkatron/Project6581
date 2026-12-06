@@ -1,3 +1,4 @@
+import {normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
 import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
 import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
 import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
@@ -7,7 +8,7 @@ import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.j
 import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {normalizeChordSettings} from './keyboard-chords.js?v=__BUILD_ID__';
 import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
-import {LFO_TARGET_ORDER,LFO_WAVES} from './lfo-modulation.js?v=__BUILD_ID__';
+import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 // Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
@@ -23,7 +24,7 @@ export const MAX_USER_PRESETS=100;
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
 const TARGETS=LFO_TARGET_ORDER;
-const DIVISIONS=[.25,.5,1,2,4,8,16,32];
+const DIVISIONS=SYNCED_LFO_DIVISIONS;
 const PATTERNS=['up','down','updown','random'];
 const GAME_TRIGGERS=['every-step','new-root','phrase-start'];// transport-state.js GAME_TRIGGERS
 const STYLES=['action','adventure','arcade','custom'];
@@ -58,7 +59,7 @@ function divisionChoice(v,name,options=DIVISIONS,fallback){
 function defaultEngineBank(){
  return createDefaultEngines(6581);
 }
-const DRUM_LFO_TARGETS=LFO_TARGET_ORDER.filter(t=>t!=='detune'&&t!=='pwmDepth'&&t!=='pwmRate');
+const DRUM_LFO_TARGETS=LFO_TARGET_ORDER.filter(t=>!['detune','pwmDepth','pwmRate','pitchOffset','vibratoDepth','vibratoRate'].includes(t));
 /** One drum SID's LFO (SID 4, 5 or 6). `engines` records which SID it modulates. */
 export function validateDrumLfo(lfo,sid=4){
  const engines=String(DRUM_LFO_SIDS.includes(sid)?sid:4);
@@ -131,7 +132,8 @@ function validateEngine(engine,index){
    sustain:numeric(voice.sustain,'sustain',0,1),release:numeric(voice.release,'release',.01,4),
    pulse:numeric(voice.pulse,'pulse width',5,95),pwmDepth:numeric(voice.pwmDepth,'PWM depth',0,45),
    pwmRate:numeric(voice.pwmRate,'PWM rate',.1,12),
-   pitchEnvelope:validatePitchEnvelope(voice.pitchEnvelope)
+   pitchEnvelope:validatePitchEnvelope(voice.pitchEnvelope),
+   ...normalizePitchVibrato(voice)
   },
   filter:{
    cutoff:numeric(filter.cutoff,'cutoff',50,10000),
@@ -186,7 +188,8 @@ function migrateLegacySound(sound){
   sustain:numeric(v.sustain,'sustain',0,1),release:numeric(v.release,'release',.01,4),
   pulse:numeric(v.pulse,'pulse width',5,95),pwmDepth:numeric(v.pwmDepth,'PWM depth',0,45),
   pwmRate:numeric(v.pwmRate,'PWM rate',.1,12),
-  pitchEnvelope:validatePitchEnvelope(v.pitchEnvelope)
+  pitchEnvelope:validatePitchEnvelope(v.pitchEnvelope),
+  ...normalizePitchVibrato(v)
  });
  Object.assign(engines[0].filter,{
   cutoff:numeric(filter.cutoff,'cutoff',50,10000),

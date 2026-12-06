@@ -9,6 +9,10 @@
 #include <cmath>
 namespace {
 constexpr int kChipCount = 6;
+constexpr double kPalClock = 985248.0;
+constexpr int kLabMaxCycles = 4096;
+std::unique_ptr<reSIDfp::SID> lab_chip;
+int16_t lab_pcm[kLabMaxCycles];
 std::array<std::unique_ptr<reSIDfp::SID>, kChipCount> chips;
 int16_t scratch[4096];
 int16_t buffer[8192];
@@ -50,7 +54,7 @@ int sid_init(int model, int sample_rate) {
       init_stage = 2;
       chip->setChipModel(model == 8580 ? reSIDfp::CSG8580 : reSIDfp::MOS6581);
       init_stage = 3;
-      chip->setSamplingParameters(985248.0, reSIDfp::DECIMATE, sample_rate);
+      chip->setSamplingParameters(kPalClock, reSIDfp::DECIMATE, sample_rate);
       init_stage = 4;
       chip->reset();
       init_stage = 5;
@@ -147,4 +151,26 @@ uintptr_t sid_keys_pcm_ptr() { return reinterpret_cast<uintptr_t>(stem_keys); }
 uintptr_t sid_drums_pcm_ptr() { return reinterpret_cast<uintptr_t>(stem_drums); }
 uintptr_t sid_chip_peaks_ptr() { return reinterpret_cast<uintptr_t>(chip_peak.data()); }
 void sid_reset() { for(auto& chip : chips)if(chip)chip->reset(); }
+
+int sid_lab_init(int model, int sample_rate) {
+  if ((model != 6581 && model != 8580) || sample_rate < 8000 || sample_rate > 96000) return 0;
+  try {
+    auto chip = std::make_unique<reSIDfp::SID>();
+    chip->setChipModel(model == 8580 ? reSIDfp::CSG8580 : reSIDfp::MOS6581);
+    chip->setSamplingParameters(kPalClock, reSIDfp::RESAMPLE, sample_rate);
+    chip->reset();
+    lab_chip = std::move(chip);
+    return 1;
+  } catch (...) {
+    return 0;
+  }
+}
+void sid_lab_write(int reg, int value) {
+  if (lab_chip && reg >= 0 && reg <= 0x18) lab_chip->write(reg, static_cast<uint8_t>(value));
+}
+int sid_lab_clock(int cycles) {
+  if (!lab_chip || cycles < 1 || cycles > kLabMaxCycles) return -1;
+  return lab_chip->clock(static_cast<unsigned int>(cycles), lab_pcm);
+}
+uintptr_t sid_lab_pcm_ptr() { return reinterpret_cast<uintptr_t>(lab_pcm); }
 }

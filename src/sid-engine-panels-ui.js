@@ -3,6 +3,8 @@ import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDr
 import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=__BUILD_ID__';
 import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=__BUILD_ID__';
 import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
+import {GLIDE_TIME_RANGE,PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
+ divisionLabel,formatPitchOffset,normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
 
 const FILTER_MODES=['lowpass','bandpass','highpass'];
 
@@ -250,6 +252,57 @@ export function mountSidEnginePanels({
     voiceRows[prop]=row;
    }
    controlGrid.append(voiceHost);
+   // Pitch offset and vibrato (SID 1–3). The UI v2 pitch designer adopts this fieldset.
+   if(!isDrumChip){
+    const pv=normalizePitchVibrato(s);
+    const fieldset=document.createElement('fieldset');
+    fieldset.className='pitch-vibrato-editor';
+    const legend=document.createElement('legend');
+    legend.textContent='Pitch & vibrato';
+    fieldset.append(legend);
+    const rows=[
+     ['pitchOffset','Pitch offset',...PITCH_OFFSET_RANGE,1,formatPitchOffset],
+     ['vibratoDepth','Vibrato depth',...VIBRATO_DEPTH_RANGE,1,v=>Math.round(v)+' ct'],
+     ['vibratoRate','Vibrato rate',...VIBRATO_RATE_RANGE,0.1,v=>Number(v).toFixed(1)+' Hz'],
+     ['vibratoDelay','Vibrato delay',...VIBRATO_DELAY_RANGE,10,v=>Math.round(v)+' ms'],
+     ['glideTime','Glide time',...GLIDE_TIME_RANGE,10,v=>Math.round(v)+' ms']
+    ];
+    for(const [prop,name,min,max,step,formatFn] of rows){
+     const row=appendParamRow(fieldset,name,{value:pv[prop],min,max,step,prop,formatFn});
+     row.row.dataset.control=prop;
+    }
+    const syncLabel=document.createElement('label');
+    const sync=document.createElement('input');
+    sync.type='checkbox';sync.dataset.prop='vibratoSync';sync.checked=pv.vibratoSync;
+    syncLabel.append(sync,' Sync vibrato rate');
+    const divisionLabel_=document.createElement('label');
+    const division=document.createElement('select');
+    division.dataset.prop='vibratoDivision';
+    for(const value of VIBRATO_DIVISIONS){
+     const option=document.createElement('option');
+     option.value=String(value);option.textContent=divisionLabel(value);
+     division.append(option);
+    }
+    division.value=String(pv.vibratoDivision);
+    divisionLabel_.append('Vibrato division ',division);
+    const glideSelect=(prop,label,options)=>{
+     const wrap=document.createElement('label');
+     const select=document.createElement('select');
+     select.dataset.prop=prop;
+     for(const [value,text] of options){
+      const option=document.createElement('option');
+      option.value=value;option.textContent=text;
+      select.append(option);
+     }
+     select.value=pv[prop];
+     wrap.append(label+' ',select);
+     return wrap;
+    };
+    fieldset.append(syncLabel,divisionLabel_,
+     glideSelect('glideMode','Glide mode',[['always','Always'],['legato','Legato']]),
+     glideSelect('glideCurve','Glide curve',[['time','Time'],['rate','Rate']]));
+    voiceHost.append(fieldset);
+   }
    const updatePulse=()=>{
     const show=engine.voice.wave==='square';
     for(const key of ['pulse','pwmDepth','pwmRate']){
@@ -259,7 +312,7 @@ export function mountSidEnginePanels({
    };
    updatePulse();
    controlGrid.querySelectorAll('[data-prop]').forEach(inp=>inp.addEventListener('input',()=>{
-    engine.voice[inp.dataset.prop]=inp.type==='checkbox'?inp.checked:inp.type==='range'?Number(inp.value):inp.value;
+    engine.voice[inp.dataset.prop]=inp.type==='checkbox'?inp.checked:inp.type==='range'||inp.dataset.prop==='vibratoDivision'?Number(inp.value):inp.value;
     const out=inp.closest('.param-row')?.querySelector('.param-values output:not(.modulated-value)')
      ??inp.closest('label')?.querySelector('output:not(.modulated-value)');
     if(out&&inp.type==='range')out.textContent=formatControlValue(inp.dataset.prop,Number(inp.value));
