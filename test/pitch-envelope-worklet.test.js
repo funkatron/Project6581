@@ -119,3 +119,16 @@ test('worklet glide falls from the start offset to the target, and a legato retu
  const f=freqOf(r.writes);
  assert.ok(f>13500&&f<14200,String(f)); // no jump to 5000
 });
+
+test('Step Hz vibrato holds each value for a 50 Hz frame and swings a fixed register step',()=>{
+ const run=baseFrequency=>{
+  const h=harness();
+  h.send({...flat,baseFrequency,vibrato:{depth:100,rate:6.25,sync:false,division:16,delay:0,stepHz:true}});
+  const seen=new Set();let max=0;
+  for(let frame=0;frame<48000*0.16;frame+=128){h.render(frame);const f=freqOf(h.writes);seen.add(f);max=Math.max(max,f)}
+  return {steps:seen.size,swing:max-baseFrequency};
+ };
+ const low=run(2000),high=run(8000);
+ assert.ok(low.steps<=10,String(low.steps)); // about 8 frame values in 160 ms, not one per block
+ assert.ok(Math.abs(low.swing-high.swing)<=2,JSON.stringify([low,high])); // same register step
+});

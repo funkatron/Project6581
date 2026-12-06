@@ -13,7 +13,9 @@ const vibratoTrack=Array.from({length:24},(_,i)=>{
 });
 
 test('vibrato: depth in cents, rate from the turns, delay before it starts',()=>{
- assert.deepEqual(detectVibrato(vibratoTrack),{depth:15,rate:6.3,delay:20});
+ const found=detectVibrato(vibratoTrack);
+ assert.deepEqual({depth:found.depth,rate:found.rate,delay:found.delay},{depth:15,rate:6.3,delay:20});
+ assert.equal(typeof found.stepDepth,"number");
  assert.equal(detectVibrato(Array(24).fill(60)),null); // steady
  assert.equal(detectVibrato(Array.from({length:24},(_,i)=>60+(i%2?12:0))),null); // octave arpeggio
  assert.equal(detectVibrato(vibratoTrack.slice(0,6)),null); // too short
@@ -38,7 +40,7 @@ test('per-frame pitch track reads frequency writes, including the release tail',
 test('a sound keeps vibrato only when most of its notes have it; the preset carries it',()=>{
  const v={depth:15,rate:6.3,delay:20};
  const summary=summarizePitchModulation([{vibrato:v,glide:null},{vibrato:{...v,depth:19},glide:null},{vibrato:null,glide:null}]);
- assert.deepEqual(summary,{vibrato:{depth:17,rate:6.3,delay:20},glide:null});
+ assert.deepEqual(summary,{vibrato:{depth:17,stepDepth:17,rate:6.3,delay:20},glide:null});
  assert.equal(summarizePitchModulation([{vibrato:v},{vibrato:null},{vibrato:null}]).vibrato,null);
  const candidate={representative:{initialRegisters:[0,0,0,8,0x41,0x09,0xa9]},pitchModulation:{vibrato:v,glide:{ms:80}}};
  const preset=exportSidInstrumentPreset(candidate,{name:'Test',model:8580});
@@ -69,4 +71,17 @@ test('pulse-width sweep: ping-pong period, one-way speed, and the preset fields'
  assert.deepEqual(voice.filter,{cutoff:10000,resonance:0,volume:100,mode:'lowpass'});
  const routed=JSON.parse(exportSidInstrumentPreset({...candidate,filter:{...candidate.filter,routed:true,resonance:6}},{name:'T',model:8580})).preset.settings.sound.engines[0].filter;
  assert.deepEqual(routed,{cutoff:2694,resonance:40,volume:100,mode:'lowpass'});
+});
+
+test('Step Hz: the Lab gives the fixed step at middle C and turns Step Hz on',()=>{
+ const reg=semis=>12*Math.log2(semis);
+ // A fixed step of 40 register units around register 2000 and 8000: deeper in cents on the low note.
+ const wobble=(base,step)=>Array.from({length:24},(_,i)=>{const p=(i%8)/8;const t=p<0.25?4*p:p<0.75?2-4*p:4*p-4;return reg(base+step*t)});
+ const low=detectVibrato(wobble(2000,40)),high=detectVibrato(wobble(8000,40));
+ assert.ok(low.depth>3*high.depth);
+ assert.ok(Math.abs(low.stepDepth-high.stepDepth)<=1);
+ const candidate={representative:{initialRegisters:[0,0,0,8,0x41,0x09,0xa9]},pitchModulation:{vibrato:{depth:20,stepDepth:16,rate:6.3,delay:20}}};
+ const voice=JSON.parse(exportSidInstrumentPreset(candidate,{name:'T',model:8580})).preset.settings.sound.engines[0].voice;
+ assert.equal(voice.vibratoDepth,16);
+ assert.equal(voice.vibratoStepHz,true);
 });

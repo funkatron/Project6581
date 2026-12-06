@@ -16,7 +16,9 @@ export const GLIDE_CURVES=Object.freeze(['time','rate']);
 
 export const DEFAULT_PITCH_VIBRATO=Object.freeze({
  pitchOffset:0,vibratoDepth:0,vibratoRate:6,vibratoSync:false,vibratoDivision:16,vibratoDelay:0,
- glideTime:0,glideMode:'legato',glideCurve:'time'
+ glideTime:0,glideMode:'legato',glideCurve:'time',
+ // Step Hz: depth is a fixed frequency step (set at middle C) and moves 50 times a second, as C64 players do.
+ vibratoStepHz:false
 });
 
 const clamp=(value,[min,max],fallback)=>{
@@ -38,14 +40,16 @@ export function normalizePitchVibrato(voice={}){
   vibratoDelay:clamp(source.vibratoDelay,VIBRATO_DELAY_RANGE,d.vibratoDelay),
   glideTime:clamp(source.glideTime,GLIDE_TIME_RANGE,d.glideTime),
   glideMode:GLIDE_MODES.includes(source.glideMode)?source.glideMode:d.glideMode,
-  glideCurve:GLIDE_CURVES.includes(source.glideCurve)?source.glideCurve:d.glideCurve
+  glideCurve:GLIDE_CURVES.includes(source.glideCurve)?source.glideCurve:d.glideCurve,
+  vibratoStepHz:source.vibratoStepHz===true
  };
 }
 
 /** The vibrato part of a voice, as sent with a note start. */
 export function vibratoCommand(voice){
  const v=normalizePitchVibrato(voice);
- return {depth:v.vibratoDepth,rate:v.vibratoRate,sync:v.vibratoSync,division:v.vibratoDivision,delay:v.vibratoDelay};
+ return {depth:v.vibratoDepth,rate:v.vibratoRate,sync:v.vibratoSync,division:v.vibratoDivision,delay:v.vibratoDelay,
+  ...(v.vibratoStepHz?{stepHz:true}:{})};
 }
 
 /** Triangle from 0, rising first: 0 → +1 → 0 → −1 → 0 over one cycle. */

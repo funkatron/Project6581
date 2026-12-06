@@ -22,6 +22,8 @@ function zeroBusOutput(output){
 // very quiet. Bus outputs get +18 dB; a safety limiter after the FX keeps peaks
 // under 0 dBFS (create-residfp-audio.js).
 const BUS_OUTPUT_GAIN=10**(18/20);
+// Middle C (261.63 Hz) as a PAL SID frequency register: Step Hz vibrato depth is set here.
+const VIBRATO_STEP_REFERENCE=Math.round(261.6256*16777216/985248);
 function copyBusStem(output,exports,ptr,frames){
   if(!output?.[0])return;
   const memory=exports?.memory?.buffer;
@@ -261,7 +263,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   validVibrato(v){
     if(!v||typeof v!=='object')return null;
     const n=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
-    return {depth:n(v.depth,0,100,0),rate:n(v.rate,0.5,12,6),sync:v.sync===true,
+    return {depth:n(v.depth,0,100,0),rate:n(v.rate,0.5,12,6),sync:v.sync===true,stepHz:v.stepHz===true,
       division:Number.isFinite(v.division)&&v.division>=0.25&&v.division<=64?v.division:16,delay:n(v.delay,0,1000,0)};
   }
   // LFO offsets for the pitch targets on one melodic chip, in target units.
@@ -497,10 +499,17 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         const base=vib.sync?this.syncedLfoHz(this.modulationConfig?.bpm,vib.division):vib.rate;
         const hz=Math.max(0.5,Math.min(64,base+(lfo?.vibratoRate??0)));
         const depth=Math.max(0,Math.min(100,vib.depth+(lfo?.vibratoDepth??0)));
-        const p=state.vibratoPhase-Math.floor(state.vibratoPhase);
+        // Step Hz: hold each value for a 50 Hz frame, and swing a fixed frequency step set at middle C.
+        const at=vib.stepHz?Math.floor((state.vibratoTime??0)*50)/50*hz:state.vibratoPhase;
+        const p=at-Math.floor(at);
         const tri=p<0.25?4*p:p<0.75?2-4*p:4*p-4;
-        semitones+=depth/100*tri;
+        if(vib.stepHz){
+          const step=VIBRATO_STEP_REFERENCE*(2**(depth/1200)-1);
+          const ratio=1+tri*step/Math.max(1,state.baseFrequency);
+          semitones+=ratio>0?12*Math.log2(ratio):0;
+        }else semitones+=depth/100*tri;
         state.vibratoPhase+=hz*128/sampleRate;
+        state.vibratoTime=(state.vibratoTime??0)+128/sampleRate;
       }
       const frequency=Math.max(0,Math.min(65535,Math.round(state.baseFrequency*2**(semitones/12))));
       if(frequency!==state.lastFrequency){

@@ -11,7 +11,7 @@ test('pitch/vibrato fields default, clamp and round',()=>{
  assert.deepEqual(normalizePitchVibrato({}),{...DEFAULT_PITCH_VIBRATO});
  assert.deepEqual(normalizePitchVibrato({pitchOffset:30.4,vibratoDepth:-5,vibratoRate:99,vibratoSync:'yes',vibratoDivision:3,vibratoDelay:2000}),
   {pitchOffset:24,vibratoDepth:0,vibratoRate:12,vibratoSync:false,vibratoDivision:16,vibratoDelay:1000,
-   glideTime:0,glideMode:'legato',glideCurve:'time'});
+   glideTime:0,glideMode:'legato',glideCurve:'time',vibratoStepHz:false});
  assert.equal(normalizePitchVibrato({pitchOffset:-4.6}).pitchOffset,-5);
 });
 
