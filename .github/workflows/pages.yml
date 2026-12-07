@@ -29,26 +29,35 @@ jobs:
         with:
           path: dist/residfp.wasm
           key: sid-wasm-emsdk-4.0.15-linux-v1-${{ hashFiles('scripts/build-residfp.sh', 'native/**') }}
+      - name: Restore compiled SID Lab capture
+        id: lab-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            dist/sid-lab-capture.mjs
+            dist/sid-lab-capture.wasm
+          key: sid-lab-capture-emsdk-4.0.15-linux-v1-${{ hashFiles('scripts/build-sid-lab-capture.sh', 'native/sid-lab-capture/**') }}
       - uses: mymindstorm/setup-emsdk@v14
-        if: steps.sid-cache.outputs.cache-hit != 'true'
+        if: steps.sid-cache.outputs.cache-hit != 'true' || steps.lab-cache.outputs.cache-hit != 'true'
         with:
           version: '4.0.15'
-      - if: steps.sid-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
+      - if: steps.sid-cache.outputs.cache-hit != 'true' || steps.lab-cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config xa65
       - if: steps.sid-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-residfp.sh
+      - if: steps.lab-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-sid-lab-capture.sh --wasm
       - run: test -s dist/residfp.wasm
       - run: node scripts/check-wasm-imports.mjs
       - run: node scripts/smoke-test-sid.mjs
-      - run: node scripts/stamp-build.mjs
-      # Publish only what the page loads (index.html, src/, dist/residfp.wasm)
-      # plus assets/, not the whole checkout (tests, scripts, docs, native…).
-      - name: Stage site
+      - name: Stage Studio with the integrated SID Lab
         run: |
           set -euo pipefail
-          rm -rf _site
-          mkdir _site
-          cp -R index.html src dist assets _site/
+          node scripts/sid-lab-stage-preview.mjs
+          mv tmp/sid-lab-ipad-preview _site
+          node scripts/stamp-build.mjs _site
+          test -s _site/dist/sid-lab-capture.wasm
+          grep -q 'id="tabLab"' _site/index.html
       - name: Include published PR previews
         run: |
           set -euo pipefail

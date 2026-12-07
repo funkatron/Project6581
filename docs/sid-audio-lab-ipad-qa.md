@@ -2,11 +2,11 @@
 
 The audition build accepts single-chip PAL PSID files. It renders the first 20 seconds of the chosen subtune and keeps the WAV available after stopping.
 
-1. Download and unzip the **sid-lab-ipad-preview** artifact on a computer on the same trusted network as the iPad. Run `python3 -m http.server 8765` from the extracted directory. On the iPad, open `http://COMPUTER-LAN-IP:8765/lab/` in Safari.
-2. Download `fixtures/original-music.sid` from that server. Open it in the Lab and tap **Play**. Confirm sound starts after capture and the elapsed timer advances. Tap **Voice 2** and check that the melody continues from approximately the same position and the controls stay in place.
-3. Tap **Save WAV** and open the download from Files. Tap **Stop** during playback and during capture on a fresh file. Confirm playback or capture stops and **Play** becomes available again. Try another file or subtune to check the previous audio does not resume.
+1. Open [Project6581](https://funkatron.github.io/Project6581/) in Safari in landscape. Tap **Lab** after **FX**, then tap **Open demo** or choose a local SID file.
+2. Tap **Play tune**. Confirm sound starts and the elapsed timer advances. Switch **Playback voice** to **Voice 2** and check that the melody continues from approximately the same position and the controls stay in place.
+3. Open **Export…** and save a WAV. Try **Stop** during playback and during capture on a fresh file. Try another file or subtune and confirm the previous audio stays stopped.
 
-Record the iPadOS version, audio output device, which checks passed, and the exact status text for any failure. Repeat in portrait and landscape if the controls shift or become hard to tap.
+Record the iPadOS version, audio output device, which checks passed, and the exact status text for any failure. Record any layout shifts or controls that become hard to tap.
 
 ## Instrument discovery
 
@@ -19,6 +19,6 @@ To replay an exported excerpt from the repository, run `node scripts/sid-lab.mjs
 
 ## Project6581 preset handoff
 
-Tap **Export preset** after selecting a recurring sound. In the Project6581 synth, open **Presets → Import…**, pick the downloaded JSON, and choose it under **My presets**. Play a note and edit its envelope to check that the imported sound is usable as a keyboard patch.
+Tap **Use on keyboard** after selecting a recurring sound. Confirm that Synth opens with an unsaved patch. Play a note and edit its envelope. To test a portable preset, use **Export… → Export preset** in Lab and import the JSON through the synth’s preset library.
 
 The preset uses the starting waveform, ADSR, pulse width, and selected SID model. Extreme values are limited to the synth's control ranges. The register excerpt retains the original note's recorded filter and modulation writes for replay.
