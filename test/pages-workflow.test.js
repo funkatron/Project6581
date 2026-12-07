@@ -40,12 +40,14 @@ test('a failed deploy is retried once after a pause',()=>{
 
 test('only the site is published: the files the page loads, assets and PR previews',()=>{
  const build=job('build');
- assert.match(build,/cp -R index\.html src dist assets _site\//);
+ assert.match(build,/bash scripts\/build-sid-lab-capture\.sh --wasm/);
+ assert.match(build,/mv tmp\/sid-lab-ipad-preview _site/);
+ assert.match(build,/test -s _site\/dist\/sid-lab-capture\.wasm/);
  assert.match(build,/cp -R "\$preview" "_site\/\$\(basename "\$preview"\)"/);
  assert.match(build,/path: _site\n/);
  assert.doesNotMatch(build,/path: \.\n/);
- // Staging comes after the build stamp and before the upload.
- const order=['node scripts/stamp-build.mjs','name: Stage site','name: Include published PR previews','upload-pages-artifact'].map(text=>build.indexOf(text));
+ // Stamp the assembled Studio and Lab bundle before adding PR previews and uploading.
+ const order=['node scripts/sid-lab-stage-preview.mjs','node scripts/stamp-build.mjs _site','name: Include published PR previews','upload-pages-artifact'].map(text=>build.indexOf(text));
  assert.ok(order.every((at,i)=>at>=0&&(i===0||at>order[i-1])),String(order));
 });
 

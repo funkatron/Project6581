@@ -1,6 +1,6 @@
 # SID Audio Lab roadmap
 
-SID Audio Lab is the standalone Project6581 workspace for C64 digital audio and SID instrument analysis. Both workflows use authentic C64 and SID emulation. The target entry point is `/Project6581/lab/`.
+SID Audio Lab is the **Lab** tab after **FX** in Project6581. Its instrument workflow uses authentic C64 and SID emulation. Digital audio comparison is a separate milestone.
 
 ## Where we are
 
@@ -9,9 +9,9 @@ SID Audio Lab is the standalone Project6581 workspace for C64 digital audio and 
 | Digital audio | PAL VICE playback of the corrected drum and speech programs, three native SAM recordings, reSIDfp comparisons on 6581 and 8580 | Physical C64, NTSC digital playback, and ROM-backed Magic Voice |
 | SID capture | Native 6510 capture, bounded execution, and a Chromium worker that matches all 493 writes of the three-voice fixture and passes cancellation and restart | Wider tune coverage and iPad Safari verification |
 | SID replay | Isolated WAV level correction and cycle-timed sinc replay verified in WASM | Listening checks on iPad |
-| Instrument tools | CLI metadata, register analysis, and note candidates. The standalone Lab auditions single-chip PAL PSID files and exports WAVs. | Physical iPad audition checks and reusable instrument extraction |
+| Instrument tools | CLI metadata, register analysis, and note candidates. The Lab auditions single-chip PAL PSID files, exports WAVs and register sequences, and loads selected sounds into Synth as editable patches. | Physical iPad audition and patch handoff checks |
 
-The [replay measurements](sid-lab-replay-fidelity.md) separate output-level correction from write timing and resampling. Implementation is tracked in [draft PR #186](https://github.com/funkatron/Project6581/pull/186).
+The [replay measurements](sid-lab-replay-fidelity.md) separate output-level correction from write timing and resampling. The instrument foundation merged in [PR #186](https://github.com/funkatron/Project6581/pull/186).
 
 ## Shared architecture
 
