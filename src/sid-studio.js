@@ -1594,6 +1594,93 @@ $('sidReferenceTone').addEventListener('click',()=>{
  status.textContent='Reference tone triggered ('+(++referenceToneCount)+').';
  sidEventLog.add('reference-tone',{contextId:sidAttempt,contextState:context.state,scheduledAudioTimeSeconds:start});
 });
+// Live-output isolation: opt-in probes, no saved setting or default graph change.
+const outputDiagnosticStatus=$('outputDiagnosticStatus');
+const outputDiagnosticReport=$('outputDiagnosticReport');
+const outputDiagnosticBypass=$('outputDiagnosticBypass');
+const outputDiagnosticMeasure=$('outputDiagnosticMeasure');
+const outputDiagnosticRestart=$('outputDiagnosticRestart');
+function syncOutputDiagnosticBypass(){
+ const bypass=Boolean(sidAudio?.getDiagnosticBypass?.());
+ outputDiagnosticBypass.setAttribute('aria-pressed',String(bypass));
+ outputDiagnosticBypass.textContent=bypass?'Restore safety limiter':'Bypass safety limiter (−18 dB)';
+}
+$('outputDiagnosticTone').addEventListener('click',()=>{
+ $('sidReferenceTone').click();
+ outputDiagnosticStatus.textContent=$('sidReferenceStatus').textContent;
+});
+outputDiagnosticBypass.addEventListener('click',()=>{
+ try{
+  if(!sidAudio||sidEngineBusy())throw new Error('Wait for SID to be ready');
+  sidAudio.setDiagnosticBypass(!sidAudio.getDiagnosticBypass());
+  outputDiagnosticStatus.textContent=sidAudio.getDiagnosticBypass()
+   ?'Safety limiter bypassed; output attenuated by 18 dB.':'Safety limiter restored.';
+ }catch(error){outputDiagnosticStatus.textContent=String(error.message||error)}
+ syncOutputDiagnosticBypass();
+});
+outputDiagnosticMeasure.addEventListener('click',async()=>{
+ const audio=sidAudio,context=audio?.context;
+ if(!audio||context.state!=='running'||sidEngineBusy()){
+  outputDiagnosticStatus.textContent='Enable audio and wait for SID to be ready.';return;
+ }
+ let probe;
+ const bypass=audio.getDiagnosticBypass();
+ outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;outputDiagnosticRestart.disabled=true;
+ try{
+  probe=audio.createOutputProbe();
+  const start=performance.now(),audioStart=context.currentTime;
+  let pre=0,post=0;
+  audio.setTimingEnabled(true);
+  outputDiagnosticStatus.textContent='Measuring for 5 seconds — play or run a pattern.';
+  while(performance.now()-start<5000){
+   if(audio!==sidAudio||context.state!=='running')throw new Error('Audio context changed during measurement');
+   const [a,b]=probe.read();pre=Math.max(pre,a);post=Math.max(post,b);
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if(audio!==sidAudio||context.state!=='running')throw new Error('Audio context changed during measurement');
+  const wall=(performance.now()-start)/1000,elapsed=context.currentTime-audioStart;
+  const db=value=>value>0?(20*Math.log10(value)).toFixed(1)+' dBFS':'silent';
+  const ms=value=>Number.isFinite(value)?value.toFixed(2)+' ms':'not reported';
+  const report={
+   route:bypass?'attenuated bypass':'safety limiter',
+   prePeak:pre,postPeak:post,wallSeconds:wall,audioSeconds:elapsed,
+   renderAvgMs:audioTiming.renderAvgMs,renderMaxMs:audioTiming.renderMaxMs,
+   renderBudgetMs:audioTiming.renderBudgetMs,contextState:context.state
+  };
+  outputDiagnosticReport.textContent=[
+   'Route: '+report.route,'Before limiter: '+db(pre),'After selected route: '+db(post),
+   'Audio clock: '+elapsed.toFixed(2)+' s / '+wall.toFixed(2)+' s wall time',
+   'Clock ratio: '+(elapsed/wall*100).toFixed(1)+'%',
+   'WASM render avg/max: '+ms(report.renderAvgMs)+' / '+ms(report.renderMaxMs),
+   'Render budget: '+ms(report.renderBudgetMs)
+  ].join('\n');
+  traceStudio('live-output-probe',report);
+  outputDiagnosticStatus.textContent='Measurement complete. Copy the values or diagnostic bundle.';
+ }catch(error){outputDiagnosticStatus.textContent=String(error.message||error)}
+ finally{
+  probe?.close();
+  if(audio===sidAudio)audio.setTimingEnabled($('audioTimingDetails').open);
+  outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;outputDiagnosticRestart.disabled=false;
+  syncOutputDiagnosticBypass();
+ }
+});
+outputDiagnosticRestart.addEventListener('click',async()=>{
+ if(sidEngineBusy()||recordBusy||sidRecorder?.recording){
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ outputDiagnosticRestart.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;
+ try{
+  $('recordToggle').disabled=true;
+  await retireSidAudio();
+  await startSid();
+  outputDiagnosticStatus.textContent=sidAudio?'Engine restarted. Tap a key to enable audio.':'Restart failed; see engine status.';
+ }catch(error){outputDiagnosticStatus.textContent='Restart failed: '+String(error.message||error)+'. Reload the page.'}
+ finally{
+  outputDiagnosticRestart.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;
+  syncOutputDiagnosticBypass();
+ }
+});
+$('preferencesOpen').addEventListener('click',syncOutputDiagnosticBypass);
 // Stop capture before Safari suspends background page timers.
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&sidRecorder?.recording&&!recordBusy)void stopAndSaveRecording();

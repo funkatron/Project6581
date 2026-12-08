@@ -18,6 +18,19 @@
 </dialog>
 <dialog id="preferencesDialog" aria-labelledby="preferencesDialogTitle">
  <div class="preset-dialog-header"><h2 id="preferencesDialogTitle">System preferences</h2><button id="preferencesClose" type="button" aria-label="Close system preferences">Close</button></div>
+ <section id="outputDiagnosticSection" class="preferences-section" aria-labelledby="outputDiagnosticTitle">
+  <h3 id="outputDiagnosticTitle">Live output diagnostics</h3>
+  <p class="preferences-hint">For silent live playback. Tests are session-only. Lower your speaker volume before bypassing the safety limiter.</p>
+  <div class="preferences-grid">
+   <button id="outputDiagnosticTone" type="button">Test output tone</button>
+   <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
+   <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
+   <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
+  </div>
+  <p class="preferences-hint">For measurement, start a latched phrase or drums first, or close Prefs and play during the five-second window. Return here for the result.</p>
+  <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
+  <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
+ </section>
  <section class="preferences-section" aria-labelledby="midiPrefsTitle">
   <h3 id="midiPrefsTitle">MIDI controller</h3>
   <p class="preferences-hint">Desktop Chrome or Edge over HTTPS. iPad Safari does not expose Web MIDI.</p>

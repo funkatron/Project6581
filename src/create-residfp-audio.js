@@ -5,7 +5,7 @@ import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
-  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null;
+  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
   const safetyLimiter=()=>{
     if(typeof context.createDynamicsCompressor!=='function')return context.destination;
@@ -22,6 +22,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
     try{safety?.disconnect()}catch{}
+    try{bypassGain?.disconnect()}catch{}
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
   try {
@@ -209,6 +210,58 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.port.postMessage(message);
     });
     return {context,node,
+      // Session-only comparison; the normal protected route is unchanged until requested.
+      setDiagnosticBypass(enabled){
+        if(closed||!bus||!safety)throw new Error('Final safety limiter is unavailable');
+        if(Boolean(enabled)===Boolean(bypassGain))return;
+        if(enabled){
+          const gain=context.createGain();gain.gain.value=0.125;
+          gain.connect(context.destination);
+          try{
+            bus.output.disconnect(safety);
+            try{bus.output.connect(gain)}catch(error){bus.output.connect(safety);throw error}
+          }catch(error){gain.disconnect();throw error}
+          bypassGain=gain;
+        }else{
+          bus.output.disconnect(bypassGain);
+          try{bus.output.connect(safety)}catch(error){bus.output.connect(bypassGain);throw error}
+          bypassGain.disconnect();bypassGain=null;
+        }
+      },
+      getDiagnosticBypass(){return Boolean(bypassGain)},
+      createOutputProbe(){
+        if(closed||!bus||!safety)throw new Error('Final output probe is unavailable');
+        // Tap stereo signals separately to avoid hiding phase cancellation in a mono downmix.
+        const sources=[bus.output,bypassGain||safety],taps=[];
+        const cleanup=()=>{
+          for(const {source,splitter,analysers} of taps){
+            try{source.disconnect(splitter)}catch{}
+            splitter.disconnect();
+            for(const analyser of analysers)analyser.disconnect();
+          }
+        };
+        try{
+          for(const source of sources){
+            const splitter=context.createChannelSplitter(2);
+            const analysers=[];
+            taps.push({source,splitter,analysers});
+            source.connect(splitter);
+            for(let channel=0;channel<2;channel++){
+              const analyser=context.createAnalyser();analyser.fftSize=1024;
+              analysers.push(analyser);splitter.connect(analyser,channel);
+            }
+          }
+        }catch(error){cleanup();throw error}
+        const buffer=new Float32Array(1024);
+        return {
+          read:()=>taps.map(({analysers})=>Math.max(...analysers.map(analyser=>{
+            analyser.getFloatTimeDomainData(buffer);
+            let peak=0;for(const sample of buffer)peak=Math.max(peak,Math.abs(sample));
+            return peak;
+          }))),
+          close:cleanup
+        };
+      },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
       setDcBlock(enabled){bus?.setDcBlock?.(enabled)},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
