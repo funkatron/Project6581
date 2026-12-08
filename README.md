@@ -39,3 +39,11 @@ Play the sound of the **Commodore 64** in your browser. Project6581 emulates bot
 - **Tests** run with `npm test`. Run `npm run lint` for lint checks.
 - **WASM build** uses Emscripten. See the [build script](scripts/build-residfp.sh) and [GitHub Actions](https://github.com/funkatron/Project6581/actions) for toolchain and CI details.
 - **More about the project** in the [documentation index](docs/README.md), [roadmap](ROADMAP.md), and [software notices](docs/software-notices.md).
+
+## License
+
+Project6581's own source code is licensed under the GNU General Public License,
+version 2 or, at your option, any later version (`GPL-2.0-or-later`). See [LICENSE](LICENSE).
+
+Third-party components retain their respective licenses. See the
+[third-party license texts](src/licenses/).
