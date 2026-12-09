@@ -47,16 +47,16 @@ Raiden: Mac Pro 2,1, dual Xeon X5365 (8 cores), Linux Mint, Chrome 157.
 
 Moving meters, a valid WAV and a running context are consistent with this: they come from the render side, while the output device gets no block on time. Why the result is total silence rather than crackle is not yet established.
 
-## Threaded SID render (opt-in, session-only)
+## Threaded SID render (opt-in, saved on this device)
 
-Diagnostics → Live output diagnostics → **Threaded SID render**. Turning it on or off restarts the audio engine (tap a key afterward). Off by default; never saved.
+**Prefs → Threaded SID render → Use threaded SID render**, or Diagnostics → Live output diagnostics → **Threaded SID render** (the two checkboxes are the same setting). Turning it on or off restarts the audio engine if it is running (tap a key afterward). Off by default; saved on this device (localStorage key `project6581.threaded-render`) and used whenever audio starts, never saved in patches.
 
 - Three render workers each clock two of the six native chips (`sid_render_range`) and return int32 bus accumulators for a numbered 128-frame block. The SID AudioWorklet remains the only clock: it mixes block *n* from every worker when it renders block *n*, with the same divisor, clamp and stem scale as `sid_render`. All note, drum, generator and FX code is unchanged.
 - Register writes made during block *n* are applied by the workers before block *n* + lead. Cost: a fixed latency of the render-ahead time (8 blocks, 21.3 ms at 48 kHz, by default). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.
 - Output differs from single-thread output only by dither. libresidfp gives all chips of one model a single shared dither-noise index, so chips rendered in separate instances draw different dither values: about −86 dBFS RMS (6581) and −91 dBFS (8580) in the parity test. Timing and level match. The vendor library is not patched.
 - Chip limits are unavailable while it is on.
-- **Workers** (session-only): 3 × 2 chips (default) or 6 × 1 chip, which halves each worker's load; changing it while threaded render is on restarts the engine.
-- **Render-ahead** (beside the checkbox, session-only): 21 ms (8 blocks, default) or 11 ms (4 blocks). The shorter setting halves the added latency with more risk of dropouts on a slow CPU. Changing it while threaded render is on restarts the engine.
+- **Workers** (Diagnostics, saved with the setting): 3 × 2 chips (default) or 6 × 1 chip, which halves each worker's load; changing it while threaded render is on restarts the engine.
+- **Render-ahead** (Diagnostics, saved with the setting): 21 ms (8 blocks, default) or 11 ms (4 blocks). The shorter setting halves the added latency with more risk of dropouts on a slow CPU. Changing it while threaded render is on restarts the engine.
 
 Measured on Raiden before integration (6581, workers feeding one worklet): 8-block lead, 0 missing blocks for 3 × 2 and 6 × 1; 4-block lead, 1–2.5% missing for 3 × 2.
 
