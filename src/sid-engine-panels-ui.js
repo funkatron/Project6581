@@ -130,6 +130,8 @@ export function mountSidEnginePanels({
    input.value=String(value);
    if(filter)input.dataset.filter=filter;
    if(prop)input.dataset.prop=prop;
+   // Found by MIDI knobs (midi-knob-control.js) after UI v2 moves it out of the card.
+   input.dataset.engine=String(index);
    // Name the slider for screen readers ("SID 4 Pan"): the visible label is a span.
    input.setAttribute('aria-label','SID '+(index+1)+' '+labelText);
    const values=document.createElement('div');

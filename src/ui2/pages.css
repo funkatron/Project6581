@@ -80,6 +80,10 @@
 :root[data-ui="2"] .ss-synth-ms__btn--mute[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--block-ink)}
 :root[data-ui="2"] .ss-synth-ms__btn--solo[aria-pressed=true]{background:var(--sid2);border-color:var(--sid2);color:var(--ink)}
 :root[data-ui="2"] .ss-synth-mix .ss-synth-group.is-silenced .ss-synth-display{opacity:.45}
+:root[data-ui="2"] .ss-synth-group.is-midi-focus{box-shadow:inset 0 0 0 calc(2 * var(--u)) var(--midi-focus,var(--focus))}
+:root[data-ui="2"] .ss-synth-group.is-midi-focus[data-engine="0"]{--midi-focus:var(--sid1)}
+:root[data-ui="2"] .ss-synth-group.is-midi-focus[data-engine="1"]{--midi-focus:var(--sid2)}
+:root[data-ui="2"] .ss-synth-group.is-midi-focus[data-engine="2"]{--midi-focus:var(--sid3)}
 
 /* ── SYNTH (U3c): LFOs and the target picker ───────────────────────────────── */
 :root[data-ui="2"] .ss-synth-lfos{flex:1 1 auto;min-width:0}

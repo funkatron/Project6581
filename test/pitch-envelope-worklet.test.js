@@ -132,3 +132,32 @@ test('Step Hz vibrato holds each value for a 50 Hz frame and swings a fixed regi
  assert.ok(low.steps<=10,String(low.steps)); // about 8 frame values in 160 ms, not one per block
  assert.ok(Math.abs(low.swing-high.swing)<=2,JSON.stringify([low,high])); // same register step
 });
+
+test('the MIDI mod wheel adds vibrato depth on its chips only, even to a note started at depth 0',()=>{
+ const peakOf=(h,register)=>{
+  let peak=0;
+  for(let frame=0;frame<=8000;frame+=128){
+   h.render(frame);
+   const own=h.writes.filter(([reg])=>reg===register||reg===register+1);
+   if(own.length>=2)peak=Math.max(peak,own.at(-2)[1]|(own.at(-1)[1]<<8));
+  }
+  return peak;
+ };
+ const noVibrato={depth:0,rate:12,sync:false,division:16,delay:0};
+ const wheel=harness();
+ wheel.send({type:'mod-wheel',depth:100,chips:[0]});
+ wheel.send({...flat,vibrato:noVibrato});
+ const peak=peakOf(wheel,0);
+ assert.ok(peak>10500&&peak<=10595,'±100 cents on SID 1: '+peak);
+ const other=harness();
+ other.send({type:'mod-wheel',depth:100,chips:[1]});
+ other.send({...flat,vibrato:noVibrato});
+ assert.equal(peakOf(other,0),10000,'SID 1 is not on the wheel');
+ const drum=harness();
+ drum.send({type:'mod-wheel',depth:100,chips:[0,1,2,3]});
+ assert.deepEqual(drum.processor.modWheel.chips,[0,1,2],'drum chips never take the wheel');
+ const off=harness();
+ off.send({type:'mod-wheel',depth:100,chips:[0]});off.send({type:'mod-wheel',depth:0,chips:[0]});
+ off.send({...flat,vibrato:noVibrato});
+ assert.equal(peakOf(off,0),10000,'wheel back at zero');
+});

@@ -7,6 +7,9 @@
 ## Automated / desktop (shipped)
 
 - [x] Web MIDI adapter — `src/midi-input.js`, **Prefs** dialog ([#124](https://github.com/funkatron/Project6581/pull/124)–[#125](https://github.com/funkatron/Project6581/pull/125))
+- [x] Launchkey 37 MK3 profile: four drum pads, pitch bend ±12 ([#304](https://github.com/funkatron/Project6581/pull/304), [#305](https://github.com/funkatron/Project6581/pull/305))
+- [x] Knobs 1–8 on the focused SID (Track ◀ ▶), mod wheel vibrato, pickup and smoothing — [docs/midi-controllers.md](../docs/midi-controllers.md)
+- [ ] Launchkey buttons (Play, Stop, Record, Loop, patch ▲ ▼, tabs) and MIDI Learn
 - [ ] Optional owner verify — [desktop-chromium-qa.md](../docs/desktop-chromium-qa.md) **MIDI (Step E)**
 
 ## iPad Safari (owner) — not started

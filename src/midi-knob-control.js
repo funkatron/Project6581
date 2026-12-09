@@ -1,0 +1,200 @@
+// MIDI knobs → per-SID sliders (Launchkey knobs 1–8 and later MIDI Learn).
+//
+// Knobs move the focused SID: SID 1, 2, 3 or All, stepped by the controller's
+// Track buttons. A knob writes its slider exactly as a drag does (value, then an
+// `input` event, and `change` when it settles), so every view, the patch's
+// unsaved mark and the audio follow the same path as the on-screen fader.
+//
+// Smoothing: a knob sends 128 steps, the SID filter has 2048. Each message sets
+// a target and the slider glides to it over a few frames, so a cutoff sweep has
+// no audible stairs.
+// Pickup (soft takeover): a knob does nothing until it reaches or crosses the
+// slider's position, so a patch change or a drag never makes the sound jump.
+// Knob position is matched in the fader's own travel (cutoff is logarithmic).
+import {valueToPos,posToValue} from './ui2/fader-math.js?v=__BUILD_ID__';
+import {rangeOf} from './ui2/fader.js?v=__BUILD_ID__';
+import {setControlValue} from './ui-control.js?v=__BUILD_ID__';
+import {KNOB_PARAMS} from './midi-controller-profiles.js?v=__BUILD_ID__';
+
+/** Selector and fader curve for each knob parameter's slider on a melodic SID. */
+export const KNOB_SLIDERS=Object.freeze({
+ cutoff:{selector:'input[data-filter="cutoff"]',curve:'log',label:'Cutoff'},
+ resonance:{selector:'input[data-filter="resonance"]',label:'Resonance'},
+ pulse:{selector:'input[data-prop="pulse"]',label:'Pulse width'},
+ attack:{selector:'input[data-prop="attack"]',label:'Attack'},
+ decay:{selector:'input[data-prop="decay"]',label:'Decay'},
+ sustain:{selector:'input[data-prop="sustain"]',label:'Sustain'},
+ release:{selector:'input[data-prop="release"]',label:'Release'},
+ volume:{selector:'input[data-filter="volume"]',label:'Volume'}
+});
+
+/** Focus steps for Track ◀ ▶: SID 1, SID 2, SID 3, All. */
+export const FOCUS_STEPS=Object.freeze([
+ Object.freeze({label:'SID 1',chips:Object.freeze([0])}),
+ Object.freeze({label:'SID 2',chips:Object.freeze([1])}),
+ Object.freeze({label:'SID 3',chips:Object.freeze([2])}),
+ Object.freeze({label:'All',chips:Object.freeze([0,1,2])})
+]);
+
+/** A knob within 1.5 steps of the slider picks it up without crossing. */
+export const PICKUP_TOLERANCE=1.5/127;
+/** Share of the remaining distance covered each frame while gliding. */
+export const GLIDE_FACTOR=0.5;
+/** Within this travel, the glide lands on its target. */
+const GLIDE_SNAP=0.002;
+
+/** Whether a knob moving from `from` to `to` (0–1) reaches `slider`. */
+export function knobReaches(from,to,slider){
+ if(Math.abs(to-slider)<=PICKUP_TOLERANCE)return true;
+ if(from==null)return false;
+ return (from-slider)*(to-slider)<=0;
+}
+
+/** The slider for one knob parameter on one melodic SID (inputs carry data-engine). */
+export function findKnobSlider(doc,chip,param){
+ const spec=KNOB_SLIDERS[param];
+ if(!spec||!doc?.querySelector)return null;
+ return doc.querySelector(spec.selector+'[data-engine="'+chip+'"]');
+}
+
+/**
+ * @param {object} options
+ * @param {(chip:number,param:string)=>HTMLInputElement|null} options.findInput
+ * @param {(fn:()=>void)=>void} [options.schedule] next frame (requestAnimationFrame)
+ * @param {(state:{focus:number,label:string,chips:number[]})=>void} [options.onFocus]
+ */
+export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),onFocus=()=>{}}={}){
+ let focus=0;
+ // Per chip:param — picked up, last knob position, value last written, glide.
+ const states=new Map();
+ const gliding=new Set();
+ let frameQueued=false;
+ const stateFor=key=>{
+  let state=states.get(key);
+  if(!state){state={picked:false,knob:null,written:null,pos:null,target:null,input:null,range:null};states.set(key,state)}
+  return state;
+ };
+ // A slider changed by anything else (drag, patch load, a re-rendered card) must be picked up again.
+ function checkOwnership(state,input){
+  if(state.input!==input||(state.written!==null&&input.value!==state.written)){
+   state.picked=false;state.written=null;state.pos=null;state.target=null;state.input=input;
+   return false;
+  }
+  return true;
+ }
+ function write(state,value){
+  const input=state.input;
+  // As a fader drag: the value, then `input`; `change` follows when the glide settles.
+  if(setControlValue(input,value,{emitChange:false}))input.dispatchEvent(new Event('input',{bubbles:true}));
+  state.written=input.value;
+ }
+ function frame(){
+  frameQueued=false;
+  for(const key of [...gliding]){
+   const state=states.get(key);
+   if(!state?.input||!checkOwnership(state,state.input)){gliding.delete(key);continue}
+   const left=state.target-state.pos;
+   state.pos=Math.abs(left)<=GLIDE_SNAP?state.target:state.pos+left*GLIDE_FACTOR;
+   write(state,posToValue(state.pos,state.range));
+   if(state.pos===state.target){
+    gliding.delete(key);
+    // Settled, as a fader release: listeners that wait for `change` see it once.
+    state.input.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+  }
+  if(gliding.size)queueFrame();
+ }
+ function queueFrame(){
+  if(frameQueued)return;
+  frameQueued=true;
+  schedule(frame);
+ }
+ /** A knob message: `param` from KNOB_PARAMS, `value` 0–127. Returns what happened per chip. */
+ function knob(param,value){
+  const spec=KNOB_SLIDERS[param];
+  if(!spec)return [];
+  const knobPos=Math.max(0,Math.min(127,Number(value)||0))/127;
+  const results=[];
+  for(const chip of FOCUS_STEPS[focus].chips){
+   const input=findInput(chip,param);
+   if(!input||input.disabled){results.push({chip,result:'missing'});continue}
+   const state=stateFor(chip+':'+param);
+   checkOwnership(state,input);
+   state.range=rangeOf(input,{curve:spec.curve??'linear'});
+   const sliderPos=valueToPos(Number(input.value),state.range);
+   if(!state.picked){
+    const from=state.knob;
+    state.knob=knobPos;
+    if(!knobReaches(from,knobPos,sliderPos)){results.push({chip,result:'waiting'});continue}
+    state.picked=true;
+   }
+   state.knob=knobPos;
+   if(state.pos===null)state.pos=sliderPos;
+   state.target=knobPos;
+   gliding.add(chip+':'+param);
+   results.push({chip,result:'moving'});
+  }
+  if(gliding.size)queueFrame();
+  return results;
+ }
+ function emitFocus(){
+  const step=FOCUS_STEPS[focus];
+  onFocus({focus,label:step.label,chips:[...step.chips]});
+ }
+ /** Track ◀ (-1) / ▶ (+1): SID 1 → 2 → 3 → All, stopping at either end. */
+ function stepFocus(delta){
+  const next=Math.max(0,Math.min(FOCUS_STEPS.length-1,focus+Math.sign(delta)));
+  if(next===focus)return false;
+  focus=next;
+  // Each SID's knobs must be picked up again: the physical knobs moved while
+  // another SID had focus, and a stale position could fake a crossing.
+  for(const state of states.values()){state.picked=false;state.knob=null}
+  emitFocus();
+  return true;
+ }
+ return {
+  knob,stepFocus,
+  get focus(){return focus},
+  get focusLabel(){return FOCUS_STEPS[focus].label},
+  get focusChips(){return [...FOCUS_STEPS[focus].chips]},
+  refreshFocus:emitFocus
+ };
+}
+
+/** Mod wheel 0–127 to extra vibrato depth in cents (0–100, the Vibrato depth fader's range). */
+export function modWheelCents(value){
+ return Math.round(Math.max(0,Math.min(127,Number(value)||0))/127*100);
+}
+
+/**
+ * One mapped control change (see `controls` in midi-controller-profiles.js).
+ * Buttons send 127 on press and 0 on release: they act on press only.
+ */
+export function handleMidiControl(control,value,{knobs,setModWheel=()=>{}}){
+ switch(control?.action){
+  case 'knob':knobs.knob(control.param,value);return true;
+  case 'mod-wheel':setModWheel(modWheelCents(value));return true;
+  case 'focus-prev':if(value>0)knobs.stepFocus(-1);return true;
+  case 'focus-next':if(value>0)knobs.stepFocus(1);return true;
+  default:return false;
+ }
+}
+
+/**
+ * Marks the focused SID's groups on the Synth page (UI v2 `.ss-synth-group`)
+ * with `is-midi-focus`; `chips` empty clears the mark. An outline, so nothing reflows.
+ */
+export function paintMidiFocus(doc,chips){
+ for(const group of doc?.querySelectorAll?.('.ss-synth-group[data-engine]')??[]){
+  group.classList.toggle('is-midi-focus',chips.includes(Number(group.dataset.engine)));
+ }
+}
+
+/** Prefs status line for the knobs. */
+export function knobStatusText(active,label){
+ return active
+  ?'Knobs 1–8 move '+label+' (Cutoff, Resonance, Pulse width, Attack, Decay, Sustain, Release, Volume). Track ◀ ▶ changes SID.'
+  :'No knobs mapped for this controller.';
+}
+
+export {KNOB_PARAMS};

@@ -2,13 +2,41 @@
 // settings. A profile is chosen from the input port's name; anything unknown
 // uses the generic profile. Add a controller by adding an entry here.
 
+/**
+ * Knob parameters, in the order a row of eight knobs usually maps them. Each
+ * names the per-SID slider it moves (see midi-knob-control.js).
+ */
+export const KNOB_PARAMS=Object.freeze(['cutoff','resonance','pulse','attack','decay','sustain','release','volume']);
+
+/**
+ * A profile's `controls` list maps control changes to studio actions:
+ * {channel, cc, action, param?}. Channel 0 means any channel the Channel filter
+ * lets through; a fixed channel works whatever the filter (like the drum pads).
+ * Actions: `knob` (moves `param` on the focused SID), `mod-wheel` (vibrato depth),
+ * `focus-prev` / `focus-next` (step the focused SID; act on press only).
+ */
+const GENERIC_CONTROLS=Object.freeze([
+ Object.freeze({channel:0,cc:1,action:'mod-wheel'})
+]);
+
 export const GENERIC_PROFILE=Object.freeze({
  id:'generic',
  name:'Generic MIDI controller',
  pitchBendRange:12,
  // General MIDI drum channel; notes there play drums instead of the keyboard.
- drumChannel:10
+ drumChannel:10,
+ // CC1, the General MIDI modulation wheel.
+ controls:GENERIC_CONTROLS
 });
+
+const LAUNCHKEY_MK3_CONTROLS=Object.freeze([
+ // Knobs 1–8: Cutoff, Resonance, Pulse width, Attack, Decay, Sustain, Release, Volume (Edward, 2026-12-09).
+ ...KNOB_PARAMS.map((param,i)=>Object.freeze({channel:1,cc:21+i,action:'knob',param})),
+ Object.freeze({channel:1,cc:1,action:'mod-wheel'}),
+ // Track ◀ ▶ choose which SID the knobs move: SID 1 → 2 → 3 → All.
+ Object.freeze({channel:16,cc:102,action:'focus-prev'}),
+ Object.freeze({channel:16,cc:103,action:'focus-next'})
+]);
 
 export const MIDI_CONTROLLER_PROFILES=Object.freeze([
  Object.freeze({
@@ -25,7 +53,8 @@ export const MIDI_CONTROLLER_PROFILES=Object.freeze([
   drumChannel:10,
   // Four pads, chosen by Edward on his Launchkey 37 MK3 in Drum mode (2026-12-09);
   // the other twelve pads stay silent.
-  drumNotes:Object.freeze({40:'kick',41:'sn',42:'ch',43:'oh'})
+  drumNotes:Object.freeze({40:'kick',41:'sn',42:'ch',43:'oh'}),
+  controls:LAUNCHKEY_MK3_CONTROLS
  })
 ]);
 
@@ -100,4 +129,16 @@ export const GM_DRUM_LANES=Object.freeze({
 export function drumLaneForNote(note,profile=GENERIC_PROFILE){
  const map=profile?.drumNotes??GM_DRUM_LANES;
  return map[note]??null;
+}
+
+/** The mapped control for a control change, or null. A fixed-channel entry wins over an any-channel one. */
+export function controlForCc(profile,channel,cc){
+ const list=profile?.controls??GENERIC_PROFILE.controls;
+ return list.find(entry=>entry.cc===cc&&entry.channel===channel)
+  ??list.find(entry=>entry.cc===cc&&entry.channel===0)??null;
+}
+
+/** Whether a profile maps any knobs (and so shows which SID they move). */
+export function profileHasKnobs(profile){
+ return (profile?.controls??[]).some(entry=>entry.action==='knob');
 }
