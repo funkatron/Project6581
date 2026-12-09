@@ -52,14 +52,13 @@ Moving meters, a valid WAV and a running context are consistent with this: they 
 Diagnostics → Live output diagnostics → **Threaded SID render**. Turning it on or off restarts the audio engine (tap a key afterward). Off by default; never saved.
 
 - Three render workers each clock two of the six native chips (`sid_render_range`) and return int32 bus accumulators for a numbered 128-frame block. The SID AudioWorklet remains the only clock: it mixes block *n* from every worker when it renders block *n*, with the same divisor, clamp and stem scale as `sid_render`. All note, drum, generator and FX code is unchanged.
-- Register writes made during block *n* are applied by the workers before block *n* + 8. Cost: a fixed latency of 8 blocks (21.3 ms at 48 kHz). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.
+- Register writes made during block *n* are applied by the workers before block *n* + lead. Cost: a fixed latency of the render-ahead time (8 blocks, 21.3 ms at 48 kHz, by default). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.
 - Output differs from single-thread output only by dither. libresidfp gives all chips of one model a single shared dither-noise index, so chips rendered in separate instances draw different dither values: about −86 dBFS RMS (6581) and −91 dBFS (8580) in the parity test. Timing and level match. The vendor library is not patched.
 - Chip limits are unavailable while it is on.
 - **Render-ahead** (beside the checkbox, session-only): 21 ms (8 blocks, default) or 11 ms (4 blocks). The shorter setting halves the added latency with more risk of dropouts on a slow CPU. Changing it while threaded render is on restarts the engine.
 
 Measured on Raiden before integration (6581, workers feeding one worklet): 8-block lead, 0 missing blocks for 3 × 2 and 6 × 1; 4-block lead, 1–2.5% missing for 3 × 2.
 
-Planned polish: detect a sustained clock shortfall and suggest threaded render, showing the added latency.
 
 First run in the app on Raiden (v0.74.0, six chips, FX and visuals on): clock ratio 100.0%, audible and in time. Missing blocks: 7.4% in the first ~37 s after enabling, 0.29% over the next ~61 s, 0 over 5.5 s of steady state. The worker's first 1,200 blocks render at a constant 1.78 ms back to back, so start-up misses are not WASM tier-up; an earlier paced figure of 2.37 ms per block did not reproduce with the app engine idle (1.83 ms; the CPU clock is fixed near 2,992 MHz and only C1 sleep exists), so it was likely contention from the running engine.
 
@@ -68,3 +67,10 @@ First run in the app on Raiden (v0.74.0, six chips, FX and visuals on): clock ra
 ## Prefs → SID model → Play all SIDs as 8580
 
 Off by default; a device setting, never saved in patches. Every chip plays as an 8580 (about 26–31% less render time per chip on Raiden), which changes the sound. The worklet keeps each patch's requested model and reports it unchanged, so presets, model controls and model checks are unaffected; turning the pref off restores the requested models. Toggling re-initializes the chips like a model switch: notes stop, and the page re-sends pans, gains and mutes. With threaded render, the workers start with the forced model.
+
+## Open items
+
+- Listening test on Raiden with drums (SID 4–6) and an arp running, at 21 ms and 11 ms, with and without the 8580 pref.
+- iPad Safari regression check of normal playback and recording (threaded render and the 8580 pref are off by default).
+- Polish: detect a sustained clock shortfall and suggest threaded render, showing the added latency.
+- Why overload produces total silence rather than crackle in Chrome on Linux is not established.
