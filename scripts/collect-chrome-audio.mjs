@@ -9,7 +9,7 @@ const seconds=Number(args.find(arg=>!arg.startsWith('--'))??30);
 const profile=args.includes('--profile');
 if(!Number.isFinite(seconds)||seconds<5||seconds>300)throw Error('Duration must be 5–300 seconds');
 const origin='http://127.0.0.1:9222';
-const response=await fetch(origin+'/json/list',{signal:AbortSignal.timeout(5000)});
+const response=await fetch(origin+'/json/list',{signal:globalThis.AbortSignal.timeout(5000)});
 if(!response.ok)throw Error('Chrome discovery failed: '+response.status);
 const targets=(await response.json()).filter(target=>{
  if(target.type!=='page'||!target.webSocketDebuggerUrl)return false;
