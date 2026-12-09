@@ -4,8 +4,11 @@ import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
-export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
-  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null;
+export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
+  // Prefs: run every chip as this model (8580) without changing requested models.
+  forceModel=forceModel===8580?8580:null;
+  let renderWorkers=[];
+  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
   const safetyLimiter=()=>{
     if(typeof context.createDynamicsCompressor!=='function')return context.destination;
@@ -22,6 +25,9 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
     try{safety?.disconnect()}catch{}
+    try{bypassGain?.disconnect()}catch{}
+    for(const worker of renderWorkers){worker.onmessage=null;worker.terminate()}
+    renderWorkers=[];
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
   try {
@@ -59,6 +65,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       meterLoadError=String(error?.message??error);
       eventLog?.add('fx-meter-failed',{contextId,error:meterLoadError});
     }
+    // Opt-in threaded render (diagnostics, session-only): required when requested.
+    if(threadedRender)await deadline(context.audioWorklet.addModule('./src/sid-thread-mix.js?v='+version),'Threaded render module loading');
     onProgress('Preparing SID engine…');
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
@@ -110,13 +118,21 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       return tap;
     };
     eventLog?.add('sid-worklet-connected',{contextId,model});
-    let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null;
+    let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null,forceReady=null;
     let probeId=0,lastProbeAt=-Infinity,timingEnabled=false;
     const pendingProbes=new Map(),pendingEvents=new Map();
     let eventLogEnabled=false;
+    let diagnosticChipCount=SID_CHIP_COUNT,diagnosticChipRequest=null,diagnosticChipId=0;
     node.onprocessorerror=()=>{if(!closed)onStatus({type:'error',message:'SID audio processor stopped unexpectedly'})};
     node.port.onmessage=({data})=>{
       if(closed)return;
+      if(data?.type==='diagnostic-chip-count-result'){
+        const pending=diagnosticChipRequest;
+        if(!pending||pending.id!==data.id)return;
+        diagnosticChipRequest=null;clearTimeout(pending.timer);
+        if(data.count!==pending.count){pending.reject(new Error('Diagnostic chip limit unsupported or rejected'));return}
+        diagnosticChipCount=data.count;pending.resolve(data.count);return;
+      }
       if(data?.type==='note-rendered'){
         if(!eventLogEnabled)return;
         const receivedAt=performance.now();
@@ -163,6 +179,9 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         capture=null;const done=stopResolve;stopResolve=null;stopReject=null;
         done?.();return;
       }
+      if(data?.type==='force-model-applied'){
+        const pending=forceReady;forceReady=null;pending?.resolve(data.model??null);return;
+      }
       if(data?.type==='model-ready'){
         const pending=modelReady;modelReady=null;
         pending?.resolve(data.model);
@@ -188,6 +207,30 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       }
       onStatus(data);
     };
+    let threadInfo=null;
+    if(threadedRender){
+      onProgress('Starting SID render workers…');
+      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,THREAD_LAYOUTS,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
+      const ranges=THREAD_LAYOUTS[threadWorkers]??DEFAULT_THREAD_RANGES;
+      const lead=THREAD_LEAD_CHOICES.includes(threadLeadBlocks)?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS;
+      const ports=await deadline(Promise.all(ranges.map(([first,count])=>new Promise((resolve,reject)=>{
+        const worker=new Worker('./src/sid-render-worker.js?v='+version,{type:'module'});
+        renderWorkers.push(worker);
+        const channel=new MessageChannel();
+        worker.onerror=event=>reject(new Error('SID render worker failed: '+(event?.message??'unknown error')));
+        worker.onmessage=({data})=>{
+          if(data?.type==='ready'){worker.onmessage=null;resolve(channel.port2)}
+          else if(data?.type==='error')reject(new Error('SID render worker: '+data.message));
+        };
+        const copy=bytes.slice(0);
+        worker.postMessage({type:'init',bytes:copy,model:forceModel??model,sampleRate:context.sampleRate,first,count,port:channel.port1},[copy,channel.port1]);
+      }))),'SID render worker startup');
+      if(closed)throw Error('SID engine closed before initialization');
+      threadInfo={workers:ports.length,leadBlocks:lead,latencyMs:threadLatencyMs(lead,context.sampleRate)};
+      node.port.postMessage({type:'threaded-render',ports,ranges:ranges.map(range=>[...range]),lead},ports);
+      eventLog?.add('sid-threaded-render',{contextId,...threadInfo});
+    }
+    if(forceModel)node.port.postMessage({type:'force-model',model:forceModel});
     const transferable=bytes.slice(0);
     node.port.postMessage({type:'load',bytes:transferable,model,traceFirstRender:eventLog?.enabled===true},[transferable]);
     batcher=createSidWriteBatcher(message=>{
@@ -208,7 +251,73 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       }
       node.port.postMessage(message);
     });
-    return {context,node,
+    return {context,node,threadInfo,
+      // Session-only comparison; the normal protected route is unchanged until requested.
+      setDiagnosticBypass(enabled){
+        if(closed||!bus||!safety)throw new Error('Final safety limiter is unavailable');
+        if(Boolean(enabled)===Boolean(bypassGain))return;
+        if(enabled){
+          const gain=context.createGain();gain.gain.value=0.125;
+          gain.connect(context.destination);
+          try{
+            bus.output.disconnect(safety);
+            try{bus.output.connect(gain)}catch(error){bus.output.connect(safety);throw error}
+          }catch(error){gain.disconnect();throw error}
+          bypassGain=gain;
+        }else{
+          bus.output.disconnect(bypassGain);
+          try{bus.output.connect(safety)}catch(error){bus.output.connect(bypassGain);throw error}
+          bypassGain.disconnect();bypassGain=null;
+        }
+      },
+      getDiagnosticBypass(){return Boolean(bypassGain)},
+      getDiagnosticChipCount(){return diagnosticChipCount},
+      setDiagnosticChipCount(count){
+        if(closed||![1,2,3,SID_CHIP_COUNT].includes(count)||diagnosticChipRequest)
+          return Promise.reject(new Error('Diagnostic chip limit unavailable'));
+        return new Promise((resolve,reject)=>{
+          const id=++diagnosticChipId;
+          const timer=setTimeout(()=>{
+            diagnosticChipRequest=null;
+            reject(new Error('No chip-limit acknowledgement; restart engine before continuing'));
+          },8000);
+          diagnosticChipRequest={id,count,timer,resolve,reject};
+          node.port.postMessage({type:'diagnostic-chip-count',id,count});
+        });
+      },
+      createOutputProbe(){
+        if(closed||!bus||!safety)throw new Error('Final output probe is unavailable');
+        // Tap stereo signals separately to avoid hiding phase cancellation in a mono downmix.
+        const sources=[bus.output,bypassGain||safety],taps=[];
+        const cleanup=()=>{
+          for(const {source,splitter,analysers} of taps){
+            try{source.disconnect(splitter)}catch{}
+            splitter.disconnect();
+            for(const analyser of analysers)analyser.disconnect();
+          }
+        };
+        try{
+          for(const source of sources){
+            const splitter=context.createChannelSplitter(2);
+            const analysers=[];
+            taps.push({source,splitter,analysers});
+            source.connect(splitter);
+            for(let channel=0;channel<2;channel++){
+              const analyser=context.createAnalyser();analyser.fftSize=1024;
+              analysers.push(analyser);splitter.connect(analyser,channel);
+            }
+          }
+        }catch(error){cleanup();throw error}
+        const buffer=new Float32Array(1024);
+        return {
+          read:()=>taps.map(({analysers})=>Math.max(...analysers.map(analyser=>{
+            analyser.getFloatTimeDomainData(buffer);
+            let peak=0;for(const sample of buffer)peak=Math.max(peak,Math.abs(sample));
+            return peak;
+          }))),
+          close:cleanup
+        };
+      },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
       setDcBlock(enabled){bus?.setDcBlock?.(enabled)},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
@@ -236,6 +345,19 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           node.port.postMessage({type:'set-model',model:nextModel});
         });
       },
+      // Re-initializes every chip (like a model switch): gains and mutes reset, so
+      // the caller re-syncs them. Requested models are kept and reported unchanged.
+      setForceModel(nextModel){
+        const target=nextModel===8580?8580:null;
+        if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
+        if(target===forceModel)return Promise.resolve(target);
+        return new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{if(forceReady){forceReady=null;reject(new Error('SID model override timed out'))}},4000);
+          forceReady={resolve:model=>{clearTimeout(timer);forceModel=model;resolve(model)},reject:error=>{clearTimeout(timer);reject(error)}};
+          node.port.postMessage({type:'force-model',model:target});
+        });
+      },
+      getForceModel(){return forceModel},
       setChipModel(chip,nextModel){
         if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
         return new Promise((resolve,reject)=>{
@@ -336,6 +458,10 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;
         reject?.(new Error('SID audio closed during WAV capture'));
+        if(diagnosticChipRequest){
+          clearTimeout(diagnosticChipRequest.timer);
+          diagnosticChipRequest.reject(new Error('SID audio closed'));diagnosticChipRequest=null;
+        }
         pendingProbes.clear();
         for(const eventId of pendingEvents.keys())eventLog?.add('engine-closed-before-ack',{eventId});
         pendingEvents.clear();dispose();await closeSidContext(context);

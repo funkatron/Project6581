@@ -28,6 +28,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
  const lifecycle=readFileSync(new URL('../src/sid-audio-lifecycle.js',import.meta.url),'utf8').replace('export function','function');
  const statusUi=readFileSync(new URL('../src/sid-engine-status-ui.js',import.meta.url),'utf8').replace(/export function/g,'function');
  const scope=vm.createContext({$,AudioContext:Context,performance:{now:()=>0},needsAudioResume,
+  visualPaused:()=>false,timeVisualWork:(_name,run)=>run(),
   engines:[
    {model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},
    {model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},
@@ -47,6 +48,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   workletGameArpTiming:{refresh(){},enabled:false},syncWorkletGameArpReport(){},receiveGeneratorReport(){},
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
   flushQueuedKeys(){},refreshEngineStatus(){},
+  forcedSidModel:()=>null,
   stopAndSaveRecording(){},
   loadModule:async path=>moduleHang?new Promise(()=>{}):path.includes('create-residfp')?{createReSidFpAudio:async options=>{
    if(engineError)throw Error('SID engine download failed');
@@ -155,7 +157,7 @@ test('bridge forwards progress/errors, preserves note flushing and silences obso
  }
  const source=readFileSync(new URL('../src/create-residfp-audio.js',import.meta.url),'utf8')
   .replace(/^import .*;\n/gm,'').replace('export async function','async function');
- const scope=vm.createContext({AbortController,AudioWorkletNode:Node,createSidWriteBatcher,closeSidContext,setTimeout,clearTimeout,
+ const scope=vm.createContext({SID_CHIP_COUNT:6,AbortController,AudioWorkletNode:Node,createSidWriteBatcher,closeSidContext,setTimeout,clearTimeout,
   performance,loadSidWasm:async()=>new ArrayBuffer(8),
   fetch:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(0)}),WebAssembly:{compile:async()=>({}),Module:{imports:()=>[]}}});
  vm.runInContext(source,scope);

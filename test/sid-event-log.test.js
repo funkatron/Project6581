@@ -76,7 +76,7 @@ async function bridgeHarness(){
  const eventLog=createSidEventLog({now:()=>time});eventLog.setEnabled(true);
  const context={state:'running',resume:async()=>{},audioWorklet:{addModule:async()=>{}},destination:{},close:async()=>{context.state='closed'}};
  class Node{constructor(){node=this;this.port={postMessage:m=>messages.push(m),close(){}}}connect(){}disconnect(){}}
- const scope=vm.createContext({AbortController,AudioWorkletNode:Node,closeSidContext,setTimeout,clearTimeout,
+ const scope=vm.createContext({SID_CHIP_COUNT:6,AbortController,AudioWorkletNode:Node,closeSidContext,setTimeout,clearTimeout,
   createSidWriteBatcher:post=>createSidWriteBatcher(post,job=>jobs.push(job)),performance:{now:()=>time},
   loadSidWasm:async()=>new ArrayBuffer(8),
   fetch:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(0)}),WebAssembly:{compile:async()=>({}),Module:{imports:()=>[]}}});

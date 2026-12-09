@@ -45,6 +45,7 @@ import {createPerformanceInstrumentState} from "./performance-instrument-state.j
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
+import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
@@ -55,7 +56,7 @@ import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
-import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
+import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
@@ -64,6 +65,11 @@ import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow
 export function startSidStudio(){
 const $=id=>document.getElementById(id);
 const sidStartupLog=[];
+const liveOutputHistory=[];
+function rememberOutputDiagnostic(entry){
+ liveOutputHistory.push({atMs:performance.now(),...entry});
+ if(liveOutputHistory.length>64)liveOutputHistory.shift();
+}
 const sidEventLog=createSidEventLog();
 const studioTrace=createStudioTraceLog();
 let sidInputEvent=null;
@@ -73,6 +79,7 @@ const audioTiming={source:null,roundTripMs:null,renderAvgMs:null,renderMaxMs:nul
 function diagnosticTimingSnapshot(){
  return {
   ...audioTiming,
+  liveOutputHistory:[...liveOutputHistory],
   chipRenderProjection:projectedChipRenderMs({
    renderAvgMs:audioTiming.renderAvgMs,
    renderMaxMs:audioTiming.renderMaxMs,
@@ -99,7 +106,8 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
 const diagnosticsUi=mountDiagnosticsPanel({
  $,studioTrace,sidEventLog,getReportContext:()=>({
   build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
-  selectedSidModel:Number($('chip').value),activeSidModel,
+  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,
+  threadedRender:sidAudio?.threadInfo??null,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
   outputLatencyMs:Number.isFinite(sidContext?.outputLatency)?sidContext.outputLatency*1000:null,
@@ -863,6 +871,20 @@ $('drumPanel')?.addEventListener('drum-audition',event=>{
  if(['kick','sn','ch','oh'].includes(lane))auditionDrumLane(lane);
 });
 const fxDcBlock=mountFxDcBlockPref($,{onChange:enabled=>sidAudio?.setDcBlock?.(enabled)});
+// Prefs: play every SID as an 8580. Re-initializes the chips, so notes stop and
+// per-chip gains and mutes are re-sent.
+const force8580=mountForce8580Pref($,{onChange:async enabled=>{
+ const audio=sidAudio;
+ traceStudio('force-8580',{enabled});
+ if(!audio?.setForceModel||sidEngineBusy())return;
+ try{
+  clearQueuedKeys();panic('force-8580');transport.clearNotes();
+  await audio.setForceModel(enabled?8580:null);
+  if(audio!==sidAudio)return;
+  syncEnginePans();syncEngineChipGains();syncSynthSidMutes();
+ }catch(error){$('force8580Status').textContent='Could not apply: '+String(error.message||error)+'. Restart audio to apply.'}
+}});
+function forcedSidModel(){return force8580.model}
 const workletDrumTiming=mountWorkletDrumTimingPref($,{
  getSupport:()=>audioTiming.sequencerModules,
  onChange:enabled=>{
@@ -1130,11 +1152,11 @@ function stopModulationUiLoop(){
  if(modulationUiFrame!==null){cancelAnimationFrame(modulationUiFrame);modulationUiFrame=null}
 }
 function scheduleModulationUiLoop(){
- if(modulationUiFrame!==null||!modulationUiNeeded())return;
+ if(modulationUiFrame!==null||!modulationUiNeeded()||visualPaused())return;
  modulationUiFrame=requestAnimationFrame(()=>{
   modulationUiFrame=null;
   if(!modulationUiNeeded())return;
-  updateModulation({uiOnly:true});
+  if(!visualPaused())timeVisualWork('modulationUi',()=>updateModulation({uiOnly:true}));
   scheduleModulationUiLoop();
  });
 }
@@ -1247,6 +1269,8 @@ function refreshEngineStatus(){
  $('sidEngineStatus').textContent=formatActiveSidStatus(sidContext.state,activeSidModel,{afterInit:true});
  refreshPlaybackLatencyFooter();
 }
+// Opt-in threaded render: session-only, applied by restarting the engine.
+let threadedRenderRequested=false,threadLeadBlocks=8,threadWorkerCount=3;
 async function startSid({gesture=false}={}){
   if(pendingSidStartup)return pendingSidStartup;
   if(pendingSidClose)return pendingSidClose.then(()=>startSid());
@@ -1300,8 +1324,8 @@ async function startSid({gesture=false}={}){
     void ready.catch(()=>{});
     let timeout;
     const requestedModel=Number($('chip').value);
-    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,onProgress:progress,onStatus:event=>{
-      if(event?.type==='fx-levels'){publishFxLevels(event);return}
+    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,threadLeadBlocks,threadWorkers:threadWorkerCount,forceModel:forcedSidModel(),onProgress:progress,onStatus:event=>{
+      if(event?.type==='fx-levels'){if(current()&&!visualPaused())timeVisualWork('fxMeterDispatch',()=>publishFxLevels(event));return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
       if(event.type==='error'){
@@ -1382,19 +1406,24 @@ async function startSid({gesture=false}={}){
       }
       if(event.type==='meter-levels'){
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
-        publishDrumBusMeters();
-        updateMasterLoudnessFromLevels(event.masterPeak,chipPeakLevels);
+        if(!visualPaused())timeVisualWork('sidMeterDispatch',()=>{
+          publishDrumBusMeters();updateMasterLoudnessFromLevels(event.masterPeak,chipPeakLevels);
+        });
         return;
       }
       if(event.type==='audio-stats'){
         audioTiming.renderAvgMs=event.renderAvgMs;
         audioTiming.renderMaxMs=event.renderMaxMs;
         audioTiming.renderBudgetMs=event.renderBudgetMs;
+        audioTiming.lastWorkletFrame=event.audioFrame??null;
+        audioTiming.lastWorkletReportAtMs=performance.now();
+        audioTiming.threaded=event.threaded??null;
         if($('audioTimingDetails').open)updateAudioTimingReport();
         const peak=(event.peak*100).toFixed(2);
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
-        publishDrumBusMeters();
-        if(Number.isFinite(event.peak))updateMasterLoudnessFromLevels(event.peak,chipPeakLevels);
+        if(!visualPaused())timeVisualWork('sidMeterDispatch',()=>{
+          publishDrumBusMeters();if(Number.isFinite(event.peak))updateMasterLoudnessFromLevels(event.peak,chipPeakLevels);
+        });
         $('sidPlaybackStatus').textContent='SID key presses: '+sidKeys+' · register writes (recent): '+event.writes+' · audio peak: '+peak+'%';
       }
     }});
@@ -1594,6 +1623,196 @@ $('sidReferenceTone').addEventListener('click',()=>{
  status.textContent='Reference tone triggered ('+(++referenceToneCount)+').';
  sidEventLog.add('reference-tone',{contextId:sidAttempt,contextState:context.state,scheduledAudioTimeSeconds:start});
 });
+// Live-output isolation: opt-in probes, no saved setting or default graph change.
+const outputDiagnosticStatus=$('outputDiagnosticStatus');
+const outputDiagnosticReport=$('outputDiagnosticReport');
+const outputDiagnosticBypass=$('outputDiagnosticBypass');
+const outputDiagnosticMeasure=$('outputDiagnosticMeasure');
+const outputDiagnosticRestart=$('outputDiagnosticRestart');
+const outputDiagnosticChips=$('outputDiagnosticChips');
+const outputDiagnosticVisuals=$('outputDiagnosticVisuals');
+outputDiagnosticVisuals.checked=false;
+outputDiagnosticVisuals.addEventListener('change',()=>{
+ setVisualPause(outputDiagnosticVisuals.checked);
+ if(visualPaused())stopModulationUiLoop();else syncModulationUiLoop();
+ rememberOutputDiagnostic({type:'visual-pause',paused:visualPaused()});
+});
+let diagnosticChipUncertain=false;
+function syncOutputDiagnosticBypass(){
+ const bypass=Boolean(sidAudio?.getDiagnosticBypass?.());
+ outputDiagnosticChips.value=String(sidAudio?.getDiagnosticChipCount?.()??6);
+ outputDiagnosticBypass.setAttribute('aria-pressed',String(bypass));
+ outputDiagnosticBypass.textContent=bypass?'Restore safety limiter':'Bypass safety limiter (−18 dB)';
+}
+$('outputDiagnosticTone').addEventListener('click',()=>{
+ $('sidReferenceTone').click();
+ outputDiagnosticStatus.textContent=$('sidReferenceStatus').textContent;
+ rememberOutputDiagnostic({type:'reference-tone',status:outputDiagnosticStatus.textContent,chipCount:sidAudio?.getDiagnosticChipCount?.()??null});
+});
+outputDiagnosticBypass.addEventListener('click',()=>{
+ try{
+  if(!sidAudio||sidEngineBusy())throw new Error('Wait for SID to be ready');
+  sidAudio.setDiagnosticBypass(!sidAudio.getDiagnosticBypass());
+  rememberOutputDiagnostic({type:'bypass',enabled:sidAudio.getDiagnosticBypass()});
+  outputDiagnosticStatus.textContent=sidAudio.getDiagnosticBypass()
+   ?'Safety limiter bypassed; output attenuated by 18 dB.':'Safety limiter restored.';
+ }catch(error){outputDiagnosticStatus.textContent=String(error.message||error)}
+ syncOutputDiagnosticBypass();
+});
+outputDiagnosticChips.addEventListener('change',async()=>{
+ const audio=sidAudio,count=Number(outputDiagnosticChips.value);
+ if(audio?.threadInfo){
+  outputDiagnosticStatus.textContent='Chip limits are unavailable with threaded render. Turn it off first.';
+  syncOutputDiagnosticBypass();return;
+ }
+ if(!audio||sidEngineBusy()||recordBusy||sidRecorder?.recording||diagnosticChipUncertain){
+  outputDiagnosticStatus.textContent='Stop recording and wait for SID; restart if the chip count is uncertain.';
+  syncOutputDiagnosticBypass();return;
+ }
+ outputDiagnosticChips.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticRestart.disabled=true;
+ try{
+  clearQueuedKeys();panic('diagnostic-chip-count');transport.clearNotes();
+  await audio.setDiagnosticChipCount(count);
+  if(audio!==sidAudio)throw new Error('Engine changed during chip-limit request');
+  traceStudio('diagnostic-chip-count',{count});
+  rememberOutputDiagnostic({type:'chip-count',count});
+  outputDiagnosticStatus.textContent=count+' SID chips rendered. Play a note or measure.';
+ }catch(error){
+  diagnosticChipUncertain=true;
+  outputDiagnosticStatus.textContent=String(error.message||error)+'. Restart audio engine.';
+ }finally{
+  outputDiagnosticChips.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticRestart.disabled=false;
+  syncOutputDiagnosticBypass();
+ }
+});
+outputDiagnosticMeasure.addEventListener('click',async()=>{
+ const audio=sidAudio,context=audio?.context;
+ if(!audio||context.state!=='running'||sidEngineBusy()||diagnosticChipUncertain){
+  outputDiagnosticStatus.textContent='Enable audio and wait for SID to be ready.';return;
+ }
+ let probe,probeFrame=null;
+ const bypass=audio.getDiagnosticBypass(),chipCount=audio.getDiagnosticChipCount();
+ const visualsPaused=visualPaused();outputDiagnosticVisuals.disabled=true;
+ outputDiagnosticChips.disabled=true;
+ outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;outputDiagnosticRestart.disabled=true;
+ try{
+  probe=audio.createOutputProbe();
+  const start=performance.now(),audioStart=context.currentTime,threadStart=audioTiming.threaded?{...audioTiming.threaded}:null;
+  let pre=0,post=0;
+  const samples=[],visualStats=beginVisualMeasurement();
+  const frameStats={count:0,maxGapMs:0,over50ms:0};
+  let lastFrame=null;
+  const tick=now=>{
+   if(lastFrame!==null){const gap=now-lastFrame;frameStats.count++;frameStats.maxGapMs=Math.max(frameStats.maxGapMs,gap);if(gap>50)frameStats.over50ms++}
+   lastFrame=now;probeFrame=requestAnimationFrame(tick);
+  };
+  probeFrame=requestAnimationFrame(tick);
+  audio.setTimingEnabled(true);
+  outputDiagnosticStatus.textContent='Measuring for 5 seconds — play or run a pattern.';
+  while(performance.now()-start<5000){
+   if(audio!==sidAudio||context.state!=='running')throw new Error('Audio context changed during measurement');
+   const [a,b]=probe.read();pre=Math.max(pre,a);post=Math.max(post,b);
+   const ts=context.getOutputTimestamp?.();
+   if(samples.length<64)samples.push({wallMs:performance.now()-start,audioSeconds:context.currentTime-audioStart,
+    prePeak:a,postPeak:b,outputContextTime:ts?.contextTime??null,outputPerformanceTime:ts?.performanceTime??null,
+    workletFrame:audioTiming.lastWorkletFrame??null,workletReportAtMs:audioTiming.lastWorkletReportAtMs??null,
+    renderAvgMs:audioTiming.renderAvgMs,renderMaxMs:audioTiming.renderMaxMs});
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if(audio!==sidAudio||context.state!=='running')throw new Error('Audio context changed during measurement');
+  const wall=(performance.now()-start)/1000,elapsed=context.currentTime-audioStart;
+  const db=value=>value>0?(20*Math.log10(value)).toFixed(1)+' dBFS':'silent';
+  const ms=value=>Number.isFinite(value)?value.toFixed(2)+' ms':'not reported';
+  const report={
+   route:bypass?'attenuated bypass':'safety limiter',chipCount,visualsPaused,
+   sampleRate:context.sampleRate,baseLatency:context.baseLatency,outputLatency:context.outputLatency??null,
+   visibility:document.visibilityState,visualStats,frameStats,samples,
+   prePeak:pre,postPeak:post,wallSeconds:wall,audioSeconds:elapsed,
+   renderAvgMs:audioTiming.renderAvgMs,renderMaxMs:audioTiming.renderMaxMs,
+   renderBudgetMs:audioTiming.renderBudgetMs,contextState:context.state,
+   threadInfo:audio.threadInfo??null,threadStats:audioTiming.threaded??null,
+   threadWindow:threadStatsWindow(threadStart,audioTiming.threaded)
+  };
+  outputDiagnosticReport.textContent=[
+   'Rendered SID chips: '+chipCount,'Visual updates: '+(visualsPaused?'paused':'on'),'Route: '+report.route,'Before limiter: '+db(pre),'After selected route: '+db(post),
+   'Audio clock: '+elapsed.toFixed(2)+' s / '+wall.toFixed(2)+' s wall time',
+   'Clock ratio: '+(elapsed/wall*100).toFixed(1)+'%',
+   'WASM render avg/max: '+ms(report.renderAvgMs)+' / '+ms(report.renderMaxMs),
+   'Render budget: '+ms(report.renderBudgetMs),
+   'Threaded render: '+(report.threadInfo?report.threadInfo.workers+' workers · +'+report.threadInfo.latencyMs.toFixed(1)+' ms latency':'off'),
+   ...(report.threadInfo?['Missing blocks this measurement: '+(report.threadWindow?report.threadWindow.missingBlocks+' of '+report.threadWindow.blocks:'not reported'),
+    'Missing blocks since engine start: '+(report.threadStats?report.threadStats.missingBlocks+' of '+report.threadStats.blocks:'not reported')]:[]),
+   'Animation frames: '+frameStats.count+' · longest gap '+ms(frameStats.maxGapMs)+' · >50 ms: '+frameStats.over50ms,
+   ...Object.entries(visualStats).map(([name,stat])=>name+': '+stat.calls+' calls / '+ms(stat.totalMs)+' total / '+ms(stat.maxMs)+' max')
+  ].join('\n');
+  rememberOutputDiagnostic({type:'measurement',...report});
+  traceStudio('live-output-probe',{chipCount,visualsPaused,clockRatio:elapsed/wall,prePeak:pre,postPeak:post});
+  outputDiagnosticStatus.textContent='Measurement complete. Copy the values or diagnostic bundle.';
+ }catch(error){outputDiagnosticStatus.textContent=String(error.message||error);rememberOutputDiagnostic({type:'measurement-error',message:String(error.message||error),chipCount,visualsPaused})}
+ finally{
+  if(probeFrame!==null)cancelAnimationFrame(probeFrame);
+  endVisualMeasurement();outputDiagnosticVisuals.disabled=false;
+  probe?.close();
+  if(audio===sidAudio)audio.setTimingEnabled($('audioTimingDetails').open);
+  outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;outputDiagnosticRestart.disabled=false;outputDiagnosticChips.disabled=false;
+  syncOutputDiagnosticBypass();
+ }
+});
+outputDiagnosticRestart.addEventListener('click',async()=>{
+ if(sidEngineBusy()||recordBusy||sidRecorder?.recording){
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ outputDiagnosticRestart.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;outputDiagnosticChips.disabled=true;
+ try{
+  $('recordToggle').disabled=true;
+  await retireSidAudio();
+  await startSid();
+  diagnosticChipUncertain=false;
+  outputDiagnosticVisuals.checked=false;setVisualPause(false);syncModulationUiLoop();
+  rememberOutputDiagnostic({type:'restart',success:Boolean(sidAudio)});
+  outputDiagnosticStatus.textContent=sidAudio?'Engine restarted. Tap a key to enable audio.':'Restart failed; see engine status.';
+ }catch(error){outputDiagnosticStatus.textContent='Restart failed: '+String(error.message||error)+'. Reload the page.'}
+ finally{
+  outputDiagnosticRestart.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;outputDiagnosticChips.disabled=false;
+  syncOutputDiagnosticBypass();
+ }
+});
+const outputDiagnosticThreaded=$('outputDiagnosticThreaded');
+outputDiagnosticThreaded.checked=false;
+outputDiagnosticThreaded.addEventListener('change',()=>{
+ if(sidEngineBusy()||recordBusy||sidRecorder?.recording){
+  outputDiagnosticThreaded.checked=threadedRenderRequested;
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ threadedRenderRequested=outputDiagnosticThreaded.checked;
+ rememberOutputDiagnostic({type:'threaded-render',enabled:threadedRenderRequested});
+ outputDiagnosticRestart.click();
+});
+const outputDiagnosticThreadWorkers=$('outputDiagnosticThreadWorkers');
+outputDiagnosticThreadWorkers.value=String(threadWorkerCount);
+outputDiagnosticThreadWorkers.addEventListener('change',()=>{
+ if(threadedRenderRequested&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
+  outputDiagnosticThreadWorkers.value=String(threadWorkerCount);
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ threadWorkerCount=Number(outputDiagnosticThreadWorkers.value)===6?6:3;
+ rememberOutputDiagnostic({type:'threaded-render-workers',workers:threadWorkerCount});
+ if(threadedRenderRequested)outputDiagnosticRestart.click();
+ else outputDiagnosticStatus.textContent='Worker layout applies when threaded render is on.';
+});
+const outputDiagnosticThreadLead=$('outputDiagnosticThreadLead');
+outputDiagnosticThreadLead.value=String(threadLeadBlocks);
+outputDiagnosticThreadLead.addEventListener('change',()=>{
+ if(threadedRenderRequested&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
+  outputDiagnosticThreadLead.value=String(threadLeadBlocks);
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ threadLeadBlocks=Number(outputDiagnosticThreadLead.value)===4?4:8;
+ rememberOutputDiagnostic({type:'threaded-render-lead',leadBlocks:threadLeadBlocks});
+ if(threadedRenderRequested)outputDiagnosticRestart.click();
+ else outputDiagnosticStatus.textContent='Render-ahead applies when threaded render is on.';
+});
+$('diagnosticsOpen').addEventListener('click',syncOutputDiagnosticBypass);
 // Stop capture before Safari suspends background page timers.
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&sidRecorder?.recording&&!recordBusy)void stopAndSaveRecording();

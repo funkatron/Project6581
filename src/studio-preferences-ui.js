@@ -149,3 +149,34 @@ export function mountFxDcBlockPref($,{storage=globalThis.localStorage,onChange=(
  refresh();
  return {get enabled(){return enabled},refresh};
 }
+
+export const FORCE_8580_KEY='project6581.force-8580';
+export function force8580Status(enabled){
+ return enabled
+  ?'On: every SID plays as an 8580, which uses about a quarter less CPU per chip. Patches keep their saved models.'
+  :'Off: each SID plays the model its patch selects.';
+}
+/**
+ * Prefs: run every SID as an 8580 (lighter on slow CPUs; changes the sound).
+ * Off by default; a device setting, never saved in patches.
+ */
+export function mountForce8580Pref($,{storage=globalThis.localStorage,onChange=()=>{}}={}){
+ const input=$('force8580');
+ let enabled=false;
+ try{enabled=storage?.getItem(FORCE_8580_KEY)==='on'}catch{enabled=false}
+ const refresh=()=>{
+  const status=$('force8580Status');
+  if(status)status.textContent=force8580Status(enabled);
+ };
+ if(input){
+  input.checked=enabled;
+  input.addEventListener('change',()=>{
+   enabled=input.checked===true;
+   try{storage?.setItem(FORCE_8580_KEY,enabled?'on':'off')}catch{/* private mode: keep for this session */}
+   refresh();
+   onChange(enabled);
+  });
+ }
+ refresh();
+ return {get enabled(){return enabled},get model(){return enabled?8580:null},refresh};
+}

@@ -5,7 +5,7 @@ const browser=['window','document','navigator','location','performance','console
  'setInterval','clearInterval','requestAnimationFrame','cancelAnimationFrame','queueMicrotask','structuredClone',
  'AudioContext','AudioWorkletNode','OfflineAudioContext','MediaRecorder','MediaStream','Blob','File','FileReader',
  'URL','URLSearchParams','fetch','AbortController','Response','Request','Headers','WebAssembly','TextEncoder',
- 'TextDecoder','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','PointerEvent','DOMParser',
+ 'TextDecoder','Worker','MessageChannel','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','PointerEvent','DOMParser',
  'MutationObserver','ResizeObserver','IntersectionObserver','getComputedStyle','matchMedia','localStorage',
  'sessionStorage','crypto','alert','confirm','prompt','globalThis','self','btoa','atob','Image','CSS','Intl',
  'DataView','ArrayBuffer','SharedArrayBuffer','Float32Array','Int16Array','Uint8Array','Int32Array','Uint32Array',

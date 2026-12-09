@@ -27,6 +27,7 @@ std::array<float, kChipCount> chip_gain{};
 // Mute/solo for the synth SIDs (UI state, not saved in presets): 0 = muted, 1 = audible.
 std::array<float, kChipCount> chip_mute_gain{};
 std::array<float, kChipCount> chip_peak{};
+int diagnostic_chip_count = kChipCount;
 int init_stage = 0;
 char init_error[256] = "";
 constexpr double kPi = 3.14159265358979323846;
@@ -46,6 +47,7 @@ float gain_from_db(int db) {
 }
 extern "C" {
 int sid_init(int model, int sample_rate) {
+  diagnostic_chip_count = kChipCount;
   init_stage = 1;
   init_error[0] = '\0';
   try {
@@ -103,14 +105,25 @@ void sid_write(int reg, int value) {
   const int index=reg/0x20, local=reg%0x20;
   if(index<kChipCount && local<=0x18 && chips[index]) chips[index]->write(local,static_cast<uint8_t>(value));
 }
-int sid_render(int frames) {
-  if (!chips[0] || frames < 1 || frames > 4096) return 0;
-  std::fill(buffer,buffer+frames*2,0);
+// Diagnostic only: excluded chips retain register writes but their clocks are paused.
+int sid_set_diagnostic_chip_count(int count) {
+  if (count != 1 && count != 2 && count != 3 && count != kChipCount) return 0;
+  diagnostic_chip_count = count;
+  for (int i = count; i < kChipCount; ++i) chip_peak[i] = 0.f;
+  return diagnostic_chip_count;
+}
+}
+namespace {
+void clear_accumulators(int frames) {
   std::fill(keys_acc_l,keys_acc_l+frames,0);
   std::fill(keys_acc_r,keys_acc_r+frames,0);
   std::fill(drums_acc_l,drums_acc_l+frames,0);
   std::fill(drums_acc_r,drums_acc_r+frames,0);
-  for (int index = 0; index < kChipCount; ++index) {
+}
+// Clocks chips [first, end) into the integer bus accumulators. Shared by the
+// single-thread render and the opt-in threaded render so both mix identically.
+void accumulate_chips(int first, int end, int frames) {
+  for (int index = first; index < end; ++index) {
     auto& chip = chips[index];
     if (!chip) continue;
     chip->clock(scratch, frames);
@@ -133,6 +146,14 @@ int sid_render(int frames) {
     // Per-chip meters track post-pan bus contribution (matches mixed PCM master meter).
     chip_peak[index] = std::max(chip_peak[index] * 0.85f, blockPeak);
   }
+}
+}
+extern "C" {
+int sid_render(int frames) {
+  if (!chips[0] || frames < 1 || frames > 4096) return 0;
+  std::fill(buffer,buffer+frames*2,0);
+  clear_accumulators(frames);
+  accumulate_chips(0, diagnostic_chip_count, frames);
   const float stemScale = 1.f / (static_cast<float>(kChipCount) * 32768.f);
   for (int i = 0; i < frames; ++i) {
     const int32_t left = keys_acc_l[i] + drums_acc_l[i];
@@ -145,6 +166,26 @@ int sid_render(int frames) {
     stem_drums[i * 2 + 1] = static_cast<float>(drums_acc_r[i]) * stemScale;
   }
   return frames;
+}
+// Opt-in threaded render: clocks only chips [first, first+count) and leaves the
+// int32 bus accumulators for the caller, who sums them across instances and
+// applies the same divisor, clamp and stem scale as sid_render.
+int sid_render_range(int first, int count, int frames) {
+  if (!chips[0] || frames < 1 || frames > 4096) return 0;
+  if (first < 0 || count < 1 || first + count > kChipCount) return 0;
+  clear_accumulators(frames);
+  accumulate_chips(first, first + count, frames);
+  return frames;
+}
+// 0 = keys left, 1 = keys right, 2 = drums left, 3 = drums right.
+uintptr_t sid_bus_acc_ptr(int bus) {
+  switch (bus) {
+    case 0: return reinterpret_cast<uintptr_t>(keys_acc_l);
+    case 1: return reinterpret_cast<uintptr_t>(keys_acc_r);
+    case 2: return reinterpret_cast<uintptr_t>(drums_acc_l);
+    case 3: return reinterpret_cast<uintptr_t>(drums_acc_r);
+    default: return 0;
+  }
 }
 uintptr_t sid_pcm_ptr() { return reinterpret_cast<uintptr_t>(buffer); }
 uintptr_t sid_keys_pcm_ptr() { return reinterpret_cast<uintptr_t>(stem_keys); }
