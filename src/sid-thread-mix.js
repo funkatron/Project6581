@@ -16,6 +16,8 @@ export const THREAD_CHIP_COUNT=6;
 export const THREAD_BLOCK_FRAMES=128;
 export const DEFAULT_THREAD_RANGES=Object.freeze([[0,2],[2,2],[4,2]]);
 export const DEFAULT_THREAD_LEAD_BLOCKS=8;
+// Render-ahead choices: 8 blocks (21.3 ms at 48 kHz) or 4 blocks (10.7 ms).
+export const THREAD_LEAD_CHOICES=Object.freeze([8,4]);
 // Flat op stream: [code, args...]. Every worker applies every op so all
 // instances keep identical register and configuration state.
 export const OP={write:0,chipModel:1,pan:2,gain:3,mute:4,reset:5,init:6};

@@ -48,6 +48,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   workletGameArpTiming:{refresh(){},enabled:false},syncWorkletGameArpReport(){},receiveGeneratorReport(){},
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
   flushQueuedKeys(){},refreshEngineStatus(){},
+  forcedSidModel:()=>null,
   stopAndSaveRecording(){},
   loadModule:async path=>moduleHang?new Promise(()=>{}):path.includes('create-residfp')?{createReSidFpAudio:async options=>{
    if(engineError)throw Error('SID engine download failed');

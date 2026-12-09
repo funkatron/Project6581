@@ -55,13 +55,13 @@ function apply(e,ops){
  }
 }
 
-for(const model of [6581,8580]){
- test(`threaded render matches single-thread sid_render in timing and level, differing only by dither (${model})`,async t=>{
+for(const [model,lead] of [[6581,8],[8580,8],[6581,4]]){
+ test(`threaded render matches single-thread sid_render in timing and level, differing only by dither (${model}, ${lead}-block lead)`,async t=>{
   if(!existsSync(wasmPath)){t.skip('dist/residfp.wasm not built (run scripts/build-residfp.sh with Emscripten)');return}
   const bytes=readFileSync(wasmPath);
   const probe=await instance(bytes,model);
   if(typeof probe.sid_render_range!=='function'){t.skip('dist/residfp.wasm predates threaded render exports');return}
-  const lead=8,blocks=160;
+  const blocks=160;
   // Reference: lead idle blocks (the workers' primed blocks), then the traffic.
   const reference=await instance(bytes,model);
   for(let i=0;i<lead;i++)reference.sid_render(128);

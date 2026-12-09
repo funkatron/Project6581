@@ -56,7 +56,7 @@ import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
-import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
+import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
@@ -106,7 +106,8 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
 const diagnosticsUi=mountDiagnosticsPanel({
  $,studioTrace,sidEventLog,getReportContext:()=>({
   build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
-  selectedSidModel:Number($('chip').value),activeSidModel,
+  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,
+  threadedRender:sidAudio?.threadInfo??null,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
   outputLatencyMs:Number.isFinite(sidContext?.outputLatency)?sidContext.outputLatency*1000:null,
@@ -870,6 +871,20 @@ $('drumPanel')?.addEventListener('drum-audition',event=>{
  if(['kick','sn','ch','oh'].includes(lane))auditionDrumLane(lane);
 });
 const fxDcBlock=mountFxDcBlockPref($,{onChange:enabled=>sidAudio?.setDcBlock?.(enabled)});
+// Prefs: play every SID as an 8580. Re-initializes the chips, so notes stop and
+// per-chip gains and mutes are re-sent.
+const force8580=mountForce8580Pref($,{onChange:async enabled=>{
+ const audio=sidAudio;
+ traceStudio('force-8580',{enabled});
+ if(!audio?.setForceModel||sidEngineBusy())return;
+ try{
+  clearQueuedKeys();panic('force-8580');transport.clearNotes();
+  await audio.setForceModel(enabled?8580:null);
+  if(audio!==sidAudio)return;
+  syncEnginePans();syncEngineChipGains();syncSynthSidMutes();
+ }catch(error){$('force8580Status').textContent='Could not apply: '+String(error.message||error)+'. Restart audio to apply.'}
+}});
+function forcedSidModel(){return force8580.model}
 const workletDrumTiming=mountWorkletDrumTimingPref($,{
  getSupport:()=>audioTiming.sequencerModules,
  onChange:enabled=>{
@@ -1255,7 +1270,7 @@ function refreshEngineStatus(){
  refreshPlaybackLatencyFooter();
 }
 // Opt-in threaded render: session-only, applied by restarting the engine.
-let threadedRenderRequested=false;
+let threadedRenderRequested=false,threadLeadBlocks=8;
 async function startSid({gesture=false}={}){
   if(pendingSidStartup)return pendingSidStartup;
   if(pendingSidClose)return pendingSidClose.then(()=>startSid());
@@ -1309,7 +1324,7 @@ async function startSid({gesture=false}={}){
     void ready.catch(()=>{});
     let timeout;
     const requestedModel=Number($('chip').value);
-    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,onProgress:progress,onStatus:event=>{
+    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,threadLeadBlocks,forceModel:forcedSidModel(),onProgress:progress,onStatus:event=>{
       if(event?.type==='fx-levels'){if(current()&&!visualPaused())timeVisualWork('fxMeterDispatch',()=>publishFxLevels(event));return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
@@ -1772,6 +1787,18 @@ outputDiagnosticThreaded.addEventListener('change',()=>{
  threadedRenderRequested=outputDiagnosticThreaded.checked;
  rememberOutputDiagnostic({type:'threaded-render',enabled:threadedRenderRequested});
  outputDiagnosticRestart.click();
+});
+const outputDiagnosticThreadLead=$('outputDiagnosticThreadLead');
+outputDiagnosticThreadLead.value=String(threadLeadBlocks);
+outputDiagnosticThreadLead.addEventListener('change',()=>{
+ if(threadedRenderRequested&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
+  outputDiagnosticThreadLead.value=String(threadLeadBlocks);
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ threadLeadBlocks=Number(outputDiagnosticThreadLead.value)===4?4:8;
+ rememberOutputDiagnostic({type:'threaded-render-lead',leadBlocks:threadLeadBlocks});
+ if(threadedRenderRequested)outputDiagnosticRestart.click();
+ else outputDiagnosticStatus.textContent='Render-ahead applies when threaded render is on.';
 });
 $('diagnosticsOpen').addEventListener('click',syncOutputDiagnosticBypass);
 // Stop capture before Safari suspends background page timers.

@@ -52,6 +52,14 @@
   </div>
   <p id="fxDcBlockStatus" class="midi-status" role="status">On: a 20 Hz low cut ends the effects chain and the bypassed sound, so recordings carry no DC offset.</p>
  </section>
+ <section class="preferences-section" aria-labelledby="force8580PrefsTitle">
+  <h3 id="force8580PrefsTitle">SID model</h3>
+  <p class="preferences-hint">For slow computers: play every SID as an 8580, which uses about a quarter less CPU per chip but sounds different from the 6581 (cleaner filter, different combined waveforms). Patches keep their saved models. Off by default.</p>
+  <div class="preferences-grid">
+   <label><input id="force8580" type="checkbox"> Play all SIDs as 8580</label>
+  </div>
+  <p id="force8580Status" class="midi-status" role="status">Off: each SID plays the model its patch selects.</p>
+ </section>
  <section class="preferences-section" aria-labelledby="softwareNoticesTitle">
   <h3 id="softwareNoticesTitle">About and licenses</h3>
   <p class="preferences-hint">Project6581 uses reSIDfp to emulate the Commodore 64’s MOS 6581 and 8580 sound chips. The engine runs as WebAssembly in the browser’s AudioWorklet.</p>
@@ -156,13 +164,14 @@
   <div class="diagnostics-actions">
    <label>Rendered SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
    <label><input type="checkbox" id="outputDiagnosticVisuals"> Pause meter and modulation visuals</label>
-   <label><input type="checkbox" id="outputDiagnosticThreaded"> Threaded SID render (3 workers, about 21 ms more latency)</label>
+   <label><input type="checkbox" id="outputDiagnosticThreaded"> Threaded SID render (3 workers)</label>
+   <label>Render-ahead <select id="outputDiagnosticThreadLead"><option value="8" selected>21 ms · safer</option><option value="4">11 ms · lower latency</option></select></label>
    <button id="outputDiagnosticTone" type="button">Test output tone</button>
    <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
    <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
    <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
   </div>
-  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across three worker threads with identical output, delayed by about 21 ms; chip limits are unavailable while it is on.</p>
+  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across three worker threads with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p>
   <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
   <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
  </section>

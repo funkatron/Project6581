@@ -71,8 +71,16 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.noteController=null;this.noteControllerMissing=0;
     // Step G3: Game Arp + Root Arp root clock (worklet-generators.js), when the page asks.
     this.generators=null;
+    // Prefs: forced model (8580) for every chip. Requested models are kept so the
+    // override can be removed and so replies report what the page asked for.
+    this.forceModel=null;this.requestedModel=null;this.requestedChipModels=new Array(SID_CHIP_COUNT).fill(null);
     this.port.onmessage=({data})=>{
-      if(data?.type==='threaded-render'){
+      if(data?.type==='force-model'){
+        const model=data.model===8580?8580:null;
+        if(model!==this.forceModel){this.forceModel=model;if(this.exports)this.reapplyModels()}
+        else this.port.postMessage({type:'force-model-applied',model});
+      }
+      else if(data?.type==='threaded-render'){
         // Opt-in, session-only: must arrive before 'load' (create-residfp-audio.js).
         this.threadedConfig={ports:data.ports,ranges:data.ranges,lead:data.lead};
       }
@@ -173,7 +181,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       progress('Initializing SID runtime…');
       e._initialize?.();
       progress('Initializing SID chip…');
-      if(!e.sid_init(model,sampleRate)){
+      this.requestedModel=model;
+      if(!e.sid_init(this.effectiveModel(model),sampleRate)){
         let detail='';
         const ptr=e.sid_init_error?.();
         if(Number.isInteger(ptr)&&ptr>=0&&ptr<e.memory.buffer.byteLength){
@@ -366,7 +375,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.queue.length=0;
       this.pitchEnvelopes.clear();
       e.sid_reset?.();
-      if(!e.sid_init(model,sampleRate)){
+      this.requestedModel=model;this.requestedChipModels.fill(null);
+      if(!e.sid_init(this.effectiveModel(model),sampleRate)){
         throw Error('SID model switch failed at stage '+(e.sid_init_stage?.()??'unknown'));
       }
       // Reinitialization restores six native chips; retain the session's diagnostic limit.
@@ -374,12 +384,31 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.port.postMessage({type:'model-ready',model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
   }
+  effectiveModel(model){return this.forceModel??model}
+  // Applies a changed override: reinitializes like a model switch, then restores
+  // each chip's requested model through the override. Gains and mutes reset in
+  // native sid_init; the page re-syncs them after 'force-model-applied'.
+  reapplyModels(){
+    const e=this.exports;
+    try{
+      if(!e?.sid_init||this.requestedModel===null)throw Error('SID engine is not ready');
+      this.queue.length=0;this.pitchEnvelopes.clear();
+      e.sid_reset?.();
+      if(!e.sid_init(this.effectiveModel(this.requestedModel),sampleRate))throw Error('SID model override failed at stage '+(e.sid_init_stage?.()??'unknown'));
+      if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
+      this.requestedChipModels.forEach((model,chip)=>{
+        if(model!==null&&!e.sid_set_chip_model?.(chip,this.effectiveModel(model)))throw Error('SID chip model override failed');
+      });
+      this.port.postMessage({type:'force-model-applied',model:this.forceModel});
+    }catch(err){this.port.postMessage({type:'error',message:String(err)})}
+  }
   setChipModel(chip,model){
     const e=this.exports;
     try{
       if(!e?.sid_set_chip_model)throw Error('Per-chip model switch is unavailable');
       if(!Number.isInteger(chip)||chip<0||chip>=SID_CHIP_COUNT)throw Error('Invalid chip index');
-      if(!e.sid_set_chip_model(chip,model))throw Error('SID chip model switch failed');
+      if(!e.sid_set_chip_model(chip,this.effectiveModel(model)))throw Error('SID chip model switch failed');
+      this.requestedChipModels[chip]=model;
       this.port.postMessage({type:'chip-model-ready',chip,model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
   }

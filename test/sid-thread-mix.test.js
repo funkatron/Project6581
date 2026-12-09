@@ -92,11 +92,19 @@ test('threaded render is opt-in: off by default and wired through an engine rest
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const audio=readFileSync(new URL('../src/create-residfp-audio.js',import.meta.url),'utf8');
- assert.match(studio,/let threadedRenderRequested=false;/);
+ assert.match(studio,/let threadedRenderRequested=false,threadLeadBlocks=8;/);
  assert.match(studio,/outputDiagnosticThreaded\.checked=false;/);
  assert.match(studio,/threadedRender:threadedRenderRequested/);
  assert.match(html,/id="outputDiagnosticThreaded"(?![^>]*checked)/);
- assert.match(audio,/threadedRender=false\}/);
+ assert.match(audio,/threadedRender=false[,}]/);
  // The threaded module is only loaded when requested.
  assert.match(audio,/if\(threadedRender\)await deadline\(context\.audioWorklet\.addModule\('\.\/src\/sid-thread-mix\.js/);
+});
+
+test('render-ahead is 21 ms by default, 11 ms by choice, and validated at engine creation',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const audio=readFileSync(new URL('../src/create-residfp-audio.js',import.meta.url),'utf8');
+ assert.match(html,/<option value="8" selected>21 ms · safer<\/option><option value="4">11 ms · lower latency<\/option>/);
+ assert.match(audio,/THREAD_LEAD_CHOICES\.includes\(threadLeadBlocks\)\?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS/);
+ assert.equal(threadLatencyMs(4,48000).toFixed(1),'10.7');
 });

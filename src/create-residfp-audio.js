@@ -4,7 +4,9 @@ import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
-export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false}={}){
+export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,forceModel=null}={}){
+  // Prefs: run every chip as this model (8580) without changing requested models.
+  forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
   let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
@@ -116,7 +118,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       return tap;
     };
     eventLog?.add('sid-worklet-connected',{contextId,model});
-    let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null;
+    let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null,forceReady=null;
     let probeId=0,lastProbeAt=-Infinity,timingEnabled=false;
     const pendingProbes=new Map(),pendingEvents=new Map();
     let eventLogEnabled=false;
@@ -177,6 +179,9 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         capture=null;const done=stopResolve;stopResolve=null;stopReject=null;
         done?.();return;
       }
+      if(data?.type==='force-model-applied'){
+        const pending=forceReady;forceReady=null;pending?.resolve(data.model??null);return;
+      }
       if(data?.type==='model-ready'){
         const pending=modelReady;modelReady=null;
         pending?.resolve(data.model);
@@ -205,7 +210,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     let threadInfo=null;
     if(threadedRender){
       onProgress('Starting SID render workers…');
-      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
+      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
+      const lead=THREAD_LEAD_CHOICES.includes(threadLeadBlocks)?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS;
       const ports=await deadline(Promise.all(DEFAULT_THREAD_RANGES.map(([first,count])=>new Promise((resolve,reject)=>{
         const worker=new Worker('./src/sid-render-worker.js?v='+version,{type:'module'});
         renderWorkers.push(worker);
@@ -216,13 +222,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           else if(data?.type==='error')reject(new Error('SID render worker: '+data.message));
         };
         const copy=bytes.slice(0);
-        worker.postMessage({type:'init',bytes:copy,model,sampleRate:context.sampleRate,first,count,port:channel.port1},[copy,channel.port1]);
+        worker.postMessage({type:'init',bytes:copy,model:forceModel??model,sampleRate:context.sampleRate,first,count,port:channel.port1},[copy,channel.port1]);
       }))),'SID render worker startup');
       if(closed)throw Error('SID engine closed before initialization');
-      threadInfo={workers:ports.length,leadBlocks:DEFAULT_THREAD_LEAD_BLOCKS,latencyMs:threadLatencyMs(DEFAULT_THREAD_LEAD_BLOCKS,context.sampleRate)};
-      node.port.postMessage({type:'threaded-render',ports,ranges:DEFAULT_THREAD_RANGES.map(range=>[...range]),lead:DEFAULT_THREAD_LEAD_BLOCKS},ports);
+      threadInfo={workers:ports.length,leadBlocks:lead,latencyMs:threadLatencyMs(lead,context.sampleRate)};
+      node.port.postMessage({type:'threaded-render',ports,ranges:DEFAULT_THREAD_RANGES.map(range=>[...range]),lead},ports);
       eventLog?.add('sid-threaded-render',{contextId,...threadInfo});
     }
+    if(forceModel)node.port.postMessage({type:'force-model',model:forceModel});
     const transferable=bytes.slice(0);
     node.port.postMessage({type:'load',bytes:transferable,model,traceFirstRender:eventLog?.enabled===true},[transferable]);
     batcher=createSidWriteBatcher(message=>{
@@ -337,6 +344,19 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           node.port.postMessage({type:'set-model',model:nextModel});
         });
       },
+      // Re-initializes every chip (like a model switch): gains and mutes reset, so
+      // the caller re-syncs them. Requested models are kept and reported unchanged.
+      setForceModel(nextModel){
+        const target=nextModel===8580?8580:null;
+        if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
+        if(target===forceModel)return Promise.resolve(target);
+        return new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{if(forceReady){forceReady=null;reject(new Error('SID model override timed out'))}},4000);
+          forceReady={resolve:model=>{clearTimeout(timer);forceModel=model;resolve(model)},reject:error=>{clearTimeout(timer);reject(error)}};
+          node.port.postMessage({type:'force-model',model:target});
+        });
+      },
+      getForceModel(){return forceModel},
       setChipModel(chip,nextModel){
         if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
         return new Promise((resolve,reject)=>{
