@@ -56,6 +56,7 @@ export function createNoteWriter({voiceCount=1,unisonCount=1,mode='mono',detune=
   },
   noteOff(note,token){return run(()=>controller.noteOff(note,token)).commands},
   setLiveDetune(cents){return run(()=>controller.setLiveDetune(cents)).commands},
+  setPitchBend(semitones,chipMask){return run(()=>controller.setPitchBend(semitones,chipMask)).commands},
   /**
    * Filter registers for one chip (SidRegisters.setFilter units); unchanged registers
    * are not rewritten unless force is set (another writer may have changed them).

@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {profileForPort,rankInputPort,pickDefaultInput,GENERIC_PROFILE,normalizePitchBendRange} from '../src/midi-controller-profiles.js';
+import {createMidiSettings,readMidiSettings,MIDI_SETTINGS_KEY} from '../src/midi-settings.js';
+import {mountMidiInput} from '../src/midi-input.js';
+
+const storage=initial=>{const map=new Map(initial);return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),map}};
+// Port names as Chrome on Linux (Raiden) lists them, sorted.
+const RAIDEN=[
+ {id:'daw',name:'Launchkey MK3 37 LKMK3 DAW In'},
+ {id:'midi',name:'Launchkey MK3 37 LKMK3 MIDI In'},
+ {id:'thru',name:'Midi Through Port-0'}
+];
+
+test('the Launchkey MK3 is recognised from either port; other controllers are generic',()=>{
+ assert.equal(profileForPort('Launchkey MK3 37 LKMK3 MIDI In').id,'launchkey-mk3');
+ assert.equal(profileForPort('Launchkey MK3 49 LKMK3 DAW In').id,'launchkey-mk3');
+ assert.equal(profileForPort('Arturia KeyStep 37'),GENERIC_PROFILE);
+ assert.equal(profileForPort(''),GENERIC_PROFILE);
+});
+
+test('default port is the Launchkey MIDI port, never its DAW port or the Linux loopback',()=>{
+ assert.equal(pickDefaultInput(RAIDEN),'midi');
+ assert.ok(rankInputPort('Launchkey MK3 37 LKMK3 DAW In')<rankInputPort('Arturia KeyStep 37'));
+ assert.equal(rankInputPort('Midi Through Port-0'),0);
+ assert.equal(pickDefaultInput([{id:'thru',name:'Midi Through Port-0'}]),'','loopback alone is not chosen');
+ assert.equal(pickDefaultInput([{id:'a',name:'Some DAW In'},{id:'b',name:'KeyStep'}]),'b');
+ assert.equal(pickDefaultInput([{id:'a',name:'Some DAW In'}]),'a','a DAW-named port is used when it is the only one');
+});
+
+test('a remembered port wins, by id or by name',()=>{
+ assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'daw'}),'daw');
+ assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'gone',rememberedName:'Midi Through Port-0'}),'thru');
+ assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'gone',rememberedName:'gone'}),'midi');
+});
+
+test('settings persist on the device, with pitch-bend range per controller profile (default ±12)',()=>{
+ const store=storage([]);
+ const settings=createMidiSettings({storage:store});
+ const launchkey=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
+ assert.equal(settings.profileSettings(launchkey).pitchBendRange,12);
+ assert.equal(settings.profileSettings(GENERIC_PROFILE).pitchBendRange,12);
+ settings.setProfileSettings(GENERIC_PROFILE,{pitchBendRange:2});
+ settings.set({enabled:true,portId:'midi',portName:'Launchkey MK3 37 LKMK3 MIDI In',channel:1});
+ const reloaded=createMidiSettings({storage:store});
+ assert.equal(reloaded.profileSettings(GENERIC_PROFILE).pitchBendRange,2);
+ assert.equal(reloaded.profileSettings(launchkey).pitchBendRange,12,'each controller keeps its own');
+ assert.deepEqual({...reloaded.state,profiles:undefined},{enabled:true,portId:'midi',portName:'Launchkey MK3 37 LKMK3 MIDI In',channel:1,profiles:undefined});
+});
+
+test('bad saved settings fall back safely',()=>{
+ assert.deepEqual(readMidiSettings(storage([[MIDI_SETTINGS_KEY,'{oops']])),{enabled:false,portId:'',portName:'',channel:0,profiles:{}});
+ const odd=readMidiSettings(storage([[MIDI_SETTINGS_KEY,JSON.stringify({enabled:'yes',channel:40,profiles:{'Bad Id':{pitchBendRange:12},generic:{pitchBendRange:5}}})]]));
+ assert.deepEqual(odd,{enabled:false,portId:'',portName:'',channel:0,profiles:{}});
+ assert.equal(normalizePitchBendRange(24),24);assert.equal(normalizePitchBendRange(3),12);
+});
+
+// A small DOM and Web MIDI fake for mountMidiInput.
+function fakeEnvironment({saved=null,permission='granted',inputs=RAIDEN}={}){
+ const listeners=new Map();
+ const el=(id,extra={})=>({id,value:'',checked:false,textContent:'',options:[],children:[],
+  addEventListener(type,fn){listeners.set(id+':'+type,fn)},
+  replaceChildren(){this.options=[];this.children=[]},
+  append(option){this.options.push(option)},...extra});
+ const select=id=>{
+  const node=el(id);let value='';
+  Object.defineProperty(node,'value',{get:()=>value,set:v=>{value=node.options.length&&!node.options.some(o=>o.value===String(v))?'':String(v)}});
+  return node;
+ };
+ const channel=select('midiChannel');channel.options=Array.from({length:17},(_,i)=>({value:String(i)}));channel.value='0';
+ const bend=select('midiPitchBendRange');bend.options=[2,7,12,24].map(v=>({value:String(v)}));bend.value='12';
+ const elements={midiEnable:el('midiEnable'),midiPort:select('midiPort'),midiChannel:channel,midiStatus:el('midiStatus'),midiPitchBendRange:bend};
+ const ports=new Map(inputs.map(input=>[input.id,{...input,onmidimessage:null}]));
+ const access={inputs:ports,onstatechange:null};
+ const store=storage(saved?[[MIDI_SETTINGS_KEY,JSON.stringify(saved)]]:[]);
+ globalThis.document={createElement:()=>({value:'',textContent:''})};
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{requestMIDIAccess:async()=>access}});
+ const permissions={query:async()=>({state:permission})};
+ const bends=[];
+ const mount=()=>mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown(){},keyUp(){},
+  onPitchBend:s=>bends.push(s),settings:createMidiSettings({storage:store}),permissions});
+ const fire=(id,type='change')=>listeners.get(id+':'+type)?.();
+ return {elements,ports,store,mount,fire,bends};
+}
+const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
+
+test('enabling MIDI on Raiden picks the Launchkey MIDI port and names the profile',async()=>{
+ const env=fakeEnvironment();
+ env.mount();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');
+ await settle();
+ assert.equal(env.elements.midiPort.value,'midi');
+ assert.ok(env.ports.get('midi').onmidimessage,'listening on the MIDI port');
+ assert.equal(env.ports.get('daw').onmidimessage,null);
+ assert.equal(env.elements.midiStatus.textContent,'Listening on Launchkey MK3 37 LKMK3 MIDI In · Novation Launchkey MK3 profile');
+ const saved=JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY));
+ assert.equal(saved.enabled,true);assert.equal(saved.portName,'Launchkey MK3 37 LKMK3 MIDI In');
+});
+
+test('after a reload, saved MIDI turns back on without a click only when the browser already allows it',async()=>{
+ const saved={enabled:true,portId:'midi',portName:'Launchkey MK3 37 LKMK3 MIDI In',channel:1};
+ const granted=fakeEnvironment({saved});
+ granted.mount();await settle();
+ assert.equal(granted.elements.midiEnable.checked,true);
+ assert.equal(granted.elements.midiChannel.value,'1');
+ assert.ok(granted.ports.get('midi').onmidimessage);
+ const prompt=fakeEnvironment({saved,permission:'prompt'});
+ prompt.mount();await settle();
+ assert.equal(prompt.elements.midiEnable.checked,false,'never prompts on page load');
+});
+
+test('the wheel bends by the profile range, and the range is saved for that controller',async()=>{
+ const env=fakeEnvironment();
+ env.mount();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ env.ports.get('midi').onmidimessage({data:[0xe0,0x7f,0x7f]});
+ assert.equal(env.bends.at(-1),12);
+ env.elements.midiPitchBendRange.value='2';env.fire('midiPitchBendRange');
+ env.ports.get('midi').onmidimessage({data:[0xe0,0x00,0x00]});
+ assert.equal(env.bends.at(-1),-2);
+ assert.deepEqual(JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY)).profiles,{'launchkey-mk3':{pitchBendRange:2}});
+});
+
+test('Prefs has the pitch-bend range control, ±12 selected',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(html,/<select id="midiPitchBendRange">.*<option value="12" selected>±12 semitones<\/option>/);
+});

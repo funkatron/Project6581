@@ -1025,9 +1025,14 @@ for(const id of ['scaleKey','scaleId','scaleLock']){
  });
 }
 mountPreferencesDialog($);
+// MIDI pitch bend (semitones) bends the melodic SIDs the keyboard plays; drum SIDs never bend.
+let midiPitchBend=0;
+function applyPitchBend(){sidController?.setPitchBend?.(midiPitchBend,routeMask(performanceRouting.keyboard))}
+$('keyboardRoute')?.addEventListener('change',applyPitchBend);
 ({releaseAll:releaseMidiNotes}=mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked:sidMusicalInputBlocked,
- pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note)
+ pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note),
+ onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()}
 }));
 
 function updateSidFilter(overrides={},engineIndex=0){
@@ -1230,6 +1235,8 @@ function updateModulation({uiOnly=false}={}){
   for(let chip=0;chip<engines.length;chip++)updateSidFilter(engineModValues[chip],chip);
  }
  sidController.setLiveDetune(globalDetune);
+ // A new note controller starts unbent; re-send the wheel's position.
+ applyPitchBend();
  for(let chip=0;chip<engines.length;chip++){
   // Drum ADSR and pulse belong to the lane hit. Rewriting them from the
   // engine card voice (often a sustaining square) while the sequencer runs

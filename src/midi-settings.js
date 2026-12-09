@@ -1,0 +1,55 @@
+// MIDI input device settings, saved in localStorage (never in patches):
+// whether input is on, the chosen port, the channel filter, and per-profile
+// settings such as pitch-bend range, so each controller keeps its own.
+import {normalizePitchBendRange} from './midi-controller-profiles.js?v=__BUILD_ID__';
+
+export const MIDI_SETTINGS_KEY='project6581.midi';
+
+function text(value,max=200){return typeof value==='string'?value.slice(0,max):''}
+
+export function normalizeMidiSettings(value){
+ const source=value&&typeof value==='object'?value:{};
+ const channel=Number(source.channel);
+ const profiles={};
+ if(source.profiles&&typeof source.profiles==='object'){
+  for(const [id,entry] of Object.entries(source.profiles).slice(0,32)){
+   if(!/^[a-z0-9-]{1,40}$/.test(id)||!entry||typeof entry!=='object')continue;
+   const range=normalizePitchBendRange(entry.pitchBendRange,null);
+   if(range!==null)profiles[id]={pitchBendRange:range};
+  }
+ }
+ return {
+  enabled:source.enabled===true,
+  portId:text(source.portId),
+  portName:text(source.portName),
+  channel:Number.isInteger(channel)&&channel>=0&&channel<=16?channel:0,
+  profiles
+ };
+}
+
+export function readMidiSettings(storage=globalThis.localStorage){
+ try{
+  const raw=storage?.getItem(MIDI_SETTINGS_KEY);
+  return normalizeMidiSettings(raw?JSON.parse(raw):null);
+ }catch{return normalizeMidiSettings(null)}
+}
+
+export function createMidiSettings({storage=globalThis.localStorage}={}){
+ let state=readMidiSettings(storage);
+ const save=()=>{try{storage?.setItem(MIDI_SETTINGS_KEY,JSON.stringify(state))}catch{/* private mode: keep for this session */}};
+ return {
+  get state(){return {...state,profiles:{...state.profiles}}},
+  set(patch){state=normalizeMidiSettings({...state,...patch,profiles:state.profiles});save()},
+  /** Settings for a profile: saved values over the profile's defaults. */
+  profileSettings(profile){
+   const saved=state.profiles[profile.id]??{};
+   return {pitchBendRange:normalizePitchBendRange(saved.pitchBendRange,profile.pitchBendRange)};
+  },
+  setProfileSettings(profile,patch){
+   const next={...this.profileSettings(profile),...patch};
+   state=normalizeMidiSettings({...state,profiles:{...state.profiles,[profile.id]:next}});
+   save();
+   return this.profileSettings(profile);
+  }
+ };
+}

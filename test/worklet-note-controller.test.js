@@ -82,6 +82,13 @@ test('mono, legato, duo and poly with unison and detune: same writes, tokens and
  }
 });
 
+test('pitch bend on the keyboard route: same writes and pitch messages on both paths',()=>{
+ assertParity({voiceCount:9,unisonCount:2,mode:'poly',detune:20},[
+  on(60,{chipMask:[0]}),on(64,{chipMask:[0,1,2]}),c=>{c.setPitchBend(7,[0])},
+  on(67,{chipMask:[1],layerChip:1}),c=>{c.setPitchBend(-3.5,[0,1])},off(64),c=>{c.setPitchBend(0,[0])},offAny(60),off(67)
+ ]);
+});
+
 test('mono fallback calls the stored getter later: the worklet gets the settings the page reads then',()=>{
  assertParity({voiceCount:3,unisonCount:3,mode:'mono',detune:20},[
   on(60),on(62),

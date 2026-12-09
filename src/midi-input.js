@@ -1,4 +1,6 @@
 import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
+import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES} from './midi-controller-profiles.js?v=__BUILD_ID__';
+import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 
 function listInputs(access){
  const out=[];
@@ -13,8 +15,10 @@ export function midiOwnerKey(channel,note){
 
 /** MIDI note routing isolated for unit tests and mountMidiInput. */
 export function createMidiInputController({
- traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,sourceTag='midi'
+ traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,sourceTag='midi',
+ onPitchBend=()=>{}
 }={}){
+ let bent=false;
  const midiKeys=new Set();
  const midiDroveDown=new Set();
  const sustainByChannel=new Map();
@@ -66,7 +70,11 @@ export function createMidiInputController({
    const down=msg.value>=64;
    if(sustain.down&&!down)flushSustainReleases(msg.channel);
    sustain.down=down;
+  }else if(msg.kind==='pitch-bend'){
+   bent=msg.value!==8192;
+   onPitchBend(msg.value,msg.channel);
   }
+  // Other controllers and aftertouch are not mapped yet and are ignored.
  }
  function releaseAll(){
   for(const key of [...midiKeys]){
@@ -74,22 +82,31 @@ export function createMidiInputController({
    releaseMidiKey(key,note);
   }
   sustainByChannel.clear();
+  // A changed port or channel may never send the wheel's return to centre.
+  if(bent){bent=false;onPitchBend(8192,null)}
  }
  function setSourceTag(tag){sourceTag=tag||'midi'}
  return {onMidiMessage,releaseAll,setSourceTag};
 }
 
 export function mountMidiInput({
- $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false
+ $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
+ onPitchBend=()=>{},settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
  const portSelect=$('midiPort');
  const channelSelect=$('midiChannel');
  const status=$('midiStatus');
+ const bendSelect=$('midiPitchBendRange');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{}};
- let access=null,activeInput=null;
- const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld});
+ let access=null,activeInput=null,profile=profileForPort('');
+ const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
+ const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
+  onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange()))});
  function setStatus(text){status.textContent=text}
+ function syncProfileControls(){
+  if(bendSelect)bendSelect.value=String(bendRange());
+ }
  function channelMatches(channel){
   const filter=Number(channelSelect.value);
   return !filter||filter===channel;
@@ -103,6 +120,8 @@ export function mountMidiInput({
  function bindInput(input){
   if(activeInput)activeInput.onmidimessage=null;
   activeInput=input;
+  profile=profileForPort(input?.name||'');
+  syncProfileControls();
   controller.setSourceTag('midi:'+(input?.name||input?.id||'in'));
   if(activeInput)activeInput.onmidimessage=onMidiMessage;
  }
@@ -112,23 +131,29 @@ export function mountMidiInput({
   blank.value='';
   blank.textContent='— Select input —';
   portSelect.append(blank);
-  if(access){
-   for(const input of listInputs(access)){
-    const option=document.createElement('option');
-    option.value=input.id;
-    option.textContent=input.name||input.id;
-    portSelect.append(option);
-   }
+  const inputs=access?listInputs(access):[];
+  for(const input of inputs){
+   const option=document.createElement('option');
+   option.value=input.id;
+   option.textContent=input.name||input.id;
+   portSelect.append(option);
   }
-  if(selectedId&&[...portSelect.options].some(o=>o.value===selectedId))portSelect.value=selectedId;
-  else if(portSelect.options.length>1)portSelect.value=portSelect.options[1].value;
+  if(selectedId&&inputs.some(input=>input.id===selectedId))portSelect.value=selectedId;
+  else{
+   // Remembered port, else the controller's performance port (never a DAW or loopback port when another exists).
+   const saved=settings.state;
+   portSelect.value=pickDefaultInput(inputs,{rememberedId:saved.portId,rememberedName:saved.portName});
+  }
  }
  async function connectPort(id){
   if(!access){bindInput(null);return}
   const input=id?access.inputs.get(id):null;
   if(!input||(activeInput&&activeInput!==input))controller.releaseAll();
   bindInput(input||null);
-  setStatus(input?'Listening on '+(input.name||input.id):'Choose a MIDI input port.');
+  if(input){
+   settings.set({portId:input.id,portName:input.name||''});
+   setStatus('Listening on '+(input.name||input.id)+' · '+profile.name+' profile');
+  }else setStatus('Choose a MIDI input port.');
  }
  async function requestAccess(){
   if(!navigator.requestMIDIAccess){
@@ -148,10 +173,12 @@ export function mountMidiInput({
    await connectPort(portSelect.value);
   }catch{
    enable.checked=false;
+   settings.set({enabled:false});
    setStatus('MIDI access denied.');
   }
  }
  enable.addEventListener('change',()=>{
+  settings.set({enabled:enable.checked});
   if(enable.checked)void requestAccess();
   else{
    controller.releaseAll();
@@ -163,8 +190,29 @@ export function mountMidiInput({
   controller.releaseAll();
   void connectPort(portSelect.value);
  });
- channelSelect.addEventListener('change',()=>controller.releaseAll());
+ channelSelect.addEventListener('change',()=>{
+  settings.set({channel:Number(channelSelect.value)||0});
+  controller.releaseAll();
+ });
+ bendSelect?.addEventListener('change',()=>{
+  const range=Number(bendSelect.value);
+  if(!PITCH_BEND_RANGES.includes(range)){syncProfileControls();return}
+  settings.setProfileSettings(profile,{pitchBendRange:range});
+ });
+ channelSelect.value=String(settings.state.channel);
+ syncProfileControls();
  if(!navigator.requestMIDIAccess)setStatus('Web MIDI is not available in this browser (try desktop Chrome or Edge).');
- else setStatus('Enable MIDI and allow access when prompted.');
+ else{
+  setStatus('Enable MIDI and allow access when prompted.');
+  // Turn input back on after a reload only if the browser already allows MIDI,
+  // so the page never prompts without a click.
+  if(settings.state.enabled&&permissions?.query){
+   permissions.query({name:'midi'}).then(result=>{
+    if(result?.state!=='granted'||enable.checked)return;
+    enable.checked=true;
+    void requestAccess();
+   }).catch(()=>{});
+  }
+ }
  return {releaseAll:()=>controller.releaseAll()};
 }
