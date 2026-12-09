@@ -128,6 +128,13 @@ test('Prefs has the pitch-bend range control, ±12 selected',()=>{
  assert.match(html,/<select id="midiPitchBendRange">.*<option value="12" selected>±12 semitones<\/option>/);
 });
 
+test('the Launchkey profile maps exactly four pads; other controllers use General MIDI',()=>{
+ const launchkey=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
+ assert.deepEqual([40,41,42,43].map(n=>drumLaneForNote(n,launchkey)),['kick','sn','ch','oh']);
+ assert.equal([36,37,38,39,44,45,46,47,48,49,50,51].filter(n=>drumLaneForNote(n,launchkey)!==null).length,0);
+ assert.equal(drumLaneForNote(36,GENERIC_PROFILE),'kick');
+});
+
 test('General MIDI drum notes map to kick, snare and hats; toms and cymbals have no lane',()=>{
  assert.equal(drumLaneForNote(36),'kick');assert.equal(drumLaneForNote(38),'sn');assert.equal(drumLaneForNote(39),'sn');
  assert.equal(drumLaneForNote(42),'ch');assert.equal(drumLaneForNote(44),'ch');assert.equal(drumLaneForNote(46),'oh');
@@ -140,8 +147,10 @@ test('Launchkey pads on channel 10 play drums and never keys, even with the chan
  env.mount();
  env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
  const send=bytes=>env.ports.get('midi').onmidimessage({data:bytes});
- send([0x99,36,100]);send([0x89,36,0]);send([0x99,38,90]);send([0x99,42,90]);send([0x99,46,90]);send([0x99,45,90]);
- send([0xa9,36,40]);// pad pressure
+ // Edward's four pads (notes 40–43); every other pad, including GM kick 36, is silent.
+ send([0x99,40,100]);send([0x89,40,0]);send([0x99,41,90]);send([0x99,42,90]);send([0x99,43,90]);
+ send([0x99,36,90]);send([0x99,46,90]);send([0x99,51,90]);
+ send([0xa9,40,40]);// pad pressure
  assert.deepEqual(env.hits,['kick','sn','ch','oh']);
  assert.deepEqual(env.keys,[]);
  send([0x90,60,100]);
@@ -153,8 +162,8 @@ test('drum pads channel Off sends channel 10 notes to the keyboard, and the choi
  env.mount();
  env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
  env.elements.midiDrumChannel.value='0';env.fire('midiDrumChannel');
- env.ports.get('midi').onmidimessage({data:[0x99,36,100]});
- assert.deepEqual(env.hits,[]);assert.deepEqual(env.keys,[36]);
+ env.ports.get('midi').onmidimessage({data:[0x99,40,100]});
+ assert.deepEqual(env.hits,[]);assert.deepEqual(env.keys,[40]);
  assert.equal(JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY)).profiles['launchkey-mk3'].drumChannel,0);
 });
 

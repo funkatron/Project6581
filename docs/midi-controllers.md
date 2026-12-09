@@ -21,7 +21,7 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 | --- | --- |
 | Keys (note on/off) | Play like the on-screen keyboard (arps, latch and Stop All apply) |
 | Sustain (CC64) | Holds notes |
-| Notes on the drum pads channel (default 10, per controller; Off sends them to the keyboard) | Play drum lanes like the on-screen pads, using General MIDI notes: 35–36 kick; 37–40 snare; 42, 44 closed hat; 46 open hat. Other drum notes (toms, cymbals) are ignored. Never play the keyboard, whatever the channel filter. |
+| Notes on the drum pads channel (default 10, per controller; Off sends them to the keyboard) | Play drum lanes like the on-screen pads, using the controller profile's pad map if it has one (Launchkey: four pads, below), else General MIDI notes: 35–36 kick; 37–40 snare; 42, 44 closed hat; 46 open hat. Other drum notes (toms, cymbals) are ignored. Never play the keyboard, whatever the channel filter. |
 | Pitch wheel | Bends the melodic SIDs the **Keyboard** route plays (SID 1 by default; all three for All or Layer). Drum SIDs never bend. Range per controller, default ±12. |
 | Other CCs, aftertouch, velocity on drum pads | Ignored (mapping is planned) |
 
@@ -32,7 +32,7 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 | Control | Message |
 | --- | --- |
 | Keys | Notes, channel 1 |
-| Pads (Drum mode) | Notes 36–51, channel 10, plus polyphonic aftertouch |
+| Pads (Drum mode) | Notes 36–51, channel 10, plus polyphonic aftertouch. The profile maps four pads: note 40 kick, 41 snare, 42 closed hat, 43 open hat; the other twelve are silent. |
 | Pitch wheel / mod wheel | Pitch bend / CC1, channel 1 |
 | Knobs 1–8 | CC21–28, channel 1 (in pickup mode a knob sends nothing until it reaches its stored value) |
 | Play, Stop, Record, Loop | CC115, 116, 117, 118, channel 16 |
@@ -44,5 +44,5 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 1. Prefs → MIDI controller → Enable. The port shows the Launchkey **MIDI** port and the status names the Launchkey profile.
 2. Play keys; move the pitch wheel while holding a note: the pitch bends up to an octave each way and returns at centre.
 3. Change Keyboard route to Layer: the bend moves all three melodic SIDs.
-4. Switch the pads to Drum mode and tap them: kick, snare and hats play; no keyboard notes sound.
+4. Switch the pads to Drum mode and tap them: the four mapped pads play kick, snare, closed and open hat; the rest are silent; no keyboard notes sound.
 5. Reload: MIDI is back on, same port and channel, without a prompt.

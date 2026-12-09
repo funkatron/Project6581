@@ -22,7 +22,10 @@ export const MIDI_CONTROLLER_PROFILES=Object.freeze([
   // Measured on a Launchkey 37 MK3 (2026-12-09): keys ch1, pads ch10 notes 36–51,
   // knobs CC21–28 ch1, mod wheel CC1 ch1, buttons CC102–118 ch16.
   keyChannel:1,
-  drumChannel:10
+  drumChannel:10,
+  // Four pads, chosen by Edward on his Launchkey 37 MK3 in Drum mode (2026-12-09);
+  // the other twelve pads stay silent.
+  drumNotes:Object.freeze({40:'kick',41:'sn',42:'ch',43:'oh'})
  })
 ]);
 
@@ -83,7 +86,8 @@ export function normalizeDrumChannel(value,fallback=GENERIC_PROFILE.drumChannel)
 
 /**
  * General MIDI drum notes to the studio's four drum lanes (kick, snare, closed
- * and open hat). Other notes, such as toms and cymbals, have no lane and are ignored.
+ * and open hat), for controllers whose profile has no `drumNotes` of its own.
+ * Other notes, such as toms and cymbals, have no lane and are ignored.
  */
 export const GM_DRUM_LANES=Object.freeze({
  35:'kick',36:'kick',
@@ -92,6 +96,8 @@ export const GM_DRUM_LANES=Object.freeze({
  46:'oh'
 });
 
-export function drumLaneForNote(note){
- return GM_DRUM_LANES[note]??null;
+/** Drum lane for a note: the profile's own pad map if it has one, else General MIDI. */
+export function drumLaneForNote(note,profile=GENERIC_PROFILE){
+ const map=profile?.drumNotes??GM_DRUM_LANES;
+ return map[note]??null;
 }

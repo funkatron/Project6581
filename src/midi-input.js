@@ -122,7 +122,7 @@ export function mountMidiInput({
   const drums=drumChannel();
   if(drums&&msg.channel===drums){
    if(msg.kind==='note-on'){
-    const lane=drumLaneForNote(msg.note);
+    const lane=drumLaneForNote(msg.note,profile);
     if(lane)onDrumHit(lane,msg.velocity);
    }
    return;
