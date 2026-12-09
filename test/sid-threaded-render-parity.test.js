@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {createThreadedExports,applyThreadOps,readBusAccumulators,DEFAULT_THREAD_RANGES} from '../src/sid-thread-mix.js';
+import {createThreadedExports,applyThreadOps,readBusAccumulators,THREAD_LAYOUTS} from '../src/sid-thread-mix.js';
 
 const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
 const imports={wasi_snapshot_preview1:{fd_write:()=>0,fd_close:()=>0,fd_seek:()=>0,proc_exit:()=>0},env:{}};
@@ -55,8 +55,8 @@ function apply(e,ops){
  }
 }
 
-for(const [model,lead] of [[6581,8],[8580,8],[6581,4]]){
- test(`threaded render matches single-thread sid_render in timing and level, differing only by dither (${model}, ${lead}-block lead)`,async t=>{
+for(const [model,lead,workers] of [[6581,8,3],[8580,8,3],[6581,4,3],[8580,4,6]]){
+ test(`threaded render matches single-thread sid_render in timing and level, differing only by dither (${model}, ${lead}-block lead, ${workers} workers)`,async t=>{
   if(!existsSync(wasmPath)){t.skip('dist/residfp.wasm not built (run scripts/build-residfp.sh with Emscripten)');return}
   const bytes=readFileSync(wasmPath);
   const probe=await instance(bytes,model);
@@ -69,8 +69,9 @@ for(const [model,lead] of [[6581,8],[8580,8],[6581,4]]){
   for(let k=0;k<blocks;k++){apply(reference,blockWrites(k));assert.equal(reference.sid_render(128),128);expected.push(snapshot(reference))}
   const local=await instance(bytes,model);
   const ports=[];
-  for(const [first,count] of DEFAULT_THREAD_RANGES)ports.push(workerPort(await instance(bytes,model),first,count));
-  const shim=createThreadedExports({local,ports,lead});
+  const ranges=THREAD_LAYOUTS[workers];
+  for(const [first,count] of ranges)ports.push(workerPort(await instance(bytes,model),first,count));
+  const shim=createThreadedExports({local,ports,ranges,lead});
   // libresidfp shares one dither-noise index per filter model across every chip
   // in an instance, so chips in separate instances draw different dither values.
   // Accepted (no vendor patch): timing and level must match; the difference must

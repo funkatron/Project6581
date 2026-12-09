@@ -55,6 +55,7 @@ Diagnostics → Live output diagnostics → **Threaded SID render**. Turning it 
 - Register writes made during block *n* are applied by the workers before block *n* + lead. Cost: a fixed latency of the render-ahead time (8 blocks, 21.3 ms at 48 kHz, by default). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.
 - Output differs from single-thread output only by dither. libresidfp gives all chips of one model a single shared dither-noise index, so chips rendered in separate instances draw different dither values: about −86 dBFS RMS (6581) and −91 dBFS (8580) in the parity test. Timing and level match. The vendor library is not patched.
 - Chip limits are unavailable while it is on.
+- **Workers** (session-only): 3 × 2 chips (default) or 6 × 1 chip, which halves each worker's load; changing it while threaded render is on restarts the engine.
 - **Render-ahead** (beside the checkbox, session-only): 21 ms (8 blocks, default) or 11 ms (4 blocks). The shorter setting halves the added latency with more risk of dropouts on a slow CPU. Changing it while threaded render is on restarts the engine.
 
 Measured on Raiden before integration (6581, workers feeding one worklet): 8-block lead, 0 missing blocks for 3 × 2 and 6 × 1; 4-block lead, 1–2.5% missing for 3 × 2.
@@ -67,6 +68,8 @@ First run in the app on Raiden (v0.74.0, six chips, FX and visuals on): clock ra
 ## Prefs → SID model → Play all SIDs as 8580
 
 Off by default; a device setting, never saved in patches. Every chip plays as an 8580 (about 26–31% less render time per chip on Raiden), which changes the sound. The worklet keeps each patch's requested model and reports it unchanged, so presets, model controls and model checks are unaffected; turning the pref off restores the requested models. Toggling re-initializes the chips like a model switch: notes stop, and the page re-sends pans, gains and mutes. With threaded render, the workers start with the forced model.
+
+On Raiden with drums and an arp: at 11 ms, a lot more popping than at 21 ms with the 6581 (12 of 1,792 blocks missing in one measurement); with all chips as 8580, 7 of 1,792, heard as pops when melodic notes start that then settle. In a local test, active filtered voices cost up to 1.4× idle (8580) and 1.1× (6581), so note starts reduce the margin; the 6 × 1 layout is the next test.
 
 ## Open items
 

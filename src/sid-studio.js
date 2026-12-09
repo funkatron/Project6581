@@ -1270,7 +1270,7 @@ function refreshEngineStatus(){
  refreshPlaybackLatencyFooter();
 }
 // Opt-in threaded render: session-only, applied by restarting the engine.
-let threadedRenderRequested=false,threadLeadBlocks=8;
+let threadedRenderRequested=false,threadLeadBlocks=8,threadWorkerCount=3;
 async function startSid({gesture=false}={}){
   if(pendingSidStartup)return pendingSidStartup;
   if(pendingSidClose)return pendingSidClose.then(()=>startSid());
@@ -1324,7 +1324,7 @@ async function startSid({gesture=false}={}){
     void ready.catch(()=>{});
     let timeout;
     const requestedModel=Number($('chip').value);
-    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,threadLeadBlocks,forceModel:forcedSidModel(),onProgress:progress,onStatus:event=>{
+    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,threadLeadBlocks,threadWorkers:threadWorkerCount,forceModel:forcedSidModel(),onProgress:progress,onStatus:event=>{
       if(event?.type==='fx-levels'){if(current()&&!visualPaused())timeVisualWork('fxMeterDispatch',()=>publishFxLevels(event));return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
@@ -1787,6 +1787,18 @@ outputDiagnosticThreaded.addEventListener('change',()=>{
  threadedRenderRequested=outputDiagnosticThreaded.checked;
  rememberOutputDiagnostic({type:'threaded-render',enabled:threadedRenderRequested});
  outputDiagnosticRestart.click();
+});
+const outputDiagnosticThreadWorkers=$('outputDiagnosticThreadWorkers');
+outputDiagnosticThreadWorkers.value=String(threadWorkerCount);
+outputDiagnosticThreadWorkers.addEventListener('change',()=>{
+ if(threadedRenderRequested&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
+  outputDiagnosticThreadWorkers.value=String(threadWorkerCount);
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ threadWorkerCount=Number(outputDiagnosticThreadWorkers.value)===6?6:3;
+ rememberOutputDiagnostic({type:'threaded-render-workers',workers:threadWorkerCount});
+ if(threadedRenderRequested)outputDiagnosticRestart.click();
+ else outputDiagnosticStatus.textContent='Worker layout applies when threaded render is on.';
 });
 const outputDiagnosticThreadLead=$('outputDiagnosticThreadLead');
 outputDiagnosticThreadLead.value=String(threadLeadBlocks);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createThreadedExports,applyThreadOps,mixBusAccumulators,threadLatencyMs,OP} from '../src/sid-thread-mix.js';
+import {createThreadedExports,applyThreadOps,mixBusAccumulators,threadLatencyMs,OP,THREAD_LAYOUTS} from '../src/sid-thread-mix.js';
 
 function fakeLocal(){
  const memory={buffer:new ArrayBuffer(4096)};
@@ -92,7 +92,7 @@ test('threaded render is opt-in: off by default and wired through an engine rest
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const audio=readFileSync(new URL('../src/create-residfp-audio.js',import.meta.url),'utf8');
- assert.match(studio,/let threadedRenderRequested=false,threadLeadBlocks=8;/);
+ assert.match(studio,/let threadedRenderRequested=false,threadLeadBlocks=8,threadWorkerCount=3;/);
  assert.match(studio,/outputDiagnosticThreaded\.checked=false;/);
  assert.match(studio,/threadedRender:threadedRenderRequested/);
  assert.match(html,/id="outputDiagnosticThreaded"(?![^>]*checked)/);
@@ -107,4 +107,14 @@ test('render-ahead is 21 ms by default, 11 ms by choice, and validated at engine
  assert.match(html,/<option value="8" selected>21 ms · safer<\/option><option value="4">11 ms · lower latency<\/option>/);
  assert.match(audio,/THREAD_LEAD_CHOICES\.includes\(threadLeadBlocks\)\?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS/);
  assert.equal(threadLatencyMs(4,48000).toFixed(1),'10.7');
+});
+
+test('worker layouts cover all six chips once: 3 x 2 by default, 6 x 1 by choice',()=>{
+ for(const [workers,ranges] of Object.entries(THREAD_LAYOUTS)){
+  const ports=Array.from({length:Number(workers)},()=>({postMessage(){},close(){}}));
+  assert.doesNotThrow(()=>createThreadedExports({local:{memory:{buffer:new ArrayBuffer(64)}},ports,ranges,lead:8}));
+ }
+ assert.equal(THREAD_LAYOUTS[6].length,6);
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(html,/<option value="3" selected>3 × 2 chips<\/option><option value="6">6 × 1 chip<\/option>/);
 });

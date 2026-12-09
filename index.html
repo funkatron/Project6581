@@ -164,14 +164,15 @@
   <div class="diagnostics-actions">
    <label>Rendered SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
    <label><input type="checkbox" id="outputDiagnosticVisuals"> Pause meter and modulation visuals</label>
-   <label><input type="checkbox" id="outputDiagnosticThreaded"> Threaded SID render (3 workers)</label>
+   <label><input type="checkbox" id="outputDiagnosticThreaded"> Threaded SID render</label>
+   <label>Workers <select id="outputDiagnosticThreadWorkers"><option value="3" selected>3 × 2 chips</option><option value="6">6 × 1 chip</option></select></label>
    <label>Render-ahead <select id="outputDiagnosticThreadLead"><option value="8" selected>21 ms · safer</option><option value="4">11 ms · lower latency</option></select></label>
    <button id="outputDiagnosticTone" type="button">Test output tone</button>
    <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
    <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
    <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
   </div>
-  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across three worker threads with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p>
+  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across worker threads (3 × 2 chips, or 6 × 1 chip for half the load per worker) with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p>
   <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
   <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
  </section>

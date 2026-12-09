@@ -15,6 +15,9 @@
 export const THREAD_CHIP_COUNT=6;
 export const THREAD_BLOCK_FRAMES=128;
 export const DEFAULT_THREAD_RANGES=Object.freeze([[0,2],[2,2],[4,2]]);
+// Worker layouts: 3 workers x 2 chips (default) or 6 workers x 1 chip (half the
+// load per worker, for CPUs where a two-chip block nears the budget).
+export const THREAD_LAYOUTS=Object.freeze({3:DEFAULT_THREAD_RANGES,6:Object.freeze([[0,1],[1,1],[2,1],[3,1],[4,1],[5,1]])});
 export const DEFAULT_THREAD_LEAD_BLOCKS=8;
 // Render-ahead choices: 8 blocks (21.3 ms at 48 kHz) or 4 blocks (10.7 ms).
 export const THREAD_LEAD_CHOICES=Object.freeze([8,4]);

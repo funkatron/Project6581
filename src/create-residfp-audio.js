@@ -4,7 +4,7 @@ import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
-export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,forceModel=null}={}){
+export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
@@ -210,9 +210,10 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     let threadInfo=null;
     if(threadedRender){
       onProgress('Starting SID render workers…');
-      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
+      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,THREAD_LAYOUTS,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
+      const ranges=THREAD_LAYOUTS[threadWorkers]??DEFAULT_THREAD_RANGES;
       const lead=THREAD_LEAD_CHOICES.includes(threadLeadBlocks)?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS;
-      const ports=await deadline(Promise.all(DEFAULT_THREAD_RANGES.map(([first,count])=>new Promise((resolve,reject)=>{
+      const ports=await deadline(Promise.all(ranges.map(([first,count])=>new Promise((resolve,reject)=>{
         const worker=new Worker('./src/sid-render-worker.js?v='+version,{type:'module'});
         renderWorkers.push(worker);
         const channel=new MessageChannel();
@@ -226,7 +227,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       }))),'SID render worker startup');
       if(closed)throw Error('SID engine closed before initialization');
       threadInfo={workers:ports.length,leadBlocks:lead,latencyMs:threadLatencyMs(lead,context.sampleRate)};
-      node.port.postMessage({type:'threaded-render',ports,ranges:DEFAULT_THREAD_RANGES.map(range=>[...range]),lead},ports);
+      node.port.postMessage({type:'threaded-render',ports,ranges:ranges.map(range=>[...range]),lead},ports);
       eventLog?.add('sid-threaded-render',{contextId,...threadInfo});
     }
     if(forceModel)node.port.postMessage({type:'force-model',model:forceModel});
