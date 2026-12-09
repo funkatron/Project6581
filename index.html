@@ -60,6 +60,14 @@
   </div>
   <p id="force8580Status" class="midi-status" role="status">Off: each SID plays the model its patch selects.</p>
  </section>
+ <section class="preferences-section" aria-labelledby="threadedRenderPrefsTitle">
+  <h3 id="threadedRenderPrefsTitle">Threaded SID render</h3>
+  <p class="preferences-hint">For slow computers where playback is silent or crackles: split the six SIDs across worker threads. Output is the same, about 21 ms later. Saved on this device and used every time audio starts; worker layout and render-ahead are in Diagnostics. Off by default.</p>
+  <div class="preferences-grid">
+   <label><input id="threadedRenderPref" type="checkbox"> Use threaded SID render</label>
+  </div>
+  <p id="threadedRenderPrefStatus" class="midi-status" role="status">Off: all six SIDs render on the audio thread. Turn on if playback is silent or crackles on a slow computer.</p>
+ </section>
  <section class="preferences-section" aria-labelledby="releaseSilencePrefsTitle">
   <h3 id="releaseSilencePrefsTitle">Voice release</h3>
   <p class="preferences-hint">After a note's release ends, a real SID keeps leaking a faint tone at the last pitch, and effects can make it audible. C64 music players silenced voices by clearing their waveform; this does the same once the release has finished. On by default; turn it off to keep the authentic leakage.</p>
@@ -168,7 +176,7 @@
  <div class="diagnostics-actions"><label class="diagnostics-option"><input id="diagnosticsNoteLogging" type="checkbox"> Log note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
  <section id="outputDiagnosticSection" class="diagnostics-output-section" aria-labelledby="outputDiagnosticTitle">
   <h3 class="diagnostics-section-title" id="outputDiagnosticTitle">Live output diagnostics</h3>
-  <p class="preferences-hint">For silent live playback. Tests are session-only. Lower your speaker volume before bypassing the safety limiter.</p>
+  <p class="preferences-hint">For silent live playback. Tests are session-only; threaded render settings are saved on this device (also in Prefs). Lower your speaker volume before bypassing the safety limiter.</p>
   <div class="diagnostics-actions">
    <label>Rendered SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
    <label><input type="checkbox" id="outputDiagnosticVisuals"> Pause meter and modulation visuals</label>

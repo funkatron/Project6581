@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createThreadedRenderPref,readThreadedRender,normalizeThreadedRender,threadedRenderStatus,THREADED_RENDER_KEY,THREADED_RENDER_DEFAULTS} from '../src/threaded-render-pref.js';
+
+const storage=initial=>{const map=new Map(initial);return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),map}};
+
+test('threaded render is off by default with 3 workers and 21 ms render-ahead',()=>{
+ assert.deepEqual(readThreadedRender(storage([])),{...THREADED_RENDER_DEFAULTS});
+ assert.deepEqual(createThreadedRenderPref({storage:storage([])}).state,{enabled:false,workers:3,leadBlocks:8});
+});
+
+test('the setting persists on the device and is read back after a reload',()=>{
+ const store=storage([]);
+ const pref=createThreadedRenderPref({storage:store});
+ assert.equal(pref.set({enabled:true}),true);
+ assert.deepEqual(JSON.parse(store.map.get(THREADED_RENDER_KEY)),{enabled:true,workers:3,leadBlocks:8});
+ pref.set({workers:6,leadBlocks:4});
+ assert.deepEqual(createThreadedRenderPref({storage:store}).state,{enabled:true,workers:6,leadBlocks:4});
+});
+
+test('subscribers get the new and previous state once per real change',()=>{
+ const pref=createThreadedRenderPref({storage:storage([])});
+ const seen=[];
+ pref.subscribe((next,previous)=>seen.push([next.enabled,previous.enabled]));
+ pref.set({enabled:true});
+ assert.equal(pref.set({enabled:true}),false,'no change, no notification');
+ pref.set({enabled:false});
+ assert.deepEqual(seen,[[true,false],[false,true]]);
+});
+
+test('bad or unreadable saved values fall back to safe defaults',()=>{
+ assert.deepEqual(normalizeThreadedRender({enabled:'yes',workers:12,leadBlocks:2}),{enabled:false,workers:3,leadBlocks:8});
+ assert.deepEqual(readThreadedRender(storage([[THREADED_RENDER_KEY,'{not json']])),{enabled:false,workers:3,leadBlocks:8});
+ const throwing={getItem(){throw new Error('private mode')},setItem(){throw new Error('private mode')}};
+ const pref=createThreadedRenderPref({storage:throwing});
+ assert.equal(pref.state.enabled,false);
+ assert.equal(pref.set({enabled:true}),true,'still works for this session');
+ assert.equal(pref.state.enabled,true);
+});
+
+test('status names the layout and added latency',()=>{
+ assert.match(threadedRenderStatus({enabled:false}),/^Off:/);
+ assert.equal(threadedRenderStatus({enabled:true,workers:3,leadBlocks:8}),'On: 3 workers × 2 chips, about 21 ms added latency. Saved on this device.');
+ assert.match(threadedRenderStatus({enabled:true,workers:6,leadBlocks:4}),/6 workers × 1 chip, about 11 ms/);
+});
+
+test('Prefs has an off-by-default toggle whose status matches the module, and both views share the pref',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
+ assert.match(html,/<input id="threadedRenderPref" type="checkbox">/);
+ const status=html.match(/<p id="threadedRenderPrefStatus"[^>]*>([^<]*)<\/p>/);
+ assert.ok(status);assert.equal(status[1],threadedRenderStatus({enabled:false}));
+ assert.match(studio,/threadedRenderPrefInput\?\.addEventListener\('change',\(\)=>requestThreadedRender\(\{enabled:threadedRenderPrefInput\.checked\}\)\)/);
+ assert.match(studio,/outputDiagnosticThreaded\.addEventListener\('change',\(\)=>requestThreadedRender\(\{enabled:outputDiagnosticThreaded\.checked\}\)\)/);
+ assert.match(studio,/if\(sidAudio\)outputDiagnosticRestart\.click\(\);/);
+});

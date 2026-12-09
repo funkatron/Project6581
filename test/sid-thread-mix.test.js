@@ -92,8 +92,10 @@ test('threaded render is opt-in: off by default and wired through an engine rest
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const audio=readFileSync(new URL('../src/create-residfp-audio.js',import.meta.url),'utf8');
- assert.match(studio,/let threadedRenderRequested=false,threadLeadBlocks=8,threadWorkerCount=3;/);
- assert.match(studio,/outputDiagnosticThreaded\.checked=false;/);
+ // Starting values come from the device preference (off unless saved on).
+ assert.match(studio,/let \{enabled:threadedRenderRequested,leadBlocks:threadLeadBlocks,workers:threadWorkerCount\}=threadedRenderPref\.state;/);
+ assert.match(studio,/setControlChecked\(outputDiagnosticThreaded,state\.enabled,\{emitChange:false\}\);/);
+ assert.doesNotMatch(studio,/outputDiagnosticThreaded\.checked=/,'Diagnostics toggle is a view of the pref');
  assert.match(studio,/threadedRender:threadedRenderRequested/);
  assert.match(html,/id="outputDiagnosticThreaded"(?![^>]*checked)/);
  assert.match(audio,/threadedRender=false[,}]/);

@@ -49,6 +49,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
   flushQueuedKeys(){},refreshEngineStatus(){},
   forcedSidModel:()=>null,
+  createThreadedRenderPref:()=>({state:{enabled:false,workers:3,leadBlocks:8}}),
   stopAndSaveRecording(){},
   loadModule:async path=>moduleHang?new Promise(()=>{}):path.includes('create-residfp')?{createReSidFpAudio:async options=>{
    if(engineError)throw Error('SID engine download failed');

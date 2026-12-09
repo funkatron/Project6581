@@ -44,6 +44,7 @@ import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
+import {createThreadedRenderPref,threadedRenderStatus} from "./threaded-render-pref.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
@@ -1270,8 +1271,10 @@ function refreshEngineStatus(){
  $('sidEngineStatus').textContent=formatActiveSidStatus(sidContext.state,activeSidModel,{afterInit:true});
  refreshPlaybackLatencyFooter();
 }
-// Opt-in threaded render: session-only, applied by restarting the engine.
-let threadedRenderRequested=false,threadLeadBlocks=8,threadWorkerCount=3;
+// Opt-in threaded render: a device preference shared by Prefs and Diagnostics,
+// off by default and applied by restarting the engine.
+const threadedRenderPref=createThreadedRenderPref();
+let {enabled:threadedRenderRequested,leadBlocks:threadLeadBlocks,workers:threadWorkerCount}=threadedRenderPref.state;
 async function startSid({gesture=false}={}){
   if(pendingSidStartup)return pendingSidStartup;
   if(pendingSidClose)return pendingSidClose.then(()=>startSid());
@@ -1780,40 +1783,50 @@ outputDiagnosticRestart.addEventListener('click',async()=>{
  }
 });
 const outputDiagnosticThreaded=$('outputDiagnosticThreaded');
-outputDiagnosticThreaded.checked=false;
-outputDiagnosticThreaded.addEventListener('change',()=>{
- if(sidEngineBusy()||recordBusy||sidRecorder?.recording){
-  outputDiagnosticThreaded.checked=threadedRenderRequested;
-  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
- }
- threadedRenderRequested=outputDiagnosticThreaded.checked;
- rememberOutputDiagnostic({type:'threaded-render',enabled:threadedRenderRequested});
- outputDiagnosticRestart.click();
-});
 const outputDiagnosticThreadWorkers=$('outputDiagnosticThreadWorkers');
-outputDiagnosticThreadWorkers.value=String(threadWorkerCount);
-outputDiagnosticThreadWorkers.addEventListener('change',()=>{
- if(threadedRenderRequested&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
-  outputDiagnosticThreadWorkers.value=String(threadWorkerCount);
-  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
- }
- threadWorkerCount=Number(outputDiagnosticThreadWorkers.value)===6?6:3;
- rememberOutputDiagnostic({type:'threaded-render-workers',workers:threadWorkerCount});
- if(threadedRenderRequested)outputDiagnosticRestart.click();
- else outputDiagnosticStatus.textContent='Worker layout applies when threaded render is on.';
-});
 const outputDiagnosticThreadLead=$('outputDiagnosticThreadLead');
-outputDiagnosticThreadLead.value=String(threadLeadBlocks);
-outputDiagnosticThreadLead.addEventListener('change',()=>{
- if(threadedRenderRequested&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
-  outputDiagnosticThreadLead.value=String(threadLeadBlocks);
-  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+const threadedRenderPrefInput=$('threadedRenderPref');
+function syncThreadedRenderControls(){
+ const state=threadedRenderPref.state;
+ setControlChecked(outputDiagnosticThreaded,state.enabled,{emitChange:false});
+ setControlChecked(threadedRenderPrefInput,state.enabled,{emitChange:false});
+ setControlValue(outputDiagnosticThreadWorkers,state.workers,{emitChange:false});
+ setControlValue(outputDiagnosticThreadLead,state.leadBlocks,{emitChange:false});
+ const status=$('threadedRenderPrefStatus');
+ if(status)status.textContent=threadedRenderStatus(state);
+}
+// Views request a change; while the engine is busy or recording, a change that
+// would restart it is refused and the controls snap back.
+function requestThreadedRender(patch){
+ const restarts=patch.enabled!==undefined||threadedRenderPref.state.enabled;
+ if(restarts&&(sidEngineBusy()||recordBusy||sidRecorder?.recording)){
+  syncThreadedRenderControls();
+  const message='Stop recording and wait for the engine to be ready.';
+  outputDiagnosticStatus.textContent=message;
+  const status=$('threadedRenderPrefStatus');
+  if(status)status.textContent=message;
+  return;
  }
- threadLeadBlocks=Number(outputDiagnosticThreadLead.value)===4?4:8;
- rememberOutputDiagnostic({type:'threaded-render-lead',leadBlocks:threadLeadBlocks});
- if(threadedRenderRequested)outputDiagnosticRestart.click();
- else outputDiagnosticStatus.textContent='Render-ahead applies when threaded render is on.';
+ threadedRenderPref.set(patch);
+}
+threadedRenderPref.subscribe((next,previous)=>{
+ threadedRenderRequested=next.enabled;threadWorkerCount=next.workers;threadLeadBlocks=next.leadBlocks;
+ syncThreadedRenderControls();
+ if(next.enabled!==previous.enabled)rememberOutputDiagnostic({type:'threaded-render',enabled:next.enabled});
+ if(next.workers!==previous.workers)rememberOutputDiagnostic({type:'threaded-render-workers',workers:next.workers});
+ if(next.leadBlocks!==previous.leadBlocks)rememberOutputDiagnostic({type:'threaded-render-lead',leadBlocks:next.leadBlocks});
+ if(next.enabled===previous.enabled&&!next.enabled){
+  outputDiagnosticStatus.textContent='Worker layout and render-ahead apply when threaded render is on.';return;
+ }
+ // Apply now if the engine is running; otherwise the next engine start uses it.
+ if(sidAudio)outputDiagnosticRestart.click();
+ else outputDiagnosticStatus.textContent='Threaded render setting saved; it applies when audio starts.';
 });
+outputDiagnosticThreaded.addEventListener('change',()=>requestThreadedRender({enabled:outputDiagnosticThreaded.checked}));
+threadedRenderPrefInput?.addEventListener('change',()=>requestThreadedRender({enabled:threadedRenderPrefInput.checked}));
+outputDiagnosticThreadWorkers.addEventListener('change',()=>requestThreadedRender({workers:Number(outputDiagnosticThreadWorkers.value)}));
+outputDiagnosticThreadLead.addEventListener('change',()=>requestThreadedRender({leadBlocks:Number(outputDiagnosticThreadLead.value)}));
+syncThreadedRenderControls();
 $('diagnosticsOpen').addEventListener('click',syncOutputDiagnosticBypass);
 // Stop capture before Safari suspends background page timers.
 document.addEventListener('visibilitychange',()=>{
