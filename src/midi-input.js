@@ -1,5 +1,5 @@
 import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
-import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES} from './midi-controller-profiles.js?v=__BUILD_ID__';
+import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 
 function listInputs(access){
@@ -91,21 +91,24 @@ export function createMidiInputController({
 
 export function mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
- onPitchBend=()=>{},settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
+ onPitchBend=()=>{},onDrumHit=()=>{},settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
  const portSelect=$('midiPort');
  const channelSelect=$('midiChannel');
  const status=$('midiStatus');
  const bendSelect=$('midiPitchBendRange');
+ const drumSelect=$('midiDrumChannel');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{}};
  let access=null,activeInput=null,profile=profileForPort('');
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
   onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange()))});
  function setStatus(text){status.textContent=text}
+ const drumChannel=()=>settings.profileSettings(profile).drumChannel;
  function syncProfileControls(){
   if(bendSelect)bendSelect.value=String(bendRange());
+  if(drumSelect)drumSelect.value=String(drumChannel());
  }
  function channelMatches(channel){
   const filter=Number(channelSelect.value);
@@ -114,7 +117,17 @@ export function mountMidiInput({
  function onMidiMessage(event){
   if(!enable?.checked)return;
   const msg=parseMidiMessage(event.data);
-  if(!msg||!channelMatches(msg.channel))return;
+  if(!msg)return;
+  // The drum channel plays drum lanes and never the keyboard, whatever the channel filter.
+  const drums=drumChannel();
+  if(drums&&msg.channel===drums){
+   if(msg.kind==='note-on'){
+    const lane=drumLaneForNote(msg.note);
+    if(lane)onDrumHit(lane,msg.velocity);
+   }
+   return;
+  }
+  if(!channelMatches(msg.channel))return;
   controller.onMidiMessage(event);
  }
  function bindInput(input){
@@ -193,6 +206,12 @@ export function mountMidiInput({
  channelSelect.addEventListener('change',()=>{
   settings.set({channel:Number(channelSelect.value)||0});
   controller.releaseAll();
+ });
+ drumSelect?.addEventListener('change',()=>{
+  const channel=Number(drumSelect.value);
+  if(!Number.isInteger(channel)||channel<0||channel>16){syncProfileControls();return}
+  controller.releaseAll();
+  settings.setProfileSettings(profile,{drumChannel:channel});
  });
  bendSelect?.addEventListener('change',()=>{
   const range=Number(bendSelect.value);

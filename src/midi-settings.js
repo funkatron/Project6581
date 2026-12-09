@@ -1,7 +1,7 @@
 // MIDI input device settings, saved in localStorage (never in patches):
 // whether input is on, the chosen port, the channel filter, and per-profile
 // settings such as pitch-bend range, so each controller keeps its own.
-import {normalizePitchBendRange} from './midi-controller-profiles.js?v=__BUILD_ID__';
+import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=__BUILD_ID__';
 
 export const MIDI_SETTINGS_KEY='project6581.midi';
 
@@ -14,8 +14,12 @@ export function normalizeMidiSettings(value){
  if(source.profiles&&typeof source.profiles==='object'){
   for(const [id,entry] of Object.entries(source.profiles).slice(0,32)){
    if(!/^[a-z0-9-]{1,40}$/.test(id)||!entry||typeof entry!=='object')continue;
+   const saved={};
    const range=normalizePitchBendRange(entry.pitchBendRange,null);
-   if(range!==null)profiles[id]={pitchBendRange:range};
+   if(range!==null)saved.pitchBendRange=range;
+   const drumChannel=normalizeDrumChannel(entry.drumChannel,null);
+   if(drumChannel!==null)saved.drumChannel=drumChannel;
+   if(Object.keys(saved).length)profiles[id]=saved;
   }
  }
  return {
@@ -43,7 +47,10 @@ export function createMidiSettings({storage=globalThis.localStorage}={}){
   /** Settings for a profile: saved values over the profile's defaults. */
   profileSettings(profile){
    const saved=state.profiles[profile.id]??{};
-   return {pitchBendRange:normalizePitchBendRange(saved.pitchBendRange,profile.pitchBendRange)};
+   return {
+    pitchBendRange:normalizePitchBendRange(saved.pitchBendRange,profile.pitchBendRange),
+    drumChannel:normalizeDrumChannel(saved.drumChannel,profile.drumChannel??0)
+   };
   },
   setProfileSettings(profile,patch){
    const next={...this.profileSettings(profile),...patch};

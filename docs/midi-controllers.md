@@ -7,7 +7,7 @@ Prefs → **MIDI controller**. Desktop Chrome or Edge only (iPad Safari has no W
 Saved on this device (`localStorage` key `project6581.midi`), never in patches:
 
 - **Enable MIDI input**: after a reload, MIDI turns back on by itself only if the browser already allows MIDI for the site, so the page never shows a permission prompt without a click.
-- **Input port** (remembered by id and name), **Channel** filter, and per-controller settings such as **Pitch bend range**.
+- **Input port** (remembered by id and name), **Channel** filter, and per-controller settings: **Drum pads channel** and **Pitch bend range**.
 
 ## Controller profiles
 
@@ -21,8 +21,9 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 | --- | --- |
 | Keys (note on/off) | Play like the on-screen keyboard (arps, latch and Stop All apply) |
 | Sustain (CC64) | Holds notes |
+| Notes on the drum pads channel (default 10, per controller; Off sends them to the keyboard) | Play drum lanes like the on-screen pads, using General MIDI notes: 35–36 kick; 37–40 snare; 42, 44 closed hat; 46 open hat. Other drum notes (toms, cymbals) are ignored. Never play the keyboard, whatever the channel filter. |
 | Pitch wheel | Bends the melodic SIDs the **Keyboard** route plays (SID 1 by default; all three for All or Layer). Drum SIDs never bend. Range per controller, default ±12. |
-| Other CCs, aftertouch | Ignored (mapping is planned) |
+| Other CCs, aftertouch, velocity on drum pads | Ignored (mapping is planned) |
 
 ## Novation Launchkey 37 MK3 (measured 2026-12-09, Raiden, Chrome on Linux)
 
@@ -43,4 +44,5 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 1. Prefs → MIDI controller → Enable. The port shows the Launchkey **MIDI** port and the status names the Launchkey profile.
 2. Play keys; move the pitch wheel while holding a note: the pitch bends up to an octave each way and returns at centre.
 3. Change Keyboard route to Layer: the bend moves all three melodic SIDs.
-4. Reload: MIDI is back on, same port and channel, without a prompt.
+4. Switch the pads to Drum mode and tap them: kick, snare and hats play; no keyboard notes sound.
+5. Reload: MIDI is back on, same port and channel, without a prompt.

@@ -5,7 +5,9 @@
 export const GENERIC_PROFILE=Object.freeze({
  id:'generic',
  name:'Generic MIDI controller',
- pitchBendRange:12
+ pitchBendRange:12,
+ // General MIDI drum channel; notes there play drums instead of the keyboard.
+ drumChannel:10
 });
 
 export const MIDI_CONTROLLER_PROFILES=Object.freeze([
@@ -20,7 +22,7 @@ export const MIDI_CONTROLLER_PROFILES=Object.freeze([
   // Measured on a Launchkey 37 MK3 (2026-12-09): keys ch1, pads ch10 notes 36–51,
   // knobs CC21–28 ch1, mod wheel CC1 ch1, buttons CC102–118 ch16.
   keyChannel:1,
-  padChannel:10
+  drumChannel:10
  })
 ]);
 
@@ -71,4 +73,25 @@ export function pitchBendSemitones(value,range){
  const v=Math.max(0,Math.min(16383,Math.round(Number(value))));
  if(!Number.isFinite(v)||v===8192)return 0;
  return v<8192?(v-8192)/8192*range:(v-8192)/8191*range;
+}
+
+/** Drum channel: 0 is off (drum notes play as keys), else 1–16. */
+export function normalizeDrumChannel(value,fallback=GENERIC_PROFILE.drumChannel){
+ const n=Number(value);
+ return Number.isInteger(n)&&n>=0&&n<=16?n:fallback;
+}
+
+/**
+ * General MIDI drum notes to the studio's four drum lanes (kick, snare, closed
+ * and open hat). Other notes, such as toms and cymbals, have no lane and are ignored.
+ */
+export const GM_DRUM_LANES=Object.freeze({
+ 35:'kick',36:'kick',
+ 37:'sn',38:'sn',39:'sn',40:'sn',
+ 42:'ch',44:'ch',
+ 46:'oh'
+});
+
+export function drumLaneForNote(note){
+ return GM_DRUM_LANES[note]??null;
 }

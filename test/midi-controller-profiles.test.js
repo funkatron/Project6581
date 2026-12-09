@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {profileForPort,rankInputPort,pickDefaultInput,GENERIC_PROFILE,normalizePitchBendRange} from '../src/midi-controller-profiles.js';
+import {profileForPort,rankInputPort,pickDefaultInput,GENERIC_PROFILE,normalizePitchBendRange,drumLaneForNote,normalizeDrumChannel} from '../src/midi-controller-profiles.js';
 import {createMidiSettings,readMidiSettings,MIDI_SETTINGS_KEY} from '../src/midi-settings.js';
 import {mountMidiInput} from '../src/midi-input.js';
 
@@ -70,18 +70,19 @@ function fakeEnvironment({saved=null,permission='granted',inputs=RAIDEN}={}){
  };
  const channel=select('midiChannel');channel.options=Array.from({length:17},(_,i)=>({value:String(i)}));channel.value='0';
  const bend=select('midiPitchBendRange');bend.options=[2,7,12,24].map(v=>({value:String(v)}));bend.value='12';
- const elements={midiEnable:el('midiEnable'),midiPort:select('midiPort'),midiChannel:channel,midiStatus:el('midiStatus'),midiPitchBendRange:bend};
+ const drumChannel=select('midiDrumChannel');drumChannel.options=Array.from({length:17},(_,i)=>({value:String(i)}));drumChannel.value='10';
+ const elements={midiEnable:el('midiEnable'),midiPort:select('midiPort'),midiChannel:channel,midiStatus:el('midiStatus'),midiPitchBendRange:bend,midiDrumChannel:drumChannel};
  const ports=new Map(inputs.map(input=>[input.id,{...input,onmidimessage:null}]));
  const access={inputs:ports,onstatechange:null};
  const store=storage(saved?[[MIDI_SETTINGS_KEY,JSON.stringify(saved)]]:[]);
  globalThis.document={createElement:()=>({value:'',textContent:''})};
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{requestMIDIAccess:async()=>access}});
  const permissions={query:async()=>({state:permission})};
- const bends=[];
- const mount=()=>mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown(){},keyUp(){},
-  onPitchBend:s=>bends.push(s),settings:createMidiSettings({storage:store}),permissions});
+ const bends=[],keys=[],hits=[];
+ const mount=()=>mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown:n=>keys.push(n),keyUp(){},
+  onPitchBend:s=>bends.push(s),onDrumHit:lane=>hits.push(lane),settings:createMidiSettings({storage:store}),permissions});
  const fire=(id,type='change')=>listeners.get(id+':'+type)?.();
- return {elements,ports,store,mount,fire,bends};
+ return {elements,ports,store,mount,fire,bends,keys,hits};
 }
 const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
 
@@ -119,10 +120,47 @@ test('the wheel bends by the profile range, and the range is saved for that cont
  env.elements.midiPitchBendRange.value='2';env.fire('midiPitchBendRange');
  env.ports.get('midi').onmidimessage({data:[0xe0,0x00,0x00]});
  assert.equal(env.bends.at(-1),-2);
- assert.deepEqual(JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY)).profiles,{'launchkey-mk3':{pitchBendRange:2}});
+ assert.deepEqual(JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY)).profiles,{'launchkey-mk3':{pitchBendRange:2,drumChannel:10}});
 });
 
 test('Prefs has the pitch-bend range control, ±12 selected',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/<select id="midiPitchBendRange">.*<option value="12" selected>±12 semitones<\/option>/);
+});
+
+test('General MIDI drum notes map to kick, snare and hats; toms and cymbals have no lane',()=>{
+ assert.equal(drumLaneForNote(36),'kick');assert.equal(drumLaneForNote(38),'sn');assert.equal(drumLaneForNote(39),'sn');
+ assert.equal(drumLaneForNote(42),'ch');assert.equal(drumLaneForNote(44),'ch');assert.equal(drumLaneForNote(46),'oh');
+ assert.equal(drumLaneForNote(45),null);assert.equal(drumLaneForNote(49),null);assert.equal(drumLaneForNote(60),null);
+ assert.equal(normalizeDrumChannel(0),0);assert.equal(normalizeDrumChannel(17),10);
+});
+
+test('Launchkey pads on channel 10 play drums and never keys, even with the channel filter on All',async()=>{
+ const env=fakeEnvironment();
+ env.mount();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ const send=bytes=>env.ports.get('midi').onmidimessage({data:bytes});
+ send([0x99,36,100]);send([0x89,36,0]);send([0x99,38,90]);send([0x99,42,90]);send([0x99,46,90]);send([0x99,45,90]);
+ send([0xa9,36,40]);// pad pressure
+ assert.deepEqual(env.hits,['kick','sn','ch','oh']);
+ assert.deepEqual(env.keys,[]);
+ send([0x90,60,100]);
+ assert.deepEqual(env.keys,[60],'keys on channel 1 still play');
+});
+
+test('drum pads channel Off sends channel 10 notes to the keyboard, and the choice is saved per controller',async()=>{
+ const env=fakeEnvironment();
+ env.mount();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ env.elements.midiDrumChannel.value='0';env.fire('midiDrumChannel');
+ env.ports.get('midi').onmidimessage({data:[0x99,36,100]});
+ assert.deepEqual(env.hits,[]);assert.deepEqual(env.keys,[36]);
+ assert.equal(JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY)).profiles['launchkey-mk3'].drumChannel,0);
+});
+
+test('Prefs has the drum pads channel control, 10 selected, and the studio plays lanes like the on-screen pads',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
+ assert.match(html,/<select id="midiDrumChannel"><option value="0">Off<\/option>.*<option value="10" selected>10<\/option>/);
+ assert.match(studio,/onDrumHit:lane=>\{if\(!sidMusicalInputBlocked\(\)\)auditionDrumLane\(lane\)\}/);
 });
