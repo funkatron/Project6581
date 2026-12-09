@@ -4,6 +4,7 @@
 // no layout reads or writes, so meters stay off the audio path.
 
 // Commodore badge colours, as on the design system's meters.
+import {timeVisualWork} from '../live-output-telemetry.js?v=__BUILD_ID__';
 export const METER_COLORS=['#d8262e','#ef7d22','#f6c623','#3ea44a','#2a6fb8'];
 export const UNLIT_OPACITY=0.2;
 
@@ -27,7 +28,7 @@ export function createMeterLoop({raf=globalThis.requestAnimationFrame?.bind(glob
   scheduled=false;
   const meters=[...dirty];
   dirty.clear();
-  for(const meter of meters)meter.paint();
+  timeVisualWork('meterAndScopePaint',()=>{for(const meter of meters)meter.paint()});
  };
  return {
   request(meter){

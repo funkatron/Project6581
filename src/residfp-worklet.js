@@ -636,7 +636,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         type:'audio-stats',peak:this.lastPeak,chipPeaks:[...this.chipPeakInterval],writes:this.writes,frames:frames*128,
         renderAvgMs:this.timedRenderBlocks?this.renderMsTotal/this.timedRenderBlocks:null,
         renderMaxMs:this.timedRenderBlocks?this.renderMsMax:null,
-        renderBudgetMs:frames*1000/sampleRate
+        renderBudgetMs:frames*1000/sampleRate,audioFrame:currentFrame
       });
       if(this.noteController||this.noteControllerMissing){
         this.port.postMessage({type:'note-controller-status',...(this.noteController?.takeStats()??{ops:0,writes:0,errors:0,lastError:null}),

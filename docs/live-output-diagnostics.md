@@ -15,3 +15,7 @@ No change to SID emulation or stored presets. Diagnostic bypass is session-only 
 ## Workload sweep
 
 With the safety limiter restored, measure at six, three, two and one rendered chip, using the same simple SID 1 sound or no notes for the idle comparison. The selector stops all notes and disables native `chip->clock()` calls for excluded chips, rather than muting their outputs. Re-play the note after selecting each count. The six-chip mix divisor is unchanged so levels do not jump. Excluded chip clocks freeze, so this is not a production mode or faithful full-workstation playback. Restore six or restart the engine afterward; this setting is never saved. The output clock ratio is a wall-clock comparison, not a native CPU profile. A near-100% ratio at lower counts supports a load-dependent failure but does not prove which component is limiting it.
+
+## Visual workload comparison
+
+Measure identical chip count and sound with Pause meter and modulation visuals off and on. This pauses regular SID/FX meter dispatch and the modulation-only UI animation loop, not audio processing, the full audio graph or all DOM activity. The five-second report logs sampled audio-clock and output timestamps, recent worklet frame progression, frame gaps, and timed JS meter/animation functions. JS timings exclude deferred browser layout and paint; use Chrome DevTools for those. Download the existing diagnostic bundle; its timing.liveOutputHistory contains the last 64 measurement/control entries, independently of the short-lived note trace. Nothing is transmitted automatically.
