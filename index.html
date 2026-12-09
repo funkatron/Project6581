@@ -18,19 +18,6 @@
 </dialog>
 <dialog id="preferencesDialog" aria-labelledby="preferencesDialogTitle">
  <div class="preset-dialog-header"><h2 id="preferencesDialogTitle">System preferences</h2><button id="preferencesClose" type="button" aria-label="Close system preferences">Close</button></div>
- <section id="outputDiagnosticSection" class="preferences-section" aria-labelledby="outputDiagnosticTitle">
-  <h3 id="outputDiagnosticTitle">Live output diagnostics</h3>
-  <p class="preferences-hint">For silent live playback. Tests are session-only. Lower your speaker volume before bypassing the safety limiter.</p>
-  <div class="preferences-grid">
-   <button id="outputDiagnosticTone" type="button">Test output tone</button>
-   <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
-   <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
-   <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
-  </div>
-  <p class="preferences-hint">For measurement, start a latched phrase or drums first, or close Prefs and play during the five-second window. Return here for the result.</p>
-  <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
-  <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
- </section>
  <section class="preferences-section" aria-labelledby="midiPrefsTitle">
   <h3 id="midiPrefsTitle">MIDI controller</h3>
   <p class="preferences-hint">Desktop Chrome or Edge over HTTPS. iPad Safari does not expose Web MIDI.</p>
@@ -163,6 +150,20 @@
  <div class="diag-panel-header"><h2 id="diagPanelTitle">Diagnostics</h2><button type="button" id="diagnosticsBack" class="diag-back-btn">Back to editor</button></div>
  <p class="diagnostics-lead">Always-on studio trace includes compact note on/off lines. Detailed note events turn on when you open this panel.</p>
  <div class="diagnostics-actions"><label class="diagnostics-option"><input id="diagnosticsNoteLogging" type="checkbox"> Log note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
+ <section id="outputDiagnosticSection" class="diagnostics-output-section" aria-labelledby="outputDiagnosticTitle">
+  <h3 class="diagnostics-section-title" id="outputDiagnosticTitle">Live output diagnostics</h3>
+  <p class="preferences-hint">For silent live playback. Tests are session-only. Lower your speaker volume before bypassing the safety limiter.</p>
+  <div class="diagnostics-actions">
+   <label>Rendered SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
+   <button id="outputDiagnosticTone" type="button">Test output tone</button>
+   <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
+   <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
+   <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
+  </div>
+  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing.</p>
+  <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
+  <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
+ </section>
  <h3 class="diagnostics-section-title">Activity log</h3><pre id="diagnosticsActivityView" class="diagnostics-log-view diagnostics-activity-view" tabindex="0"></pre>
  <h3 class="diagnostics-section-title">Audio timing</h3><pre id="diagnosticsTimingView" class="diagnostics-log-view diagnostics-timing-view" tabindex="0"></pre>
  <p id="diagnosticsStatus" role="status" class="diagnostics-status"></p>

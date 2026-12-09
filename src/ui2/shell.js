@@ -267,7 +267,6 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   doc.body.append(toast);
   const engine=prefsSection(doc,'Engine','ui2EnginePrefsTitle');
   engine.append(statusbar);
-  if($('outputDiagnosticSection'))engine.append($('outputDiagnosticSection'));
   prefsDialog.querySelector('.preset-dialog-header').after(engine);
  }
  const recordFormat=doc.querySelector('.record-format');

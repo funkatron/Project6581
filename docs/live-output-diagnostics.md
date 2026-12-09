@@ -2,7 +2,7 @@
  
 Observed on v0.73.2: YouTube and a separate Web Audio oscillator are audible; SID reports running, meters move, and exported WAV plays, but live synth output is silent. The final safety limiter is a hypothesis, not a confirmed cause. WAV can fall back to raw worklet capture; moving meters and valid WAV do not prove speaker output.
 
-## Preview test (Prefs → Engine → Live output diagnostics)
+## Preview test (Prefs → About and diagnostics → Diagnostics → Live output diagnostics)
 
 - Lower physical volume; start the synth and test output tone. This uses the existing synth context directly.
 - Start a latched phrase or drums; measure for five seconds. Save the pre/post-route peaks, audio/wall clock ratio and render times. Clock ratio is approximate; it is not an underrun counter.
@@ -11,3 +11,7 @@ Observed on v0.73.2: YouTube and a separate Web Audio oscillator are audible; SI
 - Compare with iPad Safari: normal playback, recording, preset/model switch, default protected route.
 
 No change to SID emulation or stored presets. Diagnostic bypass is session-only and resets on engine restart. The measurement taps stereo channels independently and samples peaks rather than claiming a continuous peak or physical DAC measurement.
+
+## Workload sweep
+
+With the safety limiter restored, measure at six, three, two and one rendered chip, using the same simple SID 1 sound or no notes for the idle comparison. The selector stops all notes and disables native `chip->clock()` calls for excluded chips, rather than muting their outputs. Re-play the note after selecting each count. The six-chip mix divisor is unchanged so levels do not jump. Excluded chip clocks freeze, so this is not a production mode or faithful full-workstation playback. Restore six or restart the engine afterward; this setting is never saved. The output clock ratio is a wall-clock comparison, not a native CPU profile. A near-100% ratio at lower counts supports a load-dependent failure but does not prove which component is limiting it.

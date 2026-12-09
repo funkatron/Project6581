@@ -42,6 +42,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   constructor(){
     super();
     this.exports=null;
+    this.diagnosticChipCount=SID_CHIP_COUNT;
     this.traceFirstRender=false;
     this.queue=[];
     this.pitchEnvelopes=new Map();
@@ -74,6 +75,16 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(data?.type==='load'){
         this.traceFirstRender=data.traceFirstRender===true;
         this.load(data.bytes,data.model??6581);
+      }
+      else if(data?.type==='diagnostic-chip-count'){
+        let count=0;
+        if([1,2,3,SID_CHIP_COUNT].includes(data.count))
+          count=this.exports?.sid_set_diagnostic_chip_count?.(data.count)??0;
+        if(count){
+          this.diagnosticChipCount=count;
+          this.chipPeakHold=zeroChipPeaks();this.chipPeakInterval=zeroChipPeaks();
+        }
+        this.port.postMessage({type:'diagnostic-chip-count-result',id:data.id,count});
       }
       else if(data?.type==='set-model'){
         this.switchModel(data.model);
@@ -346,6 +357,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(!e.sid_init(model,sampleRate)){
         throw Error('SID model switch failed at stage '+(e.sid_init_stage?.()??'unknown'));
       }
+      // Reinitialization restores six native chips; retain the session's diagnostic limit.
+      if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
       this.port.postMessage({type:'model-ready',model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
   }

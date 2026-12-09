@@ -27,6 +27,7 @@ std::array<float, kChipCount> chip_gain{};
 // Mute/solo for the synth SIDs (UI state, not saved in presets): 0 = muted, 1 = audible.
 std::array<float, kChipCount> chip_mute_gain{};
 std::array<float, kChipCount> chip_peak{};
+int diagnostic_chip_count = kChipCount;
 int init_stage = 0;
 char init_error[256] = "";
 constexpr double kPi = 3.14159265358979323846;
@@ -46,6 +47,7 @@ float gain_from_db(int db) {
 }
 extern "C" {
 int sid_init(int model, int sample_rate) {
+  diagnostic_chip_count = kChipCount;
   init_stage = 1;
   init_error[0] = '\0';
   try {
@@ -103,6 +105,13 @@ void sid_write(int reg, int value) {
   const int index=reg/0x20, local=reg%0x20;
   if(index<kChipCount && local<=0x18 && chips[index]) chips[index]->write(local,static_cast<uint8_t>(value));
 }
+// Diagnostic only: excluded chips retain register writes but their clocks are paused.
+int sid_set_diagnostic_chip_count(int count) {
+  if (count != 1 && count != 2 && count != 3 && count != kChipCount) return 0;
+  diagnostic_chip_count = count;
+  for (int i = count; i < kChipCount; ++i) chip_peak[i] = 0.f;
+  return diagnostic_chip_count;
+}
 int sid_render(int frames) {
   if (!chips[0] || frames < 1 || frames > 4096) return 0;
   std::fill(buffer,buffer+frames*2,0);
@@ -110,7 +119,7 @@ int sid_render(int frames) {
   std::fill(keys_acc_r,keys_acc_r+frames,0);
   std::fill(drums_acc_l,drums_acc_l+frames,0);
   std::fill(drums_acc_r,drums_acc_r+frames,0);
-  for (int index = 0; index < kChipCount; ++index) {
+  for (int index = 0; index < diagnostic_chip_count; ++index) {
     auto& chip = chips[index];
     if (!chip) continue;
     chip->clock(scratch, frames);

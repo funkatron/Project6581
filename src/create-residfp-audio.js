@@ -115,9 +115,17 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     let probeId=0,lastProbeAt=-Infinity,timingEnabled=false;
     const pendingProbes=new Map(),pendingEvents=new Map();
     let eventLogEnabled=false;
+    let diagnosticChipCount=SID_CHIP_COUNT,diagnosticChipRequest=null,diagnosticChipId=0;
     node.onprocessorerror=()=>{if(!closed)onStatus({type:'error',message:'SID audio processor stopped unexpectedly'})};
     node.port.onmessage=({data})=>{
       if(closed)return;
+      if(data?.type==='diagnostic-chip-count-result'){
+        const pending=diagnosticChipRequest;
+        if(!pending||pending.id!==data.id)return;
+        diagnosticChipRequest=null;clearTimeout(pending.timer);
+        if(data.count!==pending.count){pending.reject(new Error('Diagnostic chip limit unsupported or rejected'));return}
+        diagnosticChipCount=data.count;pending.resolve(data.count);return;
+      }
       if(data?.type==='note-rendered'){
         if(!eventLogEnabled)return;
         const receivedAt=performance.now();
@@ -229,6 +237,20 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         }
       },
       getDiagnosticBypass(){return Boolean(bypassGain)},
+      getDiagnosticChipCount(){return diagnosticChipCount},
+      setDiagnosticChipCount(count){
+        if(closed||![1,2,3,SID_CHIP_COUNT].includes(count)||diagnosticChipRequest)
+          return Promise.reject(new Error('Diagnostic chip limit unavailable'));
+        return new Promise((resolve,reject)=>{
+          const id=++diagnosticChipId;
+          const timer=setTimeout(()=>{
+            diagnosticChipRequest=null;
+            reject(new Error('No chip-limit acknowledgement; restart engine before continuing'));
+          },8000);
+          diagnosticChipRequest={id,count,timer,resolve,reject};
+          node.port.postMessage({type:'diagnostic-chip-count',id,count});
+        });
+      },
       createOutputProbe(){
         if(closed||!bus||!safety)throw new Error('Final output probe is unavailable');
         // Tap stereo signals separately to avoid hiding phase cancellation in a mono downmix.
@@ -389,6 +411,10 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;
         reject?.(new Error('SID audio closed during WAV capture'));
+        if(diagnosticChipRequest){
+          clearTimeout(diagnosticChipRequest.timer);
+          diagnosticChipRequest.reject(new Error('SID audio closed'));diagnosticChipRequest=null;
+        }
         pendingProbes.clear();
         for(const eventId of pendingEvents.keys())eventLog?.add('engine-closed-before-ack',{eventId});
         pendingEvents.clear();dispose();await closeSidContext(context);
