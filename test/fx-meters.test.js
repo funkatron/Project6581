@@ -85,6 +85,6 @@ test('engine wiring: meter node on the taps, levels reach the UI through onStatu
  assert.match(audio,/context\.audioWorklet\.addModule\('\.\/src\/fx-meter-worklet\.js\?v='\+version\)/);
  assert.match(audio,/new AudioWorkletNode\(context,'fx-meter-processor',\{numberOfInputs:bus\.meterTaps\.length,numberOfOutputs:0,channelCount:2\}\)/);
  assert.match(audio,/onStatus\(\{type:'fx-levels',peaks:data\.peaks,reduction:bus\.reduction\?\.\(\)\?\?null\}\);/);
- assert.match(studio,/if\(event\?\.type==='fx-levels'\)\{if\(current\(\)&&!visualPaused\(\)\)timeVisualWork\('fxMeterDispatch',\(\)=>publishFxLevels\(event\)\);return\}/);
+ assert.match(read('src/sid-studio.js'),/if\(event\?\.type==='fx-levels'\)\{if\(current\(\)&&!visualPaused\(\)\)timeVisualWork\('fxMeterDispatch',\(\)=>publishFxLevels\(event\)\);return\}/);
  assert.match(read('src/ui2/page-fx.js'),/onFxLevels\(levels=>\{/);
 });
