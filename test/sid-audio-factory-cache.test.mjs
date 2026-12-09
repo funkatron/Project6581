@@ -26,7 +26,7 @@ test('concurrent audio factories share one WASM fetch and transfer independent b
     connect(){} disconnect(){}
   }
   const context=()=>({resume:async()=>{},audioWorklet:{addModule:async()=>{}},destination:{},close:async()=>{}});
-  const scope=vm.createContext({loadSidWasm:load,createSidWriteBatcher,closeSidContext:async c=>c.close(),
+  const scope=vm.createContext({SID_CHIP_COUNT:6,loadSidWasm:load,createSidWriteBatcher,closeSidContext:async c=>c.close(),
     AudioWorkletNode,AudioContext:class{},performance:{now:()=>0},setTimeout,clearTimeout});
   vm.runInContext(source+'\nthis.factory=createReSidFpAudio;',scope);
   const [a,b]=await Promise.all([

@@ -1629,7 +1629,7 @@ outputDiagnosticChips.addEventListener('change',async()=>{
  }
  outputDiagnosticChips.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticRestart.disabled=true;
  try{
-  $('panic').click();
+  clearQueuedKeys();panic('diagnostic-chip-count');transport.clearNotes();
   await audio.setDiagnosticChipCount(count);
   if(audio!==sidAudio)throw new Error('Engine changed during chip-limit request');
   traceStudio('diagnostic-chip-count',{count});
