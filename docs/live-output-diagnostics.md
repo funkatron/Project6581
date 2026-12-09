@@ -35,3 +35,27 @@ node scripts/collect-chrome-audio.mjs 30
 ```
 
 Play the synth during collection. If contexts are absent, reload and start audio again. The local JSON includes audio graph lifecycle events, Chrome's real-time render capacity/callback interval/current time, and page performance counters (including layout and script durations). Optionally repeat with `--profile` to save the page JavaScript CPU profile. Profiling can change performance; establish a baseline without it first. This collector does not capture a full Chrome trace or guarantee audio-thread CPU attribution. For painting and audio-thread tracing, record a separate Chrome DevTools Performance trace. Close the debug browser afterward. Do not forward the port publicly. Upload results manually; the collector transmits nothing outside the local Chrome connection.
+
+## Root cause on Raiden (confirmed 2026-12-09)
+
+Raiden: Mac Pro 2,1, dual Xeon X5365 (8 cores), Linux Mint, Chrome 157.
+
+- Native render time per 128-frame block, measured in the page (median of 5 × 150 blocks): six 6581 chips 5.43 ms, three 2.80 ms, two 1.92 ms, one 0.95 ms; six 8580 chips 4.04 ms. The real-time budget at 48 kHz is 2.67 ms, so six 6581 chips need about 204% of one audio thread.
+- The AudioWorklet clock ratio matched: about 50% at six chips, about 99% at three, 100% at one. With one chip the live output was audible and in time; at six it was silent.
+- `-O3` instead of `-O2` gained about 3% and was reverted.
+- Separate threads run in parallel on this machine: six chips split 3 × 2 or 2 × 3 across separate contexts or workers kept real time.
+
+Moving meters, a valid WAV and a running context are consistent with this: they come from the render side, while the output device gets no block on time. Why the result is total silence rather than crackle is not yet established.
+
+## Threaded SID render (opt-in, session-only)
+
+Diagnostics → Live output diagnostics → **Threaded SID render**. Turning it on or off restarts the audio engine (tap a key afterward). Off by default; never saved.
+
+- Three render workers each clock two of the six native chips (`sid_render_range`) and return int32 bus accumulators for a numbered 128-frame block. The SID AudioWorklet remains the only clock: it mixes block *n* from every worker when it renders block *n*, with the same divisor, clamp and stem scale as `sid_render`. All note, drum, generator and FX code is unchanged.
+- Register writes made during block *n* are applied by the workers before block *n* + 8. Cost: a fixed latency of 8 blocks (21.3 ms at 48 kHz). A block that arrives late is dropped and counted (`missing blocks` in the five-second measurement); it never shifts timing.
+- Output differs from single-thread output only by dither. libresidfp gives all chips of one model a single shared dither-noise index, so chips rendered in separate instances draw different dither values: about −86 dBFS RMS (6581) and −91 dBFS (8580) in the parity test. Timing and level match. The vendor library is not patched.
+- Chip limits are unavailable while it is on.
+
+Measured on Raiden before integration (6581, workers feeding one worklet): 8-block lead, 0 missing blocks for 3 × 2 and 6 × 1; 4-block lead, 1–2.5% missing for 3 × 2.
+
+Planned polish: detect a sustained clock shortfall and suggest threaded render, showing the added latency.

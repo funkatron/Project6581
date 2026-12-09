@@ -156,12 +156,13 @@
   <div class="diagnostics-actions">
    <label>Rendered SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
    <label><input type="checkbox" id="outputDiagnosticVisuals"> Pause meter and modulation visuals</label>
+   <label><input type="checkbox" id="outputDiagnosticThreaded"> Threaded SID render (3 workers, about 21 ms more latency)</label>
    <button id="outputDiagnosticTone" type="button">Test output tone</button>
    <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
    <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
    <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
   </div>
-  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing.</p>
+  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across three worker threads with identical output, delayed by about 21 ms; chip limits are unavailable while it is on.</p>
   <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
   <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
  </section>

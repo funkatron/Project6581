@@ -1254,6 +1254,8 @@ function refreshEngineStatus(){
  $('sidEngineStatus').textContent=formatActiveSidStatus(sidContext.state,activeSidModel,{afterInit:true});
  refreshPlaybackLatencyFooter();
 }
+// Opt-in threaded render: session-only, applied by restarting the engine.
+let threadedRenderRequested=false;
 async function startSid({gesture=false}={}){
   if(pendingSidStartup)return pendingSidStartup;
   if(pendingSidClose)return pendingSidClose.then(()=>startSid());
@@ -1307,7 +1309,7 @@ async function startSid({gesture=false}={}){
     void ready.catch(()=>{});
     let timeout;
     const requestedModel=Number($('chip').value);
-    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,onProgress:progress,onStatus:event=>{
+    audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,onProgress:progress,onStatus:event=>{
       if(event?.type==='fx-levels'){if(current()&&!visualPaused())timeVisualWork('fxMeterDispatch',()=>publishFxLevels(event));return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
@@ -1400,6 +1402,7 @@ async function startSid({gesture=false}={}){
         audioTiming.renderBudgetMs=event.renderBudgetMs;
         audioTiming.lastWorkletFrame=event.audioFrame??null;
         audioTiming.lastWorkletReportAtMs=performance.now();
+        audioTiming.threaded=event.threaded??null;
         if($('audioTimingDetails').open)updateAudioTimingReport();
         const peak=(event.peak*100).toFixed(2);
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
@@ -1643,6 +1646,10 @@ outputDiagnosticBypass.addEventListener('click',()=>{
 });
 outputDiagnosticChips.addEventListener('change',async()=>{
  const audio=sidAudio,count=Number(outputDiagnosticChips.value);
+ if(audio?.threadInfo){
+  outputDiagnosticStatus.textContent='Chip limits are unavailable with threaded render. Turn it off first.';
+  syncOutputDiagnosticBypass();return;
+ }
  if(!audio||sidEngineBusy()||recordBusy||sidRecorder?.recording||diagnosticChipUncertain){
   outputDiagnosticStatus.textContent='Stop recording and wait for SID; restart if the chip count is uncertain.';
   syncOutputDiagnosticBypass();return;
@@ -1707,7 +1714,8 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
    visibility:document.visibilityState,visualStats,frameStats,samples,
    prePeak:pre,postPeak:post,wallSeconds:wall,audioSeconds:elapsed,
    renderAvgMs:audioTiming.renderAvgMs,renderMaxMs:audioTiming.renderMaxMs,
-   renderBudgetMs:audioTiming.renderBudgetMs,contextState:context.state
+   renderBudgetMs:audioTiming.renderBudgetMs,contextState:context.state,
+   threadInfo:audio.threadInfo??null,threadStats:audioTiming.threaded??null
   };
   outputDiagnosticReport.textContent=[
    'Rendered SID chips: '+chipCount,'Visual updates: '+(visualsPaused?'paused':'on'),'Route: '+report.route,'Before limiter: '+db(pre),'After selected route: '+db(post),
@@ -1715,6 +1723,7 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
    'Clock ratio: '+(elapsed/wall*100).toFixed(1)+'%',
    'WASM render avg/max: '+ms(report.renderAvgMs)+' / '+ms(report.renderMaxMs),
    'Render budget: '+ms(report.renderBudgetMs),
+   'Threaded render: '+(report.threadInfo?report.threadInfo.workers+' workers · +'+report.threadInfo.latencyMs.toFixed(1)+' ms latency · missing blocks '+(report.threadStats?.missingBlocks??'not reported')+' of '+(report.threadStats?.blocks??'?'):'off'),
    'Animation frames: '+frameStats.count+' · longest gap '+ms(frameStats.maxGapMs)+' · >50 ms: '+frameStats.over50ms,
    ...Object.entries(visualStats).map(([name,stat])=>name+': '+stat.calls+' calls / '+ms(stat.totalMs)+' total / '+ms(stat.maxMs)+' max')
   ].join('\n');
@@ -1749,6 +1758,17 @@ outputDiagnosticRestart.addEventListener('click',async()=>{
   outputDiagnosticRestart.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;outputDiagnosticChips.disabled=false;
   syncOutputDiagnosticBypass();
  }
+});
+const outputDiagnosticThreaded=$('outputDiagnosticThreaded');
+outputDiagnosticThreaded.checked=false;
+outputDiagnosticThreaded.addEventListener('change',()=>{
+ if(sidEngineBusy()||recordBusy||sidRecorder?.recording){
+  outputDiagnosticThreaded.checked=threadedRenderRequested;
+  outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
+ }
+ threadedRenderRequested=outputDiagnosticThreaded.checked;
+ rememberOutputDiagnostic({type:'threaded-render',enabled:threadedRenderRequested});
+ outputDiagnosticRestart.click();
 });
 $('diagnosticsOpen').addEventListener('click',syncOutputDiagnosticBypass);
 // Stop capture before Safari suspends background page timers.

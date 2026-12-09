@@ -72,7 +72,11 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // Step G3: Game Arp + Root Arp root clock (worklet-generators.js), when the page asks.
     this.generators=null;
     this.port.onmessage=({data})=>{
-      if(data?.type==='load'){
+      if(data?.type==='threaded-render'){
+        // Opt-in, session-only: must arrive before 'load' (create-residfp-audio.js).
+        this.threadedConfig={ports:data.ports,ranges:data.ranges,lead:data.lead};
+      }
+      else if(data?.type==='load'){
         this.traceFirstRender=data.traceFirstRender===true;
         this.load(data.bytes,data.model??6581);
       }
@@ -178,7 +182,15 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         }
         throw Error('SID initialization failed at stage '+(e.sid_init_stage?.()??'unknown')+' (sample rate '+sampleRate+' Hz)'+(detail?': '+detail:''));
       }
-      this.exports=e;
+      let active=e;
+      if(this.threadedConfig){
+        const api=globalThis.project6581ThreadMix;
+        if(!api?.createThreadedExports)throw Error('Threaded render module is unavailable');
+        active=api.createThreadedExports({local:e,...this.threadedConfig,
+          onError:message=>this.port.postMessage({type:'error',message:'Render worker: '+message})});
+        progress('Threaded SID render enabled.');
+      }
+      this.exports=active;
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
       this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
@@ -636,7 +648,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         type:'audio-stats',peak:this.lastPeak,chipPeaks:[...this.chipPeakInterval],writes:this.writes,frames:frames*128,
         renderAvgMs:this.timedRenderBlocks?this.renderMsTotal/this.timedRenderBlocks:null,
         renderMaxMs:this.timedRenderBlocks?this.renderMsMax:null,
-        renderBudgetMs:frames*1000/sampleRate,audioFrame:currentFrame
+        renderBudgetMs:frames*1000/sampleRate,audioFrame:currentFrame,
+        threaded:this.exports?.threadStats?.()??null
       });
       if(this.noteController||this.noteControllerMissing){
         this.port.postMessage({type:'note-controller-status',...(this.noteController?.takeStats()??{ops:0,writes:0,errors:0,lastError:null}),

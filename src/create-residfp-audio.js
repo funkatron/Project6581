@@ -4,7 +4,8 @@ import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
-export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'})}={}){
+export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false}={}){
+  let renderWorkers=[];
   let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
   const safetyLimiter=()=>{
@@ -23,6 +24,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     try{bus?.output?.disconnect()}catch{}
     try{safety?.disconnect()}catch{}
     try{bypassGain?.disconnect()}catch{}
+    for(const worker of renderWorkers){worker.onmessage=null;worker.terminate()}
+    renderWorkers=[];
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
   };
   try {
@@ -60,6 +63,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       meterLoadError=String(error?.message??error);
       eventLog?.add('fx-meter-failed',{contextId,error:meterLoadError});
     }
+    // Opt-in threaded render (diagnostics, session-only): required when requested.
+    if(threadedRender)await deadline(context.audioWorklet.addModule('./src/sid-thread-mix.js?v='+version),'Threaded render module loading');
     onProgress('Preparing SID engine…');
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
@@ -197,6 +202,27 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       }
       onStatus(data);
     };
+    let threadInfo=null;
+    if(threadedRender){
+      onProgress('Starting SID render workers…');
+      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
+      const ports=await deadline(Promise.all(DEFAULT_THREAD_RANGES.map(([first,count])=>new Promise((resolve,reject)=>{
+        const worker=new Worker('./src/sid-render-worker.js?v='+version,{type:'module'});
+        renderWorkers.push(worker);
+        const channel=new MessageChannel();
+        worker.onerror=event=>reject(new Error('SID render worker failed: '+(event?.message??'unknown error')));
+        worker.onmessage=({data})=>{
+          if(data?.type==='ready'){worker.onmessage=null;resolve(channel.port2)}
+          else if(data?.type==='error')reject(new Error('SID render worker: '+data.message));
+        };
+        const copy=bytes.slice(0);
+        worker.postMessage({type:'init',bytes:copy,model,sampleRate:context.sampleRate,first,count,port:channel.port1},[copy,channel.port1]);
+      }))),'SID render worker startup');
+      if(closed)throw Error('SID engine closed before initialization');
+      threadInfo={workers:ports.length,leadBlocks:DEFAULT_THREAD_LEAD_BLOCKS,latencyMs:threadLatencyMs(DEFAULT_THREAD_LEAD_BLOCKS,context.sampleRate)};
+      node.port.postMessage({type:'threaded-render',ports,ranges:DEFAULT_THREAD_RANGES.map(range=>[...range]),lead:DEFAULT_THREAD_LEAD_BLOCKS},ports);
+      eventLog?.add('sid-threaded-render',{contextId,...threadInfo});
+    }
     const transferable=bytes.slice(0);
     node.port.postMessage({type:'load',bytes:transferable,model,traceFirstRender:eventLog?.enabled===true},[transferable]);
     batcher=createSidWriteBatcher(message=>{
@@ -217,7 +243,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       }
       node.port.postMessage(message);
     });
-    return {context,node,
+    return {context,node,threadInfo,
       // Session-only comparison; the normal protected route is unchanged until requested.
       setDiagnosticBypass(enabled){
         if(closed||!bus||!safety)throw new Error('Final safety limiter is unavailable');

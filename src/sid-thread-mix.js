@@ -1,0 +1,142 @@
+// Opt-in threaded SID render (diagnostics, session-only).
+//
+// One AudioWorklet stays the only clock. Render workers each clock a range of
+// the six native chips (sid_render_range) and return their int32 bus
+// accumulators for a numbered 128-frame block. The worklet mixes block n from
+// every worker when it renders block n, with the same divisor, clamp and stem
+// scale as native sid_render, so the output matches the single-thread path
+// sample for sample. Register writes made during block n are sent with the
+// request for block n+lead and applied by every worker before it renders that
+// block, so the cost is a fixed latency of `lead` blocks, never drift.
+//
+// Loaded into the AudioWorklet with addModule (sets globalThis.project6581ThreadMix)
+// and imported by the render worker and tests.
+
+export const THREAD_CHIP_COUNT=6;
+export const THREAD_BLOCK_FRAMES=128;
+export const DEFAULT_THREAD_RANGES=Object.freeze([[0,2],[2,2],[4,2]]);
+export const DEFAULT_THREAD_LEAD_BLOCKS=8;
+// Flat op stream: [code, args...]. Every worker applies every op so all
+// instances keep identical register and configuration state.
+export const OP={write:0,chipModel:1,pan:2,gain:3,mute:4,reset:5,init:6};
+const OP_ARGS=[2,2,2,2,2,0,2];
+// Native layout: keys L, keys R, drums L, drums R; one int32 per frame each.
+export const BUS_COUNT=4;
+const STEM_SCALE=Math.fround(1/(THREAD_CHIP_COUNT*32768));
+
+export function threadLatencyMs(leadBlocks,sampleRate){
+ return leadBlocks*THREAD_BLOCK_FRAMES*1000/sampleRate;
+}
+
+// Applies an op stream to a native instance. Returns the count applied; throws
+// on a malformed stream so a worker reports it rather than desynchronizing.
+export function applyThreadOps(e,ops){
+ let i=0,count=0;
+ while(i<ops.length){
+  const code=ops[i],args=OP_ARGS[code];
+  if(args===undefined||i+1+args>ops.length)throw Error('Malformed SID thread op at '+i);
+  const a=ops[i+1],b=ops[i+2];
+  if(code===OP.write)e.sid_write(a,b);
+  else if(code===OP.chipModel)e.sid_set_chip_model(a,b);
+  else if(code===OP.pan)e.sid_set_pan(a,b);
+  else if(code===OP.gain)e.sid_set_chip_gain(a,b);
+  else if(code===OP.mute)e.sid_set_chip_mute(a,b);
+  else if(code===OP.reset)e.sid_reset();
+  else if(code===OP.init){if(!e.sid_init(a,b))throw Error('SID reinitialization failed in render worker')}
+  i+=1+args;count++;
+ }
+ return count;
+}
+
+// Copies one instance's bus accumulators into a block-sized Int32Array.
+export function readBusAccumulators(e,frames,target=new Int32Array(BUS_COUNT*frames)){
+ for(let bus=0;bus<BUS_COUNT;bus++)
+  target.set(new Int32Array(e.memory.buffer,e.sid_bus_acc_ptr(bus),frames),bus*frames);
+ return target;
+}
+
+// Mirrors the finalize loop of native sid_render: integer bus sums, truncating
+// division by the chip count, int16 clamp, float32 stem scale.
+export function mixBusAccumulators(sums,frames,pcm,keys,drums){
+ for(let i=0;i<frames;i++){
+  const kl=sums[i],kr=sums[frames+i],dl=sums[2*frames+i],dr=sums[3*frames+i];
+  pcm[i*2]=Math.max(-32768,Math.min(32767,Math.trunc((kl+dl)/THREAD_CHIP_COUNT)));
+  pcm[i*2+1]=Math.max(-32768,Math.min(32767,Math.trunc((kr+dr)/THREAD_CHIP_COUNT)));
+  keys[i*2]=Math.fround(kl)*STEM_SCALE;keys[i*2+1]=Math.fround(kr)*STEM_SCALE;
+  drums[i*2]=Math.fround(dl)*STEM_SCALE;drums[i*2+1]=Math.fround(dr)*STEM_SCALE;
+ }
+}
+
+// Stand-in for the native exports inside the worklet. The processor keeps its
+// own instance (`local`) for validation and its output memory; rendering is
+// delegated to the workers behind `ports` (one per range).
+export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,lead=DEFAULT_THREAD_LEAD_BLOCKS,onError=()=>{}}){
+ if(!Array.isArray(ports)||ports.length!==ranges.length||!ports.length)throw Error('One render worker per chip range is required');
+ if(!Number.isInteger(lead)||lead<1||lead>64)throw Error('Invalid render lead');
+ const covered=new Set();
+ for(const [first,count] of ranges)for(let c=first;c<first+count;c++){
+  if(c<0||c>=THREAD_CHIP_COUNT||covered.has(c))throw Error('Chip ranges must cover each chip once');
+  covered.add(c);
+ }
+ if(covered.size!==THREAD_CHIP_COUNT)throw Error('Chip ranges must cover all six chips');
+ let pending=[],next=0,closed=false;
+ const results=ports.map(()=>new Map());
+ const stats={lead,workers:ports.length,blocks:0,missingBlocks:0,lateResults:0,workerErrors:0};
+ const sums=new Int32Array(BUS_COUNT*THREAD_BLOCK_FRAMES);
+ ports.forEach((port,index)=>{
+  port.onmessage=({data})=>{
+   if(closed)return;
+   if(data?.type==='error'){stats.workerErrors++;onError(String(data.message));return}
+   if(!Number.isInteger(data?.b))return;
+   if(data.b<next){stats.lateResults++;return}
+   results[index].set(data.b,data);
+  };
+ });
+ const send=(b,ops)=>{for(const port of ports)port.postMessage({b,ops})};
+ for(let b=0;b<lead;b++)send(b,[]);
+ const op=(...args)=>{pending.push(...args)};
+ const view=(Type,ptr,length)=>new Type(local.memory.buffer,ptr,length);
+ return {
+  threaded:true,
+  memory:local.memory,
+  sid_init(model,rate){const ok=local.sid_init(model,rate);if(ok)op(OP.init,model,rate);return ok},
+  sid_init_stage:()=>local.sid_init_stage?.(),
+  sid_init_error:()=>local.sid_init_error?.(),
+  sid_write(register,value){if(register>=0)op(OP.write,register,value)},
+  sid_set_chip_model(chip,model){const ok=local.sid_set_chip_model(chip,model);if(ok)op(OP.chipModel,chip,model);return ok},
+  sid_set_pan(chip,pan){local.sid_set_pan(chip,pan);op(OP.pan,chip,pan)},
+  sid_set_chip_gain(chip,db){local.sid_set_chip_gain(chip,db);op(OP.gain,chip,db)},
+  sid_set_chip_mute(chip,muted){local.sid_set_chip_mute(chip,muted);op(OP.mute,chip,muted)},
+  sid_reset(){local.sid_reset();op(OP.reset)},
+  // Reduced-chip diagnostics stay on the single-thread path.
+  sid_set_diagnostic_chip_count:count=>count===THREAD_CHIP_COUNT?count:0,
+  sid_pcm_ptr:()=>local.sid_pcm_ptr(),
+  sid_keys_pcm_ptr:()=>local.sid_keys_pcm_ptr(),
+  sid_drums_pcm_ptr:()=>local.sid_drums_pcm_ptr(),
+  sid_chip_peaks_ptr:()=>local.sid_chip_peaks_ptr(),
+  sid_render(frames){
+   if(closed||frames!==THREAD_BLOCK_FRAMES)return 0;
+   const ops=pending;pending=[];
+   send(next+lead,ops);
+   sums.fill(0);
+   const peaks=view(Float32Array,local.sid_chip_peaks_ptr(),THREAD_CHIP_COUNT);
+   let missing=false;
+   ranges.forEach(([first,count],index)=>{
+    const result=results[index].get(next);
+    if(!result){missing=true;for(let c=first;c<first+count;c++)peaks[c]*=0.85;return}
+    results[index].delete(next);
+    for(let i=0;i<sums.length;i++)sums[i]+=result.acc[i];
+    for(let c=0;c<count;c++)peaks[first+c]=result.peaks[c];
+   });
+   if(missing)stats.missingBlocks++;
+   mixBusAccumulators(sums,frames,view(Int16Array,local.sid_pcm_ptr(),frames*2),
+    view(Float32Array,local.sid_keys_pcm_ptr(),frames*2),view(Float32Array,local.sid_drums_pcm_ptr(),frames*2));
+   next++;stats.blocks++;
+   return frames;
+  },
+  threadStats:()=>({...stats}),
+  close(){closed=true;for(const port of ports){port.onmessage=null;try{port.close()}catch{}}},
+ };
+}
+
+globalThis.project6581ThreadMix={createThreadedExports,DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS};
