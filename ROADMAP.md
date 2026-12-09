@@ -241,6 +241,7 @@ SID playback + highlighted keyboard keys
 
 - [x] **Diagnostics:** chip-workload selector, clock and render measurement, visual-workload timing ([#300](https://github.com/funkatron/Project6581/pull/300)).
 - [x] **Opt-in threaded render** (Diagnostics, session-only): render workers each clock part of the six chips; the SID worklet stays the only clock. Render-ahead 21 ms (default) or 11 ms; 3 × 2 or 6 × 1 workers ([#300](https://github.com/funkatron/Project6581/pull/300)).
+- [x] **Prefs → Use threaded SID render**: saved on the device, so a slow computer starts threaded after every reload; Diagnostics controls share the setting ([#303](https://github.com/funkatron/Project6581/pull/303)).
 - [x] **Prefs → Play all SIDs as 8580** (off by default): about 26–31% less render time per chip ([#300](https://github.com/funkatron/Project6581/pull/300)).
 - [x] **Prefs → Silence voices after release** (on by default): clears a voice's waveform once its release ends, removing the leakage drone that effects amplify ([#301](https://github.com/funkatron/Project6581/pull/301)).
 - [ ] **Suggest threaded render automatically.** Detect a sustained audio-clock shortfall (for example, clock ratio well below 100% over several seconds) and suggest enabling threaded render in Diagnostics, showing the added latency (21 ms) and the trade-off. Never enable it silently; keep the default single-thread path unchanged.
