@@ -13,6 +13,8 @@ export class UnisonSidController {
   this.chips=Array.from({length:SID_CHIP_COUNT},(_,chip)=>new SidRegisters((reg,value)=>write(chip*0x20+reg,value)));
   this.onPitchStart=onPitchStart;this.onPitchStop=onPitchStop;this.onPitchRetune=onPitchRetune;
   this.slotPitchOffset=[];
+  // Pitch bend (MIDI wheel) per melodic SID, in semitones; added to every sounding pitch on that SID.
+  this.chipBend=[0,0,0];
   // Glide: last played pitch per SID (offset included), each slot's glide settings, and sounding slots.
   this.chipLastNote=[];this.slotGlide=[];this.sounding=new Set();
   this.onDrumNoteEvicted=onDrumNoteEvicted;
@@ -88,8 +90,8 @@ export class UnisonSidController {
    const pitch=isDrumChip(Math.floor(slot/3))?null:normalizePitchVibrato(parameters);
    const pitchOffset=pitch?.pitchOffset??0;
    this.slotPitchOffset[slot]=pitchOffset;
-   const tuned=note+this.offset(i)+pitchOffset;
    const chip=Math.floor(slot/3);
+   const tuned=note+this.offset(i)+pitchOffset+(this.chipBend[chip]??0);
    const target=note+pitchOffset;
    // Glide from the SID's last pitch: Always, or Legato only while another note sounds on that SID.
    const previous=lastBefore[chip];
@@ -194,13 +196,17 @@ export class UnisonSidController {
   }
   return false;
  }
- /** `legato`: a played note change (may glide); otherwise a detune change (never glides). */
- retuneSlots(slots,note,{legato=false}={}){
+ /**
+  * `legato`: a played note change (may glide); otherwise a detune or bend change (never glides).
+  * `chips`: only retune slots on these SIDs (unison index still counts every slot).
+  */
+ retuneSlots(slots,note,{legato=false,chips=null}={}){
   const lastBefore=[...this.chipLastNote];
   slots.forEach((slot,i)=>{
-  const pitchOffset=this.slotPitchOffset[slot]??0;
-  const tuned=note+this.offset(i)+pitchOffset;
   const chip=Math.floor(slot/3);
+  if(chips&&!chips.has(chip))return;
+  const pitchOffset=this.slotPitchOffset[slot]??0;
+  const tuned=note+this.offset(i)+pitchOffset+(this.chipBend[chip]??0);
   const glide=legato?this.slotGlide[slot]:null;
   const previous=lastBefore[chip];
   const glideMs=glide&&previous!==undefined?glideMilliseconds(glide,previous-(note+pitchOffset)):0;
@@ -297,6 +303,28 @@ export class UnisonSidController {
    const stack=this.layerStacks[chip];
    if(stack)this.retuneSlots(this.stackSlots(0,stack.slotMap),stack.note);
    for(const [note,entry] of this.layerPoly[chip])this.retuneSlots(entry.slots,note);
+  }
+ }
+ /**
+  * Bend every sounding pitch on the melodic SIDs in `chipMask` by `semitones` (±48);
+  * melodic SIDs outside the mask return to 0. Drum SIDs are never bent.
+  */
+ setPitchBend(semitones,chipMask=[0]){
+  const amount=Math.max(-48,Math.min(48,Number(semitones)||0));
+  const mask=new Set(Array.isArray(chipMask)?chipMask:[]);
+  const changed=new Set();
+  for(let chip=0;chip<3;chip++){
+   const next=mask.has(chip)?amount:0;
+   if(next!==this.chipBend[chip]){this.chipBend[chip]=next;changed.add(chip)}
+  }
+  if(!changed.size)return;
+  const opts={chips:changed};
+  if(this.current!==null)this.retuneSlots(this.stackSlots(0,this.currentSlotMap),this.current,opts);
+  for(const [note,entry] of this.polyNotes)this.retuneSlots(entry.slots,note,opts);
+  for(const chip of changed){
+   const stack=this.layerStacks[chip];
+   if(stack)this.retuneSlots(this.stackSlots(0,stack.slotMap),stack.note,opts);
+   for(const [note,entry] of this.layerPoly[chip])this.retuneSlots(entry.slots,note,opts);
   }
  }
  setEnvelope(settings,chipIndex){

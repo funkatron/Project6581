@@ -1,4 +1,7 @@
-/** Parse a single 3-byte channel MIDI message (note on/off, control change). */
+/**
+ * Parse one channel MIDI message: note on/off, control change, pitch bend,
+ * and aftertouch (parsed so callers can ignore it explicitly).
+ */
 export function parseMidiMessage(bytes){
  if(!bytes?.length)return null;
  const status=bytes[0];
@@ -18,6 +21,19 @@ export function parseMidiMessage(bytes){
  if(kind===0xb0){
   if(bytes[1]==null||bytes[2]==null)return null;
   return {kind:'cc',channel,controller:bytes[1],value:bytes[2]};
+ }
+ if(kind===0xe0){
+  if(bytes[1]==null||bytes[2]==null)return null;
+  // 14-bit value, 0..16383; 8192 is centre.
+  return {kind:'pitch-bend',channel,value:(bytes[2]&0x7f)<<7|(bytes[1]&0x7f)};
+ }
+ if(kind===0xa0){
+  if(bytes[1]==null||bytes[2]==null)return null;
+  return {kind:'poly-aftertouch',channel,note:bytes[1],value:bytes[2]};
+ }
+ if(kind===0xd0){
+  if(bytes[1]==null)return null;
+  return {kind:'channel-aftertouch',channel,value:bytes[1]};
  }
  return null;
 }

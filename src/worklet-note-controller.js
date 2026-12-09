@@ -87,6 +87,7 @@ export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode=
   panic(){return run({op:'panic'},()=>shadow.panic())},
   forceSilent(){return run({op:'forceSilent'},()=>shadow.forceSilent())},
   setLiveDetune(cents){return run({op:'setLiveDetune',cents},()=>shadow.setLiveDetune(cents))},
+  setPitchBend(semitones,chipMask){const chips=Array.isArray(chipMask)?[...chipMask]:[];return run({op:'setPitchBend',semitones,chips},()=>shadow.setPitchBend(semitones,chips))},
   setEnvelope(settings,chip){return run({op:'setEnvelope',values:settings,chip},()=>shadow.setEnvelope(settings,chip))},
   setFilter(settings,chip){return run({op:'setFilter',values:settings,chip},()=>shadow.setFilter(settings,chip))},
   setPulse(voice,percent,chip){return run({op:'setPulse',voice,percent,chip},()=>shadow.setPulse(voice,percent,chip))}
@@ -138,6 +139,7 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
    case 'panic':controller.panic();break;
    case 'forceSilent':controller.forceSilent();break;
    case 'setLiveDetune':controller.setLiveDetune(op.cents);break;
+   case 'setPitchBend':controller.setPitchBend(op.semitones,op.chips);break;
    case 'setEnvelope':controller.setEnvelope(op.values,op.chip);break;
    case 'setFilter':controller.setFilter(op.values,op.chip);break;
    case 'setPulse':controller.setPulse(op.voice,op.percent,op.chip);break;

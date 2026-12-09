@@ -20,11 +20,12 @@
  <div class="preset-dialog-header"><h2 id="preferencesDialogTitle">System preferences</h2><button id="preferencesClose" type="button" aria-label="Close system preferences">Close</button></div>
  <section class="preferences-section" aria-labelledby="midiPrefsTitle">
   <h3 id="midiPrefsTitle">MIDI controller</h3>
-  <p class="preferences-hint">Desktop Chrome or Edge over HTTPS. iPad Safari does not expose Web MIDI.</p>
+  <p class="preferences-hint">Desktop Chrome or Edge over HTTPS. iPad Safari does not expose Web MIDI. Saved on this device: MIDI turns back on after a reload if the browser already allows it. Known controllers (Novation Launchkey MK3) use their playing port, not the DAW port; others use a generic profile. Pitch bend moves the SIDs the keyboard plays.</p>
   <div class="preferences-grid">
    <label><input id="midiEnable" type="checkbox"> Enable MIDI input</label>
    <label>Input port <select id="midiPort"><option value="">—</option></select></label>
    <label>Channel <select id="midiChannel"><option value="0" selected>All</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option></select></label>
+   <label>Pitch bend range <select id="midiPitchBendRange"><option value="2">±2 semitones</option><option value="7">±7 semitones</option><option value="12" selected>±12 semitones</option><option value="24">±24 semitones</option></select></label>
   </div>
   <p id="midiStatus" class="midi-status" role="status">Web MIDI off.</p>
  </section>
