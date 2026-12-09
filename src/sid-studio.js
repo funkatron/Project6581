@@ -45,7 +45,7 @@ import {createPerformanceInstrumentState} from "./performance-instrument-state.j
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
-import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused} from './live-output-telemetry.js?v=__BUILD_ID__';
+import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
@@ -1682,7 +1682,7 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
  outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;outputDiagnosticRestart.disabled=true;
  try{
   probe=audio.createOutputProbe();
-  const start=performance.now(),audioStart=context.currentTime;
+  const start=performance.now(),audioStart=context.currentTime,threadStart=audioTiming.threaded?{...audioTiming.threaded}:null;
   let pre=0,post=0;
   const samples=[],visualStats=beginVisualMeasurement();
   const frameStats={count:0,maxGapMs:0,over50ms:0};
@@ -1715,7 +1715,8 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
    prePeak:pre,postPeak:post,wallSeconds:wall,audioSeconds:elapsed,
    renderAvgMs:audioTiming.renderAvgMs,renderMaxMs:audioTiming.renderMaxMs,
    renderBudgetMs:audioTiming.renderBudgetMs,contextState:context.state,
-   threadInfo:audio.threadInfo??null,threadStats:audioTiming.threaded??null
+   threadInfo:audio.threadInfo??null,threadStats:audioTiming.threaded??null,
+   threadWindow:threadStatsWindow(threadStart,audioTiming.threaded)
   };
   outputDiagnosticReport.textContent=[
    'Rendered SID chips: '+chipCount,'Visual updates: '+(visualsPaused?'paused':'on'),'Route: '+report.route,'Before limiter: '+db(pre),'After selected route: '+db(post),
@@ -1723,7 +1724,9 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
    'Clock ratio: '+(elapsed/wall*100).toFixed(1)+'%',
    'WASM render avg/max: '+ms(report.renderAvgMs)+' / '+ms(report.renderMaxMs),
    'Render budget: '+ms(report.renderBudgetMs),
-   'Threaded render: '+(report.threadInfo?report.threadInfo.workers+' workers · +'+report.threadInfo.latencyMs.toFixed(1)+' ms latency · missing blocks '+(report.threadStats?.missingBlocks??'not reported')+' of '+(report.threadStats?.blocks??'?'):'off'),
+   'Threaded render: '+(report.threadInfo?report.threadInfo.workers+' workers · +'+report.threadInfo.latencyMs.toFixed(1)+' ms latency':'off'),
+   ...(report.threadInfo?['Missing blocks this measurement: '+(report.threadWindow?report.threadWindow.missingBlocks+' of '+report.threadWindow.blocks:'not reported'),
+    'Missing blocks since engine start: '+(report.threadStats?report.threadStats.missingBlocks+' of '+report.threadStats.blocks:'not reported')]:[]),
    'Animation frames: '+frameStats.count+' · longest gap '+ms(frameStats.maxGapMs)+' · >50 ms: '+frameStats.over50ms,
    ...Object.entries(visualStats).map(([name,stat])=>name+': '+stat.calls+' calls / '+ms(stat.totalMs)+' total / '+ms(stat.maxMs)+' max')
   ].join('\n');

@@ -15,3 +15,10 @@ export function timeVisualWork(name,run){
   }
  }
 }
+// Threaded render counters are cumulative since engine start; a measurement
+// reports its own window. Null when either snapshot is missing or the engine
+// restarted in between (counters went backwards).
+export function threadStatsWindow(start,end){
+ if(!start||!end||end.blocks<start.blocks||end.missingBlocks<start.missingBlocks)return null;
+ return {blocks:end.blocks-start.blocks,missingBlocks:end.missingBlocks-start.missingBlocks};
+}
