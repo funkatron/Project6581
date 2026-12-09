@@ -170,13 +170,18 @@ export function modWheelCents(value){
  * One mapped control change (see `controls` in midi-controller-profiles.js).
  * Buttons send 127 on press and 0 on release: they act on press only.
  */
-export function handleMidiControl(control,value,{knobs,setModWheel=()=>{}}){
+export function handleMidiControl(control,value,{knobs,setModWheel=()=>{},buttons={}}){
  switch(control?.action){
   case 'knob':knobs.knob(control.param,value);return true;
   case 'mod-wheel':setModWheel(modWheelCents(value));return true;
   case 'focus-prev':if(value>0)knobs.stepFocus(-1);return true;
   case 'focus-next':if(value>0)knobs.stepFocus(1);return true;
-  default:return false;
+  default:{
+   const press=buttons[control?.action];
+   if(typeof press!=='function')return false;
+   if(value>0)press();
+   return true;
+  }
  }
 }
 

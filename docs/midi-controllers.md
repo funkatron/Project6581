@@ -26,7 +26,12 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 | Mod wheel (CC1) | Adds vibrato to the same SIDs: 0–100 cents on top of each patch's Vibrato depth, at its Vibrato rate. Live only, never saved in the patch. Once the wheel has moved, notes already held follow it too. Returns to zero when the port changes or MIDI turns off. Generic controllers: CC1 on channels the Channel filter allows. |
 | Launchkey knobs 1–8 | Move the **focused SID**'s Cutoff, Resonance, Pulse width, Attack, Decay, Sustain, Release and Volume faders, exactly as dragging them does (the patch shows as unsaved). See *Knobs* below. |
 | Launchkey Track ◀ ▶ | Choose the focused SID: SID 1 → 2 → 3 → All (stops at either end). The focused SID's groups on the Synth page have an outline in its colour; Prefs names it. |
-| Other CCs, aftertouch, velocity on drum pads | Ignored (buttons and MIDI Learn are planned) |
+| Launchkey Play / Stop | Play starts the SEQ pattern (as ▶ Preview, which selects the Custom style) and the drum sequencer; whatever already runs keeps running. Stop stops both; a Game Arp played from the keys stays on. |
+| Launchkey Record | REC, as the top-bar button (does nothing until the SID engine has started) |
+| Launchkey Loop | Arp Latch on/off, as the LATCH pill |
+| Launchkey pads ▲ ▼ | Previous / next patch, as the top-bar ▲ ▼ (asks first if the patch has unsaved changes, including knob moves) |
+| Launchkey pads ▶ | Next page: SYNTH → SEQ → DRUMS → FX → SYNTH |
+| Other CCs, aftertouch, velocity on drum pads | Ignored (MIDI Learn is planned) |
 
 ## Knobs
 
@@ -61,3 +66,6 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 7. Focus SID 1. Turn knob 1 (Cutoff) slowly towards the fader's position: nothing changes until the knob reaches it, then the fader and the sound follow the knob smoothly, with no stepping on a held note.
 8. Load another patch, then turn a knob: the fader waits for the knob to reach its new position.
 9. Hold a note and push the mod wheel: vibrato grows to about a semitone at the top; at zero it stops. With Keyboard route Layer, all three SIDs wobble.
+10. Buttons act on press only (holding or releasing does nothing more). Play: the SEQ pattern and drums start together; Play again changes nothing; Stop: both stop.
+11. Loop: the LATCH pill toggles. Pads ▶: the page steps SYNTH → SEQ → DRUMS → FX → SYNTH.
+12. Pads ▼ / ▲: next / previous patch (confirm first if unsaved). Record: REC starts; Record again stops and offers the download.

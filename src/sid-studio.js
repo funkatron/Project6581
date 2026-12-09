@@ -19,7 +19,7 @@ import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
 import {createLabAuditionKeyboard,createLabSamplePlayer} from './lab-audition-keyboard.js?v=__BUILD_ID__';
 import {isPitchInScale} from "./western-scales.js?v=__BUILD_ID__";
-import {mountEditorTabs} from "./editor-tabs.js?v=__BUILD_ID__";
+import {mountEditorTabs,activateEditorTab} from "./editor-tabs.js?v=__BUILD_ID__";
 import {mountDrumPanel} from "./drum-panel-ui.js?v=__BUILD_ID__";
 import {createPerformanceDrumState} from "./performance-drum-state.js?v=__BUILD_ID__";
 import {mountDrumPerformance,WORKLET_DRUM_LEAD_MS} from "./drum-performance.js?v=__BUILD_ID__";
@@ -59,6 +59,7 @@ import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_I
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
+import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
@@ -1050,6 +1051,14 @@ const midiKnobs=createMidiKnobControl({
  schedule:fn=>requestAnimationFrame(fn),
  onFocus:()=>paintMidiKnobs()
 });
+// MIDI buttons (Launchkey Play, Stop, Record, Loop, pads ▲ ▼ ▶): the on-screen controls' own paths.
+const midiButtons=createMidiButtonActions({
+ $,
+ drums:{running:()=>drum.running,toggle:toggleDrumTransport},
+ seqPreview:()=>seqPreview,
+ toggleLatch:()=>{if(performanceArp.set({latchOn:!performanceArp.latchOn}))refreshPresetDirty()},
+ activateTab:name=>activateEditorTab($,name)
+});
 function paintMidiKnobs(){
  paintMidiFocus(document,midiKnobsActive?midiKnobs.focusChips:[]);
  const status=$('midiKnobStatus');
@@ -1061,7 +1070,7 @@ function paintMidiKnobs(){
  onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()},
  // Drum pads play a lane as the on-screen pads do.
  onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)},
- onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel}),
+ onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs()}
 }));
 
