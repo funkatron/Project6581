@@ -41,3 +41,11 @@ for(const rate of [44100,48000]){
   for(let i=0;i<32;i++)e.sid_render(128);
   if(!(peak()>0))throw Error('Chip six did not resume after restore');
 }
+// Opt-in threaded render: range rendering and bus accumulator exports.
+if(typeof e.sid_render_range!=='function'||typeof e.sid_bus_acc_ptr!=='function')throw Error('Missing threaded render exports');
+e.sid_init(6581,48000);
+if(e.sid_render_range(0,2,128)!==128||e.sid_render_range(4,2,128)!==128)throw Error('Range render failed');
+if(e.sid_render_range(5,2,128)!==0||e.sid_render_range(-1,1,128)!==0)throw Error('Invalid range accepted');
+for(let bus=0;bus<4;bus++){const ptr=e.sid_bus_acc_ptr(bus);if(!(ptr>0)||ptr+512>e.memory.buffer.byteLength)throw Error('Invalid bus accumulator pointer '+bus)}
+if(e.sid_bus_acc_ptr(4)!==0)throw Error('Invalid bus index accepted');
+console.log('Threaded render exports: ok');

@@ -43,7 +43,7 @@ em++ -O2 -std=c++17 -fwasm-exceptions -Ivendor/libresidfp/src \
   -s STANDALONE_WASM=1 -s WASM_BIGINT=1 -s ALLOW_MEMORY_GROWTH=0 \
   -s INITIAL_MEMORY=33554432 -Wl,--no-entry \
   -Wl,--export=sid_init -Wl,--export=sid_write \
-  -Wl,--export=sid_render -Wl,--export=sid_pcm_ptr -Wl,--export=sid_set_diagnostic_chip_count \
+  -Wl,--export=sid_render -Wl,--export=sid_render_range -Wl,--export=sid_bus_acc_ptr -Wl,--export=sid_pcm_ptr -Wl,--export=sid_set_diagnostic_chip_count \
   -Wl,--export=sid_reset -Wl,--export=sid_init_stage -Wl,--export=sid_init_error \
   -Wl,--export=sid_set_chip_model -Wl,--export=sid_set_pan -Wl,--export=sid_set_chip_gain -Wl,--export=sid_set_chip_mute \
   -Wl,--export=sid_chip_peaks_ptr -Wl,--export=sid_keys_pcm_ptr -Wl,--export=sid_drums_pcm_ptr \
