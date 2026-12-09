@@ -56,7 +56,7 @@ import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
-import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
+import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
@@ -885,6 +885,7 @@ const force8580=mountForce8580Pref($,{onChange:async enabled=>{
  }catch(error){$('force8580Status').textContent='Could not apply: '+String(error.message||error)+'. Restart audio to apply.'}
 }});
 function forcedSidModel(){return force8580.model}
+const releaseSilence=mountReleaseSilencePref($,{onChange:enabled=>sidAudio?.setReleaseSilence?.(enabled)});
 const workletDrumTiming=mountWorkletDrumTimingPref($,{
  getSupport:()=>audioTiming.sequencerModules,
  onChange:enabled=>{
@@ -1432,6 +1433,7 @@ async function startSid({gesture=false}={}){
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
     if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom(),masterFxBpm());
     audio.setDcBlock?.(fxDcBlock.enabled);
+    audio.setReleaseSilence?.(releaseSilence.enabled);
     audio.setKeyLatencyMeasureEnabled(true);
     audio.setTimingEnabled($('audioTimingDetails').open);
     audio.setEventLogging(sidEventLog.enabled);

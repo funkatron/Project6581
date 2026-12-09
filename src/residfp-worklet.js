@@ -38,6 +38,50 @@ function copyBusStem(output,exports,ptr,frames){
     if(output[1])output[1][i]=pcm[i*2+1]*BUS_OUTPUT_GAIN;
   }
 }
+// Prefs: silence voices after release. A SID voice keeps leaking a faint tone
+// after its release ends (switched-off DAC transistors still pass current; the
+// envelope amplifier never fully closes), which effects can make audible.
+// C64 music routines silenced a voice by clearing its waveform bits; this does
+// the same once the release written in the SR register has run out. Works from
+// the register stream and the audio clock only, so it behaves the same in every
+// render mode. State is tracked while off, so enabling it also silences voices
+// that are already droning.
+const RELEASE_MS=[6,24,48,72,114,168,204,240,300,750,1500,2400,3000,9000,15000,24000];
+const RELEASE_SILENCE_MARGIN=1.25,RELEASE_SILENCE_PAD_MS=30;
+class ReleaseSilencer{
+  constructor(write,chipCount){
+    this.write=write;this.voices=chipCount*3;this.enabled=false;this.silenced=0;
+    this.control=new Uint8Array(this.voices);this.sr=new Uint8Array(this.voices);
+    this.gateOff=new Float64Array(this.voices);this.deadline=new Float64Array(this.voices);
+    this.reset();
+  }
+  reset(){this.control.fill(0);this.sr.fill(0);this.gateOff.fill(-1);this.deadline.fill(Infinity)}
+  releaseFrames(srValue){return Math.ceil((RELEASE_MS[srValue&15]*RELEASE_SILENCE_MARGIN+RELEASE_SILENCE_PAD_MS)*sampleRate/1000)}
+  observe(register,value,frame){
+    const chip=register>>5,offset=register&31;
+    if(chip*3>=this.voices||offset>20)return;
+    const voice=chip*3+Math.floor(offset/7),reg=offset%7;
+    if(reg===4){
+      const previous=this.control[voice];this.control[voice]=value;
+      if(value&1||!(value&0xf0)){this.gateOff[voice]=-1;this.deadline[voice]=Infinity;return}
+      // Gate off with a waveform: release starts now unless it already started.
+      if(previous&1||this.gateOff[voice]<0){this.gateOff[voice]=frame;this.deadline[voice]=frame+this.releaseFrames(this.sr[voice])}
+    }else if(reg===6){
+      this.sr[voice]=value;
+      if(this.gateOff[voice]>=0)this.deadline[voice]=Math.max(this.deadline[voice],this.gateOff[voice]+this.releaseFrames(value));
+    }
+  }
+  due(frame){
+    if(!this.enabled)return;
+    for(let voice=0;voice<this.voices;voice++){
+      if(this.deadline[voice]>frame)continue;
+      const value=this.control[voice]&0x0e;
+      this.control[voice]=value;this.deadline[voice]=Infinity;this.gateOff[voice]=-1;
+      this.write((voice/3|0)*0x20+(voice%3)*7+4,value);this.silenced++;
+    }
+  }
+}
+
 class ReSidFpProcessor extends AudioWorkletProcessor {
   constructor(){
     super();
@@ -74,7 +118,13 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // Prefs: forced model (8580) for every chip. Requested models are kept so the
     // override can be removed and so replies report what the page asked for.
     this.forceModel=null;this.requestedModel=null;this.requestedChipModels=new Array(SID_CHIP_COUNT).fill(null);
+    this.releaseSilenceEnabled=false;this.releaseSilencer=null;
     this.port.onmessage=({data})=>{
+      if(data?.type==='release-silence'){
+        this.releaseSilenceEnabled=data.enabled===true;
+        if(this.releaseSilencer)this.releaseSilencer.enabled=this.releaseSilenceEnabled;
+        return;
+      }
       if(data?.type==='force-model'){
         const model=data.model===8580?8580:null;
         if(model!==this.forceModel){this.forceModel=model;if(this.exports)this.reapplyModels()}
@@ -199,7 +249,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
           onError:message=>this.port.postMessage({type:'error',message:'Render worker: '+message})});
         progress('Threaded SID render enabled.');
       }
-      this.exports=active;
+      // Release tracking wraps the active exports (threaded stand-in included),
+      // so silencing writes reach whichever engine renders.
+      this.exports=this.trackReleases(active);
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
       this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
@@ -487,6 +539,20 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.recordLength=0;
     this.port.postMessage({type:'record-chunk',samples},[samples.buffer]);
   }
+  // Routes every register write through the release tracker; reset and
+  // reinitialization clear its state. All other exports pass through unchanged.
+  trackReleases(e){
+    const silencer=new ReleaseSilencer((register,value)=>e.sid_write(register,value),SID_CHIP_COUNT);
+    silencer.enabled=this.releaseSilenceEnabled;
+    this.releaseSilencer=silencer;
+    // WASM exports are read-only, so overrides are defined, not assigned.
+    const overrides={
+      sid_write:{value:(register,value)=>{silencer.observe(register,value,currentFrame);e.sid_write(register,value)}},
+      sid_init:{value:(model,rate)=>{silencer.reset();return e.sid_init(model,rate)}},
+    };
+    if(e.sid_reset)overrides.sid_reset={value:()=>{silencer.reset();return e.sid_reset()}};
+    return Object.create(e,overrides);
+  }
   process(_inputs,outputs){
     const channels=outputs[0];
     for(const channel of channels)channel.fill(0);
@@ -576,6 +642,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // performance.now() in AudioWorkletGlobalScope. Never depend on it for audio.
     const clock=this.timingEnabled&&typeof performance!=='undefined'&&typeof performance.now==='function';
     const started=clock?performance.now():null;
+    this.releaseSilencer?.due(currentFrame);
     if(e.sid_render(frames)!==frames)return true;
     if(started!==null){
       const elapsed=performance.now()-started;

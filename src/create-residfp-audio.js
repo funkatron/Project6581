@@ -320,6 +320,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
       setDcBlock(enabled){bus?.setDcBlock?.(enabled)},
+      // Prefs: clear a voice's waveform once its release has finished (worklet).
+      setReleaseSilence(enabled){if(!closed&&node)node.port.postMessage({type:'release-silence',enabled:enabled===true})},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
       endNoteTrace(eventId,start){
         if(!eventLogEnabled||eventId===null||start===null)return;

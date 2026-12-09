@@ -60,6 +60,14 @@
   </div>
   <p id="force8580Status" class="midi-status" role="status">Off: each SID plays the model its patch selects.</p>
  </section>
+ <section class="preferences-section" aria-labelledby="releaseSilencePrefsTitle">
+  <h3 id="releaseSilencePrefsTitle">Voice release</h3>
+  <p class="preferences-hint">After a note's release ends, a real SID keeps leaking a faint tone at the last pitch, and effects can make it audible. C64 music players silenced voices by clearing their waveform; this does the same once the release has finished. On by default; turn it off to keep the authentic leakage.</p>
+  <div class="preferences-grid">
+   <label><input id="releaseSilence" type="checkbox" checked> Silence voices after release</label>
+  </div>
+  <p id="releaseSilenceStatus" class="midi-status" role="status">On: each voice goes silent once its release has finished, as C64 music players did by clearing the waveform.</p>
+ </section>
  <section class="preferences-section" aria-labelledby="softwareNoticesTitle">
   <h3 id="softwareNoticesTitle">About and licenses</h3>
   <p class="preferences-hint">Project6581 uses reSIDfp to emulate the Commodore 64’s MOS 6581 and 8580 sound chips. The engine runs as WebAssembly in the browser’s AudioWorklet.</p>
