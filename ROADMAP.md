@@ -235,6 +235,19 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** A user can record and download a valid WAV, and an M4A where native browser support exists. CI success alone is not an iPad audio verification.
 
+## Slow-CPU playback: threaded SID render (shipped v0.75; polish open)
+
+**Goal:** Real-time playback on older desktops, where six native chips need more than one audio thread can render. On Raiden (Mac Pro 2,1, Xeon X5365, Linux Mint, Chrome 157), six 6581 chips needed about 204% of the 2.67 ms block budget, so the audio clock ran at about 50% and live output was silent. See [live-output-diagnostics.md](docs/live-output-diagnostics.md).
+
+- [x] **Diagnostics:** chip-workload selector, clock and render measurement, visual-workload timing ([#300](https://github.com/funkatron/Project6581/pull/300)).
+- [x] **Opt-in threaded render** (Diagnostics, session-only): render workers each clock part of the six chips; the SID worklet stays the only clock. Render-ahead 21 ms (default) or 11 ms; 3 × 2 or 6 × 1 workers ([#300](https://github.com/funkatron/Project6581/pull/300)).
+- [x] **Prefs → Play all SIDs as 8580** (off by default): about 26–31% less render time per chip ([#300](https://github.com/funkatron/Project6581/pull/300)).
+- [x] **Prefs → Silence voices after release** (on by default): clears a voice's waveform once its release ends, removing the leakage drone that effects amplify ([#301](https://github.com/funkatron/Project6581/pull/301)).
+- [ ] **Suggest threaded render automatically.** Detect a sustained audio-clock shortfall (for example, clock ratio well below 100% over several seconds) and suggest enabling threaded render in Diagnostics, showing the added latency (21 ms) and the trade-off. Never enable it silently; keep the default single-thread path unchanged.
+- [ ] **Reduce remaining dropouts.** On Raiden with drums and Game Arp, about 0.5% of blocks still miss at 21 ms (more at start-up). Measure 6 × 1 workers in the app, and a short fade-in or mute while workers start.
+- [ ] **Explain total silence.** Why an overloaded AudioWorklet produced silence rather than crackle in Chrome on Linux is not established.
+- [ ] **iPad Safari regression check** of normal playback and recording after v0.75.2 (owner).
+
 ## Current regression hardening
 
 - [x] Add register-level tests for independent note allocation across three SID chips, deterministic oldest-voice stealing, Unison transitions, and panic/release.
