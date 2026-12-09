@@ -180,3 +180,30 @@ export function mountForce8580Pref($,{storage=globalThis.localStorage,onChange=(
  refresh();
  return {get enabled(){return enabled},get model(){return enabled?8580:null},refresh};
 }
+
+export const RELEASE_SILENCE_KEY='project6581.release-silence';
+export function releaseSilenceStatus(enabled){
+ return enabled
+  ?'On: each voice goes silent once its release has finished, as C64 music players did by clearing the waveform.'
+  :'Off: after release, voices keep the faint authentic SID leakage, which effects can make audible.';
+}
+/**
+ * Prefs: silence voices after release (clear waveform bits once the SR release
+ * time has run out). On by default; a device setting, never saved in patches.
+ */
+export function mountReleaseSilencePref($,{storage=globalThis.localStorage,onChange=()=>{}}={}){
+ const input=$('releaseSilence');
+ let enabled=true;
+ try{enabled=storage?.getItem(RELEASE_SILENCE_KEY)!=='off'}catch{enabled=true}
+ const refresh=()=>{const status=$('releaseSilenceStatus');if(status)status.textContent=releaseSilenceStatus(enabled)};
+ if(input){
+  input.checked=enabled;
+  input.addEventListener('change',()=>{
+   enabled=input.checked===true;
+   try{storage?.setItem(RELEASE_SILENCE_KEY,enabled?'on':'off')}catch{/* private mode: keep for this session */}
+   refresh();onChange(enabled);
+  });
+ }
+ refresh();
+ return {get enabled(){return enabled},refresh};
+}
