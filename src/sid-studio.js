@@ -1032,7 +1032,9 @@ $('keyboardRoute')?.addEventListener('change',applyPitchBend);
 ({releaseAll:releaseMidiNotes}=mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked:sidMusicalInputBlocked,
  pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note),
- onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()}
+ onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()},
+ // Drum pads play a lane as the on-screen pads do.
+ onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)}
 }));
 
 function updateSidFilter(overrides={},engineIndex=0){
