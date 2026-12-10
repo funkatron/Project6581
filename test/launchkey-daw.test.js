@@ -121,5 +121,5 @@ test('Prefs has the switch and its status line; the page leaves DAW mode on page
  const source=readFileSync(new URL('../src/midi-input.js',import.meta.url),'utf8');
  assert.match(html,/<label><input id="midiDawMode" type="checkbox" disabled> Launchkey pad lights \(DAW mode\)<\/label>/);
  assert.match(html,/<p id="midiDawStatus" class="midi-status" role="status"><\/p>/);
- assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)\{daw\.exit\(\);daw=null\}\}\)/);
+ assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)leaveDaw\(\)\}\)/);
 });

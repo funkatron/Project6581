@@ -26,6 +26,7 @@
 <h2>1 · Connect</h2>
 <div class="row">
  <button id="connect" type="button">Connect MIDI</button>
+ <button id="connectSysex" type="button">Connect with SysEx (for the screen)</button>
  <label>DAW Out <select id="dawOut"></select></label>
  <button id="copy" type="button">Copy log</button>
  <button id="clear" type="button">Clear log</button>
@@ -54,6 +55,14 @@
  <button id="drumOff" type="button">Drum pad lights off</button>
 </div>
 
+<h2>4 · Screen (needs "Connect with SysEx" and DAW mode)</h2>
+<div class="row">
+ <button id="lcdPot" type="button">Knob 1 name/value: "SID 1 Cutoff" / "620 Hz"</button>
+ <button id="lcdRows" type="button">Default rows: "Project6581" / "LCD test"</button>
+ <button id="lcdClear" type="button">Clear screen</button>
+</div>
+<p class="note">After "Knob 1 name/value", turn knob 1: does the screen show the name and value, or its own CC value? Note what each button shows.</p>
+
 <h2>Checklist</h2>
 <ol>
  <li>Connect MIDI. Note the input and output names above.</li>
@@ -63,6 +72,7 @@
  <li>Pads: Session. Press the top-left and bottom-right pads: notes 96 and 119?</li>
  <li>Step through the palette pages. Coloured swatches above are the shades the app uses (lane colours, dim shades, white, grey): do the pads match? Note any index that looks wrong.</li>
  <li>Pads: Drum. Play the pads: do they still play on the MIDI port, channel 10? Try both "Drum pads red" buttons: which channel lights them?</li>
+ <li>Connect with SysEx (Chrome asks), Enter DAW mode, then try the three Screen buttons and turn knob 1 after each.</li>
  <li>Exit DAW mode. Copy the log and paste it into the chat.</li>
 </ol>
 
@@ -112,15 +122,24 @@ function listPorts(){
   input.onmidimessage=e=>{if(e.data[0]===0xf8||e.data[0]===0xfe)return;log('← '+input.name.padEnd(34)+' · '+hex(e.data).padEnd(9)+'  '+describe(e.data))};
  }
 }
-$('connect').addEventListener('click',async()=>{
+async function connect(sysex){
  if(!navigator.requestMIDIAccess){log('!! Web MIDI is not available here (use desktop Chrome).');return}
  try{
-  access=await navigator.requestMIDIAccess({sysex:false});
+  access=await navigator.requestMIDIAccess({sysex});
   access.onstatechange=e=>{log('· port '+e.port.type+' '+e.port.name+' '+e.port.state+'/'+e.port.connection);listPorts()};
   listPorts();
-  log('connected');
+  log('connected'+(sysex?' (with SysEx)':''));
  }catch(e){log('!! MIDI access denied: '+e.message)}
-});
+}
+$('connect').addEventListener('click',()=>connect(false));
+$('connectSysex').addEventListener('click',()=>connect(true));
+// Screen SysEx (Programmer's Reference Guide v1): F0 00 20 29 02 0F <cmd> … F7; 88 keys use 12h.
+const model=()=>/\b88\b/.test(out()?.name??'')?0x12:0x0f;
+const ascii=text=>[...text].map(ch=>ch.charCodeAt(0)&0x7f);
+const lcd=(cmd,args,text,why)=>send([0xf0,0x00,0x20,0x29,0x02,model(),cmd,...args,...ascii(text),0xf7],why);
+$('lcdPot').addEventListener('click',()=>{lcd(0x07,[0x38],'SID 1 Cutoff','name, knob 1');lcd(0x08,[0x38],'620 Hz','value, knob 1')});
+$('lcdRows').addEventListener('click',()=>{lcd(0x04,[0],'Project6581','default row 0');lcd(0x04,[1],'LCD test','default row 1')});
+$('lcdClear').addEventListener('click',()=>send([0xf0,0x00,0x20,0x29,0x02,model(),0x06,0xf7],'clear'));
 for(const button of document.querySelectorAll('[data-send]')){
  button.addEventListener('click',()=>send(button.dataset.send.split(' ').map(h=>parseInt(h,16)),button.textContent));
 }
