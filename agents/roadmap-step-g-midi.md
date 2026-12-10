@@ -10,7 +10,8 @@
 - [x] Launchkey 37 MK3 profile: four drum pads, pitch bend ±12 ([#304](https://github.com/funkatron/Project6581/pull/304), [#305](https://github.com/funkatron/Project6581/pull/305))
 - [x] Knobs 1–8 on the focused SID (Track ◀ ▶), mod wheel vibrato, pickup and smoothing — [docs/midi-controllers.md](../docs/midi-controllers.md)
 - [x] Launchkey buttons: Play, Stop, Record, Loop (Latch), pads ▲ ▼ (patch), pads ▶ (page)
-- [ ] MIDI Learn
+- [x] MIDI map mode (Ableton-style: MAP, tap, move; per-controller mappings)
+- [ ] Learn note messages (pads/buttons set to send notes)
 - [ ] Optional owner verify — [desktop-chromium-qa.md](../docs/desktop-chromium-qa.md) **MIDI (Step E)**
 
 ## iPad Safari (owner) — not started

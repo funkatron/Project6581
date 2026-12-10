@@ -53,6 +53,8 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
 
  if(input.parentNode)input.parentNode.insertBefore(root,input);
  input.classList.add('ss-fader__native');
+ // MIDI knobs (midi-knob-control.js) follow the same travel as a drag.
+ if(curve!=='linear')input.dataset.curve=curve;
  slot.append(ticks,band,cap,input);
  root.append(lab,slot,val);
 

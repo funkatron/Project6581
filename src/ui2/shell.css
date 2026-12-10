@@ -196,3 +196,23 @@
 :root[data-ui="2"] .lab-audition .keyboard{flex:1;min-height:0;height:auto;margin:0 var(--space-2) var(--space-2)}
 :root[data-ui="2"] .keyboard-panel.is-lab-audition>:not(.lab-audition):not(.ss-audio-lock){display:none!important}
 :root[data-ui="2"] .keyboard-panel.is-lab-audition>.lab-audition:not([hidden]){display:flex}
+
+/* MIDI map mode (midi-map-mode.js): an overlay over the controls, never reflowing them. */
+:root[data-ui="2"] .ss-map-layer{position:fixed;inset:0;z-index:900;pointer-events:none}
+:root[data-ui="2"] .ss-map-box{position:fixed;box-sizing:border-box;border-radius:calc(3 * var(--u));
+ background:color-mix(in srgb,var(--midi-map) 26%,transparent);box-shadow:inset 0 0 0 max(1px,calc(1 * var(--u))) color-mix(in srgb,var(--midi-map) 70%,transparent);}
+:root[data-ui="2"] .ss-map-box.is-mapped{background:color-mix(in srgb,var(--midi-map) 44%,transparent)}
+:root[data-ui="2"] .ss-map-box.is-selected{background:color-mix(in srgb,var(--midi-map) 52%,transparent);
+ box-shadow:0 0 0 calc(2 * var(--u)) var(--midi-map-ink),0 0 0 calc(4 * var(--u)) var(--midi-map)}
+:root[data-ui="2"] .ss-map-tag{position:absolute;top:calc(-6 * var(--u));left:50%;transform:translateX(-50%);
+ padding:0 calc(3 * var(--u));border-radius:calc(3 * var(--u));white-space:nowrap;
+ font:700 calc(10 * var(--u))/1.4 var(--font-mono);background:var(--midi-map);color:var(--midi-map-ink)}
+:root[data-ui="2"] .ss-map-box.is-profile .ss-map-tag{background:var(--midi-map-ink);color:var(--midi-map);box-shadow:inset 0 0 0 1px var(--midi-map)}
+:root[data-ui="2"] .ss-map-banner{position:fixed;left:50%;top:calc(var(--ss-bar-h) + 8 * var(--u));transform:translateX(-50%);
+ pointer-events:auto;display:flex;align-items:center;gap:calc(8 * var(--u));max-width:90vw;
+ padding:calc(6 * var(--u)) calc(10 * var(--u));border-radius:calc(6 * var(--u));
+ background:var(--midi-map);color:var(--midi-map-ink);font:600 calc(13 * var(--u)) var(--font-sans);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+:root[data-ui="2"] .ss-map-banner__btn{font:inherit;border:0;border-radius:calc(4 * var(--u));padding:calc(2 * var(--u)) calc(8 * var(--u));
+ background:var(--midi-map-ink);color:var(--midi-map);cursor:pointer}
+:root[data-ui="2"] .ss-map-banner__btn:disabled{opacity:.5;cursor:default}
+:root[data-ui="2"] #midiMapToggle[aria-pressed="true"]{background:var(--midi-map);color:var(--midi-map-ink)}

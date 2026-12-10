@@ -151,7 +151,13 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const next=skinBarButton(doc,$('presetNext'),{glyph:'▼'});
  prev.hidden=false;next.hidden=false;
  prev.classList.add('ss-shell-btn--small');next.classList.add('ss-shell-btn--small');
- left.append(prefs,help,save,patch,prev,next);
+ // MIDI map mode (midi-map-mode.js): only where the browser has Web MIDI, so never on iPad Safari.
+ const mapToggle=$('midiMapToggle');
+ if(mapToggle){
+  skinBarButton(doc,mapToggle,{glyph:'⇄',label:'Map'});
+  mapToggle.hidden=!win?.navigator?.requestMIDIAccess;
+ }
+ left.append(prefs,...(mapToggle?[mapToggle]:[]),help,save,patch,prev,next);
 
  // Centred page switch: the existing tablist and tab buttons.
  const tabbar=doc.querySelector('.tabbar');

@@ -1,11 +1,39 @@
 // MIDI input device settings, saved in localStorage (never in patches):
 // whether input is on, the chosen port, the channel filter, and per-profile
-// settings such as pitch-bend range, so each controller keeps its own.
+// settings such as pitch-bend range and MIDI map mode's mappings, so each
+// controller keeps its own.
 import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=__BUILD_ID__';
 
 export const MIDI_SETTINGS_KEY='project6581.midi';
 
 function text(value,max=200){return typeof value==='string'?value.slice(0,max):''}
+
+export const MAX_MIDI_MAPPINGS=256;
+const MAPPING_KINDS=['slider','button'];
+
+/** One map-mode mapping: a control change (channel 1–16, CC 0–127) to a studio control `key`. */
+export function normalizeMidiMapping(value){
+ if(!value||typeof value!=='object')return null;
+ const channel=Number(value.channel),cc=Number(value.cc);
+ const key=text(value.key);
+ if(!Number.isInteger(channel)||channel<1||channel>16||!Number.isInteger(cc)||cc<0||cc>127||!key)return null;
+ return {channel,cc,key,kind:MAPPING_KINDS.includes(value.kind)?value.kind:'slider',label:text(value.label,120)};
+}
+
+/** Valid mappings, one per control change and one per studio control (the later entry wins). */
+export function normalizeMidiMappings(list){
+ if(!Array.isArray(list))return [];
+ const out=[];
+ for(const item of list.slice(-MAX_MIDI_MAPPINGS)){
+  const mapping=normalizeMidiMapping(item);
+  if(!mapping)continue;
+  for(let i=out.length-1;i>=0;i--){
+   if((out[i].channel===mapping.channel&&out[i].cc===mapping.cc)||out[i].key===mapping.key)out.splice(i,1);
+  }
+  out.push(mapping);
+ }
+ return out;
+}
 
 export function normalizeMidiSettings(value){
  const source=value&&typeof value==='object'?value:{};
@@ -19,6 +47,8 @@ export function normalizeMidiSettings(value){
    if(range!==null)saved.pitchBendRange=range;
    const drumChannel=normalizeDrumChannel(entry.drumChannel,null);
    if(drumChannel!==null)saved.drumChannel=drumChannel;
+   const mappings=normalizeMidiMappings(entry.mappings);
+   if(mappings.length)saved.mappings=mappings;
    if(Object.keys(saved).length)profiles[id]=saved;
   }
  }
@@ -49,7 +79,8 @@ export function createMidiSettings({storage=globalThis.localStorage}={}){
    const saved=state.profiles[profile.id]??{};
    return {
     pitchBendRange:normalizePitchBendRange(saved.pitchBendRange,profile.pitchBendRange),
-    drumChannel:normalizeDrumChannel(saved.drumChannel,profile.drumChannel??0)
+    drumChannel:normalizeDrumChannel(saved.drumChannel,profile.drumChannel??0),
+    mappings:normalizeMidiMappings(saved.mappings)
    };
   },
   setProfileSettings(profile,patch){

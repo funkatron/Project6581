@@ -37,6 +37,8 @@ export function bindHelpGesture(element,{helpId,onTap=null,longMs=550,moveTolera
   event.stopImmediatePropagation();
  },true);
  element.addEventListener('keydown',()=>{longFired=false});
+ // Keyboard activation and programmatic clicks (MIDI buttons) have no pointer: detail 0.
+ if(onTap)element.addEventListener('click',event=>{if(event.detail===0)onTap(event)});
  element.addEventListener('contextmenu',event=>{
   event.preventDefault();
   openHelp(helpId,{leadIn:'Help',$});

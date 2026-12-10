@@ -60,6 +60,9 @@ import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
+import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
+import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
+import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
@@ -1063,16 +1066,82 @@ function paintMidiKnobs(){
  paintMidiFocus(document,midiKnobsActive?midiKnobs.focusChips:[]);
  const status=$('midiKnobStatus');
  if(status)status.textContent=knobStatusText(midiKnobsActive,midiKnobs.focusLabel);
+ // Map mode tags the knobs on the focused SID.
+ midiMap?.refresh();
 }
-({releaseAll:releaseMidiNotes}=mountMidiInput({
+// MIDI map mode: the current controller's own mappings, cached until they change.
+const midiMapLast=new Map();
+let midiMapping={profile:null,list:[]};
+function midiMappingsFor(profile){
+ if(!profile)return [];
+ if(midiMapping.profile!==profile)midiMapping={profile,list:midiInput.settings.profileSettings(profile).mappings};
+ return midiMapping.list;
+}
+function handleMappedCc(msg,profile){
+ if(midiMap?.learn(msg.channel,msg.controller))return true;
+ const mapping=midiMappingsFor(profile).find(m=>m.channel===msg.channel&&m.cc===msg.controller);
+ if(!mapping)return false;
+ applyMapping(mapping,msg.value,{doc:document,knobs:midiKnobs,last:midiMapLast});
+ return true;
+}
+const midiInput=mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked:sidMusicalInputBlocked,
  pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note),
  onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()},
  // Drum pads play a lane as the on-screen pads do.
  onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)},
  onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
- onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs()}
-}));
+ onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
+ onCc:handleMappedCc
+});
+releaseMidiNotes=midiInput.releaseAll;
+// Built-in mappings, tagged in map mode: the knobs on the focused SID, and the buttons with an on-screen twin.
+const PROFILE_TAG_TARGETS={record:'#recordToggle',latch:'#genLedLatch','patch-prev':'#presetPrev','patch-next':'#presetNext'};
+const FILTER_KNOBS=['cutoff','resonance','volume'];
+function midiProfileTags(){
+ const profile=midiInput.profile;
+ const tags=[];
+ for(const control of profile?.controls??[]){
+  const base={channel:control.channel||1,cc:control.cc,label:control.label??ccName(profile,control.channel,control.cc),short:control.short??''};
+  if(control.action==='knob'&&KNOB_PARAMS.includes(control.param)&&midiKnobsActive){
+   for(const chip of midiKnobs.focusChips)
+    tags.push({...base,key:'sid'+(chip+1)+'.'+(FILTER_KNOBS.includes(control.param)?'filter.':'')+control.param});
+  }else if(PROFILE_TAG_TARGETS[control.action])tags.push({...base,key:PROFILE_TAG_TARGETS[control.action]});
+ }
+ return tags;
+}
+const midiMap=createMidiMapMode({
+ doc:document,win:window,toggle:$('midiMapToggle'),
+ getMappings:()=>midiMappingsFor(midiInput.profile),
+ setMappings:list=>{
+  const profile=midiInput.profile;
+  if(!profile)return;
+  midiInput.settings.setProfileSettings(profile,{mappings:list});
+  midiMapping={profile:null,list:[]};
+  paintMidiMapPrefs();
+ },
+ getProfileTags:midiProfileTags,
+ ccName:(channel,cc,opts)=>ccName(midiInput.profile,channel,cc,opts),
+ midiState:()=>({ready:Boolean(midiInput.profile),controller:midiInput.profile?.name??'controller'})
+});
+function paintMidiMapPrefs(){
+ const status=$('midiMapStatus'),clear=$('midiMapClearAll');
+ const profile=midiInput?.profile;
+ const count=profile?midiMappingsFor(profile).length:0;
+ if(status)status.textContent=!profile?'Map mode: turn MIDI input on first.'
+  :count?count+' mapped control'+(count===1?'':'s')+' for the '+profile.name+'. MAP (top bar) shows and changes them.'
+  :'No mapped controls for the '+profile.name+'. Press MAP in the top bar, tap a control, then move a knob, fader or button.';
+ if(clear)clear.disabled=!count;
+}
+$('midiMapClearAll')?.addEventListener('click',()=>{
+ const profile=midiInput.profile;
+ const count=profile?midiMappingsFor(profile).length:0;
+ if(!count||!window.confirm('Clear all '+count+' MIDI mappings for the '+profile.name+'?'))return;
+ midiInput.settings.setProfileSettings(profile,{mappings:[]});
+ midiMapping={profile:null,list:[]};
+ paintMidiMapPrefs();midiMap.refresh();
+});
+paintMidiMapPrefs();
 
 function updateSidFilter(overrides={},engineIndex=0){
   if(!sidController)return;
