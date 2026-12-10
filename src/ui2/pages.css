@@ -187,8 +187,8 @@
 
 /* ── Monitor view: keyboard hidden → per-SID scope + vertical meter in the drawer ── */
 /* !important: v1 seq-ui.css pins the collapsed keyboard panel to 49px !important. */
-:root[data-ui="2"] .ss-shell-drawer.is-collapsed.has-monitor{height:calc(300 * var(--u)) !important;padding:0}
-:root[data-ui="2"] .ss-shell-drawer.is-collapsed.has-monitor.is-slim{height:calc(220 * var(--u)) !important}
+:root[data-ui="2"] .ss-shell-drawer.is-collapsed.has-monitor{height:calc(272 * var(--u)) !important;padding:0}
+:root[data-ui="2"] .ss-shell-drawer.is-collapsed.has-monitor.is-slim{height:calc(192 * var(--u)) !important}
 :root[data-ui="2"] .ss-shell-drawer.is-collapsed .ss-shell-octave,:root[data-ui="2"] .ss-shell-drawer.is-collapsed .ss-shell-slim{visibility:hidden}
 :root[data-ui="2"] .ss-monitor{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(4 * var(--u));padding:calc(6 * var(--u)) var(--space-2) var(--space-2)}
 :root[data-ui="2"] .ss-monitor[hidden]{display:none}

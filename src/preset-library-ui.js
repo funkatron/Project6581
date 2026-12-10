@@ -1,3 +1,4 @@
+import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 const presetStateListeners=new Set();
@@ -41,6 +42,8 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  }
  function presetMessage(message){
   $('presetStatus').textContent=message;
+  // Also in the status footer under the keyboard (UI v2), where it is seen with the dialog closed.
+  announceStatus(message);
  }
  function renderPresetLibrary(message=null){
   const loading=isLoading();

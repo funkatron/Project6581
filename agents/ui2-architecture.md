@@ -171,3 +171,7 @@ Each UI PR runs `npm test` and `npm run lint`, and updates [docs/ipad-ui2-qa.md]
 - Every module `?` maps to its own `ui-help-content.js` key; `test/ui2-help.test.js` checks coverage. The help popup is restyled in `shell.css` under `:root[data-ui="2"]`; Go to controls is hidden in v2.
 - `scripts/ui2-a11y-audit.mjs` (Playwright, serve on :8765) fails on unnamed focusable controls, duplicate ids or page errors, and lists landmarks and upward tab jumps. Known, intended jumps: SYNTH goes one SID column at a time, SEQ Steps one step at a time.
 - `test/ui2-contrast.test.js` checks WCAG contrast of the v2 tokens (light and dark). `--block-ink` is overridden to white in `components-local.css` (design #fff6ec was 4.47:1 on the header bar).
+
+## Status footer
+
+A 28 px bar under the keyboard drawer (`src/ui2/status-footer.js`, grid row 5 of `main.ss-shell`; the drawer is 272 px, Slim 192 px, so the page area keeps its size). To tell the user something, call `announceStatus(text, {ms})` from `src/status-messages.js`: it posts an event, the footer shows the latest message for 6 s (`ms: 0` keeps it). Patch messages (`presetMessage`) already do. Status the app keeps current itself (recording, download link, full screen) lives on the right of the footer; there is no floating toast any more.

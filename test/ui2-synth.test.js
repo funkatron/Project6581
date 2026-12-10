@@ -299,5 +299,5 @@ test('U3d: the sheet adopts each card editor, P.Env opens it, cards are retired,
  assert.match(monitor,/attributeFilter:\['hidden'\]/);
  assert.equal(MONITOR_CELLS,24);
  assert.equal(MONITOR_SCOPE_BOX.width,300);
- assert.match(read('src/ui2/pages.css'),/\.ss-shell-drawer\.is-collapsed\.has-monitor\{height:calc\(300 \* var\(--u\)\) !important/);
+ assert.match(read('src/ui2/pages.css'),/\.ss-shell-drawer\.is-collapsed\.has-monitor\{height:calc\(272 \* var\(--u\)\) !important/);
 });
