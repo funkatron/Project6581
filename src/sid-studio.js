@@ -1184,6 +1184,7 @@ function midiProfileTags(){
  const profile=midiInput.profile;
  const tags=[];
  for(const control of profile?.controls??[]){
+  if(control.daw)continue;
   const base={channel:control.channel||1,cc:control.cc,label:control.label??ccName(profile,control.channel,control.cc),short:control.short??''};
   if(control.action==='knob'&&KNOB_PARAMS.includes(control.param)&&midiKnobsActive){
    for(const chip of midiKnobs.focusChips)

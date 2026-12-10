@@ -38,8 +38,10 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 
 Prefs → **Launchkey pad lights (DAW mode)** (Launchkey profile only; saved per controller). It opens the Launchkey's second USB interface (DAW In/Out) and puts the keyboard in DAW mode:
 
-- Sends `9F 0C 7F` (DAW mode), `BF 09 00` (knobs stay in Custom Mode 0, so CC 21–28 on channel 1 as before) and `BF 03 01` (pads in the Drum layout, which still plays drums on the MIDI port).
+- Sends `9F 0C 7F` (DAW mode), `BF 09 00` (pots in Custom Mode 0) and `BF 03 01` (pads in the Drum layout).
 - In DAW mode the buttons report on DAW In; they are read there with the same mapping, and map mode learns them too.
+- Measured on Raiden (2026-12-10): in DAW mode the knobs send CC 21–28 on **channel 16** and the Drum-layout pads send notes on channel 10, both on **DAW In**. The profile maps the channel-16 knobs and plays those pads as drums. Pads ▲ ▼ also send CC 104 / 105 on channel 16, which are ignored; pads ▶ sends CC 104 on channel 1.
+- On Linux the output ports have the same names as the inputs, so the DAW output shows as `… DAW In`.
 - Leaves DAW mode (`9F 0C 00`) when the switch is turned off, MIDI turns off, the port changes or the page closes. If the browser crashes, the Launchkey stays in DAW mode until it is unplugged.
 - The pad mode the device reports (Shift + pads) shows in Prefs.
 
@@ -136,6 +138,6 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 12. Pads ▼ / ▲: next / previous patch (confirm first if unsaved). Record: REC starts; Record again stops and offers the download.
 13. MAP: controls turn blue, the knobs on the focused SID show K1–K8, Rec and Loop show their buttons. Tap LFO 1 Depth (it must not move), turn an unmapped control (if none is free, assign one in Novation Components or reuse a knob): the tag appears. Tap Mute SID 2 and press Loop: Loop's tag moves to M.
 14. Esc: LFO 1 Depth follows the control after pickup; Loop mutes SID 2 and no longer toggles Latch. Reload: the mappings are still there. Prefs → Clear all mappings restores Loop → Latch.
-15. Prefs → Launchkey pad lights (DAW mode) on: status says "Pad lights on (… DAW Out). Pads: drum." Drum pads still play; knobs 1–8, mod wheel, Track ◀ ▶, Play/Stop/Record/Loop and pads ▲ ▼ ▶ still work.
+15. Prefs → Launchkey pad lights (DAW mode) on: status says "Pad lights on (… DAW In / DAW Out). Pads: drum." Drum pads still play; knobs 1–8, mod wheel, Track ◀ ▶, Play/Stop/Record/Loop and pads ▲ ▼ ▶ still work; ▲ ▼ change patch without also changing the page.
 16. Shift + pads → Session: Prefs shows "Pads: session". Switch off: the Launchkey returns to its normal mode. Reload with it on: DAW mode comes back. Close the tab: the Launchkey leaves DAW mode.
 17. Session: the pads show Kick in red/dim red; press pad 4: step 4 toggles on screen and on the pad. ▼: Snare in yellow, the Snare row is outlined on DRUMS. Play: a white light runs along the pads. Tap a cell on screen and mute the lane: the pads follow. Shift + pads → Drum: drums play again and ▲ ▼ change patch.

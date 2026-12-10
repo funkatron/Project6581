@@ -27,11 +27,12 @@
 <div class="row">
  <button id="connect" type="button">Connect MIDI</button>
  <button id="connectSysex" type="button">Connect with SysEx (for the screen)</button>
- <label>DAW Out <select id="dawOut"></select></label>
+ <label>DAW output <select id="dawOut"></select></label>
  <button id="copy" type="button">Copy log</button>
  <button id="clear" type="button">Clear log</button>
 </div>
 <div id="ports">Not connected.</div>
+<p class="note">On Linux the outputs have the same names as the inputs, so the DAW output is listed as "… DAW In".</p>
 
 <h2>2 · DAW mode</h2>
 <div class="row">
@@ -106,7 +107,7 @@ function describe(d){
 function out(){return access?.outputs.get($('dawOut').value)??null}
 function send(bytes,why=''){
  const port=out();
- if(!port){log('!! no DAW Out selected');return}
+ if(!port){log('!! no DAW output selected');return}
  try{port.send(bytes);log('→ '+port.name+' · '+hex(bytes)+(why?'  ('+why+')':''))}catch(e){log('!! send failed: '+e.message)}
  if(bytes[0]===0x9f&&bytes[1]===0x0c)entered=bytes[2]>0;
 }
@@ -125,6 +126,9 @@ function listPorts(){
 async function connect(sysex){
  if(!navigator.requestMIDIAccess){log('!! Web MIDI is not available here (use desktop Chrome).');return}
  try{
+  // Connecting again (e.g. with SysEx) replaces the old listeners, so lines are not logged twice.
+  if(access)for(const port of access.inputs.values())port.onmidimessage=null;
+  if(access)access.onstatechange=null;
   access=await navigator.requestMIDIAccess({sysex});
   access.onstatechange=e=>{log('· port '+e.port.type+' '+e.port.name+' '+e.port.state+'/'+e.port.connection);listPorts()};
   listPorts();

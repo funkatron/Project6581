@@ -3,9 +3,12 @@
 //  - 9F 0C 7F enters DAW mode, 9F 0C 00 leaves it (channel 16, note 12);
 //  - BF 03 <mode> sets / reports the pad layout, BF 09 <mode> the pot mode;
 //  - in DAW mode, non-performance buttons report on DAW In (same CCs as Standalone),
-//    while keys, wheels and the Drum / Chord pad layouts stay on the MIDI port.
-// Pots are put back in Custom Mode 0, so knobs 1–8 keep sending CC 21–28 on
-// channel 1 to the MIDI port, as in Standalone.
+//    while keys and wheels stay on the MIDI port.
+// Measured on Raiden (Launchkey 37 MK3, Linux, 2026-12-10):
+//  - knobs send CC 21–28 on channel 16 on DAW In, even after BF 09 00 (the profile maps them);
+//  - Drum-layout pads send notes on channel 10 on DAW In, not the MIDI port: they go to onDrum;
+//  - pads ▲ ▼ send CC 106 / 107 plus CC 104 / 105 on channel 16, which are dropped here
+//    so ▲ ▼ don't also fire the > / Stop-Solo-Mute buttons (those send channel 1 in DAW mode).
 
 export const DAW_ENTER=Object.freeze([0x9f,0x0c,0x7f]);
 export const DAW_EXIT=Object.freeze([0x9f,0x0c,0x00]);
@@ -13,6 +16,9 @@ export const POTS_CUSTOM_0=Object.freeze([0xbf,0x09,0x00]);
 export const PAD_MODE_CC=0x03;
 /** Pad layouts (CC 03 values) this app uses. */
 export const PAD_MODES=Object.freeze({drum:1,session:2});
+/** Channel-16 CCs that pads ▲ ▼ send alongside 106 / 107 in DAW mode. */
+const ARROW_ECHO_CCS=new Set([104,105]);
+const DRUM_CHANNEL=10;
 const PAD_MODE_NAMES=Object.freeze({0:'custom',1:'drum',2:'session',3:'scale-chords',4:'user-chords',5:'custom',
  6:'custom',7:'custom',8:'custom',9:'device-select',10:'navigation'});
 
@@ -46,11 +52,12 @@ export function findDawPorts(access,midiInputName){
  * @param {object} options
  * @param {{send:(bytes:number[])=>void}} options.output DAW Out
  * @param {{onmidimessage:any}} options.input DAW In
- * @param {(event:{data:Uint8Array})=>void} options.onControl a control change (buttons) for the usual MIDI path
+ * @param {(event:{data:Uint8Array})=>void} options.onControl a control change (buttons, knobs) for the usual MIDI path
+ * @param {(event:{data:Uint8Array})=>void} [options.onDrum] a Drum-layout pad (channel 10 note) for the usual MIDI path
  * @param {(note:number,velocity:number,channel:number)=>void} [options.onPad] a Session / Device Select pad
  * @param {(mode:string)=>void} [options.onPadMode] the pad layout changed (on the device or by us)
  */
-export function createLaunchkeyDaw({output,input,onControl,onPad=()=>{},onPadMode=()=>{}}){
+export function createLaunchkeyDaw({output,input,onControl,onDrum=()=>{},onPad=()=>{},onPadMode=()=>{}}){
  let active=false,padMode='unknown';
  const send=bytes=>{try{output.send(bytes)}catch{/* port closed */}};
  function onMessage(event){
@@ -62,13 +69,19 @@ export function createLaunchkeyDaw({output,input,onControl,onPad=()=>{},onPadMod
    onPadMode(padMode);
    return;
   }
-  if(kind===0xb0){onControl(event);return}
-  if(kind===0x90||kind===0x80)onPad(data[1],kind===0x80?0:data[2],channel);
+  if(kind===0xb0){
+   if(channel===16&&ARROW_ECHO_CCS.has(data[1]))return;
+   onControl(event);
+   return;
+  }
+  if(kind!==0x90&&kind!==0x80)return;
+  if(channel===DRUM_CHANNEL){onDrum(event);return}
+  onPad(data[1],kind===0x80?0:data[2],channel);
  }
  return {
   get active(){return active},
   get padMode(){return padMode},
-  /** Enter DAW mode with knobs as in Standalone and the pads in `mode` (Drum by default). */
+  /** Enter DAW mode with the pots in Custom 0 and the pads in `mode` (Drum by default). */
   enter(mode='drum'){
    input.onmidimessage=onMessage;
    send([...DAW_ENTER]);

@@ -58,7 +58,35 @@ test('entering DAW mode keeps knobs on CC 21–28 and pads in Drum; leaving send
  assert.equal(padModeName(9),'device-select');
 });
 
-function mountWith({dawMode=false}={}){
+test('Raiden measurements: DAW-mode drum pads go to onDrum, ▲ ▼ echoes on CC 104/105 ch16 are dropped',()=>{
+ const access=raidenAccess();
+ const {input:dawIn,output:dawOut}=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ const controls=[],drums=[],pads=[];
+ const daw=createLaunchkeyDaw({input:dawIn,output:dawOut,onControl:e=>controls.push([...e.data]),
+  onDrum:e=>drums.push([...e.data]),onPad:(...a)=>pads.push(a)});
+ daw.enter();
+ dawIn.onmidimessage({data:[0x99,0x28,0x78]});dawIn.onmidimessage({data:[0x99,0x28,0x00]});// Drum pad 40 on ch10
+ dawIn.onmidimessage({data:[0xbf,0x6a,0x7f]});dawIn.onmidimessage({data:[0xbf,0x68,0x7f]});// ▲: 106 + echo 104
+ dawIn.onmidimessage({data:[0xbf,0x6b,0x7f]});dawIn.onmidimessage({data:[0xbf,0x69,0x7f]});// ▼: 107 + echo 105
+ dawIn.onmidimessage({data:[0xb0,0x68,0x7f]});// > on ch1
+ dawIn.onmidimessage({data:[0xbf,0x15,0x40]});// knob 1 on ch16
+ assert.deepEqual(drums,[[0x99,0x28,0x78],[0x99,0x28,0x00]]);
+ assert.deepEqual(pads,[],'drum pads are not sequencer steps');
+ assert.deepEqual(controls,[[0xbf,0x6a,0x7f],[0xbf,0x6b,0x7f],[0xb0,0x68,0x7f],[0xbf,0x15,0x40]]);
+});
+
+test('the Launchkey profile maps DAW-mode knobs (ch16 CC 21–28) and pads ▶ (ch1 CC 104)',()=>{
+ const profile=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
+ const find=(ch,cc)=>profile.controls.find(c=>c.channel===ch&&c.cc===cc);
+ for(let i=0;i<8;i++){
+  assert.equal(find(16,21+i)?.action,'knob');
+  assert.equal(find(16,21+i).param,find(1,21+i).param,'same parameter as in Standalone');
+ }
+ assert.equal(find(1,104)?.action,'next-tab');
+ assert.equal(find(16,104)?.action,'next-tab','Standalone pads ▶ still works');
+});
+
+function mountWith({dawMode=false,drums=[]}={}){
  const listeners=new Map();
  const el=(id,extra={})=>({id,value:'',checked:false,disabled:false,textContent:'',options:[],
   addEventListener(type,fn){listeners.set(id+':'+type,fn)},replaceChildren(){this.options=[]},append(o){this.options.push(o)},...extra});
@@ -74,7 +102,7 @@ function mountWith({dawMode=false}={}){
  if(dawMode)settings.setProfileSettings(profileForPort('Launchkey MK3 37 LKMK3 MIDI In'),{dawMode:true});
  const states=[],controls=[];
  const api=mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown(){},keyUp(){},
-  onControl:(c,v)=>controls.push([c.action,v]),onDawState:s=>states.push(s),settings,permissions:{query:async()=>({state:'prompt'})}});
+  onControl:(c,v)=>controls.push([c.action,v]),onDrumHit:(lane,v)=>drums.push([lane,v]),onDawState:s=>states.push(s),settings,permissions:{query:async()=>({state:'prompt'})}});
  const fire=(id)=>listeners.get(id+':change')?.();
  return {api,elements,access,states,controls,fire,settings};
 }
@@ -122,4 +150,16 @@ test('Prefs has the switch and its status line; the page leaves DAW mode on page
  assert.match(html,/<label><input id="midiDawMode" type="checkbox" disabled> Launchkey pad lights \(DAW mode\)<\/label>/);
  assert.match(html,/<p id="midiDawStatus" class="midi-status" role="status"><\/p>/);
  assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)leaveDaw\(\)\}\)/);
+});
+
+test('in DAW mode, knobs (ch16) and Drum pads (ch10) from DAW In reach the knobs and the drums',async()=>{
+ const drums=[];
+ const env=mountWith({dawMode:true,drums});
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ const dawIn=env.access.inputs.get('daw');
+ dawIn.onmidimessage({data:[0xbf,0x15,0x40]});// knob 1, ch16
+ dawIn.onmidimessage({data:[0x99,0x28,0x78]});// Drum pad 40 (kick), ch10
+ dawIn.onmidimessage({data:[0xbf,0x6a,0x7f]});dawIn.onmidimessage({data:[0xbf,0x68,0x7f]});// ▲ + echo
+ assert.deepEqual(drums,[['kick',120]]);
+ assert.deepEqual(env.controls.filter(([a])=>a!=='mod-wheel'),[['knob',64],['patch-prev',127]]);
 });
