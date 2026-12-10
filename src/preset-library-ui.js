@@ -40,10 +40,11 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   if(selectedPreset?.kind==='user')return userPresets.find(preset=>preset.id===selectedPreset.id)||null;
   return null;
  }
- function presetMessage(message){
+ function presetMessage(message,{announce=true}={}){
   $('presetStatus').textContent=message;
   // Also in the status footer under the keyboard (UI v2), where it is seen with the dialog closed.
-  announceStatus(message);
+  // Plain refreshes (current patch name, unsaved marker) stay in the dialog only.
+  if(announce)announceStatus(message);
  }
  function renderPresetLibrary(message=null){
   const loading=isLoading();
@@ -104,7 +105,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   $('presetOpen').title=name+(presetDirty?' (unsaved changes)':'')+' · Open presets';
   $('presetOpen').setAttribute('aria-label','Open preset library. '+name+(presetDirty?', unsaved changes':''));
   const description=p?name+(presetDirty?' · unsaved changes':''):'Current sound';
-  presetMessage(message??(presetStorageError?'Local preset storage unavailable: '+presetStorageError:description));
+  presetMessage(message??(presetStorageError?'Local preset storage unavailable: '+presetStorageError:description),{announce:message!=null});
   for(const listener of presetStateListeners)listener({name,dirty:presetDirty,kind:selectedPreset?.kind??null});
  }
  function refreshDirty(){

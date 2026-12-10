@@ -92,7 +92,7 @@ test('the studio wires step mode to the Session pad layout, ▲ ▼ and the DRUM
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  assert.match(studio,/midiPadSequencer\?\.setActive\(state\.active&&state\.padMode==='session'\)/);
  assert.match(studio,/toggleStep:\(lane,step\)=>document\.querySelector\('\.drum-cell\[data-lane="'\+lane\+'"\]\[data-step="'\+step\+'"\]'\)\?\.click\(\)/);
- assert.match(studio,/midiButtons\[action\]=\(\)=>\{if\(midiPadSequencer\.active\)midiPadSequencer\.stepLane\(delta\);else patch\(\)\}/);
+ assert.match(studio,/if\(!midiPadSequencer\.active\)\{patch\(\);return\}\n  if\(midiPadSequencer\.stepLane\(delta\)\)announceStatus\('Pads edit: '\+LANE_LABELS\[midiPadSequencer\.lane\]\);/);
  assert.match(studio,/subscribe:fn=>transport\.subscribe\(fn\),/);
  assert.match(studio,/onStep:index=>\{drumPanelUi\.setActiveStep\(index\);midiPadSequencer\?\.setPlayhead\(index\)\}/);
  assert.match(readFileSync(new URL('../src/ui2/pages.css',import.meta.url),'utf8'),/\[data-pad-lane="kick"\] \.drum-cell\[data-lane="kick"\]/);

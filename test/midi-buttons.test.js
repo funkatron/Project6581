@@ -89,6 +89,6 @@ test('buttons act on press (127) and never on release (0)',()=>{
 test('the studio wires the buttons to the on-screen controls\' paths',()=>{
  const studioSource=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  assert.match(studioSource,/drums:\{running:\(\)=>drum\.running,toggle:toggleDrumTransport\}/);
- assert.match(studioSource,/toggleLatch:\(\)=>\{if\(performanceArp\.set\(\{latchOn:!performanceArp\.latchOn\}\)\)refreshPresetDirty\(\)\}/);
+ assert.match(studioSource,/toggleLatch:\(\)=>\{\n  if\(performanceArp\.set\(\{latchOn:!performanceArp\.latchOn\}\)\)refreshPresetDirty\(\);/);
  assert.match(studioSource,/buttons:midiButtons\}\)/);
 });
