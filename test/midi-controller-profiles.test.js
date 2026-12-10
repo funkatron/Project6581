@@ -46,13 +46,13 @@ test('settings persist on the device, with pitch-bend range per controller profi
  const reloaded=createMidiSettings({storage:store});
  assert.equal(reloaded.profileSettings(GENERIC_PROFILE).pitchBendRange,2);
  assert.equal(reloaded.profileSettings(launchkey).pitchBendRange,12,'each controller keeps its own');
- assert.deepEqual({...reloaded.state,profiles:undefined},{enabled:true,portId:'midi',portName:'Launchkey MK3 37 LKMK3 MIDI In',channel:1,profiles:undefined});
+ assert.deepEqual({...reloaded.state,profiles:undefined},{enabled:true,portId:'midi',portName:'Launchkey MK3 37 LKMK3 MIDI In',channel:1,knobPickup:true,profiles:undefined});
 });
 
 test('bad saved settings fall back safely',()=>{
- assert.deepEqual(readMidiSettings(storage([[MIDI_SETTINGS_KEY,'{oops']])),{enabled:false,portId:'',portName:'',channel:0,profiles:{}});
+ assert.deepEqual(readMidiSettings(storage([[MIDI_SETTINGS_KEY,'{oops']])),{enabled:false,portId:'',portName:'',channel:0,knobPickup:true,profiles:{}});
  const odd=readMidiSettings(storage([[MIDI_SETTINGS_KEY,JSON.stringify({enabled:'yes',channel:40,profiles:{'Bad Id':{pitchBendRange:12},generic:{pitchBendRange:5}}})]]));
- assert.deepEqual(odd,{enabled:false,portId:'',portName:'',channel:0,profiles:{}});
+ assert.deepEqual(odd,{enabled:false,portId:'',portName:'',channel:0,knobPickup:true,profiles:{}});
  assert.equal(normalizePitchBendRange(24),24);assert.equal(normalizePitchBendRange(3),12);
 });
 
@@ -221,4 +221,15 @@ test('a generic controller\'s mod wheel obeys the channel filter, and changing p
  env.elements.midiEnable.checked=false;env.fire('midiEnable');await settle();
  assert.equal(env.profiles.at(-1),null,'MIDI off: no profile, so no SID is highlighted');
  assert.equal(env.controls.length,2,'already at zero: no extra message');
+});
+
+test('knob pickup is saved on the device: on by default, off only when turned off',()=>{
+ const map=new Map();
+ const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const settings=createMidiSettings({storage});
+ assert.equal(settings.state.knobPickup,true);
+ settings.set({knobPickup:false});
+ assert.equal(createMidiSettings({storage}).state.knobPickup,false);
+ map.set('project6581.midi','{"knobPickup":"no"}');
+ assert.equal(createMidiSettings({storage}).state.knobPickup,true,'anything but false keeps pickup on');
 });

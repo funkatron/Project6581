@@ -1,5 +1,5 @@
 // MIDI input device settings, saved in localStorage (never in patches):
-// whether input is on, the chosen port, the channel filter, and per-profile
+// whether input is on, the chosen port, the channel filter, knob pickup, and per-profile
 // settings such as pitch-bend range and MIDI map mode's mappings, so each
 // controller keeps its own.
 import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=__BUILD_ID__';
@@ -62,6 +62,8 @@ export function normalizeMidiSettings(value){
   portId:text(source.portId),
   portName:text(source.portName),
   channel:Number.isInteger(channel)&&channel>=0&&channel<=16?channel:0,
+  // Knobs and mapped faders wait to reach a slider before moving it (soft takeover). On unless turned off.
+  knobPickup:source.knobPickup!==false,
   profiles
  };
 }

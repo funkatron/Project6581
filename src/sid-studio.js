@@ -1058,6 +1058,8 @@ const midiKnobs=createMidiKnobControl({
  findInput:(chip,param)=>findKnobSlider(document,chip,param),
  schedule:fn=>requestAnimationFrame(fn),
  getFocusSet:()=>$('workspace')?.dataset?.tab==='drum'?'drums':'synth',
+ // Prefs → Knob pickup (MIDI settings, on by default).
+ pickup:()=>midiInput?.settings.state.knobPickup!==false,
  onFocus:focus=>{paintMidiKnobs();announceStatus('Knobs 1–8 → '+focus.label)},
  // Pickup: say once which way to turn a knob that has not reached its slider yet.
  onWaiting:(key,input,direction)=>announceStatus((input.getAttribute('aria-label')||'Knob')+': turn the knob '+direction

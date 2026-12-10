@@ -196,3 +196,17 @@ test('drum SIDs: cutoff, resonance and volume by data-engine; envelope and pulse
   '.drum-bus-card[data-drum-bus="2"] input[data-drum-prop="attack"]',
   '.drum-bus-card[data-drum-bus="1"] input[data-drum-prop="pulse"]']);
 });
+
+test('pickup off (Prefs): a knob takes over a slider at once, still with the glide',()=>{
+ let pickup=false;
+ const input=slider({value:30});
+ const frames=[];
+ const knobs=createMidiKnobControl({findInput:()=>input,schedule:fn=>frames.push(fn),pickup:()=>pickup});
+ const run=()=>{while(frames.length)frames.shift()()};
+ assert.equal(knobs.knob('volume',127)[0].result,'moving');
+ run();
+ assert.equal(input.value,'100');
+ pickup=true;
+ input.value='20';// a drag: the knob must reach it again
+ assert.equal(knobs.knob('volume',127)[0].result,'waiting');
+});
