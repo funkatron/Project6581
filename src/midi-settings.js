@@ -10,14 +10,17 @@ function text(value,max=200){return typeof value==='string'?value.slice(0,max):'
 
 export const MAX_MIDI_MAPPINGS=256;
 const MAPPING_KINDS=['slider','button'];
+/** What a mapping listens to: a control change (`cc` is its number) or a note (`cc` is the note number). */
+const MAPPING_MESSAGES=['cc','note'];
 
-/** One map-mode mapping: a control change (channel 1–16, CC 0–127) to a studio control `key`. */
+/** One map-mode mapping: a control change or note (channel 1–16, number 0–127) to a studio control `key`. */
 export function normalizeMidiMapping(value){
  if(!value||typeof value!=='object')return null;
  const channel=Number(value.channel),cc=Number(value.cc);
  const key=text(value.key);
  if(!Number.isInteger(channel)||channel<1||channel>16||!Number.isInteger(cc)||cc<0||cc>127||!key)return null;
- return {channel,cc,key,kind:MAPPING_KINDS.includes(value.kind)?value.kind:'slider',label:text(value.label,120)};
+ return {channel,cc,key,kind:MAPPING_KINDS.includes(value.kind)?value.kind:'slider',label:text(value.label,120),
+  msg:MAPPING_MESSAGES.includes(value.msg)?value.msg:'cc'};
 }
 
 /** Valid mappings, one per control change and one per studio control (the later entry wins). */
@@ -28,7 +31,7 @@ export function normalizeMidiMappings(list){
   const mapping=normalizeMidiMapping(item);
   if(!mapping)continue;
   for(let i=out.length-1;i>=0;i--){
-   if((out[i].channel===mapping.channel&&out[i].cc===mapping.cc)||out[i].key===mapping.key)out.splice(i,1);
+   if((out[i].channel===mapping.channel&&out[i].cc===mapping.cc&&out[i].msg===mapping.msg)||out[i].key===mapping.key)out.splice(i,1);
   }
   out.push(mapping);
  }

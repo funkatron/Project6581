@@ -82,7 +82,7 @@ test('mappings are saved per controller and bad entries are dropped',()=>{
   {channel:1,cc:74,key:'@A',kind:'slider',label:'A'},
   {channel:0,cc:1,key:'@B'},{channel:1,cc:200,key:'@C'},{channel:1,cc:5,key:''},
   {channel:1,cc:74,key:'@D',kind:'weird'}
- ]),[{channel:1,cc:74,key:'@D',kind:'slider',label:''}]);
+ ]),[{channel:1,cc:74,key:'@D',kind:'slider',label:'',msg:'cc'}]);
  const map=new Map();
  const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
  const settings=createMidiSettings({storage});
@@ -112,4 +112,41 @@ test('MAP is in the top bar only with Web MIDI; Prefs can clear all mappings; st
  assert.match(read('src/ui2/shell.js'),/mapToggle\.hidden=!win\?\.navigator\?\.requestMIDIAccess;/);
  assert.match(read('src/ui2/shell.css'),/\.ss-map-box\{position:fixed;/);
  assert.match(read('src/ui2/components-local.css'),/--midi-map:#2f7bf5/);
+});
+
+test('notes can be mapped: learned on press, named as notes, one mapping per note and channel',()=>{
+ const learned=assignMapping([{channel:10,cc:40,key:'#panic',kind:'button',label:'Stop all',msg:'cc'}],
+  {channel:10,cc:40,key:'#genLedLatch',kind:'button',label:'Latch',msg:'note'});
+ assert.deepEqual(learned.map(m=>m.key),['#panic','#genLedLatch'],'CC 40 and note 40 are different sources');
+ const again=assignMapping(learned,{channel:10,cc:40,key:'#seqRun',kind:'button',label:'Run',msg:'note'});
+ assert.deepEqual(again.map(m=>m.key),['#panic','#seqRun']);
+ assert.equal(ccName(LAUNCHKEY,10,40,{msg:'note'}),'ch 10 note E2');
+ assert.equal(ccName(LAUNCHKEY,1,60,{msg:'note',short:true}),'1/C4');
+ const tags=mappingTags({mappings:[{channel:10,cc:40,key:'#seqRun',msg:'note'}],ccName:(c,n,o)=>ccName(LAUNCHKEY,c,n,o)});
+ assert.deepEqual(tags.get('#seqRun'),{text:'10/E2',title:'ch 10 note E2',profile:false});
+ assert.deepEqual(normalizeMidiMappings([{channel:10,cc:40,key:'#a',msg:'note'},{channel:10,cc:40,key:'#b',msg:'cc'}]).map(m=>m.msg),['note','cc']);
+});
+
+test('a mapped note presses its button on note-on only, and its velocity moves a slider',()=>{
+ let clicks=0;
+ const button={type:'button',disabled:false,click(){clicks++}};
+ const slider={type:'range',value:'0',dataset:{}};
+ const doc={getElementById:()=>button,querySelector:()=>slider};
+ const moves=[];const knobs={moveSlider:(k,i,v)=>{moves.push(v);return 'moving'}};
+ const last=new Map();
+ const note=(v,key='#panic',kind='button')=>applyMapping({channel:10,cc:40,key,kind,msg:'note'},v,{doc,knobs,last});
+ assert.equal(note(100),'pressed');assert.equal(note(0),'ignored');assert.equal(note(90),'pressed');
+ assert.equal(clicks,2);
+ // A CC with the same number is a separate source: its press state is its own.
+ assert.equal(applyMapping({channel:10,cc:40,key:'#panic',kind:'button',msg:'cc'},127,{doc,knobs,last}),'pressed');
+ note(70,'@Level','slider');
+ assert.deepEqual(moves,[70]);
+});
+
+test('the studio and MIDI input route notes through map mode before the keyboard',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const input=read('src/midi-input.js'),studio=read('src/sid-studio.js');
+ assert.ok(input.indexOf("onNote(msg,profile))return;")<input.indexOf('const drums=drumChannel();'),'before the drum channel and keys');
+ assert.match(studio,/if\(midiMap\?\.learn\(msg\.channel,msg\.note,\{msg:'note',pressed\}\)\)return true;/);
+ assert.match(studio,/onNote:handleMappedNote,/);
 });

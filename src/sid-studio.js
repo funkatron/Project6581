@@ -1091,9 +1091,19 @@ function midiMappingsFor(profile){
 }
 function handleMappedCc(msg,profile){
  if(midiMap?.learn(msg.channel,msg.controller))return true;
- const mapping=midiMappingsFor(profile).find(m=>m.channel===msg.channel&&m.cc===msg.controller);
+ const mapping=midiMappingsFor(profile).find(m=>(m.msg??'cc')==='cc'&&m.channel===msg.channel&&m.cc===msg.controller);
  if(!mapping)return false;
  applyMapping(mapping,msg.value,{doc:document,knobs:midiKnobs,last:midiMapLast});
+ return true;
+}
+// Notes: learned in map mode (pads or buttons that send notes, e.g. a Components custom mode);
+// a mapped note presses its control on note-on (velocity as the value) and releases on note-off.
+function handleMappedNote(msg,profile){
+ const pressed=msg.kind==='note-on';
+ if(midiMap?.learn(msg.channel,msg.note,{msg:'note',pressed}))return true;
+ const mapping=midiMappingsFor(profile).find(m=>m.msg==='note'&&m.channel===msg.channel&&m.cc===msg.note);
+ if(!mapping)return false;
+ applyMapping(mapping,pressed?msg.velocity:0,{doc:document,knobs:midiKnobs,last:midiMapLast});
  return true;
 }
 const midiInput=mountMidiInput({
@@ -1105,6 +1115,7 @@ const midiInput=mountMidiInput({
  onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
+ onNote:handleMappedNote,
  // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
  onDawPad:(note,velocity)=>midiPadSequencer?.pad(note,velocity),
  onDawState:state=>{
