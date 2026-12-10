@@ -29,7 +29,7 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 | Launchkey Play / Stop | Play starts the SEQ pattern (as ▶ Preview, which selects the Custom style) and the drum sequencer; whatever already runs keeps running. Stop stops both; a Game Arp played from the keys stays on. |
 | Launchkey Record | REC, as the top-bar button (does nothing until the SID engine has started) |
 | Launchkey Loop | Arp Latch on/off, as the LATCH pill |
-| Launchkey pads ▲ ▼ | Previous / next patch, as the top-bar ▲ ▼ (asks first if the patch has unsaved changes, including knob moves) |
+| Launchkey pads ▲ ▼ | In the Session layout with DAW mode on: previous / next drum lane for the pad sequencer. Otherwise nothing: the Launchkey never changes the patch. |
 | Launchkey pads ▶ | Next page: SYNTH → SEQ → DRUMS → FX → SYNTH |
 | Other CCs | Whatever you map in **MIDI map mode** (below); otherwise ignored |
 | Aftertouch, velocity on drum pads | Ignored |
@@ -38,8 +38,10 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 
 Prefs → **Launchkey pad lights (DAW mode)** (Launchkey profile only; saved per controller). It opens the Launchkey's second USB interface (DAW In/Out) and puts the keyboard in DAW mode:
 
-- Sends `9F 0C 7F` (DAW mode), `BF 09 00` (knobs stay in Custom Mode 0, so CC 21–28 on channel 1 as before) and `BF 03 01` (pads in the Drum layout, which still plays drums on the MIDI port).
+- Sends `9F 0C 7F` (DAW mode), `BF 09 00` (pots in Custom Mode 0) and `BF 03 01` (pads in the Drum layout).
 - In DAW mode the buttons report on DAW In; they are read there with the same mapping, and map mode learns them too.
+- Measured on Raiden (2026-12-10): in DAW mode the knobs send CC 21–28 on **channel 16** and the Drum-layout pads send notes on channel 10, both on **DAW In**. The profile maps the channel-16 knobs and plays those pads as drums. Pads ▲ ▼ also send CC 104 / 105 on channel 16, which are ignored (they used to switch the editor tab too); pads ▶ sends CC 104 on channel 1.
+- On Linux the output ports have the same names as the inputs, so the DAW output shows as `… DAW In`.
 - Leaves DAW mode (`9F 0C 00`) when the switch is turned off, MIDI turns off, the port changes or the page closes. If the browser crashes, the Launchkey stays in DAW mode until it is unplugged.
 - The pad mode the device reports (Shift + pads) shows in Prefs.
 
@@ -58,7 +60,7 @@ With DAW mode on, choose **Session** on the Launchkey (Shift + pads). The 16 pad
 
 - Top row = steps 1–8, bottom row = steps 9–16. Press a pad to toggle its step (as tapping the grid cell; the patch shows unsaved changes).
 - Lit: step on, in the lane colour (Kick red, Snare yellow, Closed hat cyan, Open hat blue). Dim: step off. White: the playhead while the drums run. A muted lane is dark with its steps dim.
-- **Pads ▲ ▼** change lane (Kick → Snare → Closed hat → Open hat); patch ▲ ▼ works again in the Drum layout. The lane being edited is outlined on the DRUMS page; Prefs names it.
+- **Pads ▲ ▼** change lane (Kick → Snare → Closed hat → Open hat). In the Drum layout they do nothing. The lane being edited is outlined on the DRUMS page; Prefs names it.
 - The pads follow everything else too: on-screen edits, patch loads, mute and solo.
 
 ## Launchkey check page
@@ -89,7 +91,7 @@ Map any knob, fader or button on the controller to an on-screen control, Ableton
 3. Move or press a control on the controller: it is assigned, and the tag shows it (`1/74` = channel 1, CC 74; a profile name such as `K3` or `Loop` when it is one of the controller's known controls). Tap the next control and repeat.
 4. **Clear** (or Delete) removes the selected control's mapping. **Done** or Esc leaves map mode; mappings work only outside it.
 
-- **Tags:** solid blue = your mapping; white = the controller's built-in mapping (the Launchkey knobs on the focused SID, Record, Loop, pads ▲ ▼).
+- **Tags:** solid blue = your mapping; white = the controller's built-in mapping (the Launchkey knobs on the focused SID, Record, Loop).
 - **What can be mapped:** every visible slider (with pickup and smoothing, as the knobs), LED toggles (On, Sync, FX on…), SID on/off, mute and solo, the DRUM / ROOT / GAME / LATCH pills, Rec, Stop all, patch ▲ ▼, SEQ and drum Preview / Stop, Clear latch, FX, octave ▲ ▼ and Chord. Page tabs, Prefs and Help stay usable instead.
 - One controller control drives one on-screen control; mapping it again moves it. Your mappings override the controller profile's (map Loop elsewhere and it stops toggling Latch).
 - Buttons act once per press (value rising through 64), so a knob mapped to a button does not repeat.
@@ -118,7 +120,7 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 | Knobs 1–8 | CC21–28, channel 1 (in pickup mode a knob sends nothing until it reaches its stored value) |
 | Play, Stop, Record, Loop | CC115, 116, 117, 118, channel 16 |
 | Track ◀ ▶ | CC102, 103, channel 16 |
-| Pads ▲ ▼, pads ▶ | CC106, 107, CC104, channel 16 |
+| Pads ▲ ▼, pads ▶ | CC106, 107, CC104, channel 16 (DAW mode: ▶ is CC104 on channel 1) |
 
 ## Device check
 
@@ -133,9 +135,9 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 9. Hold a note and push the mod wheel: vibrato grows to about a semitone at the top; at zero it stops. With Keyboard route Layer, all three SIDs wobble.
 10. Buttons act on press only (holding or releasing does nothing more). Play: the SEQ pattern and drums start together; Play again changes nothing; Stop: both stop.
 11. Loop: the LATCH pill toggles. Pads ▶: the page steps SYNTH → SEQ → DRUMS → FX → SYNTH.
-12. Pads ▼ / ▲: next / previous patch (confirm first if unsaved). Record: REC starts; Record again stops and offers the download.
+12. Pads ▼ / ▲ in Standalone: nothing happens (the patch stays). Record: REC starts; Record again stops and offers the download.
 13. MAP: controls turn blue, the knobs on the focused SID show K1–K8, Rec and Loop show their buttons. Tap LFO 1 Depth (it must not move), turn an unmapped control (if none is free, assign one in Novation Components or reuse a knob): the tag appears. Tap Mute SID 2 and press Loop: Loop's tag moves to M.
 14. Esc: LFO 1 Depth follows the control after pickup; Loop mutes SID 2 and no longer toggles Latch. Reload: the mappings are still there. Prefs → Clear all mappings restores Loop → Latch.
-15. Prefs → Launchkey pad lights (DAW mode) on: status says "Pad lights on (… DAW Out). Pads: drum." Drum pads still play; knobs 1–8, mod wheel, Track ◀ ▶, Play/Stop/Record/Loop and pads ▲ ▼ ▶ still work.
+15. Prefs → Launchkey pad lights (DAW mode) on: status says "Pad lights on (… DAW In / DAW Out). Pads: drum." Drum pads still play; knobs 1–8, mod wheel, Track ◀ ▶, Play/Stop/Record/Loop and pads ▶ still work (▶ switches the editor tab SYNTH → SEQ → DRUMS → FX); ▲ ▼ change neither the patch nor the editor tab.
 16. Shift + pads → Session: Prefs shows "Pads: session". Switch off: the Launchkey returns to its normal mode. Reload with it on: DAW mode comes back. Close the tab: the Launchkey leaves DAW mode.
-17. Session: the pads show Kick in red/dim red; press pad 4: step 4 toggles on screen and on the pad. ▼: Snare in yellow, the Snare row is outlined on DRUMS. Play: a white light runs along the pads. Tap a cell on screen and mute the lane: the pads follow. Shift + pads → Drum: drums play again and ▲ ▼ change patch.
+17. Session: the pads show Kick in red/dim red; press pad 4: step 4 toggles on screen and on the pad. ▼: Snare in yellow, the Snare row is outlined on DRUMS. Play: a white light runs along the pads. Tap a cell on screen and mute the lane: the pads follow. Shift + pads → Drum: drums play again and ▲ ▼ do nothing.

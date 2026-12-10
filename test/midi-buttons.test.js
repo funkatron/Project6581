@@ -30,7 +30,8 @@ test('the Launchkey buttons map to studio actions on channel 16; a generic contr
  const launchkey=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
  const at=cc=>controlForCc(launchkey,16,cc)?.action;
  assert.deepEqual([115,116,117,118,106,107,104].map(at),
-  ['transport-play','transport-stop','record','latch','patch-prev','patch-next','next-tab']);
+  ['transport-play','transport-stop','record','latch','lane-prev','lane-next','next-tab']);
+ assert.equal(launchkey.controls.some(c=>c.action==='patch-prev'||c.action==='patch-next'),false,'the Launchkey never changes the patch');
  assert.equal(controlForCc(launchkey,1,115),null);
  assert.equal(controlForCc(GENERIC_PROFILE,16,115),null);
 });

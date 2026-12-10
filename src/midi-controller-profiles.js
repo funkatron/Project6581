@@ -15,7 +15,8 @@ export const KNOB_PARAMS=Object.freeze(['cutoff','resonance','pulse','attack','d
  * Actions: `knob` (moves `param` on the focused SID), `mod-wheel` (vibrato depth),
  * and buttons, which act on press only: `focus-prev` / `focus-next` (step the
  * focused SID), `transport-play` / `transport-stop`, `record`, `latch`,
- * `patch-prev` / `patch-next` and `next-tab` (see midi-buttons.js).
+ * `patch-prev` / `patch-next` and `next-tab` (see midi-buttons.js), and `lane-prev` /
+ * `lane-next` (the pad sequencer's drum lane; see sid-studio.js).
  */
 const GENERIC_CONTROLS=Object.freeze([
  Object.freeze({channel:0,cc:1,action:'mod-wheel',label:'Mod wheel',short:'Mod'})
@@ -34,19 +35,26 @@ export const GENERIC_PROFILE=Object.freeze({
 const LAUNCHKEY_MK3_CONTROLS=Object.freeze([
  // Knobs 1–8: Cutoff, Resonance, Pulse width, Attack, Decay, Sustain, Release, Volume (Edward, 2026-12-09).
  ...KNOB_PARAMS.map((param,i)=>Object.freeze({channel:1,cc:21+i,action:'knob',param,label:'Knob '+(i+1),short:'K'+(i+1)})),
+ // In DAW mode the knobs send the same CCs on channel 16 from DAW In (measured on Raiden, 2026-12-10).
+ // `daw` entries are not tagged separately in map mode: they are the same knobs and buttons.
+ ...KNOB_PARAMS.map((param,i)=>Object.freeze({channel:16,cc:21+i,action:'knob',param,label:'Knob '+(i+1),short:'K'+(i+1),daw:true})),
  Object.freeze({channel:1,cc:1,action:'mod-wheel',label:'Mod wheel',short:'Mod'}),
  // Track ◀ ▶ choose which SID the knobs move: SID 1 → 2 → 3 → All.
  Object.freeze({channel:16,cc:102,action:'focus-prev',label:'Track ◀',short:'Trk◀'}),
  Object.freeze({channel:16,cc:103,action:'focus-next',label:'Track ▶',short:'Trk▶'}),
  // Buttons (Edward, 2026-12-09): Play / Stop the sequencer and drums, Record = REC,
- // Loop = Arp Latch, pads ▲ ▼ = previous / next patch, pads ▶ = next page.
+ // Loop = Arp Latch, pads ▶ = next editor tab (SYNTH → SEQ → DRUMS → FX).
+ // Pads ▲ ▼ select the drum lane the Session-layout pads edit, and do nothing else:
+ // the Launchkey never changes the patch (Edward, 2026-12-10).
  Object.freeze({channel:16,cc:115,action:'transport-play',label:'Play',short:'Play'}),
  Object.freeze({channel:16,cc:116,action:'transport-stop',label:'Stop',short:'Stop'}),
  Object.freeze({channel:16,cc:117,action:'record',label:'Record',short:'Rec'}),
  Object.freeze({channel:16,cc:118,action:'latch',label:'Loop',short:'Loop'}),
- Object.freeze({channel:16,cc:106,action:'patch-prev',label:'Pads ▲',short:'Pad▲'}),
- Object.freeze({channel:16,cc:107,action:'patch-next',label:'Pads ▼',short:'Pad▼'}),
- Object.freeze({channel:16,cc:104,action:'next-tab',label:'Pads ▶',short:'Pad▶'})
+ Object.freeze({channel:16,cc:106,action:'lane-prev',label:'Pads ▲',short:'Pad▲'}),
+ Object.freeze({channel:16,cc:107,action:'lane-next',label:'Pads ▼',short:'Pad▼'}),
+ Object.freeze({channel:16,cc:104,action:'next-tab',label:'Pads ▶',short:'Pad▶'}),
+ // In DAW mode pads ▶ sends CC 104 on channel 1 (measured on Raiden, 2026-12-10).
+ Object.freeze({channel:1,cc:104,action:'next-tab',label:'Pads ▶',short:'Pad▶',daw:true})
 ]);
 
 export const MIDI_CONTROLLER_PROFILES=Object.freeze([
@@ -60,6 +68,7 @@ export const MIDI_CONTROLLER_PROFILES=Object.freeze([
   pitchBendRange:12,
   // Measured on a Launchkey 37 MK3 (2026-12-09): keys ch1, pads ch10 notes 36–51,
   // knobs CC21–28 ch1, mod wheel CC1 ch1, buttons CC102–118 ch16.
+  // In DAW mode (2026-12-10): knobs CC21–28 ch16 and Drum pads ch10, both on DAW In.
   keyChannel:1,
   drumChannel:10,
   // Four pads, chosen by Edward on his Launchkey 37 MK3 in Drum mode (2026-12-09);

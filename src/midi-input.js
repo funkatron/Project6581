@@ -146,6 +146,8 @@ export function mountMidiInput({
   daw=createLaunchkeyDaw({...ports,
    // Buttons report on DAW In in DAW mode: the same control-change path as the MIDI port.
    onControl:onMidiMessage,
+   // Drum-layout pads also arrive on DAW In in DAW mode (channel 10): they play drums as usual.
+   onDrum:onMidiMessage,
    onPad:(note,velocity,channel)=>onDawPad(note,velocity,channel),
    onPadMode:()=>reportDaw()});
   daw.enter('drum');

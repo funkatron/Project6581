@@ -1168,22 +1168,23 @@ midiPadSequencer=createPadSequencer({
   paintMidiDawStatus();
  }
 });
-// Pads ▲ ▼ change the sequencer lane while the pads are in step mode, else the patch.
-for(const [action,delta] of [['patch-prev',-1],['patch-next',1]]){
- const patch=midiButtons[action];
+// Pads ▲ ▼ change the sequencer lane while the pads are in step mode, and do nothing otherwise
+// (the Launchkey never changes the patch: Edward, 2026-12-10).
+for(const [action,delta] of [['lane-prev',-1],['lane-next',1]]){
  midiButtons[action]=()=>{
-  if(!midiPadSequencer.active){patch();return}
+  if(!midiPadSequencer.active)return;
   if(midiPadSequencer.stepLane(delta))announceStatus('Pads edit: '+LANE_LABELS[midiPadSequencer.lane]);
  };
 }
 releaseMidiNotes=midiInput.releaseAll;
 // Built-in mappings, tagged in map mode: the knobs on the focused SID, and the buttons with an on-screen twin.
-const PROFILE_TAG_TARGETS={record:'#recordToggle',latch:'#genLedLatch','patch-prev':'#presetPrev','patch-next':'#presetNext'};
+const PROFILE_TAG_TARGETS={record:'#recordToggle',latch:'#genLedLatch'};
 const FILTER_KNOBS=['cutoff','resonance','volume'];
 function midiProfileTags(){
  const profile=midiInput.profile;
  const tags=[];
  for(const control of profile?.controls??[]){
+  if(control.daw)continue;
   const base={channel:control.channel||1,cc:control.cc,label:control.label??ccName(profile,control.channel,control.cc),short:control.short??''};
   if(control.action==='knob'&&KNOB_PARAMS.includes(control.param)&&midiKnobsActive){
    for(const chip of midiKnobs.focusChips)
