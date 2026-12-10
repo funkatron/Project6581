@@ -161,5 +161,5 @@ test('in DAW mode, knobs (ch16) and Drum pads (ch10) from DAW In reach the knobs
  dawIn.onmidimessage({data:[0x99,0x28,0x78]});// Drum pad 40 (kick), ch10
  dawIn.onmidimessage({data:[0xbf,0x6a,0x7f]});dawIn.onmidimessage({data:[0xbf,0x68,0x7f]});// ▲ + echo
  assert.deepEqual(drums,[['kick',120]]);
- assert.deepEqual(env.controls.filter(([a])=>a!=='mod-wheel'),[['knob',64],['patch-prev',127]]);
+ assert.deepEqual(env.controls.filter(([a])=>a!=='mod-wheel'),[['knob',64],['lane-prev',127]]);
 });
