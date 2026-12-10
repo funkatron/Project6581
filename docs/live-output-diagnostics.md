@@ -49,7 +49,7 @@ Moving meters, a valid WAV and a running context are consistent with this: they 
 
 ## Threaded SID render (opt-in, saved on this device)
 
-**Prefs → Threaded SID render → Use threaded SID render**, or Diagnostics → Live output diagnostics → **Threaded SID render** (the two checkboxes are the same setting). Turning it on or off restarts the audio engine if it is running (tap a key afterward). Off by default; saved on this device (localStorage key `project6581.threaded-render`) and used whenever audio starts, never saved in patches.
+**Prefs → Audio engine → Multithreaded SID rendering**, or Diagnostics → Live output diagnostics → **Threaded SID render** (the two checkboxes are the same setting). Turning it on or off restarts the audio engine if it is running (tap a key afterward). Off by default; saved on this device (localStorage key `project6581.threaded-render`) and used whenever audio starts, never saved in patches.
 
 - Three render workers each clock two of the six native chips (`sid_render_range`) and return int32 bus accumulators for a numbered 128-frame block. The SID AudioWorklet remains the only clock: it mixes block *n* from every worker when it renders block *n*, with the same divisor, clamp and stem scale as `sid_render`. All note, drum, generator and FX code is unchanged.
 - Register writes made during block *n* are applied by the workers before block *n* + lead. Cost: a fixed latency of the render-ahead time (8 blocks, 21.3 ms at 48 kHz, by default). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.
@@ -65,7 +65,7 @@ First run in the app on Raiden (v0.74.0, six chips, FX and visuals on): clock ra
 
 8580 versus 6581 in the threaded probe (3 workers × 2 chips, app engine idle, one 5 s run each): worker render 1.35 ms versus 1.83 ms per block (about 51% versus 69% of the budget); worst block 3.2 ms versus 5.9 ms. At a 4-block lead (10.7 ms), steady-state misses were 0–1 per worker for the 8580 and 0–4 for the 6581; at 8 blocks both were 0. Start-up misses at 8 blocks: 3 per worker (8580) versus 9–15 (6581).
 
-## Prefs → SID model → Play all SIDs as 8580
+## Prefs → Audio engine → Force 8580 chip model
 
 Off by default; a device setting, never saved in patches. Every chip plays as an 8580 (about 26–31% less render time per chip on Raiden), which changes the sound. The worklet keeps each patch's requested model and reports it unchanged, so presets, model controls and model checks are unaffected; turning the pref off restores the requested models. Toggling re-initializes the chips like a model switch: notes stop, and the page re-sends pans, gains and mutes. With threaded render, the workers start with the forced model.
 

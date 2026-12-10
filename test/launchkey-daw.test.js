@@ -147,8 +147,8 @@ test('a saved DAW-mode choice reconnects with MIDI, and MIDI off or a port chang
 test('Prefs has the switch and its status line; the page leaves DAW mode on pagehide',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const source=readFileSync(new URL('../src/midi-input.js',import.meta.url),'utf8');
- assert.match(html,/<label><input id="midiDawMode" type="checkbox" disabled> Launchkey pad lights \(DAW mode\)<\/label>/);
- assert.match(html,/<p id="midiDawStatus" class="midi-status" role="status"><\/p>/);
+ assert.match(html,/<span class="prefs-row-title">Pad LEDs \(DAW mode\)<\/span>[^]*?<input id="midiDawMode" type="checkbox" disabled><\/label>/);
+ assert.match(html,/<p id="midiDawStatus" class="midi-status prefs-status" role="status"><\/p>/);
  assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)leaveDaw\(\)\}\)/);
 });
 

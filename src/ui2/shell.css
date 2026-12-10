@@ -153,6 +153,34 @@
 :root[data-ui="2"] #preferencesDialog :is(input,select,button,summary):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :root[data-ui="2"] #preferencesDialog select{min-height:calc(40 * var(--u));padding:0 calc(10 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);font:600 calc(13 * var(--u))/1 var(--font-sans)}
 :root[data-ui="2"] #preferencesDialog :is(button:not(#preferencesClose),textarea){border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:none}
+/* Prefs layout: every setting is one row, text left (title + one-line description), control right,
+   with its status line under it. Text never drops below 13–15 px, whatever the scale (--u). */
+:root[data-ui="2"] #preferencesDialog{--prefs-title:max(14px, calc(15 * var(--u)));--prefs-text:max(13.5px, calc(14 * var(--u)));--prefs-gap:calc(16 * var(--u));--prefs-target:max(40px, calc(44 * var(--u)))}
+:root[data-ui="2"] #preferencesDialog .preferences-section{padding:0 var(--prefs-gap) calc(8 * var(--u))}
+:root[data-ui="2"] #preferencesDialog h3{margin-inline:calc(-1 * var(--prefs-gap));padding-inline:var(--prefs-gap)}
+:root[data-ui="2"] #preferencesDialog .prefs-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--prefs-gap);margin:0;padding:calc(10 * var(--u)) 0;border-top:1px solid rgba(87,80,74,.25);font-weight:400}
+:root[data-ui="2"] #preferencesDialog :is(h3,h4,.prefs-section-desc,.prefs-engine-status)+.prefs-row{border-top:0}
+:root[data-ui="2"] #preferencesDialog .prefs-row-text{display:flex;flex-direction:column;gap:calc(3 * var(--u));min-width:0}
+:root[data-ui="2"] #preferencesDialog .prefs-row-title{color:var(--ink);font:700 var(--prefs-title)/1.3 var(--font-sans)}
+:root[data-ui="2"] #preferencesDialog :is(.prefs-row-desc,.prefs-section-desc,.prefs-help li,.software-notices){max-width:62ch;color:var(--ink-muted);font:400 var(--prefs-text)/1.45 var(--font-sans)}
+:root[data-ui="2"] #preferencesDialog .prefs-section-desc{margin:0 0 calc(8 * var(--u))}
+:root[data-ui="2"] #preferencesDialog .prefs-row>select,:root[data-ui="2"] #preferencesDialog .prefs-control>select{box-sizing:border-box;width:max(190px, calc(220 * var(--u)));max-width:none;min-height:var(--prefs-target);font-size:var(--prefs-text)}
+:root[data-ui="2"] #preferencesDialog .prefs-row>button{min-height:var(--prefs-target);padding:0 calc(14 * var(--u));font:700 var(--prefs-text)/1 var(--font-sans)}
+:root[data-ui="2"] #preferencesDialog .prefs-row input[type=checkbox]{justify-self:end;width:var(--prefs-target);height:var(--prefs-target)}
+:root[data-ui="2"] #preferencesDialog .prefs-row input[type=checkbox]::before{width:max(12px, calc(14 * var(--u)));height:max(12px, calc(14 * var(--u)))}
+:root[data-ui="2"] #preferencesDialog h3{min-height:max(28px, calc(26 * var(--u)));font-size:max(12px, calc(11 * var(--u)))}
+:root[data-ui="2"] #preferencesDialog h2{font-size:max(14px, calc(15 * var(--u)))}
+:root[data-ui="2"] #preferencesDialog .midi-status.prefs-status{margin:0 0 calc(8 * var(--u));padding:calc(6 * var(--u)) calc(10 * var(--u));border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);font:500 var(--prefs-text)/1.4 var(--font-sans)}
+:root[data-ui="2"] #preferencesDialog .midi-status.prefs-status:empty{display:none}
+:root[data-ui="2"] #preferencesDialog .prefs-group+.prefs-group{margin-top:calc(6 * var(--u))}
+:root[data-ui="2"] #preferencesDialog .prefs-group-title{margin:calc(12 * var(--u)) 0 calc(2 * var(--u));color:var(--rule);font:700 max(12px, calc(12 * var(--u)))/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
+:root[data-ui="2"] #preferencesDialog .prefs-help{margin:calc(10 * var(--u)) 0 calc(4 * var(--u));border-top:1px solid rgba(87,80,74,.25)}
+:root[data-ui="2"] #preferencesDialog .prefs-help summary{padding:calc(10 * var(--u)) 0;color:var(--ink);font:700 var(--prefs-text)/1.3 var(--font-sans);cursor:pointer}
+:root[data-ui="2"] #preferencesDialog .prefs-help ul{margin:0 0 calc(8 * var(--u));padding-inline-start:1.3em}
+:root[data-ui="2"] #preferencesDialog .prefs-help li+li{margin-top:calc(4 * var(--u))}
+:root[data-ui="2"] #preferencesDialog .prefs-engine-status{margin:0 0 calc(6 * var(--u))}
+:root[data-ui="2"] #preferencesDialog #preferencesClose{height:var(--prefs-target);font-size:max(12px, calc(12 * var(--u)))}
+:root[data-ui="2"] #preferencesDialog .prefs-about-diagnostics{margin-top:calc(8 * var(--u));padding-top:calc(10 * var(--u));border-top:1px solid rgba(87,80,74,.25)}
 :root[data-ui="2"] #preferencesDialog footer{position:static;padding:0;margin:0;border:0;background:none;color:var(--ink)}
 :root[data-ui="2"] #preferencesDialog footer :is(p,span,summary,div){color:var(--ink)}
 :root[data-ui="2"] #preferencesDialog footer button{min-height:calc(36 * var(--u));padding:0 calc(12 * var(--u));font:700 calc(12 * var(--u))/1 var(--font-sans);text-decoration:none}
@@ -182,7 +210,7 @@
 :root[data-ui="2"] .key.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 28%,var(--panel-raised));color:var(--ink)}
 :root[data-ui="2"] .key.black.chord-playing:not(.down){background:color-mix(in srgb,var(--accent) 55%,#202c3b);color:#fff}
 
-:root[data-ui="2"] #preferencesDialog .software-notices{margin:0 0 calc(10 * var(--u));padding-inline-start:1.3em;font-size:calc(13 * var(--u));line-height:1.5}
+:root[data-ui="2"] #preferencesDialog .software-notices{margin:0 0 calc(10 * var(--u));padding-inline-start:1.3em}
 :root[data-ui="2"] #preferencesDialog .software-notices li+li{margin-top:calc(6 * var(--u))}
 :root[data-ui="2"] #preferencesDialog [aria-labelledby="softwareNoticesTitle"] a{color:var(--ink);text-decoration:underline}
 

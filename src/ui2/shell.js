@@ -274,12 +274,22 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  cleanups.push(()=>statusFooter.destroy());
  if(statusbar){
   statusFooter.adopt($('recordStatus'),$('recordDownload'));
-  const engine=prefsSection(doc,'Engine','ui2EnginePrefsTitle');
-  engine.append(statusbar);
-  prefsDialog.querySelector('.preset-dialog-header').after(engine);
+  // Prefs has a slot for each of these in its own section (index.html, data-prefs-slot);
+  // without one, a section of its own is added as before.
+  const engineSlot=prefsDialog.querySelector('[data-prefs-slot="engine"]');
+  if(engineSlot)engineSlot.append(statusbar);
+  else{
+   const engine=prefsSection(doc,'Engine','ui2EnginePrefsTitle');
+   engine.append(statusbar);
+   prefsDialog.querySelector('.preset-dialog-header').after(engine);
+  }
  }
  const recordFormat=doc.querySelector('.record-format');
- if(recordFormat){
+ const recordSlot=prefsDialog.querySelector('[data-prefs-slot="record-format"]');
+ if(recordSlot&&$('recordFormat')){
+  recordSlot.append($('recordFormat'));
+  recordFormat?.remove();
+ }else if(recordFormat){
   const recording=prefsSection(doc,'Recording','ui2RecordingPrefsTitle');
   const grid=el(doc,'div','preferences-grid');
   grid.append(recordFormat);
@@ -287,10 +297,14 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   prefsDialog.append(recording);
  }
  const footer=main.querySelector(':scope > footer');
+ const aboutSlot=prefsDialog.querySelector('[data-prefs-slot="about"]');
  if(footer){
-  const about=prefsSection(doc,'About and diagnostics','ui2AboutPrefsTitle');
-  about.append(footer);
-  prefsDialog.append(about);
+  if(aboutSlot)aboutSlot.append(footer);
+  else{
+   const about=prefsSection(doc,'About and diagnostics','ui2AboutPrefsTitle');
+   about.append(footer);
+   prefsDialog.append(about);
+  }
   $('diagnosticsOpen')?.addEventListener('click',()=>prefsDialog.close());
  }
  statusFooter.adopt(fullscreenStatus);
