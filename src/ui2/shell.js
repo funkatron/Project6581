@@ -3,6 +3,7 @@
 // is adopted (moved, same node, same id and listeners), never duplicated.
 // Pages themselves are rebuilt in U3–U8; until then the v1 panels sit in the
 // page area. Changing page or drawer state never touches audio or the patch.
+import {createStatusFooter} from './status-footer.js?v=__BUILD_ID__';
 import {setControlValue,setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
@@ -266,11 +267,13 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  // ── Prefs: engine status, recording format and the footer move in ───────
  const prefsDialog=$('preferencesDialog');
  const statusbar=doc.querySelector('.statusbar');
- const toast=el(doc,'div','ss-shell-toast');
- toast.setAttribute('aria-live','polite');
+ // Status footer under the keyboard (status-footer.js): messages, plus recording and
+ // full-screen status, which used to float in a toast at the top right.
+ const statusFooter=createStatusFooter(doc);
+ main.append(statusFooter.element);
+ cleanups.push(()=>statusFooter.destroy());
  if(statusbar){
-  toast.append($('recordStatus'),$('recordDownload'));
-  doc.body.append(toast);
+  statusFooter.adopt($('recordStatus'),$('recordDownload'));
   const engine=prefsSection(doc,'Engine','ui2EnginePrefsTitle');
   engine.append(statusbar);
   prefsDialog.querySelector('.preset-dialog-header').after(engine);
@@ -290,8 +293,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   prefsDialog.append(about);
   $('diagnosticsOpen')?.addEventListener('click',()=>prefsDialog.close());
  }
- toast.append(fullscreenStatus);
- if(!toast.parentNode)doc.body.append(toast);
+ statusFooter.adopt(fullscreenStatus);
 
  const renderAlert=()=>{
   const alert=engineAlert({ledState:$('sidLed')?.dataset.state,retryVisible:$('sidStart')?.hidden===false,

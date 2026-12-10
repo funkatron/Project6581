@@ -5,13 +5,14 @@
 :root[data-ui="2"] body{margin:0;padding:0;background:var(--case);overflow:hidden}
 
 /* Frame: bar, meter, page area, drawer. Portrait scales the whole frame to fit the width. */
-:root[data-ui="2"] main.ss-shell{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:none;width:calc(1366 * var(--u));height:calc(1024 * var(--u));max-width:none;margin:0 auto;padding:0;gap:0;border:0;border-radius:0;box-shadow:none;outline:0;overflow:hidden;background:var(--panel);color:var(--ink)}
+:root[data-ui="2"] main.ss-shell{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:none;width:calc(1366 * var(--u));height:calc(1024 * var(--u));max-width:none;margin:0 auto;padding:0;gap:0;border:0;border-radius:0;box-shadow:none;outline:0;overflow:hidden;background:var(--panel);color:var(--ink)}
 :root[data-ui="2"] main.ss-shell>[hidden],:root[data-ui="2"] main.ss-shell>header{display:none}
 :root[data-ui="2"] main.ss-shell>*{grid-column:1}
 :root[data-ui="2"] main.ss-shell>.ss-shell-bar{grid-row:1}
 :root[data-ui="2"] main.ss-shell>.ss-shell-meter{grid-row:2}
 :root[data-ui="2"] main.ss-shell>#workspace{grid-row:3;min-height:0;height:auto;margin:0;padding:var(--space-3);overflow:auto;-webkit-overflow-scrolling:touch}
 :root[data-ui="2"] main.ss-shell>#keyboardPanel{grid-row:4}
+:root[data-ui="2"] main.ss-shell>.ss-status-footer{grid-row:5}
 
 /* LFOs live on SYNTH in v2 (moved under #voicePanel by shell.js). */
 :root[data-ui="2"] main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
@@ -77,9 +78,9 @@
 :root[data-ui="2"] .ss-shell-meter{background:var(--readout-bg);padding:calc(3 * var(--u)) var(--space-2)}
 :root[data-ui="2"] .ss-shell-meter .ss-meter__ch i{height:calc(12 * var(--u))}
 
-/* Keyboard drawer: 300 px full, shorter in Slim, just the bar when the keyboard is hidden. */
-:root[data-ui="2"] .ss-shell-drawer{display:flex;flex-direction:column;height:calc(300 * var(--u));margin:0;padding:0;border:0;border-top:2px solid var(--rule);border-radius:0;background:var(--panel-raised);color:var(--ink);box-shadow:none;min-height:0}
-:root[data-ui="2"] .ss-shell-drawer.is-slim{height:calc(220 * var(--u))}
+/* Keyboard drawer: 272 px full (300 less the 28 px status footer), shorter in Slim, just the bar when the keyboard is hidden. */
+:root[data-ui="2"] .ss-shell-drawer{display:flex;flex-direction:column;height:calc(272 * var(--u));margin:0;padding:0;border:0;border-top:2px solid var(--rule);border-radius:0;background:var(--panel-raised);color:var(--ink);box-shadow:none;min-height:0}
+:root[data-ui="2"] .ss-shell-drawer.is-slim{height:calc(192 * var(--u))}
 :root[data-ui="2"] .ss-shell-drawer.is-collapsed{height:auto}
 :root[data-ui="2"] .ss-shell-drawer>.keyboard-heading[hidden]{display:none}
 :root[data-ui="2"] .ss-shell-drawer>#keyboard{flex:1;min-height:0;height:auto;margin:0 var(--space-2) var(--space-2)}
@@ -111,10 +112,6 @@
 :root[data-ui="2"] .ss-shell-drawer-head .ss-shell-help{width:calc(32 * var(--u));height:calc(32 * var(--u));min-height:0;padding:0;margin:0;border-radius:50%;box-shadow:none}
 
 /* Recording status and download link, shown only while they have something to say. */
-:root[data-ui="2"] .ss-shell-toast{position:fixed;z-index:940;top:calc(68 * var(--u));right:var(--space-2);display:flex;gap:var(--space-2);align-items:center;padding:calc(6 * var(--u)) calc(10 * var(--u));border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:600 calc(12 * var(--u))/1.3 var(--font-sans)}
-:root[data-ui="2"] .ss-shell-toast:not(:has(#recordStatus:not(:empty),#recordDownload:not([hidden]),#ui2FullscreenStatus:not(:empty))){display:none}
-:root[data-ui="2"] .ss-shell-toast a{color:var(--readout-ink)}
-:root[data-ui="2"] .ss-shell-toast #recordStatus:empty,:root[data-ui="2"] .ss-shell-toast #ui2FullscreenStatus:empty{display:none}
 
 /* Portrait note. */
 :root[data-ui="2"] .ss-shell-portrait{position:fixed;z-index:950;left:50%;bottom:var(--space-3);transform:translateX(-50%);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:700 calc(14 * var(--u))/1.2 var(--font-sans)}
@@ -216,3 +213,11 @@
  background:var(--midi-map-ink);color:var(--midi-map);cursor:pointer}
 :root[data-ui="2"] .ss-map-banner__btn:disabled{opacity:.5;cursor:default}
 :root[data-ui="2"] #midiMapToggle[aria-pressed="true"]{background:var(--midi-map);color:var(--midi-map-ink)}
+
+/* Status footer (status-footer.js): under the keyboard drawer, one line, 28 px. Messages left, live status right. */
+:root[data-ui="2"] .ss-status-footer{display:flex;align-items:center;gap:var(--space-3);height:calc(28 * var(--u));min-height:0;padding:0 var(--space-3);border-top:1px solid var(--rule);background:var(--bar);color:var(--bar-ink);font:600 calc(12 * var(--u))/1 var(--font-sans);overflow:hidden;white-space:nowrap}
+:root[data-ui="2"] .ss-status-footer__message{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+:root[data-ui="2"] .ss-status-footer__status{flex:none;display:flex;align-items:center;gap:var(--space-2);max-width:60%;overflow:hidden}
+:root[data-ui="2"] .ss-status-footer__status>:empty,:root[data-ui="2"] .ss-status-footer__status>[hidden]{display:none}
+:root[data-ui="2"] .ss-status-footer a{color:var(--readout-ink)}
+:root[data-ui="2"] .ss-status-footer #recordStatus{max-width:none;font-size:inherit;color:inherit}
