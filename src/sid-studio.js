@@ -1092,7 +1092,9 @@ const midiInput=mountMidiInput({
  onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)},
  onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
- onCc:handleMappedCc
+ onCc:handleMappedCc,
+ // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
+ onDawState:state=>{const line=$('midiDawStatus');if(line)line.textContent=state.message+(state.active?' Pads: '+state.padMode+'.':'')}
 });
 releaseMidiNotes=midiInput.releaseAll;
 // Built-in mappings, tagged in map mode: the knobs on the focused SID, and the buttons with an on-screen twin.

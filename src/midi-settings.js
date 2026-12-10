@@ -49,6 +49,7 @@ export function normalizeMidiSettings(value){
    if(drumChannel!==null)saved.drumChannel=drumChannel;
    const mappings=normalizeMidiMappings(entry.mappings);
    if(mappings.length)saved.mappings=mappings;
+   if(entry.dawMode===true)saved.dawMode=true;
    if(Object.keys(saved).length)profiles[id]=saved;
   }
  }
@@ -80,7 +81,8 @@ export function createMidiSettings({storage=globalThis.localStorage}={}){
    return {
     pitchBendRange:normalizePitchBendRange(saved.pitchBendRange,profile.pitchBendRange),
     drumChannel:normalizeDrumChannel(saved.drumChannel,profile.drumChannel??0),
-    mappings:normalizeMidiMappings(saved.mappings)
+    mappings:normalizeMidiMappings(saved.mappings),
+    dawMode:saved.dawMode===true
    };
   },
   setProfileSettings(profile,patch){

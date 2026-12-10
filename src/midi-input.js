@@ -1,4 +1,5 @@
 import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
+import {findDawPorts,createLaunchkeyDaw} from './launchkey-daw.js?v=__BUILD_ID__';
 import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 
@@ -92,6 +93,8 @@ export function createMidiInputController({
 export function mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
  onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},onCc=()=>false,
+ // Launchkey DAW mode: Session pads, and the DAW connection state ({active, padMode, message}).
+ onDawPad=()=>{},onDawState=()=>{},
  settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
@@ -100,8 +103,9 @@ export function mountMidiInput({
  const status=$('midiStatus');
  const bendSelect=$('midiPitchBendRange');
  const drumSelect=$('midiDrumChannel');
+ const dawToggle=$('midiDawMode');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{},profile:null,settings};
- let access=null,activeInput=null,profile=profileForPort(''),wheelMoved=false;
+ let access=null,activeInput=null,profile=profileForPort(''),wheelMoved=false,daw=null,dawMessage='';
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
   onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange()))});
@@ -110,6 +114,32 @@ export function mountMidiInput({
  function syncProfileControls(){
   if(bendSelect)bendSelect.value=String(bendRange());
   if(drumSelect)drumSelect.value=String(drumChannel());
+  if(dawToggle){
+   dawToggle.disabled=!profile.daw;
+   dawToggle.checked=Boolean(profile.daw)&&settings.profileSettings(profile).dawMode;
+  }
+ }
+ function reportDaw(){onDawState({active:Boolean(daw?.active),padMode:daw?.padMode??'unknown',message:dawMessage})}
+ // Launchkey DAW mode (launchkey-daw.js): on while MIDI is on, the profile has it and Prefs asks for it.
+ function syncDaw(){
+  const want=Boolean(enable.checked&&activeInput&&profile.daw&&settings.profileSettings(profile).dawMode);
+  if(!want){
+   if(daw){daw.exit();daw=null}
+   dawMessage=profile.daw&&activeInput&&enable.checked?'Pad lights off.':'';
+   reportDaw();
+   return;
+  }
+  if(daw){reportDaw();return}
+  const ports=findDawPorts(access,activeInput.name);
+  if(!ports){dawMessage='No DAW port found for '+(activeInput.name||'this controller')+'.';reportDaw();return}
+  daw=createLaunchkeyDaw({...ports,
+   // Buttons report on DAW In in DAW mode: the same control-change path as the MIDI port.
+   onControl:onMidiMessage,
+   onPad:(note,velocity,channel)=>onDawPad(note,velocity,channel),
+   onPadMode:()=>reportDaw()});
+  daw.enter('drum');
+  dawMessage='Pad lights on ('+(ports.output.name||'DAW Out')+').';
+  reportDaw();
  }
  function channelMatches(channel){
   const filter=Number(channelSelect.value);
@@ -151,6 +181,7 @@ export function mountMidiInput({
   if(wheelMoved){wheelMoved=false;onControl({channel:0,cc:1,action:'mod-wheel'},0)}
  }
  function bindInput(input){
+  const changed=input!==activeInput;
   if(activeInput)activeInput.onmidimessage=null;
   activeInput=input;
   profile=profileForPort(input?.name||'');
@@ -158,6 +189,10 @@ export function mountMidiInput({
   onProfile(input?profile:null);
   controller.setSourceTag('midi:'+(input?.name||input?.id||'in'));
   if(activeInput)activeInput.onmidimessage=onMidiMessage;
+  // A different controller (or none): leave DAW mode on the old one, then enter on the new one if asked.
+  // (Port state changes rebind the same input: keep DAW mode as it is then.)
+  if(changed&&daw){daw.exit();daw=null}
+  syncDaw();
  }
  function fillPorts(selectedId){
   portSelect.replaceChildren();
@@ -234,6 +269,13 @@ export function mountMidiInput({
   releaseAll();
   settings.setProfileSettings(profile,{drumChannel:channel});
  });
+ dawToggle?.addEventListener('change',()=>{
+  if(!profile.daw){syncProfileControls();return}
+  settings.setProfileSettings(profile,{dawMode:dawToggle.checked});
+  syncDaw();
+ });
+ // Leave DAW mode when the page goes away, so the Launchkey is not left lit and in DAW mode.
+ globalThis.addEventListener?.('pagehide',()=>{if(daw){daw.exit();daw=null}});
  bendSelect?.addEventListener('change',()=>{
   const range=Number(bendSelect.value);
   if(!PITCH_BEND_RANGES.includes(range)){syncProfileControls();return}
@@ -258,6 +300,8 @@ export function mountMidiInput({
   releaseAll,
   /** The active input's controller profile, or null when MIDI is off or no port is chosen. */
   get profile(){return enable.checked&&activeInput?profile:null},
+  /** The Launchkey DAW connection (launchkey-daw.js) while it is on, else null. */
+  get daw(){return daw?.active?daw:null},
   settings
  };
 }

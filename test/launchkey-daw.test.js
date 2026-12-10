@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {findDawPorts,createLaunchkeyDaw,padModeName,DAW_ENTER,DAW_EXIT} from '../src/launchkey-daw.js';
+import {mountMidiInput} from '../src/midi-input.js';
+import {createMidiSettings} from '../src/midi-settings.js';
+import {profileForPort} from '../src/midi-controller-profiles.js';
+
+const output=(id,name)=>({id,name,sent:[],send(bytes){this.sent.push([...bytes])}});
+const input=(id,name)=>({id,name,onmidimessage:null});
+// Raiden (Linux) names, as measured for the inputs; outputs follow the same pattern (verify on hardware).
+function raidenAccess(){
+ const inputs=new Map([
+  ['daw',input('daw','Launchkey MK3 37 LKMK3 DAW In')],
+  ['midi',input('midi','Launchkey MK3 37 LKMK3 MIDI In')],
+  ['thru',input('thru','Midi Through Port-0')]
+ ]);
+ const outputs=new Map([
+  ['o-daw',output('o-daw','Launchkey MK3 37 LKMK3 DAW Out')],
+  ['o-midi',output('o-midi','Launchkey MK3 37 LKMK3 MIDI Out')],
+  ['o-thru',output('o-thru','Midi Through Port-0')]
+ ]);
+ return {inputs,outputs,onstatechange:null};
+}
+
+test('the DAW ports are found next to the MIDI port, on Linux and Windows names',()=>{
+ const access=raidenAccess();
+ const ports=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ assert.equal(ports.input.id,'daw');assert.equal(ports.output.id,'o-daw');
+ const win={inputs:new Map([['a',input('a','LKMK3 MIDI')],['b',input('b','MIDIIN2 (LKMK3 MIDI)')]]),
+  outputs:new Map([['c',output('c','LKMK3 MIDI')],['d',output('d','MIDIOUT2 (LKMK3 MIDI)')]])};
+ assert.equal(findDawPorts(win,'LKMK3 MIDI').output.id,'d');
+ assert.equal(findDawPorts(access,'Arturia KeyStep 37'),null);
+ assert.equal(findDawPorts({inputs:access.inputs,outputs:new Map()},'Launchkey MK3 37 LKMK3 MIDI In'),null,'needs both');
+});
+
+test('entering DAW mode keeps knobs on CC 21–28 and pads in Drum; leaving sends the exit',()=>{
+ const access=raidenAccess();
+ const {input:dawIn,output:dawOut}=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ const controls=[],pads=[],modes=[];
+ const daw=createLaunchkeyDaw({input:dawIn,output:dawOut,onControl:e=>controls.push([...e.data]),
+  onPad:(...a)=>pads.push(a),onPadMode:m=>modes.push(m)});
+ daw.enter();
+ assert.deepEqual(dawOut.sent,[[...DAW_ENTER],[0xbf,0x09,0x00],[0xbf,0x03,0x01]]);
+ dawIn.onmidimessage({data:[0xbf,0x03,0x02]});// user picked Session on the device
+ dawIn.onmidimessage({data:[0xbf,0x73,0x7f]});// Play on DAW In
+ dawIn.onmidimessage({data:[0x90,0x60,0x64]});dawIn.onmidimessage({data:[0x80,0x60,0x40]});
+ assert.equal(daw.padMode,'session');
+ assert.deepEqual(modes,['drum','session']);
+ assert.deepEqual(controls,[[0xbf,0x73,0x7f]]);
+ assert.deepEqual(pads,[[96,100,1],[96,0,1]]);
+ daw.send([0x90,0x70,0x05]);
+ daw.exit();daw.exit();
+ assert.deepEqual(dawOut.sent.slice(3),[[0x90,0x70,0x05],[...DAW_EXIT]],'exit once');
+ daw.send([0x90,0x70,0x05]);
+ assert.equal(dawOut.sent.length,5,'nothing is sent after leaving');
+ assert.equal(dawIn.onmidimessage,null);
+ assert.equal(padModeName(9),'device-select');
+});
+
+function mountWith({dawMode=false}={}){
+ const listeners=new Map();
+ const el=(id,extra={})=>({id,value:'',checked:false,disabled:false,textContent:'',options:[],
+  addEventListener(type,fn){listeners.set(id+':'+type,fn)},replaceChildren(){this.options=[]},append(o){this.options.push(o)},...extra});
+ const select=id=>{const node=el(id);let value='';Object.defineProperty(node,'value',{get:()=>value,set:v=>{value=String(v)}});return node};
+ const elements={midiEnable:el('midiEnable'),midiPort:select('midiPort'),midiChannel:select('midiChannel'),midiStatus:el('midiStatus'),
+  midiDawMode:el('midiDawMode')};
+ elements.midiChannel.value='0';
+ const access=raidenAccess();
+ globalThis.document={createElement:()=>({value:'',textContent:''})};
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{requestMIDIAccess:async()=>access}});
+ const map=new Map();
+ const settings=createMidiSettings({storage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}});
+ if(dawMode)settings.setProfileSettings(profileForPort('Launchkey MK3 37 LKMK3 MIDI In'),{dawMode:true});
+ const states=[],controls=[];
+ const api=mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown(){},keyUp(){},
+  onControl:(c,v)=>controls.push([c.action,v]),onDawState:s=>states.push(s),settings,permissions:{query:async()=>({state:'prompt'})}});
+ const fire=(id)=>listeners.get(id+':change')?.();
+ return {api,elements,access,states,controls,fire,settings};
+}
+const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
+
+test('Prefs turns Launchkey DAW mode on and off; buttons then arrive from DAW In',async()=>{
+ const env=mountWith();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ const dawOut=env.access.outputs.get('o-daw');
+ assert.equal(env.elements.midiDawMode.disabled,false,'Launchkey: the switch is available');
+ assert.deepEqual(dawOut.sent,[],'off until asked');
+ env.elements.midiDawMode.checked=true;env.fire('midiDawMode');
+ assert.deepEqual(dawOut.sent[0],[...DAW_ENTER]);
+ assert.equal(env.api.daw.padMode,'drum');
+ assert.match(env.states.at(-1).message,/^Pad lights on \(Launchkey MK3 37 LKMK3 DAW Out\)\./);
+ env.access.inputs.get('daw').onmidimessage({data:[0xbf,0x76,0x7f]});// Loop, on DAW In
+ assert.deepEqual(env.controls,[['latch',127]]);
+ env.elements.midiDawMode.checked=false;env.fire('midiDawMode');
+ assert.deepEqual(dawOut.sent.at(-1),[...DAW_EXIT]);
+ assert.equal(env.api.daw,null);
+ assert.equal(env.settings.profileSettings(profileForPort('Launchkey MK3')).dawMode,false);
+});
+
+test('a saved DAW-mode choice reconnects with MIDI, and MIDI off or a port change leaves DAW mode',async()=>{
+ const env=mountWith({dawMode:true});
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ const dawOut=env.access.outputs.get('o-daw');
+ assert.equal(env.elements.midiDawMode.checked,true);
+ assert.deepEqual(dawOut.sent[0],[...DAW_ENTER]);
+ // A port state change rebinds the same input: no exit/enter churn.
+ env.access.onstatechange();await settle();
+ assert.equal(dawOut.sent.filter(m=>m[1]===0x0c).length,1);
+ env.elements.midiPort.value='thru';env.fire('midiPort');await settle();
+ assert.deepEqual(dawOut.sent.at(-1),[...DAW_EXIT]);
+ assert.equal(env.elements.midiDawMode.disabled,true,'a generic port has no DAW mode');
+ env.elements.midiPort.value='midi';env.fire('midiPort');await settle();
+ assert.deepEqual(dawOut.sent.at(-1),[0xbf,0x03,0x01]);
+ env.elements.midiEnable.checked=false;env.fire('midiEnable');await settle();
+ assert.deepEqual(dawOut.sent.at(-1),[...DAW_EXIT]);
+});
+
+test('Prefs has the switch and its status line; the page leaves DAW mode on pagehide',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../src/midi-input.js',import.meta.url),'utf8');
+ assert.match(html,/<label><input id="midiDawMode" type="checkbox" disabled> Launchkey pad lights \(DAW mode\)<\/label>/);
+ assert.match(html,/<p id="midiDawStatus" class="midi-status" role="status"><\/p>/);
+ assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)\{daw\.exit\(\);daw=null\}\}\)/);
+});
