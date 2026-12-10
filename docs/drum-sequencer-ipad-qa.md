@@ -46,9 +46,9 @@ See [ipad-safari-automation-map.md](ipad-safari-automation-map.md) for CI covera
 - [ ] Enable the drum LFO for one SID; cutoff or volume motion affects only that SID, not the other drum SIDs or engines 1–3.
 - [ ] Save preset, reload — `sound.drumLfos` returns each SID's motion. An old preset with `sound.drumLfo` moves all three drum SIDs.
 
-## Worklet drum timing (Prefs, on by default since 0.28)
+## Audio-thread drum clock (Prefs; formerly "Worklet drum timing", on by default since 0.28)
 
-Open **Prefs** (⚙) → **Timing tests**: **Worklet drum timing** is ticked unless this browser saved it off. The status line should read *On: the audio engine plays the drums*. Note: iPad Safari's diagnostics export shows a Mac user agent ("Macintosh … Safari") because iPad requests desktop sites by default.
+Open **Prefs** (⚙) → **Timing (advanced)**: **Audio-thread drum clock** is ticked unless this browser saved it off. The status line should read *On: the audio engine plays the drums*. Note: iPad Safari's diagnostics export shows a Mac user agent ("Macintosh … Safari") because iPad requests desktop sites by default.
 
 - [ ] Start the drum preview: the groove sounds the same as with the setting off (same kit, levels, hat choke, mute/solo).
 - [ ] Play the keyboard with **Game Arp** on during the preview, ~60 s, no app switching: no late or skipped drum hits.
@@ -66,7 +66,7 @@ Open the studio with `?workletNotes=1` once (the choice is kept in this browser;
 - [ ] Keyboard in mono, legato, duo and poly, with unison + detune: notes start, release and fall back to held keys as before.
 - [ ] Root Arp and Game Arp, with layer routing to SID 2–3: no stuck or missing notes.
 - [ ] A preset with a pitch envelope: the sweep sounds as before.
-- [ ] Drum preview with **Worklet drum timing** off and on: hits as before.
+- [ ] Drum preview with **Audio-thread drum clock** off and on: hits as before.
 - [ ] **Stop all**, then play again: no stuck note.
 - [ ] Export diagnostics and attach (`environment.timing.noteController`).
 
