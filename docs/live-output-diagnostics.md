@@ -49,7 +49,7 @@ Moving meters, a valid WAV and a running context are consistent with this: they 
 
 ## Threaded SID render (opt-in, saved on this device)
 
-**Prefs → Threaded SID render → Use threaded SID render**, or Diagnostics → Live output diagnostics → **Threaded SID render** (the two checkboxes are the same setting). Turning it on or off restarts the audio engine if it is running (tap a key afterward). Off by default; saved on this device (localStorage key `project6581.threaded-render`) and used whenever audio starts, never saved in patches.
+**Prefs → Audio engine → Use threaded SID render**, or Diagnostics → Live output diagnostics → **Threaded SID render** (the two checkboxes are the same setting). Turning it on or off restarts the audio engine if it is running (tap a key afterward). Off by default; saved on this device (localStorage key `project6581.threaded-render`) and used whenever audio starts, never saved in patches.
 
 - Three render workers each clock two of the six native chips (`sid_render_range`) and return int32 bus accumulators for a numbered 128-frame block. The SID AudioWorklet remains the only clock: it mixes block *n* from every worker when it renders block *n*, with the same divisor, clamp and stem scale as `sid_render`. All note, drum, generator and FX code is unchanged.
 - Register writes made during block *n* are applied by the workers before block *n* + lead. Cost: a fixed latency of the render-ahead time (8 blocks, 21.3 ms at 48 kHz, by default). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.

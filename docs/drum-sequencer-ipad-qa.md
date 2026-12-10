@@ -48,7 +48,7 @@ See [ipad-safari-automation-map.md](ipad-safari-automation-map.md) for CI covera
 
 ## Worklet drum timing (Prefs, on by default since 0.28)
 
-Open **Prefs** (⚙) → **Drum timing**: **Worklet drum timing** is ticked unless this browser saved it off. The status line should read *On: the audio engine plays the drums*. Note: iPad Safari's diagnostics export shows a Mac user agent ("Macintosh … Safari") because iPad requests desktop sites by default.
+Open **Prefs** (⚙) → **Timing tests**: **Worklet drum timing** is ticked unless this browser saved it off. The status line should read *On: the audio engine plays the drums*. Note: iPad Safari's diagnostics export shows a Mac user agent ("Macintosh … Safari") because iPad requests desktop sites by default.
 
 - [ ] Start the drum preview: the groove sounds the same as with the setting off (same kit, levels, hat choke, mute/solo).
 - [ ] Play the keyboard with **Game Arp** on during the preview, ~60 s, no app switching: no late or skipped drum hits.

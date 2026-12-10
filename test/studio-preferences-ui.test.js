@@ -54,5 +54,5 @@ test('studio routes drum steps and grid taps to the worklet in worklet drum timi
  assert.match(studio,/triggerDrumLane:auditionDrumLane,/);
  assert.match(studio,/workletDrums:\(\)=>Boolean\(sidAudio\)&&workletDrumTiming\.active\(\),/);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(html,/<input id="workletDrumTiming" type="checkbox" checked> Worklet drum timing<\/label>/);
+ assert.match(html,/<span class="prefs-row-title">Worklet drum timing<\/span>[^]*?<input id="workletDrumTiming" type="checkbox" checked><\/label>/);
 });

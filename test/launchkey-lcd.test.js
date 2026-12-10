@@ -108,5 +108,5 @@ test('the studio shows knob writes on the screen; Prefs has the option',()=>{
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(studio,/lcd\.show\(\{name:lcdLabel\(input\.getAttribute\('aria-label'\)\|\|''\),value:input\.getAttribute\('aria-valuetext'\)\|\|input\.value,/);
- assert.match(html,/<input id="midiLcd" type="checkbox" disabled> Knob values on the Launchkey screen \(asks for SysEx permission\)/);
+ assert.match(html,/<span class="prefs-row-title">Knob values on the Launchkey screen<\/span><span class="prefs-row-desc">[^<]*SysEx permission[^<]*<\/span><\/span><input id="midiLcd" type="checkbox" disabled><\/label>/);
 });
