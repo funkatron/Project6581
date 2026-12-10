@@ -59,10 +59,6 @@ jobs:
         run: npm run drum-audio:record -- --out artifacts/drum-audio --bars 2 --bpm 120
       - name: Analyze recordings vs profiles
         run: npm run drum-audio:analyze -- --manifest artifacts/drum-audio/manifest.json
-      - name: Trace smoke (drum note-ons)
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.path }}
-        run: node scripts/drum-sequence-trace-smoke.mjs --fixture ch-only-16 --steps 8
       - name: Upload drum WAVs and manifest
         if: always()
         uses: actions/upload-artifact@v4

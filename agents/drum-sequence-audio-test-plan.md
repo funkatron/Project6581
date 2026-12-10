@@ -82,7 +82,7 @@ Analysis: `src/drum-audio-analysis.js`; unit tests in `test/drum-audio-analysis.
 | Phase | Status |
 | --- | --- |
 | **A1** | Done |
-| **A2** | Done (`scripts/drum-sequence-trace-smoke.mjs`) |
+| **A2** | Done (`scripts/drum-sequence-trace-smoke.mjs`; local only since 2026-12-10, CI relies on the Node drum scheduling tests) |
 | **A3** | Record script |
 | **A4** | Tune profiles from real WAV |
 | **A5** | Optional GHA job |
