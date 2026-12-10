@@ -1146,13 +1146,13 @@ function announceDawChange(before,state){
   announceStatus('Launchkey pads: '+(state.padMode==='session'?'step sequencer ('+LANE_LABELS[midiPadSequencer?.lane??'kick']+'; ▲ ▼ change lane)'
    :state.padMode==='drum'?'drums':state.padMode));
  }
- if(state.message!==before.message&&/^(No DAW port|Screen text needs)/.test(state.message))announceStatus(state.message);
+ if(state.message!==before.message&&/^(No DAW port|Parameter readout needs)/.test(state.message))announceStatus(state.message);
 }
 function paintMidiDawStatus(){
  const line=$('midiDawStatus');
  if(!line)return;
  const state=midiDawState;
- line.textContent=state.message+(state.active?' Pads: '+state.padMode+(midiPadSequencer?.active?' (step sequencer, '+LANE_LABELS[midiPadSequencer.lane]+'; pads ▲ ▼ change lane)':'')+'.':'');
+ line.textContent=state.message+(state.active?' Pad layout: '+state.padMode+(midiPadSequencer?.active?' (step sequencer, '+LANE_LABELS[midiPadSequencer.lane]+' lane; ▲ ▼ select the lane)':'')+'.':'');
 }
 midiPadSequencer=createPadSequencer({
  send:bytes=>midiInput.daw?.send(bytes),
@@ -1211,9 +1211,9 @@ function paintMidiMapPrefs(){
  const status=$('midiMapStatus'),clear=$('midiMapClearAll');
  const profile=midiInput?.profile;
  const count=profile?midiMappingsFor(profile).length:0;
- if(status)status.textContent=!profile?'Map mode: turn MIDI input on first.'
-  :count?count+' mapped control'+(count===1?'':'s')+' for the '+profile.name+'. MAP (top bar) shows and changes them.'
-  :'No mapped controls for the '+profile.name+'. Press MAP in the top bar, tap a control, then move a knob, fader or button.';
+ if(status)status.textContent=!profile?'Turn on MIDI input to use MIDI map.'
+  :count?count+' mapped control'+(count===1?'':'s')+' for the '+profile.name+'. MAP in the top bar shows and edits them.'
+  :'No mapped controls for the '+profile.name+'. Press MAP in the top bar, tap an on-screen control, then move a knob, fader or button.';
  if(clear)clear.disabled=!count;
 }
 $('midiMapClearAll')?.addEventListener('click',()=>{

@@ -117,7 +117,7 @@ test('Prefs turns Launchkey DAW mode on and off; buttons then arrive from DAW In
  env.elements.midiDawMode.checked=true;env.fire('midiDawMode');
  assert.deepEqual(dawOut.sent[0],[...DAW_ENTER]);
  assert.equal(env.api.daw.padMode,'drum');
- assert.match(env.states.at(-1).message,/^Pad lights on \(Launchkey MK3 37 LKMK3 DAW Out\)\./);
+ assert.match(env.states.at(-1).message,/^DAW mode on: pad LEDs via Launchkey MK3 37 LKMK3 DAW Out\./);
  env.access.inputs.get('daw').onmidimessage({data:[0xbf,0x76,0x7f]});// Loop, on DAW In
  assert.deepEqual(env.controls,[['latch',127]]);
  env.elements.midiDawMode.checked=false;env.fire('midiDawMode');

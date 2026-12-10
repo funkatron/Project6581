@@ -41,7 +41,7 @@ test('bad or unreadable saved values fall back to safe defaults',()=>{
 
 test('status names the layout and added latency',()=>{
  assert.match(threadedRenderStatus({enabled:false}),/^Off:/);
- assert.equal(threadedRenderStatus({enabled:true,workers:3,leadBlocks:8}),'On: 3 workers × 2 chips, about 21 ms added latency. Saved on this device.');
+ assert.equal(threadedRenderStatus({enabled:true,workers:3,leadBlocks:8}),'On: 3 workers × 2 chips, about 21 ms added latency. Saved in this browser.');
  assert.match(threadedRenderStatus({enabled:true,workers:6,leadBlocks:4}),/6 workers × 1 chip, about 11 ms/);
 });
 

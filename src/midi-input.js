@@ -136,7 +136,7 @@ export function mountMidiInput({
   const want=Boolean(enable.checked&&activeInput&&profile.daw&&settings.profileSettings(profile).dawMode);
   if(!want){
    if(daw){leaveDaw()}
-   dawMessage=profile.daw&&activeInput&&enable.checked?'Pad lights off.':'';
+   dawMessage=profile.daw&&activeInput&&enable.checked?'Pad LEDs off.':'';
    reportDaw();
    return;
   }
@@ -151,7 +151,7 @@ export function mountMidiInput({
    onPad:(note,velocity,channel)=>onDawPad(note,velocity,channel),
    onPadMode:()=>reportDaw()});
   daw.enter('drum');
-  dawMessage='Pad lights on ('+(ports.output.name||'DAW Out')+').';
+  dawMessage='DAW mode on: pad LEDs via '+(ports.output.name||'DAW Out')+'.';
   syncLcd();
   reportDaw();
  }
@@ -252,8 +252,8 @@ export function mountMidiInput({
   else if(!input&&before&&enable.checked)announceStatus('MIDI: '+(before.name||'controller')+' disconnected');
   if(input){
    settings.set({portId:input.id,portName:input.name||''});
-   setStatus('Listening on '+(input.name||input.id)+' · '+profile.name+' profile');
-  }else setStatus('Choose a MIDI input port.');
+   setStatus('Receiving from '+(input.name||input.id)+' · '+profile.name+' profile.');
+  }else setStatus('Select a MIDI input port.');
  }
  function onStateChange(){
   const prev=portSelect.value;
@@ -263,7 +263,7 @@ export function mountMidiInput({
  }
  async function requestAccess(){
   if(!navigator.requestMIDIAccess){
-   setStatus('Web MIDI is not available in this browser (try desktop Chrome or Edge).');
+   setStatus('This browser has no Web MIDI. Use desktop Chrome or Edge.');
    enable.checked=false;
    return;
   }
@@ -277,7 +277,7 @@ export function mountMidiInput({
   }catch{
    enable.checked=false;
    settings.set({enabled:false});
-   setStatus('MIDI access denied.');
+   setStatus('MIDI access was denied in the browser.');
   }
  }
  enable.addEventListener('change',()=>{
@@ -329,7 +329,7 @@ export function mountMidiInput({
    }catch{
     settings.setProfileSettings(profile,{lcd:false});
     syncProfileControls();
-    dawMessage='Screen text needs SysEx permission, which was not given.';
+    dawMessage='Parameter readout needs SysEx permission, which was not given.';
     reportDaw();
     return;
    }
@@ -346,9 +346,9 @@ export function mountMidiInput({
  });
  channelSelect.value=String(settings.state.channel);
  syncProfileControls();
- if(!navigator.requestMIDIAccess)setStatus('Web MIDI is not available in this browser (try desktop Chrome or Edge).');
+ if(!navigator.requestMIDIAccess)setStatus('This browser has no Web MIDI. Use desktop Chrome or Edge.');
  else{
-  setStatus('Enable MIDI and allow access when prompted.');
+  setStatus('Turn on MIDI input, then allow access when the browser asks.');
   // Turn input back on after a reload only if the browser already allows MIDI,
   // so the page never prompts without a click.
   if(settings.state.enabled&&permissions?.query){
