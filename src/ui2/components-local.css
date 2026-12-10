@@ -71,3 +71,6 @@
 :root[data-ui="2"] .ss-gallery .ss-panel{align-items:flex-start}
 :root[data-ui="2"] .ss-gallery__log{display:block;margin-top:var(--space-3);font:600 calc(12 * var(--u))/1.4 var(--font-mono);color:var(--ink-muted);min-height:3em}
 :root[data-ui="2"] .ss-gallery__col{display:flex;flex-direction:column;gap:var(--space-2);width:calc(260 * var(--u))}
+
+/* MIDI map mode overlay (midi-map-mode.js, styles in shell.css): distinct from --focus and --global. */
+:root[data-ui="2"]{--midi-map:#2f7bf5;--midi-map-ink:#ffffff}

@@ -109,33 +109,37 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
   frameQueued=true;
   schedule(frame);
  }
- /** A knob message: `param` from KNOB_PARAMS, `value` 0–127. Returns what happened per chip. */
+ /**
+  * Move one slider from a 0–127 controller value, with pickup and smoothing.
+  * `key` names the slider's pickup state; `curve` is its fader travel.
+  * Returns 'missing', 'waiting' (not picked up yet) or 'moving'.
+  */
+ function moveSlider(key,input,value,curve=input?.dataset?.curve??'linear'){
+  if(!input||input.disabled)return 'missing';
+  const knobPos=Math.max(0,Math.min(127,Number(value)||0))/127;
+  const state=stateFor(key);
+  checkOwnership(state,input);
+  state.range=rangeOf(input,{curve});
+  const sliderPos=valueToPos(Number(input.value),state.range);
+  if(!state.picked){
+   const from=state.knob;
+   state.knob=knobPos;
+   if(!knobReaches(from,knobPos,sliderPos))return 'waiting';
+   state.picked=true;
+  }
+  state.knob=knobPos;
+  if(state.pos===null)state.pos=sliderPos;
+  state.target=knobPos;
+  gliding.add(key);
+  queueFrame();
+  return 'moving';
+ }
+ /** A knob message: `param` from KNOB_PARAMS, `value` 0–127, on the focused SID(s). Returns what happened per chip. */
  function knob(param,value){
   const spec=KNOB_SLIDERS[param];
   if(!spec)return [];
-  const knobPos=Math.max(0,Math.min(127,Number(value)||0))/127;
-  const results=[];
-  for(const chip of FOCUS_STEPS[focus].chips){
-   const input=findInput(chip,param);
-   if(!input||input.disabled){results.push({chip,result:'missing'});continue}
-   const state=stateFor(chip+':'+param);
-   checkOwnership(state,input);
-   state.range=rangeOf(input,{curve:spec.curve??'linear'});
-   const sliderPos=valueToPos(Number(input.value),state.range);
-   if(!state.picked){
-    const from=state.knob;
-    state.knob=knobPos;
-    if(!knobReaches(from,knobPos,sliderPos)){results.push({chip,result:'waiting'});continue}
-    state.picked=true;
-   }
-   state.knob=knobPos;
-   if(state.pos===null)state.pos=sliderPos;
-   state.target=knobPos;
-   gliding.add(chip+':'+param);
-   results.push({chip,result:'moving'});
-  }
-  if(gliding.size)queueFrame();
-  return results;
+  return FOCUS_STEPS[focus].chips.map(chip=>
+   ({chip,result:moveSlider(chip+':'+param,findInput(chip,param),value,spec.curve??'linear')}));
  }
  function emitFocus(){
   const step=FOCUS_STEPS[focus];
@@ -148,12 +152,13 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
   focus=next;
   // Each SID's knobs must be picked up again: the physical knobs moved while
   // another SID had focus, and a stale position could fake a crossing.
-  for(const state of states.values()){state.picked=false;state.knob=null}
+  // Only the focus-relative knobs: a mapped slider (moveSlider with its own key) keeps its pickup.
+  for(const [key,state] of states)if(/^\d+:/.test(key)){state.picked=false;state.knob=null}
   emitFocus();
   return true;
  }
  return {
-  knob,stepFocus,
+  knob,moveSlider,stepFocus,
   get focus(){return focus},
   get focusLabel(){return FOCUS_STEPS[focus].label},
   get focusChips(){return [...FOCUS_STEPS[focus].chips]},

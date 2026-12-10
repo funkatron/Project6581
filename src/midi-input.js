@@ -91,7 +91,7 @@ export function createMidiInputController({
 
 export function mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
- onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},
+ onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},onCc=()=>false,
  settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
@@ -100,7 +100,7 @@ export function mountMidiInput({
  const status=$('midiStatus');
  const bendSelect=$('midiPitchBendRange');
  const drumSelect=$('midiDrumChannel');
- if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{}};
+ if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{},profile:null,settings};
  let access=null,activeInput=null,profile=profileForPort(''),wheelMoved=false;
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
@@ -119,6 +119,9 @@ export function mountMidiInput({
   if(!enable?.checked)return;
   const msg=parseMidiMessage(event.data);
   if(!msg)return;
+  // MIDI map mode and its mappings see every control change first, on any channel
+  // (a mapping keeps the channel it was learned on). True means handled.
+  if(msg.kind==='cc'&&onCc(msg,profile))return;
   // The drum channel plays drum lanes and never the keyboard, whatever the channel filter.
   const drums=drumChannel();
   if(drums&&msg.channel===drums){
@@ -251,5 +254,10 @@ export function mountMidiInput({
    }).catch(()=>{});
   }
  }
- return {releaseAll};
+ return {
+  releaseAll,
+  /** The active input's controller profile, or null when MIDI is off or no port is chosen. */
+  get profile(){return enable.checked&&activeInput?profile:null},
+  settings
+ };
 }

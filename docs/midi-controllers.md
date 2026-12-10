@@ -31,7 +31,25 @@ To add a controller: add an entry with `id`, `name`, `matches(portName)` and, if
 | Launchkey Loop | Arp Latch on/off, as the LATCH pill |
 | Launchkey pads ▲ ▼ | Previous / next patch, as the top-bar ▲ ▼ (asks first if the patch has unsaved changes, including knob moves) |
 | Launchkey pads ▶ | Next page: SYNTH → SEQ → DRUMS → FX → SYNTH |
-| Other CCs, aftertouch, velocity on drum pads | Ignored (MIDI Learn is planned) |
+| Other CCs | Whatever you map in **MIDI map mode** (below); otherwise ignored |
+| Aftertouch, velocity on drum pads | Ignored |
+
+## MIDI map mode
+
+Map any knob, fader or button on the controller to an on-screen control, Ableton Live style.
+
+1. Turn MIDI input on (Prefs), then press **MAP** in the top bar (shown only where the browser has Web MIDI). Every mappable control turns blue; a banner explains the next step.
+2. Tap a control: it gets a white ring and does not change. Switch pages with the page tabs as usual.
+3. Move or press a control on the controller: it is assigned, and the tag shows it (`1/74` = channel 1, CC 74; a profile name such as `K3` or `Loop` when it is one of the controller's known controls). Tap the next control and repeat.
+4. **Clear** (or Delete) removes the selected control's mapping. **Done** or Esc leaves map mode; mappings work only outside it.
+
+- **Tags:** solid blue = your mapping; white = the controller's built-in mapping (the Launchkey knobs on the focused SID, Record, Loop, pads ▲ ▼).
+- **What can be mapped:** every visible slider (with pickup and smoothing, as the knobs), LED toggles (On, Sync, FX on…), SID on/off, mute and solo, the DRUM / ROOT / GAME / LATCH pills, Rec, Stop all, patch ▲ ▼, SEQ and drum Preview / Stop, Clear latch, FX, octave ▲ ▼ and Chord. Page tabs, Prefs and Help stay usable instead.
+- One controller control drives one on-screen control; mapping it again moves it. Your mappings override the controller profile's (map Loop elsewhere and it stops toggling Latch).
+- Buttons act once per press (value rising through 64), so a knob mapped to a button does not repeat.
+- Saved per controller with the other MIDI settings. Prefs → MIDI controller shows how many there are and has **Clear all mappings**.
+- Sustain (CC64) is never learned. Only control changes (CC) are learned: a pad or button set to send notes (for example in a Novation Components custom mode) cannot be mapped yet.
+- If you change what a Launchkey control sends (Novation Components), map it here: map mode records the channel and CC that actually arrive.
 
 ## Knobs
 
@@ -69,3 +87,5 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 10. Buttons act on press only (holding or releasing does nothing more). Play: the SEQ pattern and drums start together; Play again changes nothing; Stop: both stop.
 11. Loop: the LATCH pill toggles. Pads ▶: the page steps SYNTH → SEQ → DRUMS → FX → SYNTH.
 12. Pads ▼ / ▲: next / previous patch (confirm first if unsaved). Record: REC starts; Record again stops and offers the download.
+13. MAP: controls turn blue, the knobs on the focused SID show K1–K8, Rec and Loop show their buttons. Tap LFO 1 Depth (it must not move), turn an unmapped control (if none is free, assign one in Novation Components or reuse a knob): the tag appears. Tap Mute SID 2 and press Loop: Loop's tag moves to M.
+14. Esc: LFO 1 Depth follows the control after pickup; Loop mutes SID 2 and no longer toggles Latch. Reload: the mappings are still there. Prefs → Clear all mappings restores Loop → Latch.

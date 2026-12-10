@@ -18,7 +18,7 @@ export const KNOB_PARAMS=Object.freeze(['cutoff','resonance','pulse','attack','d
  * `patch-prev` / `patch-next` and `next-tab` (see midi-buttons.js).
  */
 const GENERIC_CONTROLS=Object.freeze([
- Object.freeze({channel:0,cc:1,action:'mod-wheel'})
+ Object.freeze({channel:0,cc:1,action:'mod-wheel',label:'Mod wheel',short:'Mod'})
 ]);
 
 export const GENERIC_PROFILE=Object.freeze({
@@ -33,20 +33,20 @@ export const GENERIC_PROFILE=Object.freeze({
 
 const LAUNCHKEY_MK3_CONTROLS=Object.freeze([
  // Knobs 1–8: Cutoff, Resonance, Pulse width, Attack, Decay, Sustain, Release, Volume (Edward, 2026-12-09).
- ...KNOB_PARAMS.map((param,i)=>Object.freeze({channel:1,cc:21+i,action:'knob',param})),
- Object.freeze({channel:1,cc:1,action:'mod-wheel'}),
+ ...KNOB_PARAMS.map((param,i)=>Object.freeze({channel:1,cc:21+i,action:'knob',param,label:'Knob '+(i+1),short:'K'+(i+1)})),
+ Object.freeze({channel:1,cc:1,action:'mod-wheel',label:'Mod wheel',short:'Mod'}),
  // Track ◀ ▶ choose which SID the knobs move: SID 1 → 2 → 3 → All.
- Object.freeze({channel:16,cc:102,action:'focus-prev'}),
- Object.freeze({channel:16,cc:103,action:'focus-next'}),
+ Object.freeze({channel:16,cc:102,action:'focus-prev',label:'Track ◀',short:'Trk◀'}),
+ Object.freeze({channel:16,cc:103,action:'focus-next',label:'Track ▶',short:'Trk▶'}),
  // Buttons (Edward, 2026-12-09): Play / Stop the sequencer and drums, Record = REC,
  // Loop = Arp Latch, pads ▲ ▼ = previous / next patch, pads ▶ = next page.
- Object.freeze({channel:16,cc:115,action:'transport-play'}),
- Object.freeze({channel:16,cc:116,action:'transport-stop'}),
- Object.freeze({channel:16,cc:117,action:'record'}),
- Object.freeze({channel:16,cc:118,action:'latch'}),
- Object.freeze({channel:16,cc:106,action:'patch-prev'}),
- Object.freeze({channel:16,cc:107,action:'patch-next'}),
- Object.freeze({channel:16,cc:104,action:'next-tab'})
+ Object.freeze({channel:16,cc:115,action:'transport-play',label:'Play',short:'Play'}),
+ Object.freeze({channel:16,cc:116,action:'transport-stop',label:'Stop',short:'Stop'}),
+ Object.freeze({channel:16,cc:117,action:'record',label:'Record',short:'Rec'}),
+ Object.freeze({channel:16,cc:118,action:'latch',label:'Loop',short:'Loop'}),
+ Object.freeze({channel:16,cc:106,action:'patch-prev',label:'Pads ▲',short:'Pad▲'}),
+ Object.freeze({channel:16,cc:107,action:'patch-next',label:'Pads ▼',short:'Pad▼'}),
+ Object.freeze({channel:16,cc:104,action:'next-tab',label:'Pads ▶',short:'Pad▶'})
 ]);
 
 export const MIDI_CONTROLLER_PROFILES=Object.freeze([
@@ -152,4 +152,11 @@ export function controlForCc(profile,channel,cc){
 /** Whether a profile maps any knobs (and so shows which SID they move). */
 export function profileHasKnobs(profile){
  return (profile?.controls??[]).some(entry=>entry.action==='knob');
+}
+
+/** A physical control's name for display: the profile's label, else "ch 1 CC 74" (short "1/74"). */
+export function ccName(profile,channel,cc,{short=false}={}){
+ const entry=(profile?.controls??[]).find(item=>item.cc===cc&&(item.channel===channel||item.channel===0));
+ if(entry?.label)return short?(entry.short??entry.label):entry.label;
+ return short?channel+'/'+cc:'ch '+channel+' CC '+cc;
 }
