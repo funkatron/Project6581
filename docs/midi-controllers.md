@@ -52,6 +52,10 @@ With DAW mode on, choose **Session** on the Launchkey (Shift + pads). The 16 pad
 - **Pads ▲ ▼** change lane (Kick → Snare → Closed hat → Open hat); patch ▲ ▼ works again in the Drum layout. The lane being edited is outlined on the DRUMS page; Prefs names it.
 - The pads follow everything else too: on-screen edits, patch loads, mute and solo.
 
+## Launchkey check page
+
+`src/tools/launchkey-check.html` (on the site: `…/src/tools/launchkey-check.html`) is a standalone page for checking a Launchkey's MIDI on a new computer, without the synth. It lists every MIDI port, logs messages from all inputs (port, hex, decoded), sends the DAW-mode messages the app uses, sweeps the colour palette across the Session pads (8 pages of 16), tests the drum-pad light channel, and copies the log for a bug report. It leaves DAW mode when closed.
+
 ## MIDI map mode
 
 Map any knob, fader or button on the controller to an on-screen control, Ableton Live style.

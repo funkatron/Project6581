@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launchkey MK3 check · Project6581</title>
+<style>
+ :root{color-scheme:light dark;font:15px/1.45 system-ui,sans-serif}
+ body{margin:0 auto;max-width:980px;padding:16px}
+ h1{font-size:1.3rem;margin:.2rem 0 .6rem}
+ h2{font-size:1.05rem;margin:1.2rem 0 .4rem}
+ ol{padding-left:1.3rem;margin:.3rem 0}
+ button{font:inherit;padding:.3rem .7rem;margin:.15rem .2rem .15rem 0;cursor:pointer}
+ .row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}
+ #ports{font:13px ui-monospace,monospace;white-space:pre-wrap;background:color-mix(in srgb,currentColor 7%,transparent);padding:.5rem;border-radius:6px}
+ #log{font:12px/1.35 ui-monospace,monospace;height:300px;overflow:auto;white-space:pre;background:color-mix(in srgb,currentColor 7%,transparent);padding:.5rem;border-radius:6px}
+ .pads{display:grid;grid-template-columns:repeat(8,64px);gap:6px;margin:.4rem 0}
+ .pad{height:44px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 13px ui-monospace,monospace;border:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+ .note{color:color-mix(in srgb,currentColor 70%,transparent);font-size:.9rem}
+</style>
+</head>
+<body>
+<h1>Launchkey MK3 check</h1>
+<p class="note">A standalone page for checking the Launchkey's MIDI on this computer (desktop Chrome). It does not load the synth. Use the main app afterwards.</p>
+
+<h2>1 · Connect</h2>
+<div class="row">
+ <button id="connect" type="button">Connect MIDI</button>
+ <label>DAW Out <select id="dawOut"></select></label>
+ <button id="copy" type="button">Copy log</button>
+ <button id="clear" type="button">Clear log</button>
+</div>
+<div id="ports">Not connected.</div>
+
+<h2>2 · DAW mode</h2>
+<div class="row">
+ <button data-send="9F 0C 7F" type="button">Enter DAW mode</button>
+ <button data-send="BF 09 00" type="button">Pots: Custom 0</button>
+ <button data-send="BF 03 01" type="button">Pads: Drum</button>
+ <button data-send="BF 03 02" type="button">Pads: Session</button>
+ <button data-send="9F 0C 00" type="button">Exit DAW mode</button>
+</div>
+
+<h2>3 · Pad lights</h2>
+<div class="row">
+ <button id="sweepPrev" type="button">◀ Palette page</button>
+ <button id="sweepNext" type="button">Palette page ▶</button>
+ <span id="sweepLabel" class="note">Session pads show palette indices 0–15.</span>
+</div>
+<div class="pads" id="padMap" aria-label="Palette indices on the pads"></div>
+<div class="row">
+ <button id="drumCh10" type="button">Drum pads red via ch 10 (99h)</button>
+ <button id="drumCh11" type="button">Drum pads red via ch 11 (9Ah)</button>
+ <button id="drumOff" type="button">Drum pad lights off</button>
+</div>
+
+<h2>Checklist</h2>
+<ol>
+ <li>Connect MIDI. Note the input and output names above.</li>
+ <li>Before DAW mode: turn knob 1, press Play and Track ▶. (Standalone, on the MIDI port.)</li>
+ <li>Enter DAW mode, then Pots: Custom 0. Turn knob 1 again: is it still <code>MIDI In · CC ch1 #21</code>?</li>
+ <li>Press Play, Track ▶, pads ▲ ▼ and the pad-row ▶ buttons, and the two buttons right of the knobs and the one above Track: which port and CC?</li>
+ <li>Pads: Session. Press the top-left and bottom-right pads: notes 96 and 119?</li>
+ <li>Step through the palette pages. Coloured swatches above are the shades the app uses (lane colours, dim shades, white, grey): do the pads match? Note any index that looks wrong.</li>
+ <li>Pads: Drum. Play the pads: do they still play on the MIDI port, channel 10? Try both "Drum pads red" buttons: which channel lights them?</li>
+ <li>Exit DAW mode. Copy the log and paste it into the chat.</li>
+</ol>
+
+<h2>Log</h2>
+<div id="log" role="log" aria-live="off"></div>
+
+<script>
+// Approximate on-screen colours for the Novation palette (Launchkey MK3 Programmer's Reference Guide v1, p. 11).
+const PALETTE_HINT={0:'#000',1:'#555',2:'#aaa',3:'#fff',5:'#f22',7:'#702',9:'#f80',13:'#ee2',15:'#661',21:'#2e2',37:'#2ee',39:'#155',45:'#22f',47:'#116',49:'#82f',53:'#f2f',57:'#f28'};
+const $=id=>document.getElementById(id);
+const hex=bytes=>[...bytes].map(b=>b.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+let access=null,page=0,entered=false;
+const lines=[];
+function log(text){
+ const t=new Date();
+ lines.push(t.toTimeString().slice(0,8)+'.'+String(t.getMilliseconds()).padStart(3,'0')+'  '+text);
+ if(lines.length>2000)lines.shift();
+ $('log').textContent=lines.join('\n');
+ $('log').scrollTop=$('log').scrollHeight;
+}
+function describe(d){
+ const kind=d[0]&0xf0,ch=(d[0]&0x0f)+1;
+ if(kind===0x90)return (d[2]?'Note On ':'Note Off')+' ch'+ch+' #'+d[1]+' v'+d[2];
+ if(kind===0x80)return 'Note Off ch'+ch+' #'+d[1];
+ if(kind===0xb0)return 'CC ch'+ch+' #'+d[1]+' = '+d[2];
+ if(kind===0xa0)return 'PolyAT ch'+ch+' #'+d[1]+' '+d[2];
+ if(kind===0xd0)return 'ChanAT ch'+ch+' '+d[1];
+ if(kind===0xe0)return 'Bend ch'+ch+' '+(((d[2]<<7)|d[1])-8192);
+ return '';
+}
+function out(){return access?.outputs.get($('dawOut').value)??null}
+function send(bytes,why=''){
+ const port=out();
+ if(!port){log('!! no DAW Out selected');return}
+ try{port.send(bytes);log('→ '+port.name+' · '+hex(bytes)+(why?'  ('+why+')':''))}catch(e){log('!! send failed: '+e.message)}
+ if(bytes[0]===0x9f&&bytes[1]===0x0c)entered=bytes[2]>0;
+}
+function listPorts(){
+ const ins=[...access.inputs.values()].map(p=>'  in  · '+p.name+'  ['+p.state+']');
+ const outs=[...access.outputs.values()].map(p=>'  out · '+p.name+'  ['+p.state+']');
+ $('ports').textContent=['Inputs:',...ins,'Outputs:',...outs].join('\n');
+ const select=$('dawOut'),keep=select.value;
+ select.replaceChildren(...[...access.outputs.values()].map(p=>new Option(p.name,p.id)));
+ const daw=[...access.outputs.values()].find(p=>/\bDAW\b|^MIDIOUT2/i.test(p.name));
+ select.value=keep&&access.outputs.has(keep)?keep:(daw?.id??select.value);
+ for(const input of access.inputs.values()){
+  input.onmidimessage=e=>{if(e.data[0]===0xf8||e.data[0]===0xfe)return;log('← '+input.name.padEnd(34)+' · '+hex(e.data).padEnd(9)+'  '+describe(e.data))};
+ }
+}
+$('connect').addEventListener('click',async()=>{
+ if(!navigator.requestMIDIAccess){log('!! Web MIDI is not available here (use desktop Chrome).');return}
+ try{
+  access=await navigator.requestMIDIAccess({sysex:false});
+  access.onstatechange=e=>{log('· port '+e.port.type+' '+e.port.name+' '+e.port.state+'/'+e.port.connection);listPorts()};
+  listPorts();
+  log('connected');
+ }catch(e){log('!! MIDI access denied: '+e.message)}
+});
+for(const button of document.querySelectorAll('[data-send]')){
+ button.addEventListener('click',()=>send(button.dataset.send.split(' ').map(h=>parseInt(h,16)),button.textContent));
+}
+// Session pads: top row 96–103, bottom row 112–119, static colour on channel 1 (90h).
+const NOTES=[...Array(8)].map((_,i)=>96+i).concat([...Array(8)].map((_,i)=>112+i));
+function paintPage(){
+ const base=page*16;
+ $('sweepLabel').textContent='Session pads show palette indices '+base+'–'+(base+15)+' (page '+(page+1)+' of 8).';
+ $('padMap').replaceChildren(...NOTES.map((_,i)=>{
+  const cell=document.createElement('div');
+  cell.className='pad';cell.textContent=String(base+i);
+  const hint=PALETTE_HINT[base+i];
+  if(hint){cell.style.background=hint;cell.style.color=['#fff','#ee2','#2ee','#aaa'].includes(hint)?'#000':'#fff'}
+  return cell;
+ }));
+ if(access&&out())NOTES.forEach((note,i)=>out().send([0x90,note,base+i]));
+ if(access&&out())log('→ palette page '+(page+1)+': indices '+base+'–'+(base+15)+' on the Session pads');
+}
+$('sweepPrev').addEventListener('click',()=>{page=(page+7)%8;paintPage()});
+$('sweepNext').addEventListener('click',()=>{page=(page+1)%8;paintPage()});
+// Drum layout pads: notes 36–51.
+const drum=(status,colour,why)=>{for(let note=36;note<=51;note++)out()?.send([status,note,colour]);log('→ drum pads 36–51 '+hex([status])+' v'+colour+' ('+why+')')};
+$('drumCh10').addEventListener('click',()=>drum(0x99,5,'ch 10'));
+$('drumCh11').addEventListener('click',()=>drum(0x9a,5,'ch 11'));
+$('drumOff').addEventListener('click',()=>{drum(0x99,0,'off ch 10');drum(0x9a,0,'off ch 11')});
+$('copy').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(lines.join('\n'));log('· log copied ('+lines.length+' lines)')}
+ catch{log('!! copy failed: select the log and copy it by hand')}
+});
+$('clear').addEventListener('click',()=>{lines.length=0;$('log').textContent=''});
+// Never leave the Launchkey in DAW mode when this page closes.
+addEventListener('pagehide',()=>{if(entered)try{out()?.send([0x9f,0x0c,0x00])}catch{}});
+paintPage();
+</script>
+</body>
+</html>
