@@ -65,7 +65,9 @@ export const MIDI_CONTROLLER_PROFILES=Object.freeze([
   // Four pads, chosen by Edward on his Launchkey 37 MK3 in Drum mode (2026-12-09);
   // the other twelve pads stay silent.
   drumNotes:Object.freeze({40:'kick',41:'sn',42:'ch',43:'oh'}),
-  controls:LAUNCHKEY_MK3_CONTROLS
+  controls:LAUNCHKEY_MK3_CONTROLS,
+  // Has a DAW interface for pad lights and pad mode (launchkey-daw.js).
+  daw:true
  })
 ]);
 
