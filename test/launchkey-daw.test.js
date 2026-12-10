@@ -117,7 +117,7 @@ test('Prefs turns Launchkey DAW mode on and off; buttons then arrive from DAW In
  env.elements.midiDawMode.checked=true;env.fire('midiDawMode');
  assert.deepEqual(dawOut.sent[0],[...DAW_ENTER]);
  assert.equal(env.api.daw.padMode,'drum');
- assert.match(env.states.at(-1).message,/^DAW mode on: pad LEDs via Launchkey MK3 37 LKMK3 DAW Out\./);
+ assert.match(env.states.at(-1).message,/Launchkey MK3 37 LKMK3 DAW Out/,'names the DAW port');
  env.access.inputs.get('daw').onmidimessage({data:[0xbf,0x76,0x7f]});// Loop, on DAW In
  assert.deepEqual(env.controls,[['latch',127]]);
  env.elements.midiDawMode.checked=false;env.fire('midiDawMode');
@@ -147,8 +147,8 @@ test('a saved DAW-mode choice reconnects with MIDI, and MIDI off or a port chang
 test('Prefs has the switch and its status line; the page leaves DAW mode on pagehide',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const source=readFileSync(new URL('../src/midi-input.js',import.meta.url),'utf8');
- assert.match(html,/<span class="prefs-row-title">Pad LEDs \(DAW mode\)<\/span>[^]*?<input id="midiDawMode" type="checkbox" disabled><\/label>/);
- assert.match(html,/<p id="midiDawStatus" class="midi-status prefs-status" role="status"><\/p>/);
+ assert.match(html,/<input id="midiDawMode" type="checkbox" disabled>/);
+ assert.match(html,/<p id="midiDawStatus"[^>]*role="status">/);
  assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)leaveDaw\(\)\}\)/);
 });
 

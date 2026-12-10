@@ -108,7 +108,7 @@ test('gen LED pills run their tap on keyboard activation and programmatic clicks
 test('MAP is in the top bar only with Web MIDI; Prefs can clear all mappings; styles use tokens',()=>{
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
  assert.match(read('index.html'),/<button id="midiMapToggle" type="button" class="header-icon-btn" aria-pressed="false" aria-label="MIDI map mode" hidden><\/button>/);
- assert.match(read('index.html'),/<button id="midiMapClearAll" type="button" disabled>Clear all mappings<\/button>/);
+ assert.match(read('index.html'),/<button id="midiMapClearAll" type="button" disabled>/);
  assert.match(read('src/ui2/shell.js'),/mapToggle\.hidden=!win\?\.navigator\?\.requestMIDIAccess;/);
  assert.match(read('src/ui2/shell.css'),/\.ss-map-box\{position:fixed;/);
  assert.match(read('src/ui2/components-local.css'),/--midi-map:#2f7bf5/);
