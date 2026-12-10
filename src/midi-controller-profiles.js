@@ -13,7 +13,9 @@ export const KNOB_PARAMS=Object.freeze(['cutoff','resonance','pulse','attack','d
  * {channel, cc, action, param?}. Channel 0 means any channel the Channel filter
  * lets through; a fixed channel works whatever the filter (like the drum pads).
  * Actions: `knob` (moves `param` on the focused SID), `mod-wheel` (vibrato depth),
- * `focus-prev` / `focus-next` (step the focused SID; act on press only).
+ * and buttons, which act on press only: `focus-prev` / `focus-next` (step the
+ * focused SID), `transport-play` / `transport-stop`, `record`, `latch`,
+ * `patch-prev` / `patch-next` and `next-tab` (see midi-buttons.js).
  */
 const GENERIC_CONTROLS=Object.freeze([
  Object.freeze({channel:0,cc:1,action:'mod-wheel'})
@@ -35,7 +37,16 @@ const LAUNCHKEY_MK3_CONTROLS=Object.freeze([
  Object.freeze({channel:1,cc:1,action:'mod-wheel'}),
  // Track ◀ ▶ choose which SID the knobs move: SID 1 → 2 → 3 → All.
  Object.freeze({channel:16,cc:102,action:'focus-prev'}),
- Object.freeze({channel:16,cc:103,action:'focus-next'})
+ Object.freeze({channel:16,cc:103,action:'focus-next'}),
+ // Buttons (Edward, 2026-12-09): Play / Stop the sequencer and drums, Record = REC,
+ // Loop = Arp Latch, pads ▲ ▼ = previous / next patch, pads ▶ = next page.
+ Object.freeze({channel:16,cc:115,action:'transport-play'}),
+ Object.freeze({channel:16,cc:116,action:'transport-stop'}),
+ Object.freeze({channel:16,cc:117,action:'record'}),
+ Object.freeze({channel:16,cc:118,action:'latch'}),
+ Object.freeze({channel:16,cc:106,action:'patch-prev'}),
+ Object.freeze({channel:16,cc:107,action:'patch-next'}),
+ Object.freeze({channel:16,cc:104,action:'next-tab'})
 ]);
 
 export const MIDI_CONTROLLER_PROFILES=Object.freeze([

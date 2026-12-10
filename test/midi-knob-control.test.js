@@ -149,7 +149,7 @@ test('the SID cards tag sliders with their SID; Prefs and the studio wire the kn
  const css=readFileSync(new URL('../src/ui2/pages.css',import.meta.url),'utf8');
  assert.match(panels,/input\.dataset\.engine=String\(index\);/);
  assert.match(html,/<p id="midiKnobStatus" class="midi-status" role="status">/);
- assert.match(studioSource,/onControl:\(control,value\)=>handleMidiControl\(control,value,\{knobs:midiKnobs,setModWheel:setMidiModWheel\}\)/);
+ assert.match(studioSource,/onControl:\(control,value\)=>handleMidiControl\(control,value,\{knobs:midiKnobs,setModWheel:setMidiModWheel,/);
  assert.match(studioSource,/pitchLfo:\(modWheelArmed&&!isDrumChip\(chip\)\)\|\|/);
  assert.match(css,/\.ss-synth-group\.is-midi-focus\{box-shadow:inset/);
 });
