@@ -41,7 +41,16 @@ Prefs → **Launchkey pad lights (DAW mode)** (Launchkey profile only; saved per
 - Sends `9F 0C 7F` (DAW mode), `BF 09 00` (knobs stay in Custom Mode 0, so CC 21–28 on channel 1 as before) and `BF 03 01` (pads in the Drum layout, which still plays drums on the MIDI port).
 - In DAW mode the buttons report on DAW In; they are read there with the same mapping, and map mode learns them too.
 - Leaves DAW mode (`9F 0C 00`) when the switch is turned off, MIDI turns off, the port changes or the page closes. If the browser crashes, the Launchkey stays in DAW mode until it is unplugged.
-- The pad mode the device reports (Shift + pads) shows in Prefs. Pad lights and the pad step sequencer build on this.
+- The pad mode the device reports (Shift + pads) shows in Prefs.
+
+### Pad step sequencer (Session pad layout)
+
+With DAW mode on, choose **Session** on the Launchkey (Shift + pads). The 16 pads become the 16 steps of one drum lane:
+
+- Top row = steps 1–8, bottom row = steps 9–16. Press a pad to toggle its step (as tapping the grid cell; the patch shows unsaved changes).
+- Lit: step on, in the lane colour (Kick red, Snare yellow, Closed hat cyan, Open hat blue). Dim: step off. White: the playhead while the drums run. A muted lane is dark with its steps dim.
+- **Pads ▲ ▼** change lane (Kick → Snare → Closed hat → Open hat); patch ▲ ▼ works again in the Drum layout. The lane being edited is outlined on the DRUMS page; Prefs names it.
+- The pads follow everything else too: on-screen edits, patch loads, mute and solo.
 
 ## MIDI map mode
 
@@ -100,3 +109,4 @@ Ports: `Launchkey MK3 37 LKMK3 MIDI In` (playing data, chosen by default) and `�
 14. Esc: LFO 1 Depth follows the control after pickup; Loop mutes SID 2 and no longer toggles Latch. Reload: the mappings are still there. Prefs → Clear all mappings restores Loop → Latch.
 15. Prefs → Launchkey pad lights (DAW mode) on: status says "Pad lights on (… DAW Out). Pads: drum." Drum pads still play; knobs 1–8, mod wheel, Track ◀ ▶, Play/Stop/Record/Loop and pads ▲ ▼ ▶ still work.
 16. Shift + pads → Session: Prefs shows "Pads: session". Switch off: the Launchkey returns to its normal mode. Reload with it on: DAW mode comes back. Close the tab: the Launchkey leaves DAW mode.
+17. Session: the pads show Kick in red/dim red; press pad 4: step 4 toggles on screen and on the pad. ▼: Snare in yellow, the Snare row is outlined on DRUMS. Play: a white light runs along the pads. Tap a cell on screen and mute the lane: the pads follow. Shift + pads → Drum: drums play again and ▲ ▼ change patch.
