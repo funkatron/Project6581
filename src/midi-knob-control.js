@@ -62,8 +62,10 @@ export function findKnobSlider(doc,chip,param){
  * @param {(chip:number,param:string)=>HTMLInputElement|null} options.findInput
  * @param {(fn:()=>void)=>void} [options.schedule] next frame (requestAnimationFrame)
  * @param {(state:{focus:number,label:string,chips:number[]})=>void} [options.onFocus]
+ * @param {(key:string,input:HTMLInputElement)=>void} [options.onWrite] after each slider write
+ *   (key "chip:param" for the focus-relative knobs, "map:…" for mapped sliders)
  */
-export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),onFocus=()=>{}}={}){
+export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),onFocus=()=>{},onWrite=()=>{}}={}){
  let focus=0;
  // Per chip:param — picked up, last knob position, value last written, glide.
  const states=new Map();
@@ -71,7 +73,7 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
  let frameQueued=false;
  const stateFor=key=>{
   let state=states.get(key);
-  if(!state){state={picked:false,knob:null,written:null,pos:null,target:null,input:null,range:null};states.set(key,state)}
+  if(!state){state={key,picked:false,knob:null,written:null,pos:null,target:null,input:null,range:null};states.set(key,state)}
   return state;
  };
  // A slider changed by anything else (drag, patch load, a re-rendered card) must be picked up again.
@@ -87,6 +89,8 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
   // As a fader drag: the value, then `input`; `change` follows when the glide settles.
   if(setControlValue(input,value,{emitChange:false}))input.dispatchEvent(new Event('input',{bubbles:true}));
   state.written=input.value;
+  // After the input event, so the fader's shown value (aria-valuetext) is current.
+  onWrite(state.key,input);
  }
  function frame(){
   frameQueued=false;

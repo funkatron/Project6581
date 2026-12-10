@@ -1,5 +1,6 @@
 import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
 import {findDawPorts,createLaunchkeyDaw} from './launchkey-daw.js?v=__BUILD_ID__';
+import {createLaunchkeyLcd,lcdModelByte} from './launchkey-lcd.js?v=__BUILD_ID__';
 import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 
@@ -104,8 +105,11 @@ export function mountMidiInput({
  const bendSelect=$('midiPitchBendRange');
  const drumSelect=$('midiDrumChannel');
  const dawToggle=$('midiDawMode');
+ const lcdToggle=$('midiLcd');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{},profile:null,settings};
- let access=null,activeInput=null,profile=profileForPort(''),wheelMoved=false,daw=null,dawMessage='';
+ let access=null,accessSysex=false,activeInput=null,profile=profileForPort(''),wheelMoved=false,daw=null,lcd=null,dawMessage='';
+ // Screen text needs sysex permission; asked for only when a controller's screen option is on.
+ const wantsSysex=()=>Object.values(settings.state.profiles??{}).some(saved=>saved?.lcd===true);
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
   onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange()))});
@@ -118,18 +122,22 @@ export function mountMidiInput({
    dawToggle.disabled=!profile.daw;
    dawToggle.checked=Boolean(profile.daw)&&settings.profileSettings(profile).dawMode;
   }
+  if(lcdToggle){
+   lcdToggle.disabled=!profile.daw||!settings.profileSettings(profile).dawMode;
+   lcdToggle.checked=Boolean(profile.daw)&&settings.profileSettings(profile).lcd;
+  }
  }
  function reportDaw(){onDawState({active:Boolean(daw?.active),padMode:daw?.padMode??'unknown',message:dawMessage})}
  // Launchkey DAW mode (launchkey-daw.js): on while MIDI is on, the profile has it and Prefs asks for it.
  function syncDaw(){
   const want=Boolean(enable.checked&&activeInput&&profile.daw&&settings.profileSettings(profile).dawMode);
   if(!want){
-   if(daw){daw.exit();daw=null}
+   if(daw){leaveDaw()}
    dawMessage=profile.daw&&activeInput&&enable.checked?'Pad lights off.':'';
    reportDaw();
    return;
   }
-  if(daw){reportDaw();return}
+  if(daw){syncLcd();reportDaw();return}
   const ports=findDawPorts(access,activeInput.name);
   if(!ports){dawMessage='No DAW port found for '+(activeInput.name||'this controller')+'.';reportDaw();return}
   daw=createLaunchkeyDaw({...ports,
@@ -139,7 +147,20 @@ export function mountMidiInput({
    onPadMode:()=>reportDaw()});
   daw.enter('drum');
   dawMessage='Pad lights on ('+(ports.output.name||'DAW Out')+').';
+  syncLcd();
   reportDaw();
+ }
+ // The Launchkey screen (launchkey-lcd.js): with DAW mode, when Prefs asks and sysex is allowed.
+ function syncLcd(){
+  const want=Boolean(daw?.active&&settings.profileSettings(profile).lcd&&accessSysex);
+  if(want&&!lcd){
+   const output=findDawPorts(access,activeInput?.name)?.output;
+   if(output)lcd=createLaunchkeyLcd({send:bytes=>{try{output.send(bytes)}catch{/* closed or no sysex */}},model:lcdModelByte(output.name)});
+  }else if(!want&&lcd){lcd.clear();lcd=null}
+ }
+ function leaveDaw(){
+  if(lcd){lcd.clear();lcd=null}
+  daw?.exit();daw=null;
  }
  function channelMatches(channel){
   const filter=Number(channelSelect.value);
@@ -191,7 +212,7 @@ export function mountMidiInput({
   if(activeInput)activeInput.onmidimessage=onMidiMessage;
   // A different controller (or none): leave DAW mode on the old one, then enter on the new one if asked.
   // (Port state changes rebind the same input: keep DAW mode as it is then.)
-  if(changed&&daw){daw.exit();daw=null}
+  if(changed&&daw)leaveDaw();
   syncDaw();
  }
  function fillPorts(selectedId){
@@ -224,6 +245,12 @@ export function mountMidiInput({
    setStatus('Listening on '+(input.name||input.id)+' · '+profile.name+' profile');
   }else setStatus('Choose a MIDI input port.');
  }
+ function onStateChange(){
+  const prev=portSelect.value;
+  if(activeInput&&!access.inputs.has(activeInput.id))releaseAll();
+  fillPorts(prev);
+  void connectPort(portSelect.value);
+ }
  async function requestAccess(){
   if(!navigator.requestMIDIAccess){
    setStatus('Web MIDI is not available in this browser (try desktop Chrome or Edge).');
@@ -231,13 +258,10 @@ export function mountMidiInput({
    return;
   }
   try{
-   access=await navigator.requestMIDIAccess({sysex:false});
-   access.onstatechange=()=>{
-    const prev=portSelect.value;
-    if(activeInput&&!access.inputs.has(activeInput.id))releaseAll();
-    fillPorts(prev);
-    void connectPort(portSelect.value);
-   };
+   const sysex=wantsSysex();
+   access=await navigator.requestMIDIAccess({sysex});
+   accessSysex=sysex;
+   access.onstatechange=onStateChange;
    fillPorts(portSelect.value);
    await connectPort(portSelect.value);
   }catch{
@@ -272,10 +296,38 @@ export function mountMidiInput({
  dawToggle?.addEventListener('change',()=>{
   if(!profile.daw){syncProfileControls();return}
   settings.setProfileSettings(profile,{dawMode:dawToggle.checked});
+  syncProfileControls();
   syncDaw();
  });
+ lcdToggle?.addEventListener('change',async()=>{
+  if(!profile.daw){syncProfileControls();return}
+  settings.setProfileSettings(profile,{lcd:lcdToggle.checked});
+  if(lcdToggle.checked&&!accessSysex&&enable.checked){
+   // Ask again, with sysex: Chrome shows its own prompt. Ports are rebound from the new access.
+   try{
+    const next=await navigator.requestMIDIAccess({sysex:true});
+    access.onstatechange=null;
+    access=next;accessSysex=true;
+    access.onstatechange=onStateChange;
+    const prev=portSelect.value;
+    if(activeInput)activeInput.onmidimessage=null;
+    activeInput=null;
+    if(daw)leaveDaw();
+    fillPorts(prev);
+    await connectPort(portSelect.value);
+   }catch{
+    settings.setProfileSettings(profile,{lcd:false});
+    syncProfileControls();
+    dawMessage='Screen text needs SysEx permission, which was not given.';
+    reportDaw();
+    return;
+   }
+  }
+  syncLcd();
+  reportDaw();
+ });
  // Leave DAW mode when the page goes away, so the Launchkey is not left lit and in DAW mode.
- globalThis.addEventListener?.('pagehide',()=>{if(daw){daw.exit();daw=null}});
+ globalThis.addEventListener?.('pagehide',()=>{if(daw)leaveDaw()});
  bendSelect?.addEventListener('change',()=>{
   const range=Number(bendSelect.value);
   if(!PITCH_BEND_RANGES.includes(range)){syncProfileControls();return}
@@ -289,7 +341,7 @@ export function mountMidiInput({
   // Turn input back on after a reload only if the browser already allows MIDI,
   // so the page never prompts without a click.
   if(settings.state.enabled&&permissions?.query){
-   permissions.query({name:'midi'}).then(result=>{
+   permissions.query({name:'midi',sysex:wantsSysex()}).then(result=>{
     if(result?.state!=='granted'||enable.checked)return;
     enable.checked=true;
     void requestAccess();
@@ -302,6 +354,8 @@ export function mountMidiInput({
   get profile(){return enable.checked&&activeInput?profile:null},
   /** The Launchkey DAW connection (launchkey-daw.js) while it is on, else null. */
   get daw(){return daw?.active?daw:null},
+  /** The Launchkey screen while it shows knob values (launchkey-lcd.js), else null. */
+  get lcd(){return daw?.active?lcd:null},
   settings
  };
 }

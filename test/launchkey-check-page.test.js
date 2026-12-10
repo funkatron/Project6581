@@ -8,7 +8,8 @@ const page=readFileSync(new URL('../src/tools/launchkey-check.html',import.meta.
 test('the Launchkey check page sends the DAW mode messages the app uses and leaves DAW mode on close',()=>{
  for(const bytes of ['9F 0C 7F','BF 09 00','BF 03 01','BF 03 02','9F 0C 00'])assert.ok(page.includes('data-send="'+bytes+'"'),bytes);
  assert.match(page,/addEventListener\('pagehide',\(\)=>\{if\(entered\)try\{out\(\)\?\.send\(\[0x9f,0x0c,0x00\]\)\}catch\{\}\}\)/);
- assert.match(page,/requestMIDIAccess\(\{sysex:false\}\)/);
+ assert.match(page,/requestMIDIAccess\(\{sysex\}\)/);
+ assert.match(page,/\$\('connect'\)\.addEventListener\('click',\(\)=>connect\(false\)\)/,'plain connect asks no SysEx');
 });
 
 test('the check page shows swatches for every shade the pad sequencer uses',()=>{

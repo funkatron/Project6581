@@ -62,6 +62,7 @@ import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
 import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
 import {createPadSequencer,LANE_LABELS} from "./launchkey-pad-sequencer.js?v=__BUILD_ID__";
+import {lcdLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
@@ -1055,7 +1056,15 @@ let midiKnobsActive=false;
 const midiKnobs=createMidiKnobControl({
  findInput:(chip,param)=>findKnobSlider(document,chip,param),
  schedule:fn=>requestAnimationFrame(fn),
- onFocus:()=>paintMidiKnobs()
+ onFocus:()=>paintMidiKnobs(),
+ // The Launchkey screen (Prefs) shows the slider a knob moved: its name and the value the fader shows.
+ onWrite:(key,input)=>{
+  const lcd=midiInput?.lcd;
+  if(!lcd)return;
+  const param=/^\d+:(.+)$/.exec(key)?.[1];
+  lcd.show({name:lcdLabel(input.getAttribute('aria-label')||''),value:input.getAttribute('aria-valuetext')||input.value,
+   pot:param?KNOB_PARAMS.indexOf(param):null});
+ }
 });
 // MIDI buttons (Launchkey Play, Stop, Record, Loop, pads ▲ ▼ ▶): the on-screen controls' own paths.
 const midiButtons=createMidiButtonActions({

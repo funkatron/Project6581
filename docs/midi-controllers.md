@@ -43,6 +43,15 @@ Prefs → **Launchkey pad lights (DAW mode)** (Launchkey profile only; saved per
 - Leaves DAW mode (`9F 0C 00`) when the switch is turned off, MIDI turns off, the port changes or the page closes. If the browser crashes, the Launchkey stays in DAW mode until it is unplugged.
 - The pad mode the device reports (Shift + pads) shows in Prefs.
 
+### Knob values on the Launchkey screen
+
+Prefs → **Knob values on the Launchkey screen** (needs DAW mode; Chrome asks for SysEx permission once, then the ports reconnect). When a knob moves a slider, the screen shows its name and the value the fader shows, e.g. `SID1 cutoff` / `2.1k`:
+
+- Knobs 1–8 use the screen's per-knob parameter name/value (pot indices 38h–3Fh); sliders moved through map mode use the default display rows.
+- One update per frame at most; unchanged text is not resent. Text is ASCII, 16 characters (`±` → `+-`, accents dropped, "SID 1 filter cutoff" → "SID1 cutoff").
+- The screen is cleared when DAW mode ends. If SysEx is refused, the option turns itself off and DAW mode stays on.
+- Which messages the Launchkey shows over its own knob display in Custom Mode is to be confirmed on hardware (check page, section 4).
+
 ### Pad step sequencer (Session pad layout)
 
 With DAW mode on, choose **Session** on the Launchkey (Shift + pads). The 16 pads become the 16 steps of one drum lane:
