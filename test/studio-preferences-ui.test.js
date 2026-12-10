@@ -24,7 +24,7 @@ test('worklet drum timing: on by default, an explicit choice is saved per browse
  assert.equal($('workletDrumTimingStatus').textContent,'On: waiting for the audio engine to start.');
  $('workletDrumTiming').checked=false;$('workletDrumTiming').dispatch('change');
  assert.equal(store.get(WORKLET_DRUM_TIMING_KEY),'off');
- assert.equal($('workletDrumTimingStatus').textContent,'Off: the page timer plays the drums.');
+ assert.equal($('workletDrumTimingStatus').textContent,'Off: the browser’s page timer triggers the drums.');
  assert.equal(mountWorkletDrumTimingPref(fakeDom({workletDrumTiming:{}}).$,{storage}).enabled,false,'a saved off stays off');
  $('workletDrumTiming').checked=true;$('workletDrumTiming').dispatch('change');
  assert.deepEqual(changes,[false,true]);
@@ -32,14 +32,14 @@ test('worklet drum timing: on by default, an explicit choice is saved per browse
  assert.equal(pref.active(),false,'no engine yet');
  support=ready;pref.refresh();
  assert.equal(pref.active(),true);
- assert.match($('workletDrumTimingStatus').textContent,/^On: the audio engine plays the drums/);
+ assert.match($('workletDrumTimingStatus').textContent,/^On: the audio engine triggers the drums/);
  // A new page load reads the saved setting.
  const again=mountWorkletDrumTimingPref(fakeDom({workletDrumTiming:{}}).$,{storage,getSupport:()=>ready});
  assert.equal(again.enabled,true);
  assert.equal(workletDrumsSupported({...ready,version:5}),false);
  assert.equal(workletDrumsSupported({...ready,selfTest:{ok:false}}),false);
- assert.equal(workletDrumTimingStatus(true,{available:false}),'Unavailable (sequencer modules did not load): the page timer plays the drums.');
- assert.equal(workletDrumTimingStatus(true,{...ready,version:5}),'Unavailable (modules too old (v5)): the page timer plays the drums.');
+ assert.equal(workletDrumTimingStatus(true,{available:false}),'Unavailable (sequencer modules did not load): the browser’s page timer triggers the drums.');
+ assert.equal(workletDrumTimingStatus(true,{...ready,version:5}),'Unavailable (modules too old (v5)): the browser’s page timer triggers the drums.');
  // Storage that throws (Safari private mode): on by default, and toggling still works.
  const broken={getItem(){throw new Error('denied')},setItem(){throw new Error('denied')}};
  const {$:$3}=fakeDom({workletDrumTiming:{}});

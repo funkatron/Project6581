@@ -135,8 +135,8 @@ test('the focused SID\'s Synth groups are outlined, and the Prefs line says whic
  assert.deepEqual(groups.map(g=>g.classList.has('is-midi-focus')),[false,true,false,false,true,false]);
  paintMidiFocus(doc,[]);
  assert.equal(groups.some(g=>g.classList.has('is-midi-focus')),false);
- assert.match(knobStatusText(true,'SID 2'),/^Knobs 1–8 move SID 2 /);
- assert.equal(knobStatusText(false,'SID 1'),'No knobs mapped for this controller.');
+ assert.match(knobStatusText(true,'SID 2'),/^Knobs 1–8 control SID 2: /);
+ assert.equal(knobStatusText(false,'SID 1'),'This controller has no built-in knob map.');
  const queries=[];
  findKnobSlider({querySelector:q=>{queries.push(q);return null}},2,'cutoff');
  assert.deepEqual(queries,['input[data-filter="cutoff"][data-engine="2"]']);

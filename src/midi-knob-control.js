@@ -214,8 +214,8 @@ export function paintMidiFocus(doc,chips){
 /** Prefs status line for the knobs. */
 export function knobStatusText(active,label){
  return active
-  ?'Knobs 1–8 move '+label+' (Cutoff, Resonance, Pulse width, Attack, Decay, Sustain, Release, Volume). Track ◀ ▶ changes SID.'
-  :'No knobs mapped for this controller.';
+  ?'Knobs 1–8 control '+label+': cutoff, resonance, pulse width, attack, decay, sustain, release, volume. Track ◀ ▶ selects the SID.'
+  :'This controller has no built-in knob map.';
 }
 
 export {KNOB_PARAMS};

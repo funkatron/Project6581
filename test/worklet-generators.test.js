@@ -321,7 +321,7 @@ test('Prefs: off by default, remembered, and the status says who plays the Game 
  assert.equal(pref.supported(),false);
  support=ok;pref.refresh();
  assert.equal(pref.supported(),true);
- assert.match(elements.workletGameArpTimingStatus.textContent,/audio engine plays the Game Arp/);
+ assert.match(elements.workletGameArpTimingStatus.textContent,/audio engine steps the Game Arp/);
  assert.equal(workletGeneratorsSupported({...ok,version:8}),false);
  assert.match(workletGameArpTimingStatus(true,{...ok,version:8}),/modules too old \(v8\)/);
  const again=mountWorkletGameArpTimingPref(id=>({...elements[id]}),{storage});

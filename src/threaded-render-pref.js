@@ -25,9 +25,9 @@ export function readThreadedRender(storage=globalThis.localStorage){
 
 export function threadedRenderStatus(state){
  const s=normalizeThreadedRender(state);
- if(!s.enabled)return 'Off: all six SIDs render on the audio thread. Turn on if playback is silent or crackles on a slow computer.';
+ if(!s.enabled)return 'Off: all six SIDs render on the audio thread (lowest latency).';
  const layout=s.workers===6?'6 workers × 1 chip':'3 workers × 2 chips';
- return 'On: '+layout+', about '+LEAD_MS[s.leadBlocks]+' ms added latency. Saved on this device.';
+ return 'On: '+layout+', about '+LEAD_MS[s.leadBlocks]+' ms added latency. Saved in this browser.';
 }
 
 /**

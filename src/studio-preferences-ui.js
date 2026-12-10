@@ -29,13 +29,13 @@ export function workletDrumsSupported(support){
 
 /** Status line under the "Worklet drum timing" checkbox. */
 export function workletDrumTimingStatus(enabled,support){
- if(!support)return enabled?'On: waiting for the audio engine to start.':'Off: the page timer plays the drums.';
+ if(!support)return enabled?'On: waiting for the audio engine to start.':'Off: the browser’s page timer triggers the drums.';
  if(!workletDrumsSupported(support)){
   const why=!support.available?'sequencer modules did not load':
    support.selfTest?.ok!==true?'self-test failed':'modules too old (v'+support.version+')';
-  return 'Unavailable ('+why+'): the page timer plays the drums.';
+  return 'Unavailable ('+why+'): the browser’s page timer triggers the drums.';
  }
- return enabled?'On: the audio engine plays the drums (within 3 ms of each step).':'Off: the page timer plays the drums.';
+ return enabled?'On: the audio engine triggers the drums, within 3 ms of each step.':'Off: the browser’s page timer triggers the drums.';
 }
 
 /**
@@ -79,14 +79,14 @@ export function workletGeneratorsSupported(support){
 
 /** Status line under the "Worklet Game Arp timing" checkbox. */
 export function workletGameArpTimingStatus(enabled,support){
- if(!enabled)return 'Off: the page timer plays the Game Arp.';
+ if(!enabled)return 'Off: the browser’s page timer steps the Game Arp.';
  if(!support)return 'On: waiting for the audio engine to start.';
  if(!workletGeneratorsSupported(support)){
   const why=!support.available?'sequencer modules did not load':
    support.selfTest?.ok!==true?'self-test failed':'modules too old (v'+support.version+')';
-  return 'Unavailable ('+why+'): the page timer plays the Game Arp.';
+  return 'Unavailable ('+why+'): the browser’s page timer steps the Game Arp.';
  }
- return 'On: the audio engine plays the Game Arp and writes all notes.';
+ return 'On: the audio engine steps the Game Arp and plays every note.';
 }
 
 /**
@@ -122,7 +122,7 @@ export function mountWorkletGameArpTimingPref($,{storage=globalThis.localStorage
 export const FX_DC_BLOCK_KEY='project6581.fx-dc-block';
 
 export function fxDcBlockStatus(enabled){
- return enabled?'On: a 20 Hz low cut ends the effects chain and the bypassed sound, so recordings carry no DC offset.':'Off: no low cut. A DC offset from the chips can reach the output and recordings.';
+ return enabled?'On: 20 Hz high-pass on the master bus, effects on or bypassed. No DC offset in the output or recordings.':'Off: no high-pass. DC offset from the chips can reach the output and recordings.';
 }
 
 /**
@@ -153,8 +153,8 @@ export function mountFxDcBlockPref($,{storage=globalThis.localStorage,onChange=(
 export const FORCE_8580_KEY='project6581.force-8580';
 export function force8580Status(enabled){
  return enabled
-  ?'On: every SID plays as an 8580, which uses about a quarter less CPU per chip. Patches keep their saved models.'
-  :'Off: each SID plays the model its patch selects.';
+  ?'On: every SID runs as an 8580 (about 25% less CPU per chip). Patches keep their saved chip model.'
+  :'Off: each SID uses the chip model saved in its patch.';
 }
 /**
  * Prefs: run every SID as an 8580 (lighter on slow CPUs; changes the sound).
@@ -184,8 +184,8 @@ export function mountForce8580Pref($,{storage=globalThis.localStorage,onChange=(
 export const RELEASE_SILENCE_KEY='project6581.release-silence';
 export function releaseSilenceStatus(enabled){
  return enabled
-  ?'On: each voice goes silent once its release has finished, as C64 music players did by clearing the waveform.'
-  :'Off: after release, voices keep the faint authentic SID leakage, which effects can make audible.';
+  ?'On: each voice’s waveform is cleared once its release stage ends, as in C64 music players.'
+  :'Off: voices keep the authentic faint SID leakage after release; effects can bring it up.';
 }
 /**
  * Prefs: silence voices after release (clear waveform bits once the SR release
