@@ -11,6 +11,7 @@
 // no audible stairs.
 // Pickup (soft takeover): a knob does nothing until it reaches or crosses the
 // slider's position, so a patch change or a drag never makes the sound jump.
+// Prefs can turn pickup off (`pickup` option): then a knob takes over at once.
 // Knob position is matched in the fader's own travel (cutoff is logarithmic).
 import {valueToPos,posToValue} from './ui2/fader-math.js?v=__BUILD_ID__';
 import {rangeOf} from './ui2/fader.js?v=__BUILD_ID__';
@@ -84,6 +85,7 @@ export function findKnobSlider(doc,chip,param){
  * @param {object} options
  * @param {(chip:number,param:string)=>HTMLInputElement|null} options.findInput
  * @param {(fn:()=>void)=>void} [options.schedule] next frame (requestAnimationFrame)
+ * @param {()=>boolean} [options.pickup] whether knobs wait to reach a slider (Prefs; on by default)
  * @param {()=>('synth'|'drums')} [options.getFocusSet] which SIDs Track ◀ ▶ steps through (the DRUMS page: drums)
  * @param {(state:{focus:number,label:string,chips:number[],set:string})=>void} [options.onFocus]
  * @param {(key:string,input:HTMLInputElement,direction:'up'|'down')=>void} [options.onWaiting] a knob
@@ -91,7 +93,7 @@ export function findKnobSlider(doc,chip,param){
  * @param {(key:string,input:HTMLInputElement)=>void} [options.onWrite] after each slider write
  *   (key "chip:param" for the focus-relative knobs, "map:…" for mapped sliders)
  */
-export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),getFocusSet=()=>'synth',onFocus=()=>{},onWrite=()=>{},onWaiting=()=>{}}={}){
+export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),pickup=()=>true,getFocusSet=()=>'synth',onFocus=()=>{},onWrite=()=>{},onWaiting=()=>{}}={}){
  // One focus per set, so leaving the DRUMS page and coming back keeps each choice.
  const focusBySet={synth:0,drums:0};
  let lastSet=null;
@@ -153,6 +155,8 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
   checkOwnership(state,input);
   state.range=rangeOf(input,{curve});
   const sliderPos=valueToPos(Number(input.value),state.range);
+  // Pickup off: the first message takes over (the glide still smooths the jump).
+  if(!state.picked&&!pickup())state.picked=true;
   if(!state.picked){
    const from=state.knob;
    state.knob=knobPos;

@@ -109,6 +109,7 @@ export function mountMidiInput({
  const drumSelect=$('midiDrumChannel');
  const dawToggle=$('midiDawMode');
  const lcdToggle=$('midiLcd');
+ const pickupToggle=$('midiKnobPickup');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{},profile:null,settings};
  let access=null,accessSysex=false,activeInput=null,profile=profileForPort(''),wheelMoved=false,daw=null,lcd=null,dawMessage='';
  // Screen text needs sysex permission; asked for only when a controller's screen option is on.
@@ -340,6 +341,11 @@ export function mountMidiInput({
  });
  // Leave DAW mode when the page goes away, so the Launchkey is not left lit and in DAW mode.
  globalThis.addEventListener?.('pagehide',()=>{if(daw)leaveDaw()});
+ // Knob pickup applies to every controller (knobs and mapped faders).
+ if(pickupToggle){
+  pickupToggle.checked=settings.state.knobPickup;
+  pickupToggle.addEventListener('change',()=>settings.set({knobPickup:pickupToggle.checked}));
+ }
  bendSelect?.addEventListener('change',()=>{
   const range=Number(bendSelect.value);
   if(!PITCH_BEND_RANGES.includes(range)){syncProfileControls();return}
