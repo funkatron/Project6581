@@ -54,5 +54,7 @@ test('the shell puts the footer under the keyboard; the drawer gives up its 28 p
  assert.match(css,/\.ss-shell-drawer\{display:flex;flex-direction:column;height:calc\(272 \* var\(--u\)\)/);
  assert.match(css,/\.ss-shell-drawer\.is-slim\{height:calc\(192 \* var\(--u\)\)\}/);
  assert.match(pages,/has-monitor\.is-slim\{height:calc\(192 \* var\(--u\)\) !important\}/);
- assert.match(read('src/preset-library-ui.js'),/\$\('presetStatus'\)\.textContent=message;\n[^\n]*\n  announceStatus\(message\);/);
+ const presets=read('src/preset-library-ui.js');
+ assert.match(presets,/if\(announce\)announceStatus\(message\);/);
+ assert.match(presets,/,\{announce:message!=null\}\);/,'plain refreshes are not announced');
 });

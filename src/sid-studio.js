@@ -63,6 +63,7 @@ import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
 import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
 import {createPadSequencer,LANE_LABELS} from "./launchkey-pad-sequencer.js?v=__BUILD_ID__";
 import {lcdLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
+import {announceStatus} from "./status-messages.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
@@ -1056,7 +1057,10 @@ let midiKnobsActive=false;
 const midiKnobs=createMidiKnobControl({
  findInput:(chip,param)=>findKnobSlider(document,chip,param),
  schedule:fn=>requestAnimationFrame(fn),
- onFocus:()=>paintMidiKnobs(),
+ onFocus:focus=>{paintMidiKnobs();announceStatus('Knobs 1–8 → '+focus.label)},
+ // Pickup: say once which way to turn a knob that has not reached its slider yet.
+ onWaiting:(key,input,direction)=>announceStatus((input.getAttribute('aria-label')||'Knob')+': turn the knob '+direction
+  +' to '+(input.getAttribute('aria-valuetext')||input.value)+' to take over'),
  // The Launchkey screen (Prefs) shows the slider a knob moved: its name and the value the fader shows.
  onWrite:(key,input)=>{
   const lcd=midiInput?.lcd;
@@ -1071,9 +1075,17 @@ const midiButtons=createMidiButtonActions({
  $,
  drums:{running:()=>drum.running,toggle:toggleDrumTransport},
  seqPreview:()=>seqPreview,
- toggleLatch:()=>{if(performanceArp.set({latchOn:!performanceArp.latchOn}))refreshPresetDirty()},
+ toggleLatch:()=>{
+  if(performanceArp.set({latchOn:!performanceArp.latchOn}))refreshPresetDirty();
+  announceStatus('Latch '+(performanceArp.latchOn?'on':'off'));
+ },
  activateTab:name=>activateEditorTab($,name)
 });
+// Status footer for the transport buttons (the patch buttons announce through the patch library).
+for(const [action,text] of [['transport-play','Playing: pattern and drums'],['transport-stop','Stopped']]){
+ const press=midiButtons[action];
+ midiButtons[action]=()=>{press();announceStatus(text)};
+}
 function paintMidiKnobs(){
  paintMidiFocus(document,midiKnobsActive?midiKnobs.focusChips:[]);
  const status=$('midiKnobStatus');
@@ -1119,6 +1131,7 @@ const midiInput=mountMidiInput({
  // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
  onDawPad:(note,velocity)=>midiPadSequencer?.pad(note,velocity),
  onDawState:state=>{
+  announceDawChange(midiDawState,state);
   midiDawState=state;
   midiPadSequencer?.setActive(state.active&&state.padMode==='session');
   paintMidiDawStatus();
@@ -1126,6 +1139,15 @@ const midiInput=mountMidiInput({
 });
 // Session-layout pads edit the drum grid through the cells' own tap path.
 let midiDawState={active:false,padMode:'unknown',message:''};
+// Status footer: DAW mode on/off, the pad layout, and connection problems (not every status refresh).
+function announceDawChange(before,state){
+ if(state.active!==before.active)announceStatus(state.active?'Launchkey DAW mode on: pad lights':'Launchkey DAW mode off');
+ else if(state.active&&state.padMode!==before.padMode&&state.padMode!=='unknown'){
+  announceStatus('Launchkey pads: '+(state.padMode==='session'?'step sequencer ('+LANE_LABELS[midiPadSequencer?.lane??'kick']+'; ▲ ▼ change lane)'
+   :state.padMode==='drum'?'drums':state.padMode));
+ }
+ if(state.message!==before.message&&/^(No DAW port|Screen text needs)/.test(state.message))announceStatus(state.message);
+}
 function paintMidiDawStatus(){
  const line=$('midiDawStatus');
  if(!line)return;
@@ -1149,7 +1171,10 @@ midiPadSequencer=createPadSequencer({
 // Pads ▲ ▼ change the sequencer lane while the pads are in step mode, else the patch.
 for(const [action,delta] of [['patch-prev',-1],['patch-next',1]]){
  const patch=midiButtons[action];
- midiButtons[action]=()=>{if(midiPadSequencer.active)midiPadSequencer.stepLane(delta);else patch()};
+ midiButtons[action]=()=>{
+  if(!midiPadSequencer.active){patch();return}
+  if(midiPadSequencer.stepLane(delta))announceStatus('Pads edit: '+LANE_LABELS[midiPadSequencer.lane]);
+ };
 }
 releaseMidiNotes=midiInput.releaseAll;
 // Built-in mappings, tagged in map mode: the knobs on the focused SID, and the buttons with an on-screen twin.

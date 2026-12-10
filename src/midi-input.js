@@ -1,6 +1,7 @@
 import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
 import {findDawPorts,createLaunchkeyDaw} from './launchkey-daw.js?v=__BUILD_ID__';
 import {createLaunchkeyLcd,lcdModelByte} from './launchkey-lcd.js?v=__BUILD_ID__';
+import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 
@@ -242,7 +243,11 @@ export function mountMidiInput({
   if(!access){bindInput(null);return}
   const input=id?access.inputs.get(id):null;
   if(!input||(activeInput&&activeInput!==input))releaseAll();
+  const before=activeInput;
   bindInput(input||null);
+  // Status footer: a new controller, or the one in use went away (port state changes rebind the same one).
+  if(input&&input!==before&&input.name!==before?.name)announceStatus('MIDI: '+(input.name||input.id)+' connected ('+profile.name+' profile)');
+  else if(!input&&before&&enable.checked)announceStatus('MIDI: '+(before.name||'controller')+' disconnected');
   if(input){
    settings.set({portId:input.id,portName:input.name||''});
    setStatus('Listening on '+(input.name||input.id)+' · '+profile.name+' profile');
@@ -280,6 +285,7 @@ export function mountMidiInput({
    releaseAll();
    bindInput(null);
    setStatus('MIDI input off.');
+   announceStatus('MIDI input off');
   }
  });
  portSelect.addEventListener('change',()=>{

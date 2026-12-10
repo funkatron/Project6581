@@ -7,6 +7,7 @@
 // so no control reflows; taps are caught in the capture phase before any
 // control's own listeners.
 import {mappableTargets,controlKey,visualFor,controlLabel} from './midi-map-targets.js?v=__BUILD_ID__';
+import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 
 /** Control changes map mode never learns: sustain (CC64) keeps holding notes. */
 export const UNLEARNABLE_CCS=Object.freeze([64]);
@@ -172,6 +173,7 @@ export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTag
   if(after.length===before.length)return false;
   setMappings(after);
   message=selected.label+' unmapped. Tap another control.';
+  announceStatus('Unmapped: '+selected.label);
   layout();
   return true;
  }
@@ -185,6 +187,7 @@ export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTag
   if(!selected||!pressed)return true;
   setMappings(assignMapping(getMappings(),{channel,cc,key:selected.key,kind:selected.kind,label:selected.label,msg}));
   message=selected.label+' ← '+ccName(channel,cc,{msg})+'. Tap another control, or Done.';
+  announceStatus('Mapped: '+selected.label+' ← '+ccName(channel,cc,{msg}));
   layout();
   return true;
  }

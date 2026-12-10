@@ -62,10 +62,12 @@ export function findKnobSlider(doc,chip,param){
  * @param {(chip:number,param:string)=>HTMLInputElement|null} options.findInput
  * @param {(fn:()=>void)=>void} [options.schedule] next frame (requestAnimationFrame)
  * @param {(state:{focus:number,label:string,chips:number[]})=>void} [options.onFocus]
+ * @param {(key:string,input:HTMLInputElement,direction:'up'|'down')=>void} [options.onWaiting] a knob
+ *   is not picked up yet: once per wait, with the way to turn it to reach the slider
  * @param {(key:string,input:HTMLInputElement)=>void} [options.onWrite] after each slider write
  *   (key "chip:param" for the focus-relative knobs, "map:…" for mapped sliders)
  */
-export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),onFocus=()=>{},onWrite=()=>{}}={}){
+export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),onFocus=()=>{},onWrite=()=>{},onWaiting=()=>{}}={}){
  let focus=0;
  // Per chip:param — picked up, last knob position, value last written, glide.
  const states=new Map();
@@ -79,7 +81,7 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
  // A slider changed by anything else (drag, patch load, a re-rendered card) must be picked up again.
  function checkOwnership(state,input){
   if(state.input!==input||(state.written!==null&&input.value!==state.written)){
-   state.picked=false;state.written=null;state.pos=null;state.target=null;state.input=input;
+   state.picked=false;state.written=null;state.pos=null;state.target=null;state.input=input;state.waitReported=null;
    return false;
   }
   return true;
@@ -128,9 +130,14 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
   if(!state.picked){
    const from=state.knob;
    state.knob=knobPos;
-   if(!knobReaches(from,knobPos,sliderPos))return 'waiting';
+   if(!knobReaches(from,knobPos,sliderPos)){
+    // Once per wait, and again if the slider moved meanwhile (a patch load): the direction may change.
+    if(state.waitReported!==input.value){state.waitReported=input.value;onWaiting(key,input,knobPos<sliderPos?'up':'down')}
+    return 'waiting';
+   }
    state.picked=true;
   }
+  state.waitReported=null;
   state.knob=knobPos;
   if(state.pos===null)state.pos=sliderPos;
   state.target=knobPos;
@@ -157,7 +164,7 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
   // Each SID's knobs must be picked up again: the physical knobs moved while
   // another SID had focus, and a stale position could fake a crossing.
   // Only the focus-relative knobs: a mapped slider (moveSlider with its own key) keeps its pickup.
-  for(const [key,state] of states)if(/^\d+:/.test(key)){state.picked=false;state.knob=null}
+  for(const [key,state] of states)if(/^\d+:/.test(key)){state.picked=false;state.knob=null;state.waitReported=null}
   emitFocus();
   return true;
  }

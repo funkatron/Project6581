@@ -65,6 +65,21 @@ With DAW mode on, choose **Session** on the Launchkey (Shift + pads). The 16 pad
 
 `src/tools/launchkey-check.html` (on the site: `…/src/tools/launchkey-check.html`) is a standalone page for checking a Launchkey's MIDI on a new computer, without the synth. It lists every MIDI port, logs messages from all inputs (port, hex, decoded), sends the DAW-mode messages the app uses, sweeps the colour palette across the Session pads (8 pages of 16), tests the drum-pad light channel, and copies the log for a bug report. It leaves DAW mode when closed.
 
+## Messages in the status footer
+
+The bar under the keyboard shows MIDI events for 6 seconds:
+
+| Event | Example |
+|---|---|
+| Controller connected / disconnected, MIDI off | MIDI: Launchkey MK3 37 LKMK3 MIDI In connected (Novation Launchkey MK3 profile) |
+| Track ◀ ▶ | Knobs 1–8 → SID 2 |
+| A knob not picked up yet (once per wait; again if the slider moved) | SID 2 filter resonance: turn the knob down to 44% to take over |
+| Play / Stop / Loop | Playing: pattern and drums · Stopped · Latch on |
+| DAW mode, pad layout, lane, problems | Launchkey pads: step sequencer (Kick; ▲ ▼ change lane) · Pads edit: Snare · No DAW port found… |
+| Map mode | Mapped: Latch ← ch 10 note E2 · Unmapped: Latch |
+
+Patch messages (loaded, saved, deleted, errors) show there too; routine refreshes such as the unsaved-changes marker do not.
+
 ## MIDI map mode
 
 Map any knob, fader or button on the controller to an on-screen control, Ableton Live style.
