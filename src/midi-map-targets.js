@@ -87,14 +87,15 @@ export function findControl(doc,key){
 }
 
 /**
- * Drive a mapped control. Sliders follow the controller with pickup and
+ * Drive a mapped control (`value` 0–127: a CC value, or a note's velocity with
+ * 0 for note-off). Sliders follow the controller with pickup and
  * smoothing (`knobs.moveSlider`); buttons click once each time the value
  * rises through 64 (a press), so a knob mapped to a button does not repeat.
  * `last` is a Map of previous values per control change.
  */
 export function applyMapping(mapping,value,{doc,knobs,last}){
  const control=findControl(doc,mapping.key);
- const id=mapping.channel+':'+mapping.cc;
+ const id=(mapping.msg??'cc')+':'+mapping.channel+':'+mapping.cc;
  const before=last.get(id)??0;
  last.set(id,value);
  if(!control)return 'missing';

@@ -11,7 +11,7 @@
 - [x] Knobs 1–8 on the focused SID (Track ◀ ▶), mod wheel vibrato, pickup and smoothing — [docs/midi-controllers.md](../docs/midi-controllers.md)
 - [x] Launchkey buttons: Play, Stop, Record, Loop (Latch), pads ▲ ▼ (patch), pads ▶ (page)
 - [x] MIDI map mode (Ableton-style: MAP, tap, move; per-controller mappings)
-- [ ] Learn note messages (pads/buttons set to send notes)
+- [x] Learn note messages (pads, keys, buttons set to send notes)
 - [ ] Optional owner verify — [desktop-chromium-qa.md](../docs/desktop-chromium-qa.md) **MIDI (Step E)**
 
 ## iPad Safari (owner) — not started

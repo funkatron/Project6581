@@ -96,6 +96,8 @@ export function mountMidiInput({
  onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},onCc=()=>false,
  // Launchkey DAW mode: Session pads, and the DAW connection state ({active, padMode, message}).
  onDawPad=()=>{},onDawState=()=>{},
+ // MIDI map mode and note mappings see notes before the keyboard and drum pads. True means handled.
+ onNote=()=>false,
  settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
@@ -173,6 +175,7 @@ export function mountMidiInput({
   // MIDI map mode and its mappings see every control change first, on any channel
   // (a mapping keeps the channel it was learned on). True means handled.
   if(msg.kind==='cc'&&onCc(msg,profile))return;
+  if((msg.kind==='note-on'||msg.kind==='note-off')&&onNote(msg,profile))return;
   // The drum channel plays drum lanes and never the keyboard, whatever the channel filter.
   const drums=drumChannel();
   if(drums&&msg.channel===drums){

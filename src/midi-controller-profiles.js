@@ -156,8 +156,16 @@ export function profileHasKnobs(profile){
  return (profile?.controls??[]).some(entry=>entry.action==='knob');
 }
 
-/** A physical control's name for display: the profile's label, else "ch 1 CC 74" (short "1/74"). */
-export function ccName(profile,channel,cc,{short=false}={}){
+const NOTE_LETTERS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+/** "C4" for 60, as the on-screen keyboard names notes (ASCII #, for tags and the Launchkey screen). */
+export function midiNoteName(note){return NOTE_LETTERS[note%12]+(Math.floor(note/12)-1)}
+
+/**
+ * A physical control's name for display: the profile's label, else "ch 1 CC 74"
+ * (short "1/74"); for a note (msg 'note'), "ch 10 note E2" (short "10/E2").
+ */
+export function ccName(profile,channel,cc,{short=false,msg='cc'}={}){
+ if(msg==='note')return short?channel+'/'+midiNoteName(cc):'ch '+channel+' note '+midiNoteName(cc);
  const entry=(profile?.controls??[]).find(item=>item.cc===cc&&(item.channel===channel||item.channel===0));
  if(entry?.label)return short?(entry.short??entry.label):entry.label;
  return short?channel+'/'+cc:'ch '+channel+' CC '+cc;

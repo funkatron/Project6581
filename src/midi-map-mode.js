@@ -16,20 +16,23 @@ const LAYOUT_INTERVAL_MS=400;
  * Pure learning step: assign a control change to the selected target.
  * Returns the new mapping list (one mapping per control change and per target).
  */
-export function assignMapping(mappings,{channel,cc,key,kind,label}){
- const rest=mappings.filter(m=>!(m.channel===channel&&m.cc===cc)&&m.key!==key);
- return [...rest,{channel,cc,key,kind,label}];
+export function assignMapping(mappings,{channel,cc,key,kind,label,msg='cc'}){
+ const rest=mappings.filter(m=>!(m.channel===channel&&m.cc===cc&&(m.msg??'cc')===msg)&&m.key!==key);
+ return [...rest,{channel,cc,key,kind,label,msg}];
 }
 
 /** Tags for the overlay: key → {text, title, profile}. User mappings win over the profile's. */
 export function mappingTags({mappings,profileTags=[],ccName}){
  const tags=new Map();
- const userCcs=new Set(mappings.map(m=>m.channel+':'+m.cc));
+ const userCcs=new Set(mappings.filter(m=>(m.msg??'cc')==='cc').map(m=>m.channel+':'+m.cc));
  for(const tag of profileTags){
   if(userCcs.has(tag.channel+':'+tag.cc))continue;
   tags.set(tag.key,{text:tag.short,title:tag.label+' (controller default)',profile:true});
  }
- for(const m of mappings)tags.set(m.key,{text:ccName(m.channel,m.cc,{short:true}),title:ccName(m.channel,m.cc),profile:false});
+ for(const m of mappings){
+  const msg=m.msg??'cc';
+  tags.set(m.key,{text:ccName(m.channel,m.cc,{short:true,msg}),title:ccName(m.channel,m.cc,{msg}),profile:false});
+ }
  return tags;
 }
 
@@ -75,7 +78,7 @@ export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTag
    else if(!selected)line='MIDI map · Tap a highlighted control, then move or press a control on the '+midi.controller+'.';
    else{
     const m=selectedMapping();
-    line=selected.label+(m?' ← '+ccName(m.channel,m.cc):'')+' · Move or press a control on the controller.';
+    line=selected.label+(m?' ← '+ccName(m.channel,m.cc,{msg:m.msg??'cc'}):'')+' · Move or press a control on the controller.';
    }
   }
   text.textContent=line;
@@ -172,12 +175,16 @@ export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTag
   layout();
   return true;
  }
- /** A control change while map mode is on: learned if a control is selected; consumed (true) unless unlearnable. */
- function learn(channel,cc){
-  if(!active||UNLEARNABLE_CCS.includes(cc))return false;
-  if(!selected)return true;
-  setMappings(assignMapping(getMappings(),{channel,cc,key:selected.key,kind:selected.kind,label:selected.label}));
-  message=selected.label+' ← '+ccName(channel,cc)+'. Tap another control, or Done.';
+ /**
+  * A control change (msg 'cc') or note (msg 'note', `pressed` for a note-on) while map mode
+  * is on: learned if a control is selected; consumed (true) unless unlearnable. Notes are
+  * learned on press only, and never play while mapping.
+  */
+ function learn(channel,cc,{msg='cc',pressed=true}={}){
+  if(!active||(msg==='cc'&&UNLEARNABLE_CCS.includes(cc)))return false;
+  if(!selected||!pressed)return true;
+  setMappings(assignMapping(getMappings(),{channel,cc,key:selected.key,kind:selected.kind,label:selected.label,msg}));
+  message=selected.label+' ← '+ccName(channel,cc,{msg})+'. Tap another control, or Done.';
   layout();
   return true;
  }

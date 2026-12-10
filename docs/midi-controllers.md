@@ -79,7 +79,8 @@ Map any knob, fader or button on the controller to an on-screen control, Ableton
 - One controller control drives one on-screen control; mapping it again moves it. Your mappings override the controller profile's (map Loop elsewhere and it stops toggling Latch).
 - Buttons act once per press (value rising through 64), so a knob mapped to a button does not repeat.
 - Saved per controller with the other MIDI settings. Prefs → MIDI controller shows how many there are and has **Clear all mappings**.
-- Sustain (CC64) is never learned. Only control changes (CC) are learned: a pad or button set to send notes (for example in a Novation Components custom mode) cannot be mapped yet.
+- **Notes can be mapped too:** a key, a drum pad or a button set to send notes (for example in a Novation Components custom mode). The tag shows channel and note (`10/E2`). A mapped note presses a button on note-on, and sets a slider to its velocity. Mapped notes no longer play the keyboard or drums; while map mode is on, notes do not play at all.
+- Sustain (CC64) is never learned.
 - If you change what a Launchkey control sends (Novation Components), map it here: map mode records the channel and CC that actually arrive.
 
 ## Knobs
