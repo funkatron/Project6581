@@ -1,7 +1,8 @@
 // MIDI knobs → per-SID sliders (Launchkey knobs 1–8 and later MIDI Learn).
 //
 // Knobs move the focused SID: SID 1, 2, 3 or All, stepped by the controller's
-// Track buttons. A knob writes its slider exactly as a drag does (value, then an
+// Track buttons. On the DRUMS page they move the drum SIDs instead: SID 4, 5, 6
+// or All drums (cutoff, resonance, volume, and the bus card's envelope and pulse width). A knob writes its slider exactly as a drag does (value, then an
 // `input` event, and `change` when it settles), so every view, the patch's
 // unsaved mark and the audio follow the same path as the on-screen fader.
 //
@@ -28,6 +29,13 @@ export const KNOB_SLIDERS=Object.freeze({
  volume:{selector:'input[data-filter="volume"]',label:'Volume'}
 });
 
+/**
+ * Drum SIDs (4–6): the knob parameters their bus card has, as `data-drum-prop`
+ * on the card's sliders (drum-slot-voice-ui.js; pulse width only for a pulse wave). Cutoff, resonance and volume
+ * use the melodic selectors (the drum SID cards carry data-engine 3–5).
+ */
+export const DRUM_KNOB_PROPS=Object.freeze(['pulse','attack','decay','sustain','release']);
+
 /** Focus steps for Track ◀ ▶: SID 1, SID 2, SID 3, All. */
 export const FOCUS_STEPS=Object.freeze([
  Object.freeze({label:'SID 1',chips:Object.freeze([0])}),
@@ -35,6 +43,16 @@ export const FOCUS_STEPS=Object.freeze([
  Object.freeze({label:'SID 3',chips:Object.freeze([2])}),
  Object.freeze({label:'All',chips:Object.freeze([0,1,2])})
 ]);
+
+/** Focus steps for Track ◀ ▶ on the DRUMS page: SID 4 (kick), SID 5 (snare), SID 6 (cymbals), All drums. */
+export const DRUM_FOCUS_STEPS=Object.freeze([
+ Object.freeze({label:'SID 4',chips:Object.freeze([3])}),
+ Object.freeze({label:'SID 5',chips:Object.freeze([4])}),
+ Object.freeze({label:'SID 6',chips:Object.freeze([5])}),
+ Object.freeze({label:'All drums',chips:Object.freeze([3,4,5])})
+]);
+/** Focus step lists by set: `synth` (SID 1–3) everywhere but the DRUMS page, `drums` (SID 4–6) there. */
+export const FOCUS_SETS=Object.freeze({synth:FOCUS_STEPS,drums:DRUM_FOCUS_STEPS});
 
 /** A knob within 1.5 steps of the slider picks it up without crossing. */
 export const PICKUP_TOLERANCE=1.5/127;
@@ -50,10 +68,15 @@ export function knobReaches(from,to,slider){
  return (from-slider)*(to-slider)<=0;
 }
 
-/** The slider for one knob parameter on one melodic SID (inputs carry data-engine). */
+/**
+ * The slider for one knob parameter on one SID: melodic sliders carry data-engine;
+ * a drum SID's envelope sliders are on its bus card (data-drum-bus 0–2 = SID 4–6).
+ */
 export function findKnobSlider(doc,chip,param){
  const spec=KNOB_SLIDERS[param];
  if(!spec||!doc?.querySelector)return null;
+ if(chip>=3&&DRUM_KNOB_PROPS.includes(param))
+  return doc.querySelector('.drum-bus-card[data-drum-bus="'+(chip-3)+'"] input[data-drum-prop="'+param+'"]');
  return doc.querySelector(spec.selector+'[data-engine="'+chip+'"]');
 }
 
@@ -61,14 +84,17 @@ export function findKnobSlider(doc,chip,param){
  * @param {object} options
  * @param {(chip:number,param:string)=>HTMLInputElement|null} options.findInput
  * @param {(fn:()=>void)=>void} [options.schedule] next frame (requestAnimationFrame)
- * @param {(state:{focus:number,label:string,chips:number[]})=>void} [options.onFocus]
+ * @param {()=>('synth'|'drums')} [options.getFocusSet] which SIDs Track ◀ ▶ steps through (the DRUMS page: drums)
+ * @param {(state:{focus:number,label:string,chips:number[],set:string})=>void} [options.onFocus]
  * @param {(key:string,input:HTMLInputElement,direction:'up'|'down')=>void} [options.onWaiting] a knob
  *   is not picked up yet: once per wait, with the way to turn it to reach the slider
  * @param {(key:string,input:HTMLInputElement)=>void} [options.onWrite] after each slider write
  *   (key "chip:param" for the focus-relative knobs, "map:…" for mapped sliders)
  */
-export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),onFocus=()=>{},onWrite=()=>{},onWaiting=()=>{}}={}){
- let focus=0;
+export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),getFocusSet=()=>'synth',onFocus=()=>{},onWrite=()=>{},onWaiting=()=>{}}={}){
+ // One focus per set, so leaving the DRUMS page and coming back keeps each choice.
+ const focusBySet={synth:0,drums:0};
+ let lastSet=null;
  // Per chip:param — picked up, last knob position, value last written, glide.
  const states=new Map();
  const gliding=new Set();
@@ -149,30 +175,47 @@ export function createMidiKnobControl({findInput,schedule=fn=>setTimeout(fn,16),
  function knob(param,value){
   const spec=KNOB_SLIDERS[param];
   if(!spec)return [];
-  return FOCUS_STEPS[focus].chips.map(chip=>
+  return current().chips.map(chip=>
    ({chip,result:moveSlider(chip+':'+param,findInput(chip,param),value,spec.curve??'linear')}));
  }
- function emitFocus(){
-  const step=FOCUS_STEPS[focus];
-  onFocus({focus,label:step.label,chips:[...step.chips]});
- }
- /** Track ◀ (-1) / ▶ (+1): SID 1 → 2 → 3 → All, stopping at either end. */
- function stepFocus(delta){
-  const next=Math.max(0,Math.min(FOCUS_STEPS.length-1,focus+Math.sign(delta)));
-  if(next===focus)return false;
-  focus=next;
-  // Each SID's knobs must be picked up again: the physical knobs moved while
-  // another SID had focus, and a stale position could fake a crossing.
-  // Only the focus-relative knobs: a mapped slider (moveSlider with its own key) keeps its pickup.
+ // Each SID's knobs must be picked up again: the physical knobs moved while
+ // another SID had focus, and a stale position could fake a crossing.
+ // Only the focus-relative knobs: a mapped slider (moveSlider with its own key) keeps its pickup.
+ function resetPickup(){
   for(const [key,state] of states)if(/^\d+:/.test(key)){state.picked=false;state.knob=null;state.waitReported=null}
+ }
+ function setName(){
+  const name=getFocusSet();
+  const set=FOCUS_SETS[name]?name:'synth';
+  // The page changed: the knobs now move other SIDs.
+  if(lastSet!==null&&set!==lastSet)resetPickup();
+  lastSet=set;
+  return set;
+ }
+ function current(){
+  const set=setName();
+  return FOCUS_SETS[set][focusBySet[set]];
+ }
+ function emitFocus(){
+  const set=setName(),focus=focusBySet[set],step=FOCUS_SETS[set][focus];
+  onFocus({focus,label:step.label,chips:[...step.chips],set});
+ }
+ /** Track ◀ (-1) / ▶ (+1): SID 1 → 2 → 3 → All (DRUMS page: SID 4 → 5 → 6 → All drums), stopping at either end. */
+ function stepFocus(delta){
+  const set=setName(),steps=FOCUS_SETS[set];
+  const next=Math.max(0,Math.min(steps.length-1,focusBySet[set]+Math.sign(delta)));
+  if(next===focusBySet[set])return false;
+  focusBySet[set]=next;
+  resetPickup();
   emitFocus();
   return true;
  }
  return {
   knob,moveSlider,stepFocus,
-  get focus(){return focus},
-  get focusLabel(){return FOCUS_STEPS[focus].label},
-  get focusChips(){return [...FOCUS_STEPS[focus].chips]},
+  get focus(){return focusBySet[setName()]},
+  get focusSet(){return setName()},
+  get focusLabel(){return current().label},
+  get focusChips(){return [...current().chips]},
   refreshFocus:emitFocus
  };
 }
@@ -202,11 +245,12 @@ export function handleMidiControl(control,value,{knobs,setModWheel=()=>{},button
 }
 
 /**
- * Marks the focused SID's groups on the Synth page (UI v2 `.ss-synth-group`)
- * with `is-midi-focus`; `chips` empty clears the mark. An outline, so nothing reflows.
+ * Marks the focused SID's groups on the Synth page (UI v2 `.ss-synth-group`) and
+ * drum SID columns on the DRUMS page (`.ss-drums-sid`) with `is-midi-focus`;
+ * `chips` empty clears the mark. An outline, so nothing reflows.
  */
 export function paintMidiFocus(doc,chips){
- for(const group of doc?.querySelectorAll?.('.ss-synth-group[data-engine]')??[]){
+ for(const group of doc?.querySelectorAll?.('.ss-synth-group[data-engine],.ss-drums-sid[data-engine]')??[]){
   group.classList.toggle('is-midi-focus',chips.includes(Number(group.dataset.engine)));
  }
 }
@@ -214,7 +258,7 @@ export function paintMidiFocus(doc,chips){
 /** Prefs status line for the knobs. */
 export function knobStatusText(active,label){
  return active
-  ?'Knobs 1–8 control '+label+': cutoff, resonance, pulse width, attack, decay, sustain, release, volume. Track ◀ ▶ selects the SID.'
+  ?'Knobs 1–8 control '+label+': cutoff, resonance, pulse width, attack, decay, sustain, release, volume. Track ◀ ▶ selects the SID (on the DRUMS page, SID 4–6).'
   :'This controller has no built-in knob map.';
 }
 

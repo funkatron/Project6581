@@ -17,6 +17,8 @@ export const KNOB_PARAMS=Object.freeze(['cutoff','resonance','pulse','attack','d
  * focused SID), `transport-play` / `transport-stop`, `record`, `latch`,
  * `patch-prev` / `patch-next` and `next-tab` (see midi-buttons.js), and `lane-prev` /
  * `lane-next` (the pad sequencer's drum lane; see sid-studio.js).
+ * `port:'daw'` marks an entry for messages from the DAW In port only (DAW mode); it
+ * wins over an entry for the same channel and CC there, and is ignored on the MIDI port.
  */
 const GENERIC_CONTROLS=Object.freeze([
  Object.freeze({channel:0,cc:1,action:'mod-wheel',label:'Mod wheel',short:'Mod'})
@@ -42,6 +44,9 @@ const LAUNCHKEY_MK3_CONTROLS=Object.freeze([
  // Track ◀ ▶ choose which SID the knobs move: SID 1 → 2 → 3 → All.
  Object.freeze({channel:16,cc:102,action:'focus-prev',label:'Track ◀',short:'Trk◀'}),
  Object.freeze({channel:16,cc:103,action:'focus-next',label:'Track ▶',short:'Trk▶'}),
+ // In DAW mode Track ◀ ▶ stepped the wrong way (Edward, 2026-12-10): there 103 is ◀ and 102 is ▶.
+ Object.freeze({channel:16,cc:103,action:'focus-prev',label:'Track ◀',short:'Trk◀',daw:true,port:'daw'}),
+ Object.freeze({channel:16,cc:102,action:'focus-next',label:'Track ▶',short:'Trk▶',daw:true,port:'daw'}),
  // Buttons (Edward, 2026-12-09): Play / Stop the sequencer and drums, Record = REC,
  // Loop = Arp Latch, pads ▶ = next editor tab (SYNTH → SEQ → DRUMS → FX).
  // Pads ▲ ▼ select the drum lane the Session-layout pads edit, and do nothing else:
@@ -153,10 +158,15 @@ export function drumLaneForNote(note,profile=GENERIC_PROFILE){
  return map[note]??null;
 }
 
-/** The mapped control for a control change, or null. A fixed-channel entry wins over an any-channel one. */
-export function controlForCc(profile,channel,cc){
- const list=profile?.controls??GENERIC_PROFILE.controls;
- return list.find(entry=>entry.cc===cc&&entry.channel===channel)
+/**
+ * The mapped control for a control change, or null. From DAW In (`daw`), a `port:'daw'`
+ * entry wins; otherwise those are skipped. A fixed-channel entry wins over an any-channel one.
+ */
+export function controlForCc(profile,channel,cc,{daw=false}={}){
+ const list=(profile?.controls??GENERIC_PROFILE.controls).filter(entry=>entry.port!=='daw'||daw);
+ const match=entry=>entry.cc===cc&&entry.channel===channel;
+ return (daw?list.find(entry=>entry.port==='daw'&&match(entry)):null)
+  ??list.find(match)
   ??list.find(entry=>entry.cc===cc&&entry.channel===0)??null;
 }
 

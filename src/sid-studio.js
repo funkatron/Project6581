@@ -1052,11 +1052,12 @@ function setMidiModWheel(cents){
 }
 $('keyboardRoute')?.addEventListener('change',applyPitchBend);
 $('keyboardRoute')?.addEventListener('change',applyModWheel);
-// MIDI knobs move the focused SID's sliders (Track ◀ ▶: SID 1, 2, 3, All).
+// MIDI knobs move the focused SID's sliders (Track ◀ ▶: SID 1, 2, 3, All; on the DRUMS page SID 4, 5, 6, All drums).
 let midiKnobsActive=false;
 const midiKnobs=createMidiKnobControl({
  findInput:(chip,param)=>findKnobSlider(document,chip,param),
  schedule:fn=>requestAnimationFrame(fn),
+ getFocusSet:()=>$('workspace')?.dataset?.tab==='drum'?'drums':'synth',
  onFocus:focus=>{paintMidiKnobs();announceStatus('Knobs 1–8 → '+focus.label)},
  // Pickup: say once which way to turn a knob that has not reached its slider yet.
  onWaiting:(key,input,direction)=>announceStatus((input.getAttribute('aria-label')||'Knob')+': turn the knob '+direction
@@ -1177,6 +1178,21 @@ for(const [action,delta] of [['lane-prev',-1],['lane-next',1]]){
  };
 }
 releaseMidiNotes=midiInput.releaseAll;
+// The DRUMS page has its own knob focus (SID 4–6): repaint the outline and Prefs line when the page changes.
+{
+ const workspace=$('workspace');
+ if(workspace&&typeof MutationObserver==='function'){
+  let tab=workspace.dataset.tab;
+  new MutationObserver(()=>{
+   if(workspace.dataset.tab===tab)return;
+   const wasDrums=tab==='drum',isDrums=workspace.dataset.tab==='drum';
+   tab=workspace.dataset.tab;
+   if(wasDrums===isDrums||!midiKnobsActive)return;
+   paintMidiKnobs();
+   announceStatus('Knobs 1–8 → '+midiKnobs.focusLabel);
+  }).observe(workspace,{attributes:true,attributeFilter:['data-tab']});
+ }
+}
 // Built-in mappings, tagged in map mode: the knobs on the focused SID, and the buttons with an on-screen twin.
 const PROFILE_TAG_TARGETS={record:'#recordToggle',latch:'#genLedLatch'};
 const FILTER_KNOBS=['cutoff','resonance','volume'];

@@ -119,6 +119,8 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  sidsModule.element.classList.add('ss-drums-sids');
  const sids=DRUM_SIDS.map(spec=>{
   const column=el(doc,'div','ss-drums-sid ss-drums-sid--'+spec.tint);
+  // MIDI knob focus (Track ◀ ▶ on the DRUMS page) outlines this column: paintMidiFocus.
+  column.dataset.engine=String(spec.chip);
   column.style.setProperty('background',tintBackground(spec.tint));
   const title=button(doc,'ss-drums-sid__name','SID '+spec.sid+' · '+spec.name,'Edit SID '+spec.sid+' '+spec.name+' sound');
   title.setAttribute('aria-haspopup','dialog');
