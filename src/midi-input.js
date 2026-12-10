@@ -1,5 +1,5 @@
 import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
-import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote} from './midi-controller-profiles.js?v=__BUILD_ID__';
+import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 
 function listInputs(access){
@@ -74,7 +74,7 @@ export function createMidiInputController({
    bent=msg.value!==8192;
    onPitchBend(msg.value,msg.channel);
   }
-  // Other controllers and aftertouch are not mapped yet and are ignored.
+  // Mapped controllers are handled by mountMidiInput; others and aftertouch are ignored.
  }
  function releaseAll(){
   for(const key of [...midiKeys]){
@@ -91,7 +91,8 @@ export function createMidiInputController({
 
 export function mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
- onPitchBend=()=>{},onDrumHit=()=>{},settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
+ onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},
+ settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
  const portSelect=$('midiPort');
@@ -100,7 +101,7 @@ export function mountMidiInput({
  const bendSelect=$('midiPitchBendRange');
  const drumSelect=$('midiDrumChannel');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{}};
- let access=null,activeInput=null,profile=profileForPort('');
+ let access=null,activeInput=null,profile=profileForPort(''),wheelMoved=false;
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
   onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange()))});
@@ -127,14 +128,31 @@ export function mountMidiInput({
    }
    return;
   }
+  // Profile-mapped controls (knobs, mod wheel, buttons). A fixed-channel mapping
+  // works whatever the channel filter, as the drum pads do.
+  if(msg.kind==='cc'&&msg.controller!==64){
+   const control=controlForCc(profile,msg.channel,msg.controller);
+   if(control){
+    if(!control.channel&&!channelMatches(msg.channel))return;
+    if(control.action==='mod-wheel')wheelMoved=msg.value!==0;
+    onControl(control,msg.value);
+    return;
+   }
+  }
   if(!channelMatches(msg.channel))return;
   controller.onMidiMessage(event);
+ }
+ function releaseAll(){
+  controller.releaseAll();
+  // A changed port or channel may never send the wheel back to zero.
+  if(wheelMoved){wheelMoved=false;onControl({channel:0,cc:1,action:'mod-wheel'},0)}
  }
  function bindInput(input){
   if(activeInput)activeInput.onmidimessage=null;
   activeInput=input;
   profile=profileForPort(input?.name||'');
   syncProfileControls();
+  onProfile(input?profile:null);
   controller.setSourceTag('midi:'+(input?.name||input?.id||'in'));
   if(activeInput)activeInput.onmidimessage=onMidiMessage;
  }
@@ -161,7 +179,7 @@ export function mountMidiInput({
  async function connectPort(id){
   if(!access){bindInput(null);return}
   const input=id?access.inputs.get(id):null;
-  if(!input||(activeInput&&activeInput!==input))controller.releaseAll();
+  if(!input||(activeInput&&activeInput!==input))releaseAll();
   bindInput(input||null);
   if(input){
    settings.set({portId:input.id,portName:input.name||''});
@@ -178,7 +196,7 @@ export function mountMidiInput({
    access=await navigator.requestMIDIAccess({sysex:false});
    access.onstatechange=()=>{
     const prev=portSelect.value;
-    if(activeInput&&!access.inputs.has(activeInput.id))controller.releaseAll();
+    if(activeInput&&!access.inputs.has(activeInput.id))releaseAll();
     fillPorts(prev);
     void connectPort(portSelect.value);
    };
@@ -194,23 +212,23 @@ export function mountMidiInput({
   settings.set({enabled:enable.checked});
   if(enable.checked)void requestAccess();
   else{
-   controller.releaseAll();
+   releaseAll();
    bindInput(null);
    setStatus('MIDI input off.');
   }
  });
  portSelect.addEventListener('change',()=>{
-  controller.releaseAll();
+  releaseAll();
   void connectPort(portSelect.value);
  });
  channelSelect.addEventListener('change',()=>{
   settings.set({channel:Number(channelSelect.value)||0});
-  controller.releaseAll();
+  releaseAll();
  });
  drumSelect?.addEventListener('change',()=>{
   const channel=Number(drumSelect.value);
   if(!Number.isInteger(channel)||channel<0||channel>16){syncProfileControls();return}
-  controller.releaseAll();
+  releaseAll();
   settings.setProfileSettings(profile,{drumChannel:channel});
  });
  bendSelect?.addEventListener('change',()=>{
@@ -233,5 +251,5 @@ export function mountMidiInput({
    }).catch(()=>{});
   }
  }
- return {releaseAll:()=>controller.releaseAll()};
+ return {releaseAll};
 }

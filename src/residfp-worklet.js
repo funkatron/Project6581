@@ -103,6 +103,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // Audio-rendered frames, rather than throttled page timers, cap capture.
     this.monitorRecording=false;this.recordFrames=0;this.recordMaxFrames=0;
     this.modulationConfig=null;
+    // MIDI mod wheel: extra vibrato depth (cents) on the listed melodic chips. Live, never saved.
+    this.modWheel={depth:0,chips:[]};
     this.lfoPhase=[];
     // Step 3a: copy of the page's sequencing state (sequencer-mirror.js).
     this.mirror=null;this.mirrorError=null;this.mirrorStatusPending=false;this.mirrorStatusFrame=-Infinity;
@@ -171,6 +173,11 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       else if(data?.type==='modulation-config'){
         this.modulationConfig=data;
         this.lfoPhase=Array.isArray(data.lfos)?data.lfos.map(()=>data.phaseOffset??0):[];
+      }
+      else if(data?.type==='mod-wheel'){
+        const depth=Number.isFinite(data.depth)?Math.max(0,Math.min(100,data.depth)):0;
+        const chips=Array.isArray(data.chips)?data.chips.filter(chip=>Number.isInteger(chip)&&chip>=0&&chip<DRUM_CHIP_START):[];
+        this.modWheel={depth,chips};
       }
       else if(data?.type==='event-log-enable'){
         this.eventLogEnabled=data.enabled===true;this.pendingNoteEvents.length=0;
@@ -353,8 +360,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   // LFO offsets for the pitch targets on one melodic chip, in target units.
   pitchLfoOffsets(chip){
     const offsets={pitchOffset:0,vibratoDepth:0,vibratoRate:0};
+    if(chip>=DRUM_CHIP_START)return offsets;
+    if(this.modWheel.depth>0&&this.modWheel.chips.includes(chip))offsets.vibratoDepth+=this.modWheel.depth;
     const config=this.modulationConfig;
-    if(!config||!Array.isArray(config.lfos)||chip>=DRUM_CHIP_START)return offsets;
+    if(!config||!Array.isArray(config.lfos))return offsets;
     const ranges={pitchOffset:[-24,24],vibratoDepth:[0,100],vibratoRate:[0.5,12]};
     for(const [index,lfo] of config.lfos.entries()){
       if(!lfo.enabled||!lfo.depth||!ranges[lfo.target])continue;

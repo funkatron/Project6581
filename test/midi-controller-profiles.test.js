@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {profileForPort,rankInputPort,pickDefaultInput,GENERIC_PROFILE,normalizePitchBendRange,drumLaneForNote,normalizeDrumChannel} from '../src/midi-controller-profiles.js';
+import {profileForPort,rankInputPort,pickDefaultInput,GENERIC_PROFILE,normalizePitchBendRange,drumLaneForNote,normalizeDrumChannel,controlForCc,profileHasKnobs,KNOB_PARAMS} from '../src/midi-controller-profiles.js';
 import {createMidiSettings,readMidiSettings,MIDI_SETTINGS_KEY} from '../src/midi-settings.js';
 import {mountMidiInput} from '../src/midi-input.js';
 
@@ -78,11 +78,13 @@ function fakeEnvironment({saved=null,permission='granted',inputs=RAIDEN}={}){
  globalThis.document={createElement:()=>({value:'',textContent:''})};
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{requestMIDIAccess:async()=>access}});
  const permissions={query:async()=>({state:permission})};
- const bends=[],keys=[],hits=[];
+ const bends=[],keys=[],hits=[],controls=[],profiles=[];
  const mount=()=>mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown:n=>keys.push(n),keyUp(){},
-  onPitchBend:s=>bends.push(s),onDrumHit:lane=>hits.push(lane),settings:createMidiSettings({storage:store}),permissions});
+  onPitchBend:s=>bends.push(s),onDrumHit:lane=>hits.push(lane),
+  onControl:(control,value)=>controls.push([control.action,control.param??null,value]),onProfile:profile=>profiles.push(profile?.id??null),
+  settings:createMidiSettings({storage:store}),permissions});
  const fire=(id,type='change')=>listeners.get(id+':'+type)?.();
- return {elements,ports,store,mount,fire,bends,keys,hits};
+ return {elements,ports,store,mount,fire,bends,keys,hits,controls,profiles};
 }
 const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
 
@@ -172,4 +174,51 @@ test('Prefs has the drum pads channel control, 10 selected, and the studio plays
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  assert.match(html,/<select id="midiDrumChannel"><option value="0">Off<\/option>.*<option value="10" selected>10<\/option>/);
  assert.match(studio,/onDrumHit:lane=>\{if\(!sidMusicalInputBlocked\(\)\)auditionDrumLane\(lane\)\}/);
+});
+
+test('the Launchkey profile maps knobs 1–8, the mod wheel and Track ◀ ▶; generic maps only the GM mod wheel',()=>{
+ const launchkey=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
+ assert.deepEqual([21,22,23,24,25,26,27,28].map(cc=>controlForCc(launchkey,1,cc)?.param),KNOB_PARAMS);
+ assert.deepEqual(KNOB_PARAMS,['cutoff','resonance','pulse','attack','decay','sustain','release','volume']);
+ assert.equal(controlForCc(launchkey,1,1).action,'mod-wheel');
+ assert.equal(controlForCc(launchkey,16,102).action,'focus-prev');
+ assert.equal(controlForCc(launchkey,16,103).action,'focus-next');
+ assert.equal(controlForCc(launchkey,2,21),null,'knobs are fixed to channel 1');
+ assert.equal(controlForCc(launchkey,1,102),null,'Track buttons are fixed to channel 16');
+ assert.equal(controlForCc(GENERIC_PROFILE,5,1).action,'mod-wheel');
+ assert.equal(controlForCc(GENERIC_PROFILE,1,21),null);
+ assert.equal(profileHasKnobs(launchkey),true);assert.equal(profileHasKnobs(GENERIC_PROFILE),false);assert.equal(profileHasKnobs(null),false);
+});
+
+test('Launchkey knobs and Track buttons reach the studio whatever the channel filter; sustain and keys are unchanged',async()=>{
+ const env=fakeEnvironment();
+ env.mount();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ assert.equal(env.profiles.at(-1),'launchkey-mk3');
+ env.elements.midiChannel.value='5';env.fire('midiChannel');
+ const send=bytes=>env.ports.get('midi').onmidimessage({data:bytes});
+ send([0xb0,21,64]);send([0xb0,28,10]);send([0xbf,103,127]);send([0xbf,103,0]);send([0xb0,1,90]);
+ assert.deepEqual(env.controls,[['knob','cutoff',64],['knob','volume',10],['focus-next',null,127],['focus-next',null,0],['mod-wheel',null,90]]);
+ send([0xb0,64,127]);send([0xb0,74,127]);// sustain and an unmapped CC
+ assert.equal(env.controls.length,5);
+ send([0x90,60,100]);
+ assert.deepEqual(env.keys,[],'the channel filter still applies to keys');
+});
+
+test('a generic controller\'s mod wheel obeys the channel filter, and changing port returns the wheel to zero',async()=>{
+ const env=fakeEnvironment({inputs:[{id:'ks',name:'Arturia KeyStep 37'},{id:'other',name:'Other Keys'}]});
+ env.mount();
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ assert.equal(env.profiles.at(-1),'generic');
+ env.elements.midiChannel.value='2';env.fire('midiChannel');
+ const port=env.ports.get(env.elements.midiPort.value);
+ port.onmidimessage({data:[0xb0,1,100]});
+ assert.deepEqual(env.controls,[],'channel 1 is filtered out');
+ port.onmidimessage({data:[0xb1,1,100]});
+ assert.deepEqual(env.controls,[['mod-wheel',null,100]]);
+ env.elements.midiPort.value=env.elements.midiPort.value==='ks'?'other':'ks';env.fire('midiPort');await settle();
+ assert.deepEqual(env.controls.at(-1),['mod-wheel',null,0]);
+ env.elements.midiEnable.checked=false;env.fire('midiEnable');await settle();
+ assert.equal(env.profiles.at(-1),null,'MIDI off: no profile, so no SID is highlighted');
+ assert.equal(env.controls.length,2,'already at zero: no extra message');
 });

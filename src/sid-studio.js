@@ -57,6 +57,8 @@ import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
+import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
+import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
@@ -91,6 +93,8 @@ function diagnosticTimingSnapshot(){
 const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(message));
 // Step 3b: the worklet counts drum steps alongside the page timer (no playback change).
 const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
+// MIDI mod wheel (cents, live) and whether it has moved; read by updateModulation, so declared early.
+let midiModWheel=0,modWheelArmed=false;
 let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
 const {updateAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
@@ -1028,13 +1032,37 @@ mountPreferencesDialog($);
 // MIDI pitch bend (semitones) bends the melodic SIDs the keyboard plays; drum SIDs never bend.
 let midiPitchBend=0;
 function applyPitchBend(){sidController?.setPitchBend?.(midiPitchBend,routeMask(performanceRouting.keyboard))}
+// MIDI mod wheel: extra vibrato depth (cents) on the same SIDs; live, never saved.
+function applyModWheel(){sidAudio?.setModWheel?.(midiModWheel,routeMask(performanceRouting.keyboard))}
+function setMidiModWheel(cents){
+ midiModWheel=cents;
+ // Vibrato runs from note-on: once the wheel has moved, melodic notes start it
+ // (at their own depth, often 0) so the wheel also reaches notes already held.
+ if(cents>0&&!modWheelArmed){modWheelArmed=true;updateModulation()}
+ applyModWheel();
+}
 $('keyboardRoute')?.addEventListener('change',applyPitchBend);
+$('keyboardRoute')?.addEventListener('change',applyModWheel);
+// MIDI knobs move the focused SID's sliders (Track ◀ ▶: SID 1, 2, 3, All).
+let midiKnobsActive=false;
+const midiKnobs=createMidiKnobControl({
+ findInput:(chip,param)=>findKnobSlider(document,chip,param),
+ schedule:fn=>requestAnimationFrame(fn),
+ onFocus:()=>paintMidiKnobs()
+});
+function paintMidiKnobs(){
+ paintMidiFocus(document,midiKnobsActive?midiKnobs.focusChips:[]);
+ const status=$('midiKnobStatus');
+ if(status)status.textContent=knobStatusText(midiKnobsActive,midiKnobs.focusLabel);
+}
 ({releaseAll:releaseMidiNotes}=mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked:sidMusicalInputBlocked,
  pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note),
  onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()},
  // Drum pads play a lane as the on-screen pads do.
- onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)}
+ onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)},
+ onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel}),
+ onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs()}
 }));
 
 function updateSidFilter(overrides={},engineIndex=0){
@@ -1193,7 +1221,7 @@ function updateModulation({uiOnly=false}={}){
    ?modulation.pulseWithPwm(values.pulse,values.pwmDepth,values.pwmRate,time):values.pulse;
   const live={...sound,pitchEnvelope:sound.pitchEnvelope,pulse:livePulse,
    attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release,
-   pitchLfo:chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
+   pitchLfo:(modWheelArmed&&!isDrumChip(chip))||chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
   engineLiveSettings[chip]=live;
   if(chip===0)currentSidSettings=live;
   const card=querySidEngineCard(chip);
@@ -1239,6 +1267,8 @@ function updateModulation({uiOnly=false}={}){
  sidController.setLiveDetune(globalDetune);
  // A new note controller starts unbent; re-send the wheel's position.
  applyPitchBend();
+ // A new audio engine has no mod wheel either.
+ applyModWheel();
  for(let chip=0;chip<engines.length;chip++){
   // Drum ADSR and pulse belong to the lane hit. Rewriting them from the
   // engine card voice (often a sustaining square) while the sequencer runs
