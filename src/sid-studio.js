@@ -61,6 +61,7 @@ import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,kn
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
 import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
+import {createPadSequencer,LANE_LABELS} from "./launchkey-pad-sequencer.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
@@ -99,6 +100,8 @@ const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(
 const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
 // MIDI mod wheel (cents, live) and whether it has moved; read by updateModulation, so declared early.
 let midiModWheel=0,modWheelArmed=false;
+// Launchkey pad step sequencer (created with MIDI input); the drum clock lights its playhead.
+let midiPadSequencer=null;
 let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
 const {updateAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
@@ -976,7 +979,7 @@ syncWorkletDrumTimingReport();
  triggerDrumStep,
   stopDrumVoices,
  refreshPresetDirty,
- onStep:index=>drumPanelUi.setActiveStep(index),
+ onStep:index=>{drumPanelUi.setActiveStep(index);midiPadSequencer?.setPlayhead(index)},
  shadow:drumShadow,
  workletDrums:()=>Boolean(sidAudio)&&workletDrumTiming.active(),
  arpGrid:()=>phaseLocked(transport.getState())?generatorGrid():null,
@@ -1094,8 +1097,40 @@ const midiInput=mountMidiInput({
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
  // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
- onDawState:state=>{const line=$('midiDawStatus');if(line)line.textContent=state.message+(state.active?' Pads: '+state.padMode+'.':'')}
+ onDawPad:(note,velocity)=>midiPadSequencer?.pad(note,velocity),
+ onDawState:state=>{
+  midiDawState=state;
+  midiPadSequencer?.setActive(state.active&&state.padMode==='session');
+  paintMidiDawStatus();
+ }
 });
+// Session-layout pads edit the drum grid through the cells' own tap path.
+let midiDawState={active:false,padMode:'unknown',message:''};
+function paintMidiDawStatus(){
+ const line=$('midiDawStatus');
+ if(!line)return;
+ const state=midiDawState;
+ line.textContent=state.message+(state.active?' Pads: '+state.padMode+(midiPadSequencer?.active?' (step sequencer, '+LANE_LABELS[midiPadSequencer.lane]+'; pads ▲ ▼ change lane)':'')+'.':'');
+}
+midiPadSequencer=createPadSequencer({
+ send:bytes=>midiInput.daw?.send(bytes),
+ getGrid:()=>transport.drumSequence?.grid,
+ isAudible:lane=>transport.drumLaneAudible(lane),
+ toggleStep:(lane,step)=>document.querySelector('.drum-cell[data-lane="'+lane+'"][data-step="'+step+'"]')?.click(),
+ // Every grid, mute and solo change (cells, patch loads, M/S) goes through the transport state.
+ subscribe:fn=>transport.subscribe(fn),
+ // The DRUMS page outlines the lane the pads edit.
+ onLane:lane=>{
+  if(lane)document.documentElement.dataset.padLane=lane;
+  else delete document.documentElement.dataset.padLane;
+  paintMidiDawStatus();
+ }
+});
+// Pads ▲ ▼ change the sequencer lane while the pads are in step mode, else the patch.
+for(const [action,delta] of [['patch-prev',-1],['patch-next',1]]){
+ const patch=midiButtons[action];
+ midiButtons[action]=()=>{if(midiPadSequencer.active)midiPadSequencer.stepLane(delta);else patch()};
+}
 releaseMidiNotes=midiInput.releaseAll;
 // Built-in mappings, tagged in map mode: the knobs on the focused SID, and the buttons with an on-screen twin.
 const PROFILE_TAG_TARGETS={record:'#recordToggle',latch:'#genLedLatch','patch-prev':'#presetPrev','patch-next':'#presetNext'};

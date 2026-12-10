@@ -450,3 +450,9 @@
 :root[data-ui="2"] .ss-fx-post .ss-meter__ch{height:100%;display:flex;flex-direction:column}
 :root[data-ui="2"] .ss-fx-post .ss-meter__ch i{flex:1;height:auto;min-height:0}
 :root[data-ui="2"] .ss-fx .ss-fader__val{white-space:nowrap;letter-spacing:-.04em}
+
+/* Launchkey pad step sequencer (launchkey-pad-sequencer.js): the lane the pads edit. Outline only, no reflow. */
+:root[data-ui="2"][data-pad-lane="kick"] .drum-cell[data-lane="kick"],
+:root[data-ui="2"][data-pad-lane="sn"] .drum-cell[data-lane="sn"],
+:root[data-ui="2"][data-pad-lane="ch"] .drum-cell[data-lane="ch"],
+:root[data-ui="2"][data-pad-lane="oh"] .drum-cell[data-lane="oh"]{box-shadow:inset 0 0 0 calc(2 * var(--u)) var(--midi-map)}
