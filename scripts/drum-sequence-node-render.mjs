@@ -31,18 +31,20 @@ import {encodeWav} from '../src/wav-encoder.js';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const fixtureDir=path.join(root,'test/fixtures/drum-audio');
 export const SAMPLE_RATE=48000;
+/** Rates the app offers (Prefs → Audio engine → Sample rate); the engine accepts 8–96 kHz. */
+export const SAMPLE_RATES=Object.freeze([44100,48000,96000]);
 const BLOCK=128;
 /** Same length as the browser recorder: the bars plus 500 ms of tail. */
 const TAIL_MS=500;
-/** Audio before the first step, as the page's drum start leaves a short lead. */
-const LEAD_FRAMES=BLOCK*4;
+/** Audio before the first step, as the page's drum start leaves a short lead (about 10.7 ms, in whole blocks). */
+export const leadFramesFor=sampleRate=>Math.max(1,Math.round(BLOCK*4*sampleRate/SAMPLE_RATE/BLOCK))*BLOCK;
 
 /** Loads the real processor class into a vm context; `scope.currentFrame` is the audio clock. */
-export function loadWorklet({source=readFileSync(path.join(root,'src/residfp-worklet.js'),'utf8'),WebAssemblyImpl=WebAssembly}={}){
+export function loadWorklet({source=readFileSync(path.join(root,'src/residfp-worklet.js'),'utf8'),WebAssemblyImpl=WebAssembly,sampleRate=SAMPLE_RATE}={}){
  let Processor=null;
  const sent=[];
  const scope={
-  sampleRate:SAMPLE_RATE,currentFrame:0,console,WebAssembly:WebAssemblyImpl,
+  sampleRate,currentFrame:0,console,WebAssembly:WebAssemblyImpl,
   project6581Sequencer:sequencerApi,
   AudioWorkletProcessor:class{constructor(){this.port={postMessage:message=>sent.push(message)}}},
   registerProcessor:(_name,cls)=>{Processor=cls}
@@ -88,8 +90,9 @@ async function waitFor(check,label,{tries=200}={}){
  * Renders one fixture: loads the engine, mirrors the groove, runs worklet drums
  * for `bars` bars plus a tail, and returns {wav (ArrayBuffer), frames, errors}.
  */
-export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAssemblyImpl}){
- const {node,scope,sent,post}=loadWorklet({WebAssemblyImpl});
+export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAssemblyImpl,sampleRate=SAMPLE_RATE}){
+ const {node,scope,sent,post}=loadWorklet({WebAssemblyImpl,sampleRate});
+ const LEAD_FRAMES=leadFramesFor(sampleRate);
  post({type:'load',bytes:wasmBytes,model:6581});
  await waitFor(()=>node.exports||sent.find(m=>m?.type==='error'),'the SID engine');
  const loadError=sent.find(m=>m?.type==='error');
@@ -104,13 +107,13 @@ export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAss
  }
  for(const message of messages)post({type:'sequencer-mirror',...message});
  const rate=fixture.sequence?.rate??4;
- const totalFrames=LEAD_FRAMES+Math.ceil((stepMilliseconds(bpm,rate)*16*bars+TAIL_MS)*SAMPLE_RATE/1000);
+ const totalFrames=LEAD_FRAMES+Math.ceil((stepMilliseconds(bpm,rate)*16*bars+TAIL_MS)*sampleRate/1000);
  const outputs=[[new Float32Array(BLOCK),new Float32Array(BLOCK)],[new Float32Array(BLOCK),new Float32Array(BLOCK)],[new Float32Array(BLOCK),new Float32Array(BLOCK)]];
  const chunks=[];
  const collect=()=>{for(const m of sent.splice(0))if(m?.type==='record-chunk')chunks.push(new Int16Array(m.samples))};// copy: the vm context has its own Int16Array
  post({type:'record-start'});
  // Worklet drums from step 0, first step one lead after the recording starts.
- post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:LEAD_FRAMES/SAMPLE_RATE});
+ post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:LEAD_FRAMES/sampleRate});
  for(let frame=0;frame<totalFrames;frame+=BLOCK){
   scope.currentFrame=frame;
   node.process([],outputs);
@@ -122,22 +125,24 @@ export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAss
  collect();
  const errors=sent.filter(m=>m?.type==='error'||(m?.type==='sequencer-shadow-status'&&m.error)).map(m=>m.message??m.error);
  const frames=chunks.reduce((sum,chunk)=>sum+chunk.length,0);
- return {wav:encodeWav(chunks,SAMPLE_RATE),frames,errors};
+ return {wav:encodeWav(chunks,sampleRate),frames,errors,sampleRate};
 }
 
 function parseArgs(argv){
- const opts={out:path.join(root,'artifacts/drum-audio'),bars:2,bpm:120,ids:null};
+ const opts={out:path.join(root,'artifacts/drum-audio'),bars:2,bpm:120,ids:null,sampleRate:SAMPLE_RATE};
  for(let i=2;i<argv.length;i++){
   const a=argv[i];
   if(a==='--out'&&argv[i+1])opts.out=path.resolve(argv[++i]);
   else if(a==='--bars'&&argv[i+1])opts.bars=Number(argv[++i]);
   else if(a==='--bpm'&&argv[i+1])opts.bpm=Number(argv[++i]);
+  else if(a==='--sample-rate'&&argv[i+1])opts.sampleRate=Number(argv[++i]);
   else if(a==='--ids'&&argv[i+1])opts.ids=new Set(argv[++i].split(','));
   else if(a==='--help'){
-   console.log('Usage: node scripts/drum-sequence-node-render.mjs [--out DIR] [--bars N] [--bpm N] [--ids id,id]');
+   console.log('Usage: node scripts/drum-sequence-node-render.mjs [--out DIR] [--bars N] [--bpm N] [--sample-rate HZ] [--ids id,id]');
    process.exit(0);
   }
  }
+ if(!Number.isInteger(opts.sampleRate)||opts.sampleRate<8000||opts.sampleRate>96000)throw new Error('--sample-rate must be a whole number from 8000 to 96000');
  return opts;
 }
 
@@ -158,15 +163,15 @@ async function main(){
  const fixtures=listFixtures(opts.ids);
  if(!fixtures.length)throw new Error('No fixtures in '+fixtureDir);
  await mkdir(opts.out,{recursive:true});
- const manifest={generatedAt:new Date().toISOString(),format:'wav',renderer:'node-worklet',bpm:opts.bpm,bars:opts.bars,fixtures:[]};
+ const manifest={generatedAt:new Date().toISOString(),format:'wav',renderer:'node-worklet',sampleRate:opts.sampleRate,bpm:opts.bpm,bars:opts.bars,fixtures:[]};
  for(const {id,data} of fixtures){
   const started=performance.now();
-  const {wav,frames,errors}=await renderDrumFixture({wasmBytes,fixture:data,bpm:opts.bpm,bars:opts.bars});
+  const {wav,frames,errors}=await renderDrumFixture({wasmBytes,fixture:data,bpm:opts.bpm,bars:opts.bars,sampleRate:opts.sampleRate});
   if(errors.length)throw new Error(id+': '+errors.join('; '));
   const filename=id+'.wav';
   await writeFile(path.join(opts.out,filename),Buffer.from(wav));
   manifest.fixtures.push({fixtureId:id,filename,bytes:wav.byteLength,frames,bpm:opts.bpm,rate:data.sequence?.rate??4,bars:opts.bars});
-  console.log('Rendered',id,'('+(frames/SAMPLE_RATE).toFixed(2)+' s of audio in '+Math.round(performance.now()-started)+' ms)');
+  console.log('Rendered',id,'('+(frames/opts.sampleRate).toFixed(2)+' s of audio at '+opts.sampleRate+' Hz in '+Math.round(performance.now()-started)+' ms)');
  }
  await writeFile(path.join(opts.out,'manifest.json'),JSON.stringify(manifest,null,2));
  console.log('Wrote',manifest.fixtures.length,'WAV(s) to',opts.out);
