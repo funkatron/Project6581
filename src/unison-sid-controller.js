@@ -1,5 +1,5 @@
 import {SidRegisters} from './sid-registers.js?v=__BUILD_ID__';
-import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
+import {SID_CHIP_COUNT,isDrumChip,layerShape} from './sid-engines.js?v=__BUILD_ID__';
 import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=__BUILD_ID__';
 import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 import {velocityGain,createSlotLevels} from './velocity-level.js?v=__BUILD_ID__';
@@ -66,10 +66,26 @@ export class UnisonSidController {
   }
   return slots.slice(0,this.voiceCount);
  }
- stackSlots(index,slotMap){
+ stackSlots(index,slotMap,size=this.unisonCount){
   const map=slotMap??this.buildSlotMap(null);
-  const start=index*this.unisonCount;
-  return map.slice(start,Math.min(start+this.unisonCount,map.length));
+  const start=index*size;
+  return map.slice(start,Math.min(start+size,map.length));
+ }
+ /**
+  * Layer (per SID) with the whole layer known (`group`, e.g. SID 1–3): Unison counts across
+  * the layer and Voices is the total budget (`layerShape`). Null for any other route.
+  * spread: this SID's place in the note's detune spread ({base, total}).
+  */
+ layerPlan(chip,group){
+  if(!Array.isArray(group)||isDrumChip(chip))return null;
+  const sids=[...new Set(group)].filter(c=>Number.isInteger(c)&&c>=0&&c<MELODIC_CHIPS).sort((a,b)=>a-b);
+  const position=sids.indexOf(chip);
+  if(sids.length<2||position<0)return null;
+  const {perSid,budget}=layerShape({voices:this.voiceCount,unison:this.unisonCount,sids:sids.length});
+  const slotMap=Array.from({length:budget},(_,voice)=>chip*3+voice);
+  const available=Math.floor(budget/perSid);
+  const capacity=this.mode==='mono'||this.mode==='legato'?1:this.mode==='duo'?Math.min(2,available):available;
+  return {perSid,slotMap,capacity,spread:{base:position*perSid,total:sids.length*perSid}};
  }
  capacityFor(slotMap){
   const voices=slotMap.length;
@@ -82,7 +98,9 @@ export class UnisonSidController {
  }
  capacityForRoute(chips,{layer=false}={}){
   if(!chips.length)return 0;
-  return this.capacityFor(this.buildSlotMap(layer?[chips[0]]:chips));
+  // Layer (per SID) spans SID 1–3 (`routeMask('layer')`), whichever of them are on.
+  if(layer)return this.layerPlan(0,[0,1,2]).capacity;
+  return this.capacityFor(this.buildSlotMap(chips));
  }
  get capacity(){return this.capacityFor(this.buildSlotMap(null))}
   chip(slot){
@@ -91,11 +109,13 @@ export class UnisonSidController {
    return this.chips[index];
   }
  voice(slot){return slot%3}
- offset(index){
-  return this.unisonCount===1?0:
-   (index-(this.unisonCount-1)/2)*2*this.liveDetune/(this.unisonCount-1)/100;
+ /** Detune of oscillator `index` of `total` (Unison 1: none). */
+ offset(index,total=this.unisonCount){
+  return this.unisonCount===1||total<=1?0:
+   (index-(total-1)/2)*2*this.liveDetune/(total-1)/100;
  }
- trigger(slots,note,settings,velocity=FULL_VELOCITY){
+ /** spread: a layer note's detune place on this SID ({base, total}), see layerPlan. */
+ trigger(slots,note,settings,velocity=FULL_VELOCITY,spread=null){
   const getter=typeof settings==='function'?settings:()=>settings;
   this.gateLevels(slots,velocity);
   // Unison layers of one note glide alike: read last pitch and sounding voices before any slot updates them.
@@ -107,7 +127,7 @@ export class UnisonSidController {
    const pitchOffset=pitch?.pitchOffset??0;
    this.slotPitchOffset[slot]=pitchOffset;
    const chip=Math.floor(slot/3);
-   const tuned=note+this.offset(i)+pitchOffset+(this.chipBend[chip]??0);
+   const tuned=note+(spread?this.offset(spread.base+i,spread.total):this.offset(i))+pitchOffset+(this.chipBend[chip]??0);
    const target=note+pitchOffset;
    // Glide from the SID's last pitch: Always, or Legato only while another note sounds on that SID.
    const previous=lastBefore[chip];
@@ -170,7 +190,7 @@ export class UnisonSidController {
  releaseLayerStack(chip){
   const stack=this.layerStacks[chip];
   if(!stack)return;
-  this.releaseSlots(this.stackSlots(0,stack.slotMap));
+  this.releaseSlots(stack.slots);
   this.layerStacks[chip]=null;
  }
  noteOnDrumLane(chip,note,getter,slotMap,poly,token,drumSlot,velocity=FULL_VELOCITY){
@@ -186,7 +206,7 @@ export class UnisonSidController {
   poly.set(note,{token,index:slotIndex,slots,slotMap,velocity,getter:this.trigger(slots,note,getter,velocity)});
   return token;
  }
- noteOnLayer(chip,note,settings,chipMask,drumSlot=null,velocity=FULL_VELOCITY){
+ noteOnLayer(chip,note,settings,chipMask,drumSlot=null,velocity=FULL_VELOCITY,layerGroup=null){
   if(!Number.isInteger(chip)||chip<0||chip>=SID_CHIP_COUNT)throw new RangeError('layer chip');
   const token=++this.sequence;
   const getter=typeof settings==='function'?settings:()=>settings;
@@ -195,20 +215,24 @@ export class UnisonSidController {
   if(drumLane){
    return this.noteOnDrumLane(chip,note,getter,[chip*3],this.layerPoly[chip],token,0,velocity);
   }
-  const slotMap=this.buildSlotMap(mask);
+  const plan=this.layerPlan(chip,layerGroup);
+  const slotMap=plan?plan.slotMap:this.buildSlotMap(mask);
+  const size=plan?plan.perSid:this.unisonCount;
+  const spread=plan?plan.spread:null;
   const mode=this.mode;
-  const capacity=this.capacityFor(slotMap);
+  const capacity=plan?plan.capacity:this.capacityFor(slotMap);
   if(mode==='mono'||mode==='legato'){
    const prior=this.layerStacks[chip];
    if(mode==='legato'&&prior){
-    prior.note=note;prior.token=token;prior.getter=getter;prior.slotMap=slotMap;prior.velocity=velocity;
-    this.retuneSlots(this.stackSlots(0,slotMap),note,{legato:true});
+    prior.note=note;prior.token=token;prior.getter=getter;prior.velocity=velocity;
+    this.retuneSlots(prior.slots,note,{legato:true,spread:prior.spread});
     return token;
    }
    // Mono: a new key while one is held counts as overlapping for Legato glide.
    if(prior){this.glideOverlap=true;this.releaseLayerStack(chip);}
-   const applied=this.trigger(this.stackSlots(0,slotMap),note,getter,velocity);
-   this.layerStacks[chip]={note,token,slotMap,velocity,getter:applied};
+   const slots=this.stackSlots(0,slotMap,size);
+   const applied=this.trigger(slots,note,getter,velocity,spread);
+   this.layerStacks[chip]={note,token,slotMap,slots,spread,velocity,getter:applied};
    return token;
   }
   const poly=this.layerPoly[chip];
@@ -216,8 +240,8 @@ export class UnisonSidController {
   while(capacity>0&&poly.size>=capacity)this.releaseLayerPoly(chip,poly.keys().next().value);
   const used=new Set([...poly.values()].map(entry=>entry.index));
   let index=0;while(used.has(index))index++;
-  const slots=this.stackSlots(index,slotMap);
-  poly.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter,velocity)});
+  const slots=this.stackSlots(index,slotMap,size);
+  poly.set(note,{token,index,slots,slotMap,spread,velocity,getter:this.trigger(slots,note,getter,velocity,spread)});
   return token;
  }
  noteOffLayer(chip,note,token){
@@ -237,13 +261,13 @@ export class UnisonSidController {
   * `legato`: a played note change (may glide); otherwise a detune or bend change (never glides).
   * `chips`: only retune slots on these SIDs (unison index still counts every slot).
   */
- retuneSlots(slots,note,{legato=false,chips=null}={}){
+ retuneSlots(slots,note,{legato=false,chips=null,spread=null}={}){
   const lastBefore=[...this.chipLastNote];
   slots.forEach((slot,i)=>{
   const chip=Math.floor(slot/3);
   if(chips&&!chips.has(chip))return;
   const pitchOffset=this.slotPitchOffset[slot]??0;
-  const tuned=note+this.offset(i)+pitchOffset+(this.chipBend[chip]??0);
+  const tuned=note+(spread?this.offset(spread.base+i,spread.total):this.offset(i))+pitchOffset+(this.chipBend[chip]??0);
   const glide=legato?this.slotGlide[slot]:null;
   const previous=lastBefore[chip];
   const glideMs=glide&&previous!==undefined?glideMilliseconds(glide,previous-(note+pitchOffset)):0;
@@ -255,14 +279,16 @@ export class UnisonSidController {
  /**
   * velocity 1–127 (default 127). Kept with each held note (`velocity` on its entry, `velocityOf`);
   * no register uses it yet (velocity plan V1; V2 sets the chip volume from it).
+  * layerGroup: with layerChip, the whole layer (route Layer: SID 1–3); Unison and Voices then
+  * count across it (layerPlan). Without it, layerChip plays the full Unison on that SID.
   */
- noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null,velocity=FULL_VELOCITY}={}){
+ noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null,velocity=FULL_VELOCITY,layerGroup=null}={}){
   if(!Number.isFinite(note))throw new RangeError('MIDI note');
   velocity=clampVelocity(velocity);
   const isolated=Number.isInteger(layerChip)?layerChip:
    (Array.isArray(chipMask)&&chipMask.length===1?chipMask[0]:null);
   if(Number.isInteger(isolated)&&isolated>=0&&isolated<SID_CHIP_COUNT){
-   return this.noteOnLayer(isolated,note,settings,chipMask,drumSlot,velocity);
+   return this.noteOnLayer(isolated,note,settings,chipMask,drumSlot,velocity,Number.isInteger(layerChip)?layerGroup:null);
   }
   const token=++this.sequence;
   const getter=typeof settings==='function'?settings:()=>settings;
@@ -358,8 +384,8 @@ export class UnisonSidController {
   for(const [note,entry] of this.polyNotes)this.retuneSlots(entry.slots,note);
   for(let chip=0;chip<3;chip++){
    const stack=this.layerStacks[chip];
-   if(stack)this.retuneSlots(this.stackSlots(0,stack.slotMap),stack.note);
-   for(const [note,entry] of this.layerPoly[chip])this.retuneSlots(entry.slots,note);
+   if(stack)this.retuneSlots(stack.slots,stack.note,{spread:stack.spread});
+   for(const [note,entry] of this.layerPoly[chip])this.retuneSlots(entry.slots,note,{spread:entry.spread});
   }
  }
  /**
@@ -380,8 +406,8 @@ export class UnisonSidController {
   for(const [note,entry] of this.polyNotes)this.retuneSlots(entry.slots,note,opts);
   for(const chip of changed){
    const stack=this.layerStacks[chip];
-   if(stack)this.retuneSlots(this.stackSlots(0,stack.slotMap),stack.note,opts);
-   for(const [note,entry] of this.layerPoly[chip])this.retuneSlots(entry.slots,note,opts);
+   if(stack)this.retuneSlots(stack.slots,stack.note,{...opts,spread:stack.spread});
+   for(const [note,entry] of this.layerPoly[chip])this.retuneSlots(entry.slots,note,{...opts,spread:entry.spread});
   }
  }
  setEnvelope(settings,chipIndex){

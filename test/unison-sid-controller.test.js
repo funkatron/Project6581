@@ -214,3 +214,97 @@ test('kick, snare, and cymbals gate SID 4, 5, and 6',()=>{
  sid.noteOn(38,{...sound,wave:'noise'},{chipMask:[4],layerChip:4});
  assert.equal(gateOns(writes.slice(again)).length,1);
 });
+
+// Layer (per SID): Unison counts across SID 1–3 and Voices is the total budget (Edward, 2026-12-11).
+const LAYER=[0,1,2];
+const layerNoteOn=(sid,note,velocity)=>LAYER.map(chip=>sid.noteOn(note,sound,{chipMask:[chip],layerChip:chip,layerGroup:LAYER,velocity}));
+const gatedVoices=writes=>gateOns(writes).map(([r])=>Math.floor(r/32)*3+(r%32-4)/7);
+// Last frequency word written per oscillator (registers 0/1 of each voice).
+const frequencies=writes=>{
+ const out=new Map();
+ for(const [r,v] of writes){
+  const reg=r%32;if(reg>=21||reg%7>1)continue;
+  const slot=Math.floor(r/32)*3+Math.floor(reg/7);
+  const word=out.get(slot)??0;
+  out.set(slot,reg%7===0?(word&0xff00)|v:(word&0xff)|(v<<8));
+ }
+ return out;
+};
+
+test('Layer, Voices 9, Unison 3: a three-note chord gets one oscillator per SID per note, none stolen',()=>{
+ const writes=[],sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount:9,unisonCount:3,mode:'poly',detune:24});
+ assert.equal(sid.capacityForRoute(LAYER,{layer:true}),3);
+ for(const note of [60,64,67])layerNoteOn(sid,note);
+ const gated=gatedVoices(writes);
+ assert.equal(gated.length,9,'nine gate-ons: three notes × three SIDs');
+ assert.equal(new Set(gated).size,9,'nine distinct oscillators');
+ // Gate bit of each oscillator's last control write: all nine still open (no note stole another).
+ const lastControl=new Map();for(const [r,v] of writes)if(r%32<21&&r%32%7===4)lastControl.set(r,v);
+ assert.equal([...lastControl.values()].filter(v=>v&1).length,9,'no note stole another');
+ for(const chip of LAYER)assert.deepEqual([...sid.layerPoly[chip].keys()],[60,64,67]);
+});
+
+test('Layer shape: Unison 1, 6, 9 and Voices 6 set oscillators per SID and the notes that fit',()=>{
+ const cases=[
+  {voiceCount:9,unisonCount:1,perSid:1,notes:3},
+  {voiceCount:9,unisonCount:6,perSid:2,notes:1},
+  {voiceCount:9,unisonCount:9,perSid:3,notes:1},
+  {voiceCount:6,unisonCount:2,perSid:1,notes:2},
+  {voiceCount:4,unisonCount:1,perSid:1,notes:1},
+ ];
+ for(const {voiceCount,unisonCount,perSid,notes} of cases){
+  const writes=[],sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount,unisonCount,mode:'poly'});
+  const label='V'+voiceCount+' U'+unisonCount;
+  assert.equal(sid.capacityForRoute(LAYER,{layer:true}),notes,label);
+  layerNoteOn(sid,60);
+  assert.equal(gateOns(writes).length,3*perSid,label+': oscillators for one note');
+  for(const note of [64,67,71])layerNoteOn(sid,note);
+  assert.equal(sid.layerPoly[0].size,notes,label+': notes held on SID 1');
+ }
+});
+
+test('Layer detune spreads across the SIDs; Unison 1 plays them in tune',()=>{
+ const spread=(unisonCount,detune)=>{
+  const writes=[],sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount:9,unisonCount,mode:'poly',detune});
+  layerNoteOn(sid,69);
+  const f=frequencies(writes);
+  return [f.get(0),f.get(3),f.get(6)];
+ };
+ const [low,mid,high]=spread(3,50);
+ assert.ok(low<mid&&mid<high,'SID 1 below, SID 3 above');
+ assert.ok(Math.abs((mid/low)-(high/mid))<0.002,'symmetric spread');
+ assert.ok(Math.abs(Math.log2(high/low)*1200-100)<2,'±50 cents');
+ const flat=spread(1,50);
+ assert.equal(new Set(flat).size,1);
+});
+
+test('Layer keeps its spread through Live Detune and releases every oscillator',()=>{
+ const writes=[],sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount:9,unisonCount:3,mode:'poly',detune:0});
+ const tokens=layerNoteOn(sid,69);
+ const at=writes.length;
+ sid.setLiveDetune(50);
+ assert.ok(writes.length>at,'Live Detune retunes the layer');
+ const f=frequencies(writes);
+ assert.ok(f.get(0)<f.get(3)&&f.get(3)<f.get(6));
+ const offAt=writes.length;
+ LAYER.forEach((chip,i)=>sid.noteOff(69,tokens[i]));
+ assert.equal(gateOffs(writes.slice(offAt)).length,3);
+});
+
+test('Layer in Mono and Legato uses one oscillator per SID at Unison 3',()=>{
+ for(const mode of ['mono','legato']){
+  const writes=[],sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount:9,unisonCount:3,mode});
+  layerNoteOn(sid,60);
+  assert.equal(gateOns(writes).length,3,mode);
+  for(const chip of LAYER)assert.deepEqual(sid.layerStacks[chip].slots,[chip*3],mode);
+ }
+});
+
+test('other routes keep full Unison per note: one SID, and a per-SID layer without the group (All arp)',()=>{
+ const single=[],a=new UnisonSidController((r,v)=>single.push([r,v]),{voiceCount:9,unisonCount:3,mode:'poly'});
+ a.noteOn(60,sound,{chipMask:[0]});
+ assert.equal(gateOns(single).length,3);
+ const perSid=[],b=new UnisonSidController((r,v)=>perSid.push([r,v]),{voiceCount:9,unisonCount:3,mode:'poly'});
+ for(const chip of LAYER)b.noteOn(60,sound,{chipMask:[chip],layerChip:chip});
+ assert.equal(gateOns(perSid).length,9);
+});

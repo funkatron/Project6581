@@ -297,3 +297,17 @@ test('velocity reaches the worklet controller with each note, clamped as on the 
  ]);
  assert.deepEqual([60,64,67].map(note=>worklet.controller.velocityOf(note)),[40,1,127]);
 });
+
+test('route Layer: layerGroup reaches the worklet, so Unison counts across SID 1–3 there too',()=>{
+ const LAYER=[0,1,2];
+ const layerOn=note=>LAYER.map(chip=>on(note,{chipMask:[chip],layerChip:chip,layerGroup:LAYER}));
+ const {pageLog,proxy}=assertParity({voiceCount:9,unisonCount:3,mode:'poly',detune:24},[
+  ...layerOn(60),...layerOn(64),...layerOn(67),
+  c=>{c.setLiveDetune(40)},
+  off(64),offAny(64),offAny(64),
+ ]);
+ // Nine distinct oscillators gated: three notes, one per SID each.
+ const gated=new Set(pageLog.filter(([kind,r,v])=>kind==='write'&&r%32<21&&r%32%7===4&&(v&1)).map(([,r])=>r));
+ assert.equal(gated.size,9);
+ assert.equal(proxy.shadow.layerPoly[0].size,2);
+});
