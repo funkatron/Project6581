@@ -106,15 +106,37 @@ export function rankInputPort(name){
  return DAW_PORT.test(text)?1:2;
 }
 
+// "Launchkey MK3 37 LKMK3 DAW In" → "launchkey mk3 37 lkmk3": the device part of a port name.
+const portStem=name=>String(name||'').toLowerCase().replace(/\b(midi|daw)\b.*$/,'').trim();
+
 /**
- * Default input when none is chosen: the remembered port if present, else the
- * best-ranked port (ties keep list order). Returns '' when nothing is usable.
+ * The port to read notes from when `input` is chosen: `input` itself, unless it is a known
+ * controller's DAW port and the same device's performance port is present. Keys and wheels
+ * never arrive on a Launchkey's DAW port, in DAW mode or out of it (Raiden, 2026-12-11:
+ * with DAW In as the input, no key played).
+ */
+export function performanceInputFor(inputs,input){
+ if(!input)return input;
+ const name=String(input.name||'');
+ const profile=profileForPort(name);
+ if(!profile.isPerformancePort||profile.isPerformancePort(name))return input;
+ const stem=portStem(name);
+ return (Array.isArray(inputs)?inputs:[]).find(other=>{
+  const otherName=String(other.name||'');
+  return profile.matches(otherName)&&profile.isPerformancePort(otherName)&&portStem(otherName)===stem;
+ })??input;
+}
+
+/**
+ * Default input when none is chosen: the remembered port if present (its device's
+ * performance port, if a DAW port was remembered), else the best-ranked port
+ * (ties keep list order). Returns '' when nothing is usable.
  */
 export function pickDefaultInput(inputs,{rememberedId='',rememberedName=''}={}){
  const list=Array.isArray(inputs)?inputs:[];
  const remembered=list.find(input=>rememberedId&&input.id===rememberedId)??
   list.find(input=>rememberedName&&input.name===rememberedName);
- if(remembered)return remembered.id;
+ if(remembered)return performanceInputFor(list,remembered).id;
  let best=null,bestRank=0;
  for(const input of list){
   const rank=rankInputPort(input.name||input.id);

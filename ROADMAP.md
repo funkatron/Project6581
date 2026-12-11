@@ -417,6 +417,16 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Per-drum-SID **Boost** 0 / +6 / +12 / +18 / +24 dB, default **+18 dB** (`outputBoostDb`, `DRUM_BOOST_DB`), applied before the mix; meters and recording include it.
 - [x] iPad listening pass at the default boost (owner, 2026-12-04): **the kick is hard to hear next to a loud PWM lead.** Tracked under better drum sounds below (sound design and EQ, not the boost default).
 
+## Planned: drum SID sections laid out like the synth
+
+**Goal:** the DRUMS page's drum SID sections (SID 4 Kick, SID 5 Snare, SID 6 Cymbals) follow the SYNTH page's design, with their main controls on the page. Today the strips show M/S, Pan, LFO and **Edit sound…**; voice, bus filter, output, pitch envelope and drum LFO controls are only in the drum sound editor (`src/ui2/drum-editor-modal.js`), so too much sits behind that button (owner, 2026-12-11).
+
+- [ ] Design first: lay the drum SID sections out with the SYNTH page's modules, fader pitch and spacing; decide which controls move onto the page and what, if anything, stays in the editor.
+- [ ] Build by adopting the existing drum controls (same nodes, ids and listeners), as the v2 pages do; no sound changes.
+- [ ] Stable layout: no reflow when a lane or SID changes.
+
+**Completion checks:** the owner signs off the design and an iPad pass; each drum SID's main sound controls are reachable without opening the editor; existing drum tests and fixtures pass unchanged.
+
 ## Planned: better drum sounds and more drum kits
 
 **Goal:** The drums sound good in a mix and there is more than one kit to choose from. Today there is a single factory kit, **Factory 6581** (`defaultDrumKit()` in `src/drum-step-sequencer.js`): kick on SID 4, snare on SID 5, closed and open hat on SID 6. Each lane points at a factory sound (`presetId`) plus level, pitch offset and voice overrides.
