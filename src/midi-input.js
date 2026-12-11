@@ -192,7 +192,7 @@ export function mountMidiInput({
   const want=Boolean(enable.checked&&activeInput&&profile.daw&&settings.profileSettings(profile).dawMode);
   if(!want){
    if(daw){leaveDaw()}
-   dawMessage=profile.daw&&activeInput&&enable.checked?'Pad LEDs off.':'';
+   dawMessage=profile.daw&&activeInput&&enable.checked?'DAW mode off.':'';
    reportDaw();
    return;
   }
