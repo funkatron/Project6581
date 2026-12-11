@@ -27,9 +27,10 @@ function mountDrums({transportPatch={},tempoClock,shadow,workletDrums=false}={})
  const drum={step:0,timer:null,running:false,worklet:false};
  const clock=fakeClock();
  const indexes=[];
- const api=mountDrumPerformance({$:fakeDom().$,drum,transport,triggerDrumStep:()=>{},stopDrumVoices:()=>{},
+ const dom=fakeDom();
+ const api=mountDrumPerformance({$:dom.$,drum,transport,triggerDrumStep:()=>{},stopDrumVoices:()=>{},
   onStep:index=>{if(index>=0)indexes.push([index,clock.now()])},tempoClock,shadow,workletDrums:()=>workletDrums,...clock});
- return {api,drum,clock,transport,indexes};
+ return {api,drum,clock,transport,indexes,status:dom.$('drumStatus')};
 }
 
 test('drums: the clock tempo is used with Sync on and ignored with Sync off',()=>{
@@ -256,4 +257,19 @@ test('worklet generators: rootStepMs/gameStepMs set the clocks; sync stepMs chan
  plain.control({action:'run',run:1,firstAt:0,gameOn:true,route:'sid1'},state,0);
  plain.block(12001,state);
  assert.deepEqual(plain.takeReport().steps.filter(step=>step.clock==='game').map(step=>step.frame),[0,6000,12000]);
+});
+
+test('drum status line: the clock BPM with Sync on, the local or master BPM otherwise (A3c1)',()=>{
+ const synced=mountDrums({transportPatch:{masterBpm:90,drum:{rate:4,sync:true}},tempoClock:fakeTempoClock(()=>STEP_127_5)});
+ synced.api.drumStart();
+ assert.equal(synced.status.dataset.bpm,'127.5');
+ assert.equal(synced.status.dataset.tempoSource,'midi-clock');
+ const own=mountDrums({transportPatch:{masterBpm:90,drum:{rate:4,sync:false,localBpm:60}},tempoClock:fakeTempoClock(()=>STEP_127_5)});
+ own.api.drumStart();
+ assert.equal(own.status.dataset.bpm,'60');
+ assert.equal(own.status.dataset.tempoSource,'internal');
+ const plain=mountDrums({transportPatch:{masterBpm:90}});
+ plain.api.drumStart();
+ assert.equal(plain.status.dataset.bpm,'90');
+ assert.equal(plain.status.dataset.tempoSource,'internal');
 });

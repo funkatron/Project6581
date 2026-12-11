@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createGridTimer} from '../src/grid-timer.js';
 import {
  createMidiClockFollower,ticksPerStep,readTempoSource,writeTempoSource,readClockOffsetMs,writeClockOffsetMs,
- TEMPO_SOURCE_KEY,CLOCK_OFFSET_KEY
+ TEMPO_SOURCE_KEY,CLOCK_OFFSET_KEY,CLOCK_TRANSPORT_KEY,readClockTransport,writeClockTransport,effectiveMasterBpm,formatBpm
 } from '../src/midi-clock-follow.js';
 import {fakeClock} from './fixtures/fake-dom.mjs';
 
@@ -13,12 +13,12 @@ const near=(actual,expected,tolerance,label)=>
  assert.ok(Math.abs(actual-expected)<=tolerance,(label??'value')+' '+actual+' not within '+tolerance+' of '+expected);
 
 /** A fake world: one page clock, a follower, and helpers to send MIDI clock on it. */
-function world({enabled=true,offsetMs=0,jitter=()=>0}={}){
+function world({enabled=true,offsetMs=0,transport=true,jitter=()=>0}={}){
  const clock=fakeClock();
  const events=[];
- const state={enabled,offsetMs};
+ const state={enabled,offsetMs,transport};
  const follower=createMidiClockFollower({
-  enabled:()=>state.enabled,offsetMs:()=>state.offsetMs,
+  enabled:()=>state.enabled,offsetMs:()=>state.offsetMs,transport:()=>state.transport,
   onStart:e=>events.push(['start',e.count,e.at]),
   onContinue:e=>events.push(['continue',e.count,e.tick]),
   onStop:()=>events.push(['stop'])
@@ -242,4 +242,68 @@ test('messages that are not clock or transport are not taken; released grids are
  w.run(96*3,90);
  const last=grid.steps.slice(-2);
  near(last[1].at-last[0].at,125,0.01,'a released grid no longer follows tempo changes');
+});
+
+// Step A3c1: the clock's BPM for the master tempo, Follow start and stop, reset.
+test('bpm(): the clock tempo while enabled, held after loss; null before a tempo or when internal',()=>{
+ const w=world();
+ assert.equal(w.follower.bpm(),null,'no clock yet');
+ w.run(48,127.5);
+ near(w.follower.bpm(),127.5,0.05,'bpm');
+ w.skip(800);
+ assert.equal(w.follower.poll(w.clock.now())?.kind,'lost');
+ near(w.follower.bpm(),127.5,0.05,'held after loss');
+ w.state.enabled=false;
+ assert.equal(w.follower.bpm(),null,'internal');
+});
+
+test('Follow start and stop off: start, continue and stop are ignored; the tempo still drives the grids',()=>{
+ const w=world({transport:false});
+ w.run(24,120);
+ const g=w.grid();
+ w.follower.follow('drum',g.timer,4);
+ w.send(START);w.run(2,120);
+ w.send(STOP);
+ w.send(CONTINUE);w.run(2,120);
+ assert.deepEqual(w.events,[]);
+ near(w.follower.stepMs(4),125,0.01,'stepMs');
+ w.run(120,90);
+ near(g.timer.ms,166.667,0.1,'the grid follows the new tempo');
+ w.state.transport=true;
+ w.send(STOP);
+ assert.deepEqual(w.events,[['stop']],'on again: stop fires');
+});
+
+test('reset(): forgets the reference and a pending start, keeps the held tempo',()=>{
+ const w=world();
+ w.run(24,120);
+ w.send(START);
+ w.follower.reset();
+ w.run(1,120);
+ assert.deepEqual(w.events,[],'the start before the reset is dropped');
+ near(w.follower.stepMs(4),125,0.01,'held');
+ near(w.follower.bpm(),120,0.05,'held bpm');
+ assert.equal(w.follower.snapshot(w.clock.now()).ticksSeen,1,'the clock starts again');
+});
+
+test('Follow start and stop is saved per machine, on by default',()=>{
+ const data=new Map();
+ const storage={getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value))};
+ assert.equal(readClockTransport(storage),true);
+ assert.equal(writeClockTransport(storage,false),false);
+ assert.equal(data.get(CLOCK_TRANSPORT_KEY),'off');
+ assert.equal(readClockTransport(storage),false);
+ assert.equal(writeClockTransport(storage,true),true);
+ assert.equal(readClockTransport(storage),true);
+ assert.equal(readClockTransport({getItem(){throw new Error('blocked')}}),true);
+});
+
+test('effective master BPM and its display form',()=>{
+ assert.equal(effectiveMasterBpm(100,null),100);
+ assert.equal(effectiveMasterBpm(100,127.5),127.5);
+ assert.equal(effectiveMasterBpm(100,Number.NaN),100);
+ assert.equal(effectiveMasterBpm(100,250),250,'outside the slider range: used as it is');
+ assert.equal(formatBpm(120),'120');
+ assert.equal(formatBpm(127.4999),'127.5');
+ assert.equal(formatBpm(119.96),'120');
 });

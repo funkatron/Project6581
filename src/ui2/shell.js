@@ -208,9 +208,17 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  bpmPop.setAttribute('aria-label','Tempo');
  const bpmFader=mountFader(bpmInput,{label:'BPM',defaultValue:120,format:v=>String(v),track:200,doc});
  bpmPop.append(bpmFader.element);
- const renderBpm=()=>{bpmB.textContent=bpmInput.value;bpmBtn.setAttribute('aria-label','Tempo '+bpmInput.value+' BPM');bpmFader.refresh()};
+ // While a MIDI clock sets the tempo the slider is disabled and data-display-bpm has the clock's tempo.
+ const renderBpm=()=>{
+  const shown=bpmInput.dataset.displayBpm||bpmInput.value;
+  bpmB.textContent=shown;bpmBtn.setAttribute('aria-label','Tempo '+shown+' BPM');
+  bpmBtn.dataset.tempoSource=bpmInput.dataset.tempoSource||'internal';
+  bpmFader.setDisabled(bpmInput.disabled);
+  bpmFader.refresh();
+ };
  bpmInput.addEventListener('input',renderBpm);
  bpmInput.addEventListener('change',renderBpm);
+ bpmInput.addEventListener('tempo-display',renderBpm);
  bindPopover(doc,win,bpmBtn,bpmPop,{onOpen:renderBpm});
  renderBpm();
 

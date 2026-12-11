@@ -17,6 +17,10 @@
  *  5. Tempo source internal: same clock and start, nothing follows it.
  *  6. Prefs → Tempo source switched to MIDI clock while the drums run: they move to the
  *     clock's tempo at once, the choice is saved, and the status line says following.
+ *  Step A3c1, in the same runs: the header's master BPM shows the clock's tempo and is
+ *  disabled while following (the slider keeps the patch's 100); LFOs and the delay read the
+ *  clock's tempo; the drum status line shows it; Clock offset is saved and applied; with
+ *  Follow start and stop off, MIDI stop and start leave the drums alone.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
  * playwright-core in node_modules (npm i --no-save playwright-core).
@@ -121,6 +125,21 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   await script?.();
   return decodeWavMonoPcm(Buffer.from(await recording));
  };
+ // The header's master BPM, the tempo LFOs and the delay use, and the drum status line.
+ const tempoView=()=>page.evaluate(()=>{
+  const slider=document.getElementById('masterBpm'),out=document.getElementById('masterBpmValue');
+  const status=document.getElementById('drumStatus'),bar=document.getElementById('ui2BpmReadout');
+  return {disabled:slider.disabled,slider:Number(slider.value),shown:Number(out.dataset.bpm),
+   bar:bar?Number(bar.querySelector('b')?.textContent):null,barSource:bar?.dataset.tempoSource??null,
+   chip:slider.dataset.tempoSource,...globalThis.__project6581Test.masterTempo(),
+   drumBpm:Number(status.dataset.bpm),drumSource:status.dataset.tempoSource};
+ });
+ // The ui2 top bar's BPM readout (the default shell) shows the same as the classic readout.
+ const barShows=(view,source)=>view.bar===null||(view.bar===view.shown&&view.barSource===source);
+ const showsClock=(view,bpm)=>view.disabled&&view.chip==='midi-clock'&&view.slider===100&&barShows(view,'midi-clock')
+  &&[view.shown,view.bpm,view.fxBpm,view.drumBpm].every(value=>Math.abs(value-bpm)<=0.5)&&view.drumSource==='midi-clock';
+ const showsMaster=view=>!view.disabled&&view.chip==='internal'&&view.shown===100&&view.bpm===100&&view.fxBpm===100&&barShows(view,'internal');
+ const describe=view=>JSON.stringify(view);
  const tag=label+': ',gapEach=GAP_EACH_MS[workletDrums?'worklet':'page'];
  const path_=workletDrums?'worklet':'page',gapMean=GAP_MEAN_MS[path_],gapMeanSlow=GAP_MEAN_AFTER_CHANGE_MS[path_];
 
@@ -146,6 +165,8 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   clock=await hooks('midiClock');
   check(tag+'diagnostics say internal, nothing following',clock.source==='internal'&&clock.following.length===0&&clock.reanchors>0,
    'source '+clock.source+', re-anchors '+clock.reanchors);
+  let view=await tempoView();
+  check(tag+'header master BPM 100, enabled; LFOs, delay and drum status on it',showsMaster(view)&&view.drumBpm===100&&view.drumSource==='internal',describe(view));
   // 6. Switch in Prefs while the drums run.
   const choose=value=>page.evaluate(value=>{
    const select=document.getElementById('tempoSource');
@@ -161,6 +182,8 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   check(tag+'Prefs → Tempo source → MIDI clock: saved, status following, drum grid following',
    chosen.saved==='midi-clock'&&state==='following'&&clock.source==='midi-clock'&&clock.following.includes('drum'),
    'saved '+chosen.saved+', status '+chosen.state+' → '+state+', following '+clock.following.join('+'));
+  view=await tempoView();
+  check(tag+'switched: header shows the clock tempo (120), disabled; slider still 100',showsClock(view,120),describe(view));
   check(tag+'running drums move to the clock tempo (500 ms per kick)',
    switchedGaps.length>=3&&switchedGaps.every(gap=>Math.abs(gap-500)<=gapEach)&&Math.abs(mean(switchedGaps)-500)<=gapMean,
    'gaps '+switchedGaps.join(', '));
@@ -171,6 +194,8 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   check(tag+'back to Internal: saved, drums on the master BPM again (600 ms)',
    back.saved==='internal'&&back.state==='internal'&&backGaps.length>=3&&Math.abs(mean(backGaps)-600)<=5,
    'gaps '+backGaps.join(', '));
+  view=await tempoView();
+  check(tag+'back to Internal: header 100 and enabled again',showsMaster(view)&&view.drumSource==='internal',describe(view));
   await hooks('drumPreview',false);
   await lk('clockStop');
  }else{
@@ -190,6 +215,8 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   check(tag+'diagnostics: source MIDI clock, running, drum grid following',
    clock.source==='midi-clock'&&clock.transport==='running'&&clock.following.includes('drum')&&clock.lostCount===0,
    'following '+clock.following.join('+')+', re-anchors '+clock.reanchors+', jitter '+clock.jitterMs?.toFixed(2)+' ms');
+  let view=await tempoView();
+  check(tag+'header shows the clock tempo (120), disabled; slider still 100; LFOs, delay, drum status at 120',showsClock(view,120),describe(view));
 
   // 3. Tempo change, measured once the one-bar tempo window has turned over (2 bars at 90 = 5.3 s).
   await lk('clock',{bpm:90});
@@ -200,6 +227,37 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
    slowGaps.length>=4&&slowGaps.every(gap=>Math.abs(gap-666.67)<=gapEach)&&Math.abs(mean(slowGaps)-666.67)<=gapMeanSlow,
    slowGaps.length+' gaps: '+slowGaps.join(', ')+'; mean '+(slowGaps.length?mean(slowGaps).toFixed(2):'–'));
   check(tag+'drums still running after the tempo change',await hooks('drumRunning')===true);
+  view=await tempoView();
+  check(tag+'header, LFOs, delay and drum status follow to 90',showsClock(view,90),describe(view));
+
+  // Clock offset: saved and applied without a reload.
+  const offset=await page.evaluate(()=>{
+   const input=document.getElementById('clockOffset');
+   input.value='20';input.dispatchEvent(new Event('input',{bubbles:true}));
+   return {saved:localStorage.getItem('project6581.midi-clock-offset-ms'),shown:document.getElementById('clockOffsetValue').dataset.ms};
+  });
+  clock=await hooks('midiClock');
+  check(tag+'Clock offset 20 ms: saved, shown and used',offset.saved==='20'&&offset.shown==='20'&&clock.offsetMs===20,
+   JSON.stringify(offset)+', follower '+clock.offsetMs);
+  await page.evaluate(()=>{const input=document.getElementById('clockOffset');input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}))});
+
+  // Follow start and stop off: stop and start leave the drums alone; the tempo is still followed.
+  const transport=on=>page.evaluate(on=>{
+   const box=document.getElementById('clockTransport');
+   box.checked=on;box.dispatchEvent(new Event('change',{bubbles:true}));
+   return localStorage.getItem('project6581.midi-clock-transport');
+  },on);
+  const savedOff=await transport(false);
+  await lk('realtime',[0xfc]);
+  await delay(300);
+  const runningAfterStop=await hooks('drumRunning');
+  await lk('realtime',[0xfa]);
+  await delay(600);
+  view=await tempoView();
+  check(tag+'Follow start and stop off: stop and start ignored, tempo still followed',
+   savedOff==='off'&&runningAfterStop===true&&await hooks('drumRunning')===true&&showsClock(view,90),
+   'saved '+savedOff+', running after stop '+runningAfterStop+', '+describe(view));
+  await transport(true);
 
   // 4. Stop.
   const stopAt=Date.now();
