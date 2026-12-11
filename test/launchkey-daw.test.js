@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {findDawPorts,createLaunchkeyDaw,padModeName,DAW_ENTER,DAW_EXIT} from '../src/launchkey-daw.js';
+import {findDawPorts,createLaunchkeyDaw,padModeName,isPadNote,DAW_ENTER,DAW_EXIT} from '../src/launchkey-daw.js';
 import {mountMidiInput} from '../src/midi-input.js';
 import {createMidiSettings} from '../src/midi-settings.js';
-import {profileForPort} from '../src/midi-controller-profiles.js';
+import {profileForPort,controlForCc} from '../src/midi-controller-profiles.js';
 
 const output=(id,name)=>({id,name,sent:[],send(bytes){this.sent.push([...bytes])}});
 const input=(id,name)=>({id,name,onmidimessage:null});
@@ -117,7 +117,7 @@ test('Prefs turns Launchkey DAW mode on and off; buttons then arrive from DAW In
  env.elements.midiDawMode.checked=true;env.fire('midiDawMode');
  assert.deepEqual(dawOut.sent[0],[...DAW_ENTER]);
  assert.equal(env.api.daw.padMode,'drum');
- assert.match(env.states.at(-1).message,/^DAW mode on: pad LEDs via Launchkey MK3 37 LKMK3 DAW Out\./);
+ assert.match(env.states.at(-1).message,/Launchkey MK3 37 LKMK3 DAW Out/,'names the DAW port');
  env.access.inputs.get('daw').onmidimessage({data:[0xbf,0x76,0x7f]});// Loop, on DAW In
  assert.deepEqual(env.controls,[['latch',127]]);
  env.elements.midiDawMode.checked=false;env.fire('midiDawMode');
@@ -147,8 +147,8 @@ test('a saved DAW-mode choice reconnects with MIDI, and MIDI off or a port chang
 test('Prefs has the switch and its status line; the page leaves DAW mode on pagehide',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const source=readFileSync(new URL('../src/midi-input.js',import.meta.url),'utf8');
- assert.match(html,/<span class="prefs-row-title">Pad LEDs \(DAW mode\)<\/span>[^]*?<input id="midiDawMode" type="checkbox" disabled><\/label>/);
- assert.match(html,/<p id="midiDawStatus" class="midi-status prefs-status" role="status"><\/p>/);
+ assert.match(html,/<input id="midiDawMode" type="checkbox" disabled>/);
+ assert.match(html,/<p id="midiDawStatus"[^>]*role="status">/);
  assert.match(source,/addEventListener\?\.\('pagehide',\(\)=>\{if\(daw\)leaveDaw\(\)\}\)/);
 });
 
@@ -162,4 +162,32 @@ test('in DAW mode, knobs (ch16) and Drum pads (ch10) from DAW In reach the knobs
  dawIn.onmidimessage({data:[0xbf,0x6a,0x7f]});dawIn.onmidimessage({data:[0xbf,0x68,0x7f]});// ▲ + echo
  assert.deepEqual(drums,[['kick',120]]);
  assert.deepEqual(env.controls.filter(([a])=>a!=='mod-wheel'),[['knob',64],['lane-prev',127]]);
+});
+
+test('DAW mode: keys on DAW In take the usual path; only pad-grid notes of the layout reach the sequencer',()=>{
+ const access=raidenAccess();
+ const {input:dawIn,output:dawOut}=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ const usual=[],pads=[];
+ const daw=createLaunchkeyDaw({input:dawIn,output:dawOut,onControl:()=>{},onDrum:e=>usual.push([...e.data]),onPad:(...a)=>pads.push(a)});
+ daw.enter('drum');
+ dawIn.onmidimessage({data:[0x90,60,100]});// a key in Drum layout
+ daw.setPadMode('session');
+ dawIn.onmidimessage({data:[0x90,64,90]});// a key in Session layout
+ dawIn.onmidimessage({data:[0x90,96,127]});// top-left Session pad
+ dawIn.onmidimessage({data:[0x80,119,0]});// bottom-right Session pad, released
+ dawIn.onmidimessage({data:[0x90,104,80]});// between the pad rows: a key
+ assert.deepEqual(usual,[[0x90,60,100],[0x90,64,90],[0x90,104,80]]);
+ assert.deepEqual(pads,[[96,127,1],[119,0,1]]);
+ assert.equal(isPadNote(64,'device-select'),true);
+ assert.equal(isPadNote(64,'session'),false);
+ assert.equal(isPadNote(100,'drum'),false);
+});
+
+test('DAW mode: Track ◀ (CC 103) and ▶ (CC 102) from DAW In; the MIDI port keeps 102 = ◀, 103 = ▶',()=>{
+ const profile=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
+ assert.equal(controlForCc(profile,16,103,{daw:true})?.action,'focus-prev');
+ assert.equal(controlForCc(profile,16,102,{daw:true})?.action,'focus-next');
+ assert.equal(controlForCc(profile,16,102)?.action,'focus-prev');
+ assert.equal(controlForCc(profile,16,103)?.action,'focus-next');
+ assert.equal(controlForCc(profile,16,115,{daw:true})?.action,'transport-play','other buttons are the same on both ports');
 });

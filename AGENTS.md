@@ -3,6 +3,7 @@
 - Preserve authentic reSIDfp playback and immediate note-on register flushing.
 - Read ROADMAP.md and the relevant device checklist before changing behavior.
 - Keep fixes focused; use behavioral regression tests for asynchronous lifecycle changes.
+- **Don't test wording:** no assertions on exact labels, help text or status sentences (Edward, 2026-12-10). Test that controls exist (IDs, type, checked/disabled), states (`/^On/`, `/^Off/`) and values that carry meaning (port names, numbers), not prose.
 - Do not rebuild native WASM for JavaScript or UI-only changes.
 - Inspect CI and all Copilot reviews. Merge and production deployment require explicit authorization; publish previews only when requested.
 - Put additional agent documentation in agents/. User-facing verification belongs in docs/.

@@ -9,6 +9,10 @@
 //  - Drum-layout pads send notes on channel 10 on DAW In, not the MIDI port: they go to onDrum;
 //  - pads ▲ ▼ send CC 106 / 107 plus CC 104 / 105 on channel 16, which are dropped here
 //    so ▲ ▼ don't also fire the > / Stop-Solo-Mute buttons (those send channel 1 in DAW mode).
+// Keys in DAW mode (Edward, 2026-12-10): they did not play while DAW In notes off the pad
+// grid went only to the pad sequencer. Only Session / Device Select pad notes go to onPad
+// now; every other note (keys, Drum-layout pads) takes the usual MIDI path, which ignores
+// a note it already holds, so a key that also arrives on MIDI In plays once.
 
 export const DAW_ENTER=Object.freeze([0x9f,0x0c,0x7f]);
 export const DAW_EXIT=Object.freeze([0x9f,0x0c,0x00]);
@@ -19,6 +23,14 @@ export const PAD_MODES=Object.freeze({drum:1,session:2});
 /** Channel-16 CCs that pads ▲ ▼ send alongside 106 / 107 in DAW mode. */
 const ARROW_ECHO_CCS=new Set([104,105]);
 const DRUM_CHANNEL=10;
+/** Pad grid notes by layout (top row, bottom row; 8 each). */
+const PAD_ROWS=Object.freeze({session:[96,112],'device-select':[64,80]});
+
+/** Whether a DAW In channel-1 note is a pad of the current layout (else it is a key). */
+export function isPadNote(note,padMode){
+ const rows=PAD_ROWS[padMode];
+ return Boolean(rows)&&rows.some(start=>note>=start&&note<start+8);
+}
 const PAD_MODE_NAMES=Object.freeze({0:'custom',1:'drum',2:'session',3:'scale-chords',4:'user-chords',5:'custom',
  6:'custom',7:'custom',8:'custom',9:'device-select',10:'navigation'});
 
@@ -53,7 +65,8 @@ export function findDawPorts(access,midiInputName){
  * @param {{send:(bytes:number[])=>void}} options.output DAW Out
  * @param {{onmidimessage:any}} options.input DAW In
  * @param {(event:{data:Uint8Array})=>void} options.onControl a control change (buttons, knobs) for the usual MIDI path
- * @param {(event:{data:Uint8Array})=>void} [options.onDrum] a Drum-layout pad (channel 10 note) for the usual MIDI path
+ * @param {(event:{data:Uint8Array})=>void} [options.onDrum] a note for the usual MIDI path: a Drum-layout pad
+ *   (channel 10) or a key
  * @param {(note:number,velocity:number,channel:number)=>void} [options.onPad] a Session / Device Select pad
  * @param {(mode:string)=>void} [options.onPadMode] the pad layout changed (on the device or by us)
  */
@@ -75,7 +88,7 @@ export function createLaunchkeyDaw({output,input,onControl,onDrum=()=>{},onPad=(
    return;
   }
   if(kind!==0x90&&kind!==0x80)return;
-  if(channel===DRUM_CHANNEL){onDrum(event);return}
+  if(channel===DRUM_CHANNEL||!isPadNote(data[1],padMode)){onDrum(event);return}
   onPad(data[1],kind===0x80?0:data[2],channel);
  }
  return {

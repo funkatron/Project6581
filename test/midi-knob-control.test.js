@@ -130,13 +130,13 @@ test('the focused SID\'s Synth groups are outlined, and the Prefs line says whic
   const set=new Set();
   return {dataset:{engine:String(chip)},classList:{toggle:(name,on)=>on?set.add(name):set.delete(name),has:name=>set.has(name)}};
  });
- const doc={querySelectorAll:selector=>selector==='.ss-synth-group[data-engine]'?groups:[]};
+ const doc={querySelectorAll:selector=>selector.split(',').includes('.ss-synth-group[data-engine]')?groups:[]};
  paintMidiFocus(doc,[1]);
  assert.deepEqual(groups.map(g=>g.classList.has('is-midi-focus')),[false,true,false,false,true,false]);
  paintMidiFocus(doc,[]);
  assert.equal(groups.some(g=>g.classList.has('is-midi-focus')),false);
- assert.match(knobStatusText(true,'SID 2'),/^Knobs 1–8 control SID 2: /);
- assert.equal(knobStatusText(false,'SID 1'),'This controller has no built-in knob map.');
+ assert.match(knobStatusText(true,'SID 2'),/SID 2/);
+ assert.doesNotMatch(knobStatusText(false,'SID 1'),/SID 1/);
  const queries=[];
  findKnobSlider({querySelector:q=>{queries.push(q);return null}},2,'cutoff');
  assert.deepEqual(queries,['input[data-filter="cutoff"][data-engine="2"]']);
@@ -148,8 +148,65 @@ test('the SID cards tag sliders with their SID; Prefs and the studio wire the kn
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/ui2/pages.css',import.meta.url),'utf8');
  assert.match(panels,/input\.dataset\.engine=String\(index\);/);
- assert.match(html,/<p id="midiKnobStatus" class="midi-status prefs-status" role="status">/);
+ assert.match(html,/<p id="midiKnobStatus"[^>]*role="status">/);
  assert.match(studioSource,/onControl:\(control,value\)=>handleMidiControl\(control,value,\{knobs:midiKnobs,setModWheel:setMidiModWheel,/);
  assert.match(studioSource,/pitchLfo:\(modWheelArmed&&!isDrumChip\(chip\)\)\|\|/);
  assert.match(css,/\.ss-synth-group\.is-midi-focus\{box-shadow:inset/);
+});
+
+test('on the DRUMS page Track ◀ ▶ steps SID 4 → 5 → 6 → All drums; each page keeps its own focus',()=>{
+ let page='synth';
+ const inputs=[0,1,2,3,4,5].map(()=>({volume:slider({value:50})}));
+ const frames=[],focus=[];
+ const knobs=createMidiKnobControl({findInput:(chip,param)=>inputs[chip]?.[param]??null,schedule:fn=>frames.push(fn),
+  getFocusSet:()=>page,onFocus:f=>focus.push(f)});
+ const run=()=>{while(frames.length)frames.shift()()};
+ knobs.stepFocus(1);// SID 2
+ page='drums';
+ assert.deepEqual([knobs.focusLabel,knobs.focusChips],['SID 4',[3]]);
+ knobs.stepFocus(1);knobs.stepFocus(1);knobs.stepFocus(1);
+ assert.equal(knobs.stepFocus(1),false);
+ assert.deepEqual(focus.slice(1).map(f=>[f.set,f.chips]),[['drums',[4]],['drums',[5]],['drums',[3,4,5]]]);
+ knobs.knob('volume',64);knobs.knob('volume',127);run();
+ assert.deepEqual(inputs.map(i=>i.volume.value),['50','50','50','100','100','100'],'only the drum SIDs move');
+ page='synth';
+ assert.deepEqual(knobs.focusChips,[1],'back on another page, SID 2 still has the knobs');
+});
+
+test('switching pages drops the knobs, so a knob turned on one page never jumps the other',()=>{
+ let page='synth';
+ const inputs=[0,1,2,3,4,5].map(()=>({volume:slider({value:30})}));
+ const frames=[];
+ const knobs=createMidiKnobControl({findInput:(chip,param)=>inputs[chip]?.[param]??null,schedule:fn=>frames.push(fn),getFocusSet:()=>page});
+ const run=()=>{while(frames.length)frames.shift()()};
+ knobs.knob('volume',38);run();
+ assert.equal(inputs[0].volume.value,'30');
+ page='drums';knobs.knob('volume',120);run();
+ page='synth';knobs.knob('volume',121);run();
+ assert.equal(inputs[0].volume.value,'30','SID 1 waits for the knob to come back');
+});
+
+test('drum SIDs: cutoff, resonance and volume by data-engine; envelope and pulse width on the bus card',()=>{
+ const queries=[];
+ const doc={querySelector:q=>{queries.push(q);return null}};
+ findKnobSlider(doc,3,'cutoff');
+ findKnobSlider(doc,5,'attack');
+ findKnobSlider(doc,4,'pulse');
+ assert.deepEqual(queries,['input[data-filter="cutoff"][data-engine="3"]',
+  '.drum-bus-card[data-drum-bus="2"] input[data-drum-prop="attack"]',
+  '.drum-bus-card[data-drum-bus="1"] input[data-drum-prop="pulse"]']);
+});
+
+test('pickup off (Prefs): a knob takes over a slider at once, still with the glide',()=>{
+ let pickup=false;
+ const input=slider({value:30});
+ const frames=[];
+ const knobs=createMidiKnobControl({findInput:()=>input,schedule:fn=>frames.push(fn),pickup:()=>pickup});
+ const run=()=>{while(frames.length)frames.shift()()};
+ assert.equal(knobs.knob('volume',127)[0].result,'moving');
+ run();
+ assert.equal(input.value,'100');
+ pickup=true;
+ input.value='20';// a drag: the knob must reach it again
+ assert.equal(knobs.knob('volume',127)[0].result,'waiting');
 });
