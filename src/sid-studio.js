@@ -70,7 +70,7 @@ import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
 import {createPadSequencer,LANE_LABELS} from "./launchkey-pad-sequencer.js?v=__BUILD_ID__";
 import {createDrumPadLights} from "./launchkey-drum-pad-lights.js?v=__BUILD_ID__";
 import {clampVelocity,FULL_VELOCITY} from "./velocity-curve.js?v=__BUILD_ID__";
-import {lcdLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
+import {lcdKnobLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
 import {announceStatus} from "./status-messages.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
@@ -1224,7 +1224,8 @@ const midiKnobs=createMidiKnobControl({
   const lcd=midiInput?.lcd;
   if(!lcd)return;
   const param=/^\d+:(.+)$/.exec(key)?.[1];
-  lcd.show({name:lcdLabel(input.getAttribute('aria-label')||''),value:input.getAttribute('aria-valuetext')||input.value,
+  // Focus All writes each SID in turn: name the range ("SID1-3 Cutoff"), not the last SID.
+  lcd.show({name:lcdKnobLabel(input.getAttribute('aria-label')||'',midiKnobs.focusChips),value:input.getAttribute('aria-valuetext')||input.value,
    pot:param?KNOB_PARAMS.indexOf(param):null});
  }
 });

@@ -34,6 +34,20 @@ export function lcdLabel(name){
  return String(name??'').replace(/\bfilter\s+/i,'').replace(/^SID (\d)\b/,'SID$1').replace(/\s+/g,' ').trim();
 }
 
+/**
+ * The screen name for a knob move. With several SIDs focused (Track ◀ ▶ All), the
+ * knob writes each SID in turn; name the range so the screen does not show only the last:
+ * "SID 1 Cutoff" with chips [0,1,2] → "SID1-3 Cutoff".
+ */
+export function lcdKnobLabel(name,chips=[]){
+ const label=lcdLabel(name);
+ const list=[...chips].map(Number).filter(Number.isInteger);
+ if(list.length<2)return label;
+ const range='SID'+(Math.min(...list)+1)+'-'+(Math.max(...list)+1);
+ const ranged=label.replace(/^SID\d\b/,range);
+ return ranged.length>LCD_WIDTH?ranged.replace(/\bpulse width\b/i,'PW'):ranged;
+}
+
 const sysex=(model,command,args,text)=>[0xf0,0x00,0x20,0x29,0x02,model,command,...args,...[...lcdText(text)].map(ch=>ch.charCodeAt(0)),0xf7];
 export function paramNameMessage(model,pot,text){return sysex(model,CMD_NAME,[POT_INDEX_BASE+pot],text)}
 export function paramValueMessage(model,pot,text){return sysex(model,CMD_VALUE,[POT_INDEX_BASE+pot],text)}

@@ -19,6 +19,8 @@
  const SESSION_PADS=[96,97,98,99,100,101,102,103,112,113,114,115,116,117,118,119];
  const BUTTONS={trackPrev:[16,102],trackNext:[16,103],padUp:[16,106],padDown:[16,107],
   play:[16,115],stop:[16,116],record:[16,117],loop:[16,118],next:[1,104],shift:[1,108]};
+ // In DAW mode the hardware sends Track ◀ as CC 103 and ▶ as CC 102 (Raiden, 2026-12-10).
+ const DAW_BUTTONS={trackPrev:[16,103],trackNext:[16,102]};
  const sent={daw:[],midi:[]};// messages the app sent, per output
  const state={daw:false,padMode:'drum'};
  function input(id,name){
@@ -93,7 +95,7 @@
   modWheel(value){midiIn.emit([0xb0,1,clamp(value)])},
   /** A button press and release (127 then 0), on DAW In in DAW mode, else MIDI In. */
   button(name){
-   const [channel,cc]=BUTTONS[name]??[];
+   const [channel,cc]=(state.daw&&DAW_BUTTONS[name])||BUTTONS[name]||[];
    if(!cc)throw new Error('No Launchkey button '+name);
    const port=state.daw?dawIn:midiIn;
    port.emit([0xb0|(channel-1),cc,127]);
