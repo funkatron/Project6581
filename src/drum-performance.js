@@ -40,6 +40,10 @@ export function mountDrumPerformance({
   // The running arp grid timer when the drums should share its phase (arps running, both on
   // the master BPM), else null. Drum starts/restarts then wait for the next arp step.
   arpGrid = () => null,
+  // MIDI clock as the tempo source (midi-clock-follow.js): {stepMs(rate), follow, release, poll}.
+  // stepMs() is null at the internal tempo, and then nothing below changes. Only a
+  // sequence with Sync on follows it (its own local BPM stays its own).
+  tempoClock = null,
   // Injectable for tests. now() is in milliseconds.
   now = () => performance.now(),
   setTimer = (fn, ms) => setTimeout(fn, ms),
@@ -49,6 +53,15 @@ export function mountDrumPerformance({
   if (!transport) throw new TypeError('mountDrumPerformance requires transport');
 
   const liveSequence = () => drumSequence(transport.getState());
+  /** One step at the MIDI clock's tempo, or null: use the master or local BPM. */
+  const clockStepMs = seq => (seq.sync !== false ? tempoClock?.stepMs?.(seq.rate) ?? null : null);
+  /** Adds the step length to a worklet message while the MIDI clock sets the tempo. */
+  const withStepMs = (message, stepMs) => (stepMs === null ? message : {...message, stepMs});
+  function followClock(seq) {
+    if (!tempoClock) return;
+    if (seq.sync !== false) tempoClock.follow?.('drum', gridTimer, seq.rate);
+    else tempoClock.release?.('drum');
+  }
 
   function setTransportLabel(running) {
     const run = $('drumSeqRun');
@@ -79,8 +92,12 @@ export function mountDrumPerformance({
   function onGridStep({n, skipped, nextAt}) {
     if (skipped > 0) drum.step = (drum.step + skipped) % DRUM_STEP_COUNT;
     drumTick({n, skipped});
+    tempoClock?.poll?.(now());
     // Keep the worklet's drum grid on the page clock (it can lose time when audio stalls).
-    if (drum.worklet && drum.running && Number.isFinite(nextAt)) shadow?.sync?.({n: n + 1, delayMs: nextAt - now()});
+    if (drum.worklet && drum.running && Number.isFinite(nextAt)) {
+      const external = clockStepMs(liveSequence()) !== null;
+      shadow?.sync?.(withStepMs({n: n + 1, delayMs: nextAt - now()}, external ? gridTimer.ms : null));
+    }
   }
 
   function drumTick({n, skipped = 0} = {}) {
@@ -94,6 +111,7 @@ export function mountDrumPerformance({
 
   function drumStop({resetStep = true} = {}) {
     gridTimer.stop();
+    tempoClock?.release?.('drum');
     drum.timer = null;
     drum.running = false;
     drum.worklet = false;
@@ -105,28 +123,40 @@ export function mountDrumPerformance({
     updateStatus(false, 0);
   }
 
-  function drumStart() {
+  /**
+   * Starts from step 1. For MIDI start and continue: `step` (0–15) starts there
+   * instead, and `delayMs` puts the first step that far from now, with no worklet
+   * lead and no arp phase lock (the MIDI clock decides where the step goes).
+   */
+  function drumStart({step = null, delayMs: forcedDelayMs = null} = {}) {
     drumStop({resetStep: true});
+    if (Number.isInteger(step)) drum.step = ((step % DRUM_STEP_COUNT) + DRUM_STEP_COUNT) % DRUM_STEP_COUNT;
     drum.running = true;
     drum.worklet = Boolean(shadow) && workletDrums() === true;
     setTransportLabel(true);
-    const ms = drumStepIntervalMs(liveSequence(), transport.masterBpm);
+    const seq = liveSequence();
+    const clockMs = clockStepMs(seq);
+    const ms = clockMs ?? drumStepIntervalMs(seq, transport.masterBpm);
     drum.timer = gridTimer;
-    if (drum.worklet) {
+    if (forcedDelayMs !== null) {
+      shadow?.run(withStepMs({step: drum.step, delayMs: forcedDelayMs, play: drum.worklet}, clockMs));
+      gridTimer.start({ms, onStep: onGridStep, delayMs: forcedDelayMs});
+    } else if (drum.worklet) {
       const delayMs = arpGrid()?.delayToGrid(leadMs) ?? leadMs;
-      shadow.run({step: drum.step, delayMs, play: true});
+      shadow.run(withStepMs({step: drum.step, delayMs, play: true}, clockMs));
       gridTimer.start({ms, onStep: onGridStep, delayMs});
     } else {
       // Phase lock: first step on the next arp step (now, if one is due now).
       const lockMs = arpGrid()?.delayToGrid(0) ?? null;
       if (lockMs !== null && lockMs >= 0.5) {
-        shadow?.run({step: drum.step, delayMs: lockMs});
+        shadow?.run(withStepMs({step: drum.step, delayMs: lockMs}, clockMs));
         gridTimer.start({ms, onStep: onGridStep, delayMs: lockMs});
       } else {
-        shadow?.run({step: drum.step, delayMs: 0});
+        shadow?.run(withStepMs({step: drum.step, delayMs: 0}, clockMs));
         gridTimer.start({ms, onStep: onGridStep, immediate: true});
       }
     }
+    followClock(seq);
     onDrumStart?.();
     refreshPresetDirty?.();
   }
@@ -137,14 +167,17 @@ export function mountDrumPerformance({
     drum.running = true;
     drum.worklet = Boolean(shadow) && workletDrums() === true;
     setTransportLabel(true);
-    const ms = drumStepIntervalMs(liveSequence(), transport.masterBpm);
+    const seq = liveSequence();
+    const clockMs = clockStepMs(seq);
+    const ms = clockMs ?? drumStepIntervalMs(seq, transport.masterBpm);
     // Keep the step; the next tick is one new interval from now (worklet: at least the lead).
     const unlocked = drum.worklet ? Math.max(ms, leadMs) : ms;
     // Phase lock: the next arp step at least the worklet lead away instead.
     const delayMs = arpGrid()?.delayToGrid(drum.worklet ? leadMs : 0) ?? unlocked;
-    shadow?.run({step: drum.step, delayMs, play: drum.worklet});
+    shadow?.run(withStepMs({step: drum.step, delayMs, play: drum.worklet}, clockMs));
     drum.timer = gridTimer;
     gridTimer.start({ms, onStep: onGridStep, delayMs});
+    followClock(seq);
     updateStatus(true, drum.step);
   }
 

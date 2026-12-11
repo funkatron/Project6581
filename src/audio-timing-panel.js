@@ -3,6 +3,7 @@ import {formatPlaybackLatencyStatus} from './sid-engine-status-ui.js?v=__BUILD_I
 import {formatChipRenderDiagnosticLines} from './sid-chip-render-diagnostic.js?v=__BUILD_ID__';
 import {formatSequencerMirror} from './sequencer-mirror.js?v=__BUILD_ID__';
 import {formatDrumShadow} from './sequencer-shadow.js?v=__BUILD_ID__';
+import {formatMidiClock} from './midi-clock-follow.js?v=__BUILD_ID__';
 
 /** One diagnostics line for the worklet sequencer probe (step 3). */
 /** Step G3: who plays the Game Arp, and how the worklet's run went. */
@@ -71,6 +72,7 @@ export function mountAudioTimingPanel({
    formatDrumShadow(audioTiming.drumShadow),
    'Drum timing: '+(audioTiming.workletDrumTiming?.active?'worklet plays the drums':
     audioTiming.workletDrumTiming?.enabled?'page timer (worklet drum timing is on but unavailable)':'page timer'),
+   formatMidiClock(audioTiming.midiClock),
    formatNoteController(audioTiming.noteController),
    formatWorkletGameArp(audioTiming.workletGameArp),
    'Device output line is an estimate from loud PCM + AudioContext.outputLatency; not a DAC measurement. Screen recording A/V sync can differ.',

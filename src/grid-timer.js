@@ -112,6 +112,8 @@ export function createGridTimer({
    if(pending!==null){clearTimer(pending);schedule()}
    return true;
   },
+  /** The current step length in milliseconds; null when stopped. */
+  get ms(){return grid?grid.ms:null},
   get running(){return grid!==null}
  };
  return api;

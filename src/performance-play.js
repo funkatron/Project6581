@@ -18,6 +18,10 @@ export function mountPerformance({
  // The running drum grid timer when the arps should share its phase (drums running, both on
  // the master BPM), else null. Arp starts/restarts then wait for the next drum step.
  drumGrid=()=>null,
+ // MIDI clock as the tempo source (midi-clock-follow.js): {stepMs(rate), follow, release, poll}.
+ // stepMs() is null at the internal tempo, and then nothing below changes. The arps follow
+ // it only with Sync on (their own local BPM stays their own).
+ tempoClock=null,
  // Step clocks (grid-timer.js); injectable for tests. now() is in milliseconds.
  now=()=>performance.now(),setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id)
 }){
@@ -26,6 +30,13 @@ export function mountPerformance({
  // past them, so the arp pattern and the Game Arp phrase stay in phase with the bar.
  const arpTimer=createGridTimer({now,setTimer,clearTimer});
  const gameTimer=createGridTimer({now,setTimer,clearTimer});
+ /** One step at the MIDI clock's tempo, or null: use the master or local BPM. */
+ const clockStepMs=rate=>transport.arp.sync?tempoClock?.stepMs?.(rate)??null:null;
+ function followClock(key,timer,rate){
+  if(!tempoClock)return;
+  if(transport.arp.sync)tempoClock.follow?.(key,timer,rate);
+  else tempoClock.release?.(key);
+ }
  function clearStepHighlight(){
   const activeSeqStep=getActiveSeqStep();
   if(activeSeqStep<0)return;
@@ -106,6 +117,7 @@ export function mountPerformance({
  function gameStop(){
   if(game.worklet){game.worklet=false;game.workletRun=null;workletGenerators?.stop()}
   gameTimer.stop();game.timer=null;
+  tempoClock?.release?.('game');
   if(game.gateTimer!==null){clearTimeout(game.gateTimer);game.gateTimer=null}
   if(game.last!==null){stop(game.last,'game',{resolved:true});game.last=null}
   clearStepHighlight();
@@ -165,7 +177,7 @@ export function mountPerformance({
    game.gateTimer=setTimeout(()=>{
     if(game.step!==clock||game.last!==sounding)return;
     stop(sounding,'game',{resolved:true});game.last=null;getArpKeyVisual().clear('game');game.gateTimer=null;
-   },gameStepMs(transport.getState())*result.gate.fraction);
+   },(clockStepMs(transport.game.rate)===null?gameStepMs(transport.getState()):gameTimer.ms??gameStepMs(transport.getState()))*result.gate.fraction);
   }
  }
  function arpTick(){
@@ -183,7 +195,7 @@ export function mountPerformance({
   $('arpStatus').textContent=result.status.type==='idle'?'No notes held':
    'Root Arp · '+noteName(result.status.note)+' · '+result.status.count+' notes';
  }
- function stopArpClock(){arpTimer.stop();arp.timer=null}
+ function stopArpClock(){arpTimer.stop();arp.timer=null;tempoClock?.release?.('arp')}
  function stopGenerators(){
   gameStop();
   stopArpClock();
@@ -199,7 +211,11 @@ export function mountPerformance({
   }
   directOwned.clear();
  }
- function restartGenerators(){
+ /**
+  * delayMs (MIDI start): the first step is that far from now, with no worklet lead
+  * and no drum phase lock (the MIDI clock decides where the step goes).
+  */
+ function restartGenerators({delayMs:forcedDelayMs=null}={}){
   const seqPreview=isSeqPreview();
   stopGenerators();arp.step=0;game.step=0;
   if(!gameEnabled()&&!arpEnabled()){
@@ -223,21 +239,24 @@ export function mountPerformance({
   releaseDirectNotes();clearChord();
   if(!activeNotes().length&&!seqPreview){$('arpStatus').textContent='No notes held';return}
   const timing=transport.getState();
-  if(gameEnabled()&&workletGenerators?.active()){startWorkletGenerators(timing,seqPreview);return}
+  if(gameEnabled()&&workletGenerators?.active()){startWorkletGenerators(timing,seqPreview,forcedDelayMs);return}
   // Phase lock: first step on the next drum step (now, if a drum step is due now).
-  const lockMs=drumGrid()?.delayToGrid(0)??null;
-  const first=lockMs!==null&&lockMs>=0.5?{delayMs:lockMs}:{immediate:true};
+  const lockMs=forcedDelayMs===null?drumGrid()?.delayToGrid(0)??null:null;
+  const first=forcedDelayMs!==null?{delayMs:forcedDelayMs}:lockMs!==null&&lockMs>=0.5?{delayMs:lockMs}:{immediate:true};
   if(arpEnabled()){
    arp.timer=arpTimer;
-   arpTimer.start({ms:arpStepMs(timing),...first,onStep:({skipped})=>{arp.step+=skipped;arpTick()}});
+   arpTimer.start({ms:clockStepMs(timing.arp.rate)??arpStepMs(timing),...first,onStep:({skipped})=>{arp.step+=skipped;arpTick();tempoClock?.poll?.(now())}});
+   followClock('arp',arpTimer,timing.arp.rate);
   }
   if(gameEnabled()){
    game.timer=gameTimer;
-   gameTimer.start({ms:gameStepMs(timing),...first,onStep:({skipped})=>{
+   gameTimer.start({ms:clockStepMs(timing.game.rate)??gameStepMs(timing),...first,onStep:({skipped})=>{
     // A Root step due on this same instant goes first (it may restart the phrase).
     if(arpEnabled())arpTimer.runDue(1);
     game.step+=skipped;gameTick();
+    tempoClock?.poll?.(now());
    }});
+   followClock('game',gameTimer,timing.game.rate);
   }
  }
  /** The running arp clock the drums should start in phase with (Game Arp first), else null. */
@@ -248,22 +267,31 @@ export function mountPerformance({
  }
  // The worklet plays the Game Arp (and picks the Root Arp root) from leadMs ahead. The page's
  // grid timers keep running silently, only to keep the worklet on the page clock.
- function startWorkletGenerators(timing,seqPreview){
+ function startWorkletGenerators(timing,seqPreview,forcedDelayMs=null){
   const leadMs=workletGenerators.leadMs??50;
   // Phase lock: the first step on the first drum step at least the lead away.
-  const delayMs=drumGrid()?.delayToGrid(leadMs)??leadMs;
-  const run=workletGenerators.run({rootOn:arpEnabled(),seqPreview,delayMs});
+  const delayMs=forcedDelayMs??drumGrid()?.delayToGrid(leadMs)??leadMs;
+  const rootClockMs=clockStepMs(timing.arp.rate),gameClockMs=clockStepMs(timing.game.rate);
+  const run=workletGenerators.run(rootClockMs===null||gameClockMs===null?{rootOn:arpEnabled(),seqPreview,delayMs}
+   :{rootOn:arpEnabled(),seqPreview,delayMs,rootStepMs:rootClockMs,gameStepMs:gameClockMs});
   if(run===null||run===undefined)return;
   game.worklet=true;game.workletRun=run;
-  const sync=clock=>({n,nextAt})=>{
-   if(game.workletRun===run&&Number.isFinite(nextAt))workletGenerators.sync({clock,n:n+1,delayMs:nextAt-now()});
+  const sync=(clock,timer,rate)=>({n,nextAt})=>{
+   tempoClock?.poll?.(now());
+   if(game.workletRun!==run||!Number.isFinite(nextAt))return;
+   const message={clock,n:n+1,delayMs:nextAt-now()};
+   // While the MIDI clock sets the tempo, the worklet also gets the step length.
+   if(clockStepMs(rate)!==null)message.stepMs=timer.ms;
+   workletGenerators.sync(message);
   };
   if(arpEnabled()){
    arp.timer=arpTimer;
-   arpTimer.start({ms:arpStepMs(timing),delayMs,onStep:sync('root')});
+   arpTimer.start({ms:rootClockMs??arpStepMs(timing),delayMs,onStep:sync('root',arpTimer,timing.arp.rate)});
+   followClock('arp',arpTimer,timing.arp.rate);
   }
   game.timer=gameTimer;
-  gameTimer.start({ms:gameStepMs(timing),delayMs,onStep:sync('game')});
+  gameTimer.start({ms:gameClockMs??gameStepMs(timing),delayMs,onStep:sync('game',gameTimer,timing.game.rate)});
+  followClock('game',gameTimer,timing.game.rate);
  }
  /** Step highlight, key highlight and status line from the worklet's step reports. */
  function applyWorkletReport(report){

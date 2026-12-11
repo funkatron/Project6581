@@ -61,6 +61,7 @@ import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
+import {createMidiClockFollower,readTempoSource,readClockOffsetMs,ticksPerStep} from "./midi-clock-follow.js?v=__BUILD_ID__";
 import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
@@ -105,6 +106,34 @@ function diagnosticTimingSnapshot(){
 // Step 3a: the worklet keeps a copy of the sequencing state (no playback change).
 const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(message));
 // Step 3b: the worklet counts drum steps alongside the page timer (no playback change).
+// MIDI clock as the tempo source (audio output plan, step A3b). Off unless this machine's
+// saved tempo source is 'midi-clock'; step A3c adds the settings. Read once at load.
+const tempoSource=readTempoSource(),clockOffsetMs=readClockOffsetMs();
+const arpsPlaying=()=>(gameEnabled()||arpEnabled())&&(transport.activeNotes().length>0||seqPreview);
+const clockFollow=createMidiClockFollower({
+ enabled:()=>tempoSource==='midi-clock',
+ offsetMs:()=>clockOffsetMs,
+ // MIDI start: drums from step 1 and running arps from their first step, on this clock.
+ onStart({count}){
+  if(sidMusicalInputBlocked())return;
+  const delayMs=Math.max(0,clockOffsetMs);
+  drumStart({delayMs});
+  if(arpsPlaying())restartGenerators({delayMs});
+  for(const key of ['drum','arp','game'])clockFollow.pin(key,count);
+ },
+ // MIDI continue: drums resume at the song position, on its next step boundary.
+ onContinue({count,tick,tickMs}){
+  if(sidMusicalInputBlocked())return;
+  const perStep=ticksPerStep(transport.drumSequence.rate);
+  const step=Math.ceil(tick/perStep-1e-9),ahead=step*perStep-tick;
+  drumStart({step,delayMs:ahead*(tickMs??60000/transport.masterBpm/24)+Math.max(0,clockOffsetMs)});
+  clockFollow.pin('drum',count+ahead);
+  if(arpsPlaying())restartGenerators();
+ },
+ onStop(){drumStop()}
+});
+// Read when the Audio timing panel or a diagnostics export is built.
+Object.defineProperty(audioTiming,'midiClock',{enumerable:true,get:()=>clockFollow.snapshot(performance.now())});
 const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
 // MIDI mod wheel (cents, live) and whether it has moved; read by updateModulation, so declared early.
 let midiModWheel=0,modWheelArmed=false;
@@ -829,20 +858,22 @@ function generatorConfig(){
 const workletGenerators={
  leadMs:WORKLET_DRUM_LEAD_MS,
  active:()=>Boolean(sidAudio)&&Boolean(sidController?.worklet)&&workletGameArpTiming.supported(),
- run({rootOn,seqPreview:preview,delayMs}){
+ run({rootOn,seqPreview:preview,delayMs,rootStepMs,gameStepMs:gameStepLength}){
   if(!sidAudio)return null;
   restoreSidOutput();
   sidController?.syncLive?.();
   const config=generatorConfig();
   generatorConfigStamp=JSON.stringify(config);
   sendGenerators({action:'run',run:++generatorRun,firstAt:sidAudio.context.currentTime+delayMs/1000,
-   rootOn,gameOn:true,...config,seqPreview:preview});
+   rootOn,gameOn:true,...config,seqPreview:preview,
+   // Step lengths at the MIDI clock's tempo; left out at the internal tempo.
+   ...(rootStepMs>0&&gameStepLength>0?{rootStepMs,gameStepMs:gameStepLength}:{})});
   traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn});
   syncWorkletGameArpReport();
   return generatorRun;
  },
- sync({clock,n,delayMs}){
-  if(sidAudio)sendGenerators({action:'sync',run:generatorRun,clock,n,at:sidAudio.context.currentTime+delayMs/1000});
+ sync({clock,n,delayMs,stepMs}){
+  if(sidAudio)sendGenerators({action:'sync',run:generatorRun,clock,n,at:sidAudio.context.currentTime+delayMs/1000,...(stepMs>0?{stepMs}:{})});
  },
  stop(){sendGenerators({action:'stop'});syncWorkletGameArpReport()}
 };
@@ -866,6 +897,7 @@ function syncGeneratorConfig(){
  setActiveSeqStep:value=>{activeSeqStep=value},
  performanceArp,
  workletGenerators,
+ tempoClock:clockFollow,
  drumGrid:()=>phaseLocked(transport.getState())?drumGrid():null,
  alignDrumTransport:()=>{
   if(!drum.running)return;
@@ -1038,6 +1070,7 @@ syncWorkletDrumTimingReport();
  refreshPresetDirty,
  onStep:index=>{drumPanelUi.setActiveStep(index);midiPadSequencer?.setPlayhead(index)},
  shadow:drumShadow,
+ tempoClock:clockFollow,
  workletDrums:()=>Boolean(sidAudio)&&workletDrumTiming.active(),
  arpGrid:()=>phaseLocked(transport.getState())?generatorGrid():null,
  onTransportChange:running=>{performanceDrum.setRunning(running);syncWorkletDrumTimingReport()},
@@ -1232,6 +1265,7 @@ const midiInput=mountMidiInput({
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
  onNote:handleMappedNote,
+ onRealtime:(bytes,at)=>clockFollow.message(bytes,at),
  // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
  onDawPad:(note,velocity)=>midiPadSequencer?.pad(note,velocity),
  onDawState:state=>{
@@ -2596,6 +2630,7 @@ if(testHooksEnabled()){
    if($('arpSync').checked)restartGenerators();
   },
   capturePcmWav:captureTestHooksPcmWav,
+  getMidiClock:()=>clockFollow.snapshot(performance.now()),
   panic,
  });
 }

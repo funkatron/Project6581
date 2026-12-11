@@ -32,6 +32,12 @@ import {stepMilliseconds} from './arp-composition.js?v=__BUILD_ID__';
 // syncs in a row (same sign), it moves its anchor by the smallest of those
 // differences (currentTime readings are coarse, so single readings are noisy),
 // then skips steps more than one step in the past, as the page grid timer does.
+//
+// MIDI clock as the tempo source: 'run' and 'sync' may carry stepMs, the step
+// length in milliseconds at the outside tempo (the mirrored transport only has
+// the whole-number master BPM). A sync with a new stepMs changes the step length
+// from the next step on (that step keeps its frame); then the rule above applies.
+// Without stepMs (the internal tempo) nothing here changes.
 
 export const SHADOW_MESSAGE='sequencer-shadow';
 export const SHADOW_STATUS='sequencer-shadow-status';
@@ -57,6 +63,13 @@ export function createDrumShadow(sampleRate){
  const threshold=SYNC_THRESHOLD_MS*sampleRate/1000;
  function sync(message,currentFrame){
   if(!run||message.run!==run.id||!Number.isInteger(message.n)||!Number.isFinite(message.at))return;
+  if(message.stepMs>0){
+   const stepFrames=message.stepMs*sampleRate/1000;
+   if(stepFrames!==run.stepFrames){
+    run.anchor+=Math.round(run.n*(run.stepFrames-stepFrames));
+    run.stepFrames=stepFrames;
+   }
+  }
   const want=Math.round(message.at*sampleRate-message.n*run.stepFrames);
   const shift=want-run.anchor;
   if(Math.abs(shift)<threshold){pending=[];return}
@@ -78,7 +91,7 @@ export function createDrumShadow(sampleRate){
    if(message.action!=='run')throw new RangeError('shadow action '+message.action);
    pending=[];
    if(!transport){error='no transport mirrored';run=null;return}
-   const stepFrames=drumStepSeconds(transport)*sampleRate;
+   const stepFrames=message.stepMs>0?message.stepMs*sampleRate/1000:drumStepSeconds(transport)*sampleRate;
    const anchor=Math.round(message.firstAt*sampleRate);
    run={id:message.run,start:message.step%STEP_COUNT,n:0,anchor,stepFrames};
    lead=anchor-currentFrame;error=null;
@@ -131,14 +144,21 @@ export function createShadowComparator({now,post}){
    * The page's drum timer (re)starts; its first tick is delayMs from now.
    * play: the worklet plays the steps too ("Worklet drum timing").
    */
-  run({step,delayMs=0,play=false}){
+  run({step,delayMs=0,play=false,stepMs=null}){
    run=++runId;n=0;
-   post({type:SHADOW_MESSAGE,source:'drum',action:'run',run,step,firstAt:now()+delayMs/1000,play});
+   const message={type:SHADOW_MESSAGE,source:'drum',action:'run',run,step,firstAt:now()+delayMs/1000,play};
+   if(stepMs>0)message.stepMs=stepMs;
+   post(message);
   },
-  /** While the worklet plays: step `n` of this run is due delayMs from now on the page clock. */
-  sync({n:count,delayMs}){
+  /**
+   * While the worklet plays: step `n` of this run is due delayMs from now on the page clock.
+   * stepMs: the step length, only while the MIDI clock sets the tempo.
+   */
+  sync({n:count,delayMs,stepMs=null}){
    if(run===null)return;
-   post({type:SHADOW_MESSAGE,source:'drum',action:'sync',run,n:count,at:now()+delayMs/1000});
+   const message={type:SHADOW_MESSAGE,source:'drum',action:'sync',run,n:count,at:now()+delayMs/1000};
+   if(stepMs>0)message.stepMs=stepMs;
+   post(message);
   },
   stop(){
    if(run===null)return;

@@ -55,6 +55,22 @@ export function writeClockOffsetMs(storage=globalThis.localStorage,value=0){
  return ms;
 }
 
+/** One diagnostics line for the Audio timing panel, from a follower's snapshot(). */
+export function formatMidiClock(snapshot){
+ const label='Tempo source: ';
+ if(!snapshot)return label+'internal';
+ const clock=snapshot.ticksSeen
+  ?(Number.isFinite(snapshot.bpm)?snapshot.bpm.toFixed(2)+' BPM':'no tempo yet')
+   +(Number.isFinite(snapshot.jitterMs)?' · jitter '+snapshot.jitterMs.toFixed(2)+' ms':'')
+   +' · transport '+(snapshot.tempoOnly?'none (tempo only)':snapshot.transport)
+   +(snapshot.present?'':' · not arriving now')
+   +' · re-anchored '+snapshot.reanchors+'× · lost '+snapshot.lostCount+'×'
+  :'no MIDI clock received';
+ if(snapshot.source!=='midi-clock')return label+'internal'+(snapshot.ticksSeen?' (MIDI clock seen: '+clock+')':'');
+ return label+'MIDI clock · '+clock+' · offset '+snapshot.offsetMs+' ms'
+  +(snapshot.following.length?' · following: '+snapshot.following.join(', '):'');
+}
+
 /** MIDI clocks per sequencer step; rate is steps per quarter note (1/16 = 4 → 6 clocks). */
 export function ticksPerStep(rate){
  const steps=Number(rate);
