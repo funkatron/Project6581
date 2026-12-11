@@ -72,6 +72,27 @@ export function clampVoiceCount(voiceCount){
  return Math.max(1,Math.min(MAX_SID_OSCILLATORS,Math.round(Number(voiceCount)||1)));
 }
 
+/**
+ * Layer (per SID): Unison is the oscillators per note across the whole layer, and Voices
+ * the total budget (Edward, 2026-12-11). Each SID gets `perSid` oscillators per note and a
+ * budget of `budget` voices; at least one of each, so a layer always sounds on every SID.
+ * V9 U3 → one per SID, three notes.
+ */
+export const LAYER_SIDS=3;
+export function layerShape({voices=1,unison=1,sids=LAYER_SIDS}={}){
+ const n=Math.max(1,Math.round(Number(sids)||LAYER_SIDS));
+ const budget=Math.max(1,Math.min(3,Math.floor(clampVoiceCount(voices)/n)));
+ const perSid=Math.max(1,Math.min(budget,Math.floor((Math.round(Number(unison))||1)/n)));
+ return {perSid,budget};
+}
+
+/** Notes that fit on a layer: Mono and Legato 1, Duo at most 2. */
+export function layerCapacity({mode='mono',voices=1,unison=1,sids=LAYER_SIDS}={}){
+ const {perSid,budget}=layerShape({voices,unison,sids});
+ const available=Math.floor(budget/perSid);
+ return mode==='mono'||mode==='legato'?1:mode==='duo'?Math.min(2,available):available;
+}
+
 export const ROUTE_OPTIONS=['sid1','sid2','sid3','all','layer'];
 export const DEFAULT_ROUTING={keyboard:'sid1',arp:'sid1',game:'sid1'};
 

@@ -23,9 +23,9 @@ test('immediate note-on flush preserves register ordering and does not double-po
 });
 
 test('keyboard and Game Arp note-ons use the same immediate dispatch path',()=>{
- assert.match(code,/const token=sidController\.noteOn\(note,voiceSettingsForSlot,\{chipMask,layerChip,velocity\}\)/);
+ assert.match(code,/const token=sidController\.noteOn\(note,voiceSettingsForSlot,\{chipMask,layerChip,velocity,layerGroup:/);
  assert.match(code,/sidAudio\?\.noteDispatched\?\.\(ownerKey\.startsWith\('key:'\)\?'keyboard':ownerKey\.split\('@'\)\[0\]\)/);
- assert.match(code,/function playOne\(note,ownerKey,chipMask,\{layer=false,flush=true,velocity=FULL_VELOCITY\}/);
+ assert.match(code,/function playOne\(note,ownerKey,chipMask,\{layer=false,flush=true,velocity=FULL_VELOCITY,layerGroup=null\}/);
  assert.match(bridge,/noteDispatched\(source='keyboard'\)\{\s*batcher\.flush\(\)/);
  assert.match(bridge,/if\(now-lastProbeAt<500\|\|pendingProbes\.size>=4\)\{/);
  assert.match(bridge,/onStatus\(\{type:'latency-probe-skipped',source\}\)/);

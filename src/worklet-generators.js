@@ -94,7 +94,8 @@ function createStepClock(sampleRate){
 }
 
 /**
- * notes: the worklet note controller ({ready, play(note,{chipMask,layerChip}) → {token}, release(note, token)}).
+ * notes: the worklet note controller ({ready, play(note,{chipMask,layerChip,layerGroup}) → {token}, release(note, token)}).
+ * layerGroup goes with route Layer only (Unison counts across the layer); All's per-SID arp layers keep full Unison.
  */
 export function createWorkletGenerators({sampleRate,notes}){
  if(!(sampleRate>0))throw new RangeError('sample rate');
@@ -113,7 +114,8 @@ export function createWorkletGenerators({sampleRate,notes}){
   const prior=owners.get(key);
   if(prior){notes.release(prior.note,prior.token);report(events,['off',prior.note,key,frame])}
   const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
-  const {token}=notes.play(note,{chipMask,layerChip});
+  const layerGroup=layerChip!==null&&run.route==='layer'?routeMask('layer'):null;
+  const {token}=notes.play(note,{chipMask,layerChip,layerGroup});
   owners.set(key,{note,token});
   counts.notes++;
   report(events,['on',note,key,frame]);

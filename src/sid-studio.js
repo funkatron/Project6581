@@ -56,7 +56,7 @@ import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
-import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer} from "./sid-engines.js?v=__BUILD_ID__";
+import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer,layerCapacity} from "./sid-engines.js?v=__BUILD_ID__";
 import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js?v=__BUILD_ID__";
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
@@ -279,10 +279,10 @@ function syncUnisonCountOptions(){
    select.append(el);
   }
  }
- const layers=Math.max(1,Math.min(voices,Math.round(Number(select.value)||1)));
+ // Only which choices are open: the value belongs to the instrument slice, which clamps
+ // Unison to Voices and writes it with a change event (a silent write here left the
+ // VOICES Unison readout showing a stale value, 2026-12-11).
  for(const option of select.options)option.disabled=Number(option.value)>voices;
- const next=String(layers);
- if(select.value!==next)select.value=next;
 }
 let unisonUpdating=false;
 let pendingUnisonFrame=null;
@@ -396,7 +396,7 @@ const transportDom=bindTransportDom($,transport);
 performanceArp.subscribe(state=>transport.set({arp:{latch:state.latchOn}}));
 transport.subscribe(state=>{if(sidAudio)workletMirror.syncTransport(state)});
 const performanceDrum=createPerformanceDrumState();
-const performanceRouting=createPerformanceRoutingState($,{onChange:()=>refreshPresetDirty()});
+const performanceRouting=createPerformanceRoutingState($,{onChange:()=>{refreshPresetDirty();renderVoiceCapacity()}});
 const performanceInstrument=createPerformanceInstrumentState($,{
  onChange:()=>{refreshPresetDirty();updateUnison()},
  formatDetune:value=>formatControlValue('detune',value)
@@ -590,7 +590,8 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCIT
   diagnosticsUi.afterNoteEvent?.();
  },releaseMs));
 }
-function playOne(note,ownerKey,chipMask,{layer=false,flush=true,velocity=FULL_VELOCITY}={}){
+// layerGroup: route Layer's chips (SID 1–3), so Unison and Voices count across the layer.
+function playOne(note,ownerKey,chipMask,{layer=false,flush=true,velocity=FULL_VELOCITY,layerGroup=null}={}){
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source:ownerKey,action:'on',inputEventId:sidInputEvent,stepIndex:ownerKey==='game'&&activeSeqStep>=0?activeSeqStep:null,contextState:sidContext?.state??'unavailable',chipMask}):null;
  const gate=canDispatchNote({
   blocked:sidMusicalInputBlocked(),
@@ -608,7 +609,7 @@ function playOne(note,ownerKey,chipMask,{layer=false,flush=true,velocity=FULL_VE
  const prior=activeOwners.get(ownerKey);
  if(prior)sidController.noteOff(prior.note,prior.token);
  const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
- const token=sidController.noteOn(note,voiceSettingsForSlot,{chipMask,layerChip,velocity});
+ const token=sidController.noteOn(note,voiceSettingsForSlot,{chipMask,layerChip,velocity,layerGroup:layerChip!==null?layerGroup:null});
  sidAudio?.endNoteTrace(eventId,traceStart);
  if(flush)sidAudio?.noteDispatched?.(ownerKey.startsWith('key:')?'keyboard':ownerKey.split('@')[0]);
  activeOwners.set(ownerKey,{note,token});
@@ -624,7 +625,8 @@ function play(note,source='key:'+note,{resolved=false,velocity=FULL_VELOCITY}={}
  const chips=routeMask(route);
  if(dispatchUsesLayer(route,source,chips)){
   const root=typeof source==='string'&&source.includes('@')?source.slice(0,source.lastIndexOf('@')):source;
-  for(const chip of chips)playOne(note,root+'@'+chip,[chip],{layer:true,velocity});
+  const layerGroup=route==='layer'?chips:null;
+  for(const chip of chips)playOne(note,root+'@'+chip,[chip],{layer:true,velocity,layerGroup});
   return;
  }
  playOne(note,source,chips,{velocity});
@@ -669,6 +671,15 @@ function stop(note,source='key:'+note,{resolved=false}={}){
  traceStudio('note-off',{note,source});
  diagnosticsUi.afterNoteEvent?.();
 }
+// "Up to N notes": Layer counts Unison and Voices across SID 1–3 (layerCapacity).
+function renderVoiceCapacity(){
+ const out=$('voiceCapacity');
+ if(!out)return;
+ const {voiceCount:voices,unisonCount:layers,mode}=performanceInstrument.getState();
+ const max=performanceRouting.keyboard==='layer'?layerCapacity({mode,voices,unison:layers}):
+  mode==='mono'||mode==='legato'?1:mode==='duo'?Math.min(2,Math.floor(voices/layers)):Math.floor(voices/layers);
+ out.textContent='Up to '+max+' '+(max===1?'note':'notes')+' · '+voices+' '+(voices===1?'oscillator':'oscillators');
+}
 function updateUnison(){
  if(unisonUpdating)return;
  unisonUpdating=true;
@@ -682,8 +693,7 @@ function updateUnison(){
  sidController?.configure({voiceCount:voices,unisonCount:layers,mode,detune,velocityAmount:velocity/100});
  $('detune').disabled=layers===1;
  performanceInstrument.syncDetuneDisplay();
- const max=mode==='mono'||mode==='legato'?1:mode==='duo'?Math.min(2,Math.floor(voices/layers)):Math.floor(voices/layers);
- $('voiceCapacity').textContent='Up to '+max+' '+(max===1?'note':'notes')+' · '+voices+' '+(voices===1?'oscillator':'oscillators');
+ renderVoiceCapacity();
  // Defer modulation and option.disabled so Safari/iPad can finish closing the native <select> picker.
  scheduleUnisonFollowUp(()=>{
   syncUnisonCountOptions();
@@ -812,7 +822,7 @@ const blockChord=createBlockChord({
   const source='key:chord:'+note;
   const targets=layer?chips.map(chip=>({mask:[chip],owner:source+'@'+chip})):[{mask:chips,owner:source}];
   const dispatched=targets.flatMap(({mask,owner})=>{
-   const token=playOne(note,owner,mask,{layer,flush:false,velocity:chordVelocity});
+   const token=playOne(note,owner,mask,{layer,flush:false,velocity:chordVelocity,layerGroup:layer?routeMask('layer'):null});
    return token===undefined?[]:[{owner,token}];
   });
   if(!dispatched.length)return null;

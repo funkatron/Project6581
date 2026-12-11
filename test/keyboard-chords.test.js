@@ -24,7 +24,8 @@ test('In Key derives quality from the scale and forces root snapping',()=>{
 test('reduced chords retain the defining interval and respect routed SID capacity',()=>{
  const controller=new UnisonSidController(()=>{},{voiceCount:6,unisonCount:2,mode:'poly'});
  assert.equal(controller.capacityForRoute([0,1]),3);
- assert.equal(controller.capacityForRoute([0,1],{layer:true}),1);
+ // Layer: Unison 2 → one oscillator per SID; Voices 6 → two per SID: two notes (2026-12-11).
+ assert.equal(controller.capacityForRoute([0,1],{layer:true}),2);
  assert.equal(controller.capacityForRoute([]),0);
  assert.deepEqual(keyboardChord(60,{shape:'diminished',inversion:1},major,2),{notes:[60,66],name:'Cdim'});
  assert.deepEqual(keyboardChord(60,{shape:'minor',inversion:1},major,1),{notes:[60],name:'Cm'});
@@ -71,7 +72,7 @@ test('chord controls follow the design system in the keyboard drawer',()=>{
 
 test('chordCapacity matches the SID controller for every assign, voices, unison and route',()=>{
  const routes=[[[0],false],[[0,1,2],false],[[0,1,2],true],[[1,2],false]];
- for(const mode of ['mono','legato','duo','poly'])for(let voices=1;voices<=9;voices++)for(let unison=1;unison<=3;unison++)for(const [chips,layer] of routes){
+ for(const mode of ['mono','legato','duo','poly'])for(let voices=1;voices<=9;voices++)for(let unison=1;unison<=9;unison++)for(const [chips,layer] of routes){
   const controller=new UnisonSidController(()=>{});
   controller.configure({mode,voiceCount:voices,unisonCount:unison});
   assert.equal(chordCapacity({mode,voices:controller.voiceCount,unison:controller.unisonCount,chips,layer}),
@@ -83,8 +84,11 @@ test('chord checklist: Poly, voices ÷ unison per route, Game Arp pauses, Root A
  const base={mode:'poly',voices:9,unison:3,chips:[0,1,2],layer:false,rootArp:false,gameArp:false,shape:'major',scaleHasSeven:true};
  const warns=opts=>chordChecklist({...base,...opts}).filter(item=>item.state==='warn').map(item=>item.text);
  assert.deepEqual(warns({}),[],'unison 3 across all three SIDs still fits a triad');
- assert.match(warns({layer:true})[0],/only 1 tone fit/);
+ // Layer: Unison counts across SID 1–3, so V9 U3 (one per SID) fits a triad; U6 or Voices 6 don't.
+ assert.deepEqual(warns({layer:true}),[]);
  assert.deepEqual(warns({layer:true,unison:1}),[]);
+ assert.equal(warns({layer:true,unison:6}).length,1);
+ assert.equal(warns({layer:true,voices:6,unison:1}).length,1);
  assert.match(warns({chips:[0],unison:1,voices:3}).join(),/^$/);
  assert.match(warns({mode:'duo'})[0],/Duo plays 2 tones/);
  assert.match(warns({gameArp:true})[0],/paused/);
