@@ -86,13 +86,13 @@ test('the Launchkey profile maps DAW-mode knobs (ch16 CC 21–28) and pads ▶ (
  assert.equal(find(16,104)?.action,'next-tab','Standalone pads ▶ still works');
 });
 
-function mountWith({dawMode=false,drums=[]}={}){
+function mountWith({dawMode=false,drums=[],pressures=[]}={}){
  const listeners=new Map();
  const el=(id,extra={})=>({id,value:'',checked:false,disabled:false,textContent:'',options:[],
   addEventListener(type,fn){listeners.set(id+':'+type,fn)},replaceChildren(){this.options=[]},append(o){this.options.push(o)},...extra});
  const select=id=>{const node=el(id);let value='';Object.defineProperty(node,'value',{get:()=>value,set:v=>{value=String(v)}});return node};
  const elements={midiEnable:el('midiEnable'),midiPort:select('midiPort'),midiChannel:select('midiChannel'),midiStatus:el('midiStatus'),
-  midiDawMode:el('midiDawMode')};
+  midiDawMode:el('midiDawMode'),midiAftertouch:el('midiAftertouch'),midiAftertouchThreshold:select('midiAftertouchThreshold')};
  elements.midiChannel.value='0';
  const access=raidenAccess();
  globalThis.document={createElement:()=>({value:'',textContent:''})};
@@ -102,7 +102,8 @@ function mountWith({dawMode=false,drums=[]}={}){
  if(dawMode)settings.setProfileSettings(profileForPort('Launchkey MK3 37 LKMK3 MIDI In'),{dawMode:true});
  const states=[],controls=[];
  const api=mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown(){},keyUp(){},
-  onControl:(c,v)=>controls.push([c.action,v]),onDrumHit:(lane,v)=>drums.push([lane,v]),onDawState:s=>states.push(s),settings,permissions:{query:async()=>({state:'prompt'})}});
+  onControl:(c,v)=>controls.push([c.action,v]),onDrumHit:(lane,v)=>drums.push([lane,v]),onDawState:s=>states.push(s),settings,
+  onPressure:p=>pressures.push(Math.round(p*100)/100),permissions:{query:async()=>({state:'prompt'})}});
  const fire=(id)=>listeners.get(id+':change')?.();
  return {api,elements,access,states,controls,fire,settings};
 }
@@ -190,4 +191,22 @@ test('DAW mode: Track ◀ (CC 103) and ▶ (CC 102) from DAW In; the MIDI port k
  assert.equal(controlForCc(profile,16,102)?.action,'focus-prev');
  assert.equal(controlForCc(profile,16,103)?.action,'focus-next');
  assert.equal(controlForCc(profile,16,115,{daw:true})?.action,'transport-play','other buttons are the same on both ports');
+});
+
+test('Launchkey pad pressure (drum channel, poly) reaches onPressure after the threshold; Prefs off stops it',async()=>{
+ const pressures=[];
+ const env=mountWith({pressures});
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ assert.equal(env.elements.midiAftertouch.checked,true,'on by default');
+ assert.equal(env.elements.midiAftertouchThreshold.value,'10');
+ const midiIn=env.access.inputs.get('midi');
+ midiIn.onmidimessage({data:[0xa9,40,127]});// pad 1 pressed hard
+ midiIn.onmidimessage({data:[0xa9,40,6]});// below the 10 % threshold
+ midiIn.onmidimessage({data:[0x89,40,0]});// released
+ assert.deepEqual(pressures,[1,0]);
+ env.elements.midiAftertouch.checked=false;env.fire('midiAftertouch');
+ pressures.length=0;
+ midiIn.onmidimessage({data:[0xa9,40,127]});
+ assert.deepEqual(pressures,[],'Prefs off: pressure stays 0');
+ assert.equal(env.settings.profileSettings(profileForPort('Launchkey MK3')).aftertouch,false);
 });

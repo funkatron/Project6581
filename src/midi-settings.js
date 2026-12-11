@@ -4,6 +4,13 @@
 // controller keeps its own.
 import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {normalizeVelocityCurve,DEFAULT_VELOCITY_CURVE} from './velocity-curve.js?v=__BUILD_ID__';
+import {DEFAULT_AFTERTOUCH_THRESHOLD,MAX_AFTERTOUCH_THRESHOLD} from './aftertouch.js?v=__BUILD_ID__';
+
+/** Aftertouch threshold 0..0.4 (Prefs offers 0, 5, 10, 20, 30, 40 %); anything else the default. */
+export function normalizeAftertouchThreshold(value){
+ const n=Number(value);
+ return Number.isFinite(n)&&n>=0&&n<=MAX_AFTERTOUCH_THRESHOLD?n:DEFAULT_AFTERTOUCH_THRESHOLD;
+}
 
 export const MIDI_SETTINGS_KEY='project6581.midi';
 
@@ -55,6 +62,9 @@ export function normalizeMidiSettings(value){
    if(mappings.length)saved.mappings=mappings;
    if(entry.dawMode===true)saved.dawMode=true;
    if(entry.lcd===true)saved.lcd=true;
+   if(entry.aftertouch===false)saved.aftertouch=false;
+   if(entry.aftertouchThreshold!==undefined&&normalizeAftertouchThreshold(entry.aftertouchThreshold)===Number(entry.aftertouchThreshold)
+    &&Number(entry.aftertouchThreshold)!==DEFAULT_AFTERTOUCH_THRESHOLD)saved.aftertouchThreshold=Number(entry.aftertouchThreshold);
    const velocityCurve=normalizeVelocityCurve(entry.velocityCurve,null);
    if(velocityCurve&&velocityCurve!==DEFAULT_VELOCITY_CURVE)saved.velocityCurve=velocityCurve;
    if(Object.keys(saved).length)profiles[id]=saved;
@@ -93,7 +103,10 @@ export function createMidiSettings({storage=globalThis.localStorage}={}){
     mappings:normalizeMidiMappings(saved.mappings),
     dawMode:saved.dawMode===true,
     lcd:saved.lcd===true,
-    velocityCurve:normalizeVelocityCurve(saved.velocityCurve)
+    velocityCurve:normalizeVelocityCurve(saved.velocityCurve),
+    // Aftertouch (velocity plan V3): on unless turned off; pressure below the threshold is ignored.
+    aftertouch:saved.aftertouch!==false,
+    aftertouchThreshold:normalizeAftertouchThreshold(saved.aftertouchThreshold)
    };
   },
   setProfileSettings(profile,patch){

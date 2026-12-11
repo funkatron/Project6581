@@ -458,3 +458,16 @@
 :root[data-ui="2"][data-pad-lane="sn"] .drum-cell[data-lane="sn"],
 :root[data-ui="2"][data-pad-lane="ch"] .drum-cell[data-lane="ch"],
 :root[data-ui="2"][data-pad-lane="oh"] .drum-cell[data-lane="oh"]{box-shadow:inset 0 0 0 calc(2 * var(--u)) var(--midi-map)}
+
+/* Aftertouch routes: a button in the LFOs header and a dialog (velocity plan V3). */
+:root[data-ui="2"] .ss-module__act{margin-left:auto;height:calc(20 * var(--u));padding:0 calc(8 * var(--u));border:calc(1 * var(--u)) solid var(--block-ink);border-radius:calc(4 * var(--u));background:transparent;color:var(--block-ink);font:700 calc(10 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+:root[data-ui="2"] .ss-module__act+.ss-module__help{margin-left:0}
+:root[data-ui="2"] .ss-at-dialog{min-width:calc(420 * var(--u));padding:calc(16 * var(--u));border:0;border-radius:calc(8 * var(--u));background:var(--panel);color:var(--ink);box-shadow:var(--shadow-panel);font:calc(13 * var(--u))/1.4 var(--font-sans)}
+:root[data-ui="2"] .ss-at-dialog::backdrop{background:rgb(0 0 0 / .35)}
+:root[data-ui="2"] .ss-at-dialog .aftertouch-routes{border:0;margin:0;padding:0}
+:root[data-ui="2"] .ss-at-dialog legend{font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;margin-bottom:calc(8 * var(--u))}
+:root[data-ui="2"] .ss-at-dialog .aftertouch-help{margin:0 0 calc(12 * var(--u));color:var(--ink-muted)}
+:root[data-ui="2"] .ss-at-dialog .aftertouch-route{display:grid;grid-template-columns:auto minmax(0,1fr) calc(48 * var(--u));align-items:center;gap:calc(12 * var(--u));margin-bottom:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-at-dialog output{font-family:var(--font-mono);text-align:right}
+:root[data-ui="2"] .ss-at-dialog__done{display:block;margin-left:auto;min-height:calc(32 * var(--u));padding:0 calc(16 * var(--u));border:0;border-radius:calc(4 * var(--u));background:var(--block);color:var(--block-ink);font:700 calc(12 * var(--u))/1 var(--font-sans);cursor:pointer}
+:root[data-ui="2"] .ss-at-dialog select{min-width:calc(170 * var(--u))}
