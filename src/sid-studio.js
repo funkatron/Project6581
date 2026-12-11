@@ -62,6 +62,7 @@ import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
 import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
 import {createPadSequencer,LANE_LABELS} from "./launchkey-pad-sequencer.js?v=__BUILD_ID__";
+import {createDrumPadLights} from "./launchkey-drum-pad-lights.js?v=__BUILD_ID__";
 import {lcdLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
 import {announceStatus} from "./status-messages.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
@@ -104,6 +105,8 @@ const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??
 let midiModWheel=0,modWheelArmed=false;
 // Launchkey pad step sequencer (created with MIDI input); the drum clock lights its playhead.
 let midiPadSequencer=null;
+// Launchkey Drum-layout pads in DAW mode: lane colours, a white blink on every hit.
+let midiDrumPadLights=null;
 let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
 const {updateAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
@@ -176,6 +179,8 @@ let chipPeakLevels=[0,0,0,0,0,0];
 let drumBusPeakLevels=[0,0,0];
 const DRUM_BUS_METER_DECAY=0.86;
 function bumpDrumBusMeter(laneId){
+ // Every drum hit passes here (page drums, worklet drums, taps, pads): blink the Launchkey pad too.
+ midiDrumPadLights?.hit(laneId);
  const busIndex=drumBusIndexForLane(laneId);
  const lane=drumKit.lanes?.[laneId];
  if(!lane)return;
@@ -1137,6 +1142,7 @@ const midiInput=mountMidiInput({
   announceDawChange(midiDawState,state);
   midiDawState=state;
   midiPadSequencer?.setActive(state.active&&state.padMode==='session');
+  midiDrumPadLights?.setActive(state.active&&state.padMode==='drum');
   paintMidiDawStatus();
  }
 });
@@ -1170,6 +1176,13 @@ midiPadSequencer=createPadSequencer({
   else delete document.documentElement.dataset.padLane;
   paintMidiDawStatus();
  }
+});
+midiDrumPadLights=createDrumPadLights({
+ send:bytes=>midiInput.daw?.send(bytes),
+ getDrumNotes:()=>midiInput.profile?.drumNotes??null,
+ isAudible:lane=>transport.drumLaneAudible(lane),
+ // Mute and solo changes go through the transport state.
+ subscribe:fn=>transport.subscribe(fn)
 });
 // Pads ▲ ▼ change the sequencer lane while the pads are in step mode, and do nothing otherwise
 // (the Launchkey never changes the patch: Edward, 2026-12-10).
