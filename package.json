@@ -1,14 +1,15 @@
 {
   "name": "project6581",
   "private": true,
-  "version": "0.92.5",
+  "version": "0.92.6",
   "type": "module",
   "scripts": {
     "test": "node --test",
     "build:wasm": "bash scripts/build-residfp.sh",
     "version:resolve": "node scripts/resolve-version.mjs",
     "version:sync": "node scripts/sync-package-version.mjs",
-    "drum-audio:record": "node scripts/drum-sequence-audition-record.mjs",
+    "drum-audio:record": "node scripts/drum-sequence-node-render.mjs",
+    "drum-audio:record:browser": "node scripts/drum-sequence-audition-record.mjs",
     "drum-audio:analyze": "node scripts/drum-sequence-audition-analyze.mjs",
     "drum-audio:offline-kick": "node scripts/offline-kick-wave-compare.mjs",
     "lint": "npx --yes eslint@10.1.0 ."

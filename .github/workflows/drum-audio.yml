@@ -9,6 +9,10 @@ on:
       - 'src/sid-studio.js'
       - 'src/drum-audio-*.js'
       - 'src/studio-test-hooks.js'
+      - 'src/residfp-worklet.js'
+      - 'src/worklet-*.js'
+      - 'src/sequencer-*.js'
+      - 'src/wav-encoder.js'
       - 'scripts/drum-sequence-*.mjs'
       - 'test/fixtures/drum-audio/**'
       - 'test/drum-audio-*.test.js'
@@ -43,19 +47,10 @@ jobs:
       - if: steps.sid-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-residfp.sh
       - run: test -s dist/residfp.wasm
-      - run: node scripts/stamp-build.mjs
-      - name: Install Chromium for headless recording
-        run: |
-          npm install --no-save puppeteer-core@23 playwright@1.56.1
-          npx playwright install --with-deps chromium
-      - name: Resolve Chrome path
-        id: chrome
-        run: |
-          CHROME_PATH=$(node -p 'require("playwright").chromium.executablePath()')
-          echo "path=$CHROME_PATH" >> "$GITHUB_OUTPUT"
-      - name: Record drum fixture WAVs (reSIDfp)
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.path }}
+      # Rendered in Node: the real AudioWorklet processor and reSIDfp WASM, no browser
+      # (scripts/drum-sequence-node-render.mjs). The browser recorder stays as
+      # npm run drum-audio:record:browser for local A/B checks.
+      - name: Render drum fixture WAVs (reSIDfp, worklet drums)
         run: npm run drum-audio:record -- --out artifacts/drum-audio --bars 2 --bpm 120
       - name: Analyze recordings vs profiles
         run: npm run drum-audio:analyze -- --manifest artifacts/drum-audio/manifest.json
