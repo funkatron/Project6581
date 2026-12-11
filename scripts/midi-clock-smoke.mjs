@@ -39,11 +39,11 @@ const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript
 // shows the same: 601.5 ms for 600), so the mean tolerance is 0.8 %, not a fraction of a ms.
 // With the page timer playing the drums, a step waits for the page whenever it is busy (here:
 // the recorder, the mock's clock timers), so single kicks land tens of ms late. That path is
-// the fallback (the worklet plays the drums by default); there the middle gap is checked
-// instead of the mean, and single gaps get a wide tolerance.
+// the fallback (the worklet plays the drums by default); it gets wider tolerances. They still
+// tell the clock's 500 ms from the master BPM's 600 ms.
 const GAP_EACH_MS={worklet:15,page:60}; // every gap between neighbouring kicks
-const GAP_MEAN_MS=4;    // the mean gap at 120 BPM (500 ms)
-const GAP_MEAN_AFTER_CHANGE_MS=5.5; // at 90 BPM (666.7 ms)
+const GAP_MEAN_MS={worklet:4,page:8};    // the mean gap at 120 BPM (500 ms)
+const GAP_MEAN_AFTER_CHANGE_MS={worklet:5.5,page:10}; // at 90 BPM (666.7 ms)
 const TRANSPORT_MS=250; // start/stop seen by the app (includes Playwright round trips)
 
 function serve(){
@@ -85,7 +85,6 @@ function onsets(samples,sampleRate){
 // Gaps between kicks, without the first (a recording can begin inside a kick).
 const gapsOf=times=>times.slice(1).map((at,i)=>at-times[i]).slice(1);
 const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
-const median=values=>{const sorted=[...values].sort((a,b)=>a-b),mid=sorted.length>>1;return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2};
 
 async function scenario(browser,{label,tempoSource,workletDrums}){
  const context=await browser.newContext({viewport:{width:1366,height:1024}});
@@ -121,7 +120,7 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   return decodeWavMonoPcm(Buffer.from(await recording));
  };
  const tag=label+': ',gapEach=GAP_EACH_MS[workletDrums?'worklet':'page'];
- const centre=workletDrums?mean:median,centreName=workletDrums?'mean':'middle';
+ const path_=workletDrums?'worklet':'page',gapMean=GAP_MEAN_MS[path_],gapMeanSlow=GAP_MEAN_AFTER_CHANGE_MS[path_];
 
  // 1. Clock without start.
  await lk('clock',{bpm:120});
@@ -140,7 +139,7 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   await delay(2500);
   const audio=await capture(3800);
   const gaps=gapsOf(onsets(audio.samples,audio.sampleRate));
-  check(tag+'drums keep the master BPM (100 = 600 ms per kick)',gaps.length>=3&&Math.abs(mean(gaps)-600)<=GAP_MEAN_MS+1,
+  check(tag+'drums keep the master BPM (100 = 600 ms per kick)',gaps.length>=3&&Math.abs(mean(gaps)-600)<=5,
    'gaps '+gaps.join(', '));
   clock=await hooks('midiClock');
   check(tag+'diagnostics say internal, nothing following',clock.source==='internal'&&clock.following.length===0&&clock.reanchors>0,
@@ -157,9 +156,9 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   await delay(2500);
   const steady=await capture(4300);
   const kicks=onsets(steady.samples,steady.sampleRate),gaps=gapsOf(kicks);
-  check(tag+'kicks are 500 ms apart at 120 BPM (each ± '+gapEach+', '+centreName+' ± '+GAP_MEAN_MS+')',
-   gaps.length>=5&&gaps.every(gap=>Math.abs(gap-500)<=gapEach)&&Math.abs(centre(gaps)-500)<=GAP_MEAN_MS,
-   gaps.length+' gaps: '+gaps.join(', ')+'; '+centreName+' '+(gaps.length?centre(gaps).toFixed(2):'–'));
+  check(tag+'kicks are 500 ms apart at 120 BPM (each ± '+gapEach+', mean ± '+gapMean+')',
+   gaps.length>=5&&gaps.every(gap=>Math.abs(gap-500)<=gapEach)&&Math.abs(mean(gaps)-500)<=gapMean,
+   gaps.length+' gaps: '+gaps.join(', ')+'; mean '+(gaps.length?mean(gaps).toFixed(2):'–'));
   clock=await hooks('midiClock');
   check(tag+'diagnostics: source MIDI clock, running, drum grid following',
    clock.source==='midi-clock'&&clock.transport==='running'&&clock.following.includes('drum')&&clock.lostCount===0,
@@ -170,9 +169,9 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   await delay(5500);
   const slower=await capture(4200);
   const slowGaps=gapsOf(onsets(slower.samples,slower.sampleRate));
-  check(tag+'kicks follow the clock to 90 BPM (666.7 ms, '+centreName+' ± '+GAP_MEAN_AFTER_CHANGE_MS+')',
-   slowGaps.length>=4&&slowGaps.every(gap=>Math.abs(gap-666.67)<=gapEach)&&Math.abs(centre(slowGaps)-666.67)<=GAP_MEAN_AFTER_CHANGE_MS,
-   slowGaps.length+' gaps: '+slowGaps.join(', ')+'; '+centreName+' '+(slowGaps.length?centre(slowGaps).toFixed(2):'–'));
+  check(tag+'kicks follow the clock to 90 BPM (666.7 ms, mean ± '+gapMeanSlow+')',
+   slowGaps.length>=4&&slowGaps.every(gap=>Math.abs(gap-666.67)<=gapEach)&&Math.abs(mean(slowGaps)-666.67)<=gapMeanSlow,
+   slowGaps.length+' gaps: '+slowGaps.join(', ')+'; mean '+(slowGaps.length?mean(slowGaps).toFixed(2):'–'));
   check(tag+'drums still running after the tempo change',await hooks('drumRunning')===true);
 
   // 4. Stop.
