@@ -15,6 +15,8 @@
  *  3. Clock to 90 BPM: kicks move to 666.7 ms apart.
  *  4. Stop: drums stop.
  *  5. Tempo source internal: same clock and start, nothing follows it.
+ *  6. Prefs → Tempo source switched to MIDI clock while the drums run: they move to the
+ *     clock's tempo at once, the choice is saved, and the status line says following.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
  * playwright-core in node_modules (npm i --no-save playwright-core).
@@ -144,6 +146,31 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
   clock=await hooks('midiClock');
   check(tag+'diagnostics say internal, nothing following',clock.source==='internal'&&clock.following.length===0&&clock.reanchors>0,
    'source '+clock.source+', re-anchors '+clock.reanchors);
+  // 6. Switch in Prefs while the drums run.
+  const choose=value=>page.evaluate(value=>{
+   const select=document.getElementById('tempoSource');
+   select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+   return {saved:localStorage.getItem('project6581.tempo-source'),state:document.getElementById('tempoSourceStatus').dataset.state};
+  },value);
+  const chosen=await choose('midi-clock');
+  await delay(2500);
+  const switched=await capture(3800);
+  const switchedGaps=gapsOf(onsets(switched.samples,switched.sampleRate));
+  clock=await hooks('midiClock');
+  const state=await page.evaluate(()=>document.getElementById('tempoSourceStatus').dataset.state);
+  check(tag+'Prefs → Tempo source → MIDI clock: saved, status following, drum grid following',
+   chosen.saved==='midi-clock'&&state==='following'&&clock.source==='midi-clock'&&clock.following.includes('drum'),
+   'saved '+chosen.saved+', status '+chosen.state+' → '+state+', following '+clock.following.join('+'));
+  check(tag+'running drums move to the clock tempo (500 ms per kick)',
+   switchedGaps.length>=3&&switchedGaps.every(gap=>Math.abs(gap-500)<=gapEach)&&Math.abs(mean(switchedGaps)-500)<=gapMean,
+   'gaps '+switchedGaps.join(', '));
+  const back=await choose('internal');
+  await delay(2500);
+  const internalAgain=await capture(3800);
+  const backGaps=gapsOf(onsets(internalAgain.samples,internalAgain.sampleRate));
+  check(tag+'back to Internal: saved, drums on the master BPM again (600 ms)',
+   back.saved==='internal'&&back.state==='internal'&&backGaps.length>=3&&Math.abs(mean(backGaps)-600)<=5,
+   'gaps '+backGaps.join(', '));
   await hooks('drumPreview',false);
   await lk('clockStop');
  }else{

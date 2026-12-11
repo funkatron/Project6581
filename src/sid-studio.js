@@ -62,6 +62,7 @@ import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,ticksPerStep} from "./midi-clock-follow.js?v=__BUILD_ID__";
+import {mountTempoSourcePref} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
@@ -106,9 +107,10 @@ function diagnosticTimingSnapshot(){
 // Step 3a: the worklet keeps a copy of the sequencing state (no playback change).
 const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(message));
 // Step 3b: the worklet counts drum steps alongside the page timer (no playback change).
-// MIDI clock as the tempo source (audio output plan, step A3b). Off unless this machine's
-// saved tempo source is 'midi-clock'; step A3c adds the settings. Read once at load.
-const tempoSource=readTempoSource(),clockOffsetMs=readClockOffsetMs();
+// MIDI clock as the tempo source (audio output plan, step A3b). Off unless Prefs → MIDI
+// controller → Tempo source is MIDI clock (saved per machine). The offset has no control yet.
+const clockOffsetMs=readClockOffsetMs();
+let tempoSource=readTempoSource(),clockMessages=0;
 const arpsPlaying=()=>(gameEnabled()||arpEnabled())&&(transport.activeNotes().length>0||seqPreview);
 const clockFollow=createMidiClockFollower({
  enabled:()=>tempoSource==='midi-clock',
@@ -131,6 +133,16 @@ const clockFollow=createMidiClockFollower({
   if(arpsPlaying())restartGenerators();
  },
  onStop(){drumStop()}
+});
+// A change takes effect at once: running sequencers restart on the new tempo source.
+const tempoSourcePref=mountTempoSourcePref($,{
+ getSnapshot:()=>clockFollow.snapshot(performance.now()),
+ onChange:source=>{
+  tempoSource=source;
+  traceStudio('tempo-source',{source});
+  drumRestartIfRunning();
+  if(arpsPlaying())restartGenerators();
+ }
 });
 // Read when the Audio timing panel or a diagnostics export is built.
 Object.defineProperty(audioTiming,'midiClock',{enumerable:true,get:()=>clockFollow.snapshot(performance.now())});
@@ -1282,7 +1294,10 @@ const midiInput=mountMidiInput({
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
  onNote:handleMappedNote,
- onRealtime:(bytes,at)=>clockFollow.message(bytes,at),
+ onRealtime:(bytes,at)=>{
+  // The Prefs status line: about once per quarter note, and on start, continue and stop.
+  if(clockFollow.message(bytes,at)&&(bytes[0]!==0xf8||++clockMessages%24===0))tempoSourcePref.refresh();
+ },
  // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
  onDawPad:(note,velocity)=>midiPadSequencer?.pad(note,velocity),
  onDawState:state=>{
