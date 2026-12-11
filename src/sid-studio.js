@@ -46,6 +46,7 @@ import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {createThreadedRenderPref,threadedRenderStatus} from "./threaded-render-pref.js?v=__BUILD_ID__";
 import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
+import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
@@ -125,7 +126,7 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
 const diagnosticsUi=mountDiagnosticsPanel({
  $,studioTrace,sidEventLog,getReportContext:()=>({
   build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
-  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),
+  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),audioBuffer:audioBuffer.snapshot(),
   threadedRender:sidAudio?.threadInfo??null,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
@@ -927,6 +928,13 @@ const force8580=mountForce8580Pref($,{onChange:async enabled=>{
 function forcedSidModel(){return force8580.model}
 // Prefs → Audio engine → Output device: setSinkId on the engine's context (no restart).
 const audioOutput=mountAudioOutputPref($,{onChange:snapshot=>traceStudio('audio-output',snapshot)});
+// Prefs → Audio engine → Buffer size: a latencyHint for the next context; a change restarts the engine.
+const audioBuffer=mountAudioBufferPref($,{
+ canRestart:()=>!(sidEngineBusy()||recordBusy||sidRecorder?.recording||outputDiagnosticRestart.disabled),
+ engineRunning:()=>Boolean(sidAudio),
+ restart:()=>outputDiagnosticRestart.click(),
+ onChange:snapshot=>traceStudio('audio-buffer',snapshot)
+});
 const releaseSilence=mountReleaseSilencePref($,{onChange:enabled=>sidAudio?.setReleaseSilence?.(enabled)});
 const workletDrumTiming=mountWorkletDrumTimingPref($,{
  getSupport:()=>audioTiming.sequencerModules,
@@ -1556,7 +1564,7 @@ async function startSid({gesture=false}={}){
   try{
     // Retry's click resumes before the first await. Page load must not:
     // an ungestured resume() can stay pending and block later presses.
-    context=new AudioContext({latencyHint:'interactive'});
+    context=new AudioContext({latencyHint:audioBuffer.latencyHint()});
     sidContext=context;sidContextRetired=false;
     audioOutput.attach(context).catch(()=>{});
     if(gesture)context.resume().catch(()=>{});
@@ -1722,6 +1730,7 @@ async function startSid({gesture=false}={}){
     const base=audio.context.baseLatency,output=audio.context.outputLatency;
     audioTiming.baseMs=Number.isFinite(base)?base*1000:null;
     audioTiming.outputMs=Number.isFinite(output)?output*1000:null;
+    audioBuffer.engineStarted(audio.context);
     updateAudioTimingReport();
     button.hidden=true;button.disabled=false;
     if(audio.context.state==='suspended'||audio.context.state==='running')refreshEngineStatus();

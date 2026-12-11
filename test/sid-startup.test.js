@@ -37,6 +37,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   ],
   syncEngineChipModels:async()=>{},
   audioOutput:{attach:async()=>{}},
+  audioBuffer:{latencyHint:()=>'interactive',engineStarted(){}},
   syncEnginePans(){},
   workletMirror:{reset(){},revision:0,digestAt:()=>null},
   syncEngineChipGains(){},
