@@ -94,8 +94,11 @@ export function mountAudioBufferPref($,{
  });
 
  return {
-  /** Hint for `new AudioContext({latencyHint})`. Call it right before creating the context. */
-  latencyHint(){appliedChoice=choice;return latencyHintFor(choice,rate())},
+  /**
+   * Hint for `new AudioContext({latencyHint})`. Call it right before creating the context.
+   * Pass the sample rate being requested, if one is; otherwise the last rate the engine ran at is used.
+   */
+  latencyHint(requestedRate=null){appliedChoice=choice;return latencyHintFor(choice,Number(requestedRate)>0?Number(requestedRate):rate())},
   /** Call when the engine is ready on `nextContext`. */
   engineStarted(nextContext){
    context=nextContext;blocked='';
