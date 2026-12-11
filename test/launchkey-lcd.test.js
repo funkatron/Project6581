@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {lcdLabel,lcdText,lcdModelByte,paramNameMessage,paramValueMessage,defaultRowMessage,clearMessage,createLaunchkeyLcd} from '../src/launchkey-lcd.js';
+import {lcdLabel,lcdKnobLabel,lcdText,lcdModelByte,paramNameMessage,paramValueMessage,defaultRowMessage,clearMessage,createLaunchkeyLcd} from '../src/launchkey-lcd.js';
 import {mountMidiInput} from '../src/midi-input.js';
 import {createMidiSettings} from '../src/midi-settings.js';
 import {profileForPort} from '../src/midi-controller-profiles.js';
@@ -104,9 +104,17 @@ test('a saved screen choice asks for SysEx with MIDI; a refusal turns the option
  assert.ok(refused.api.daw,'DAW mode stays on');
 });
 
+test('a knob move on several SIDs names the SID range, within 16 characters',()=>{
+ assert.equal(lcdKnobLabel('SID 2 Cutoff',[1]),lcdLabel('SID 2 Cutoff'));
+ assert.match(lcdKnobLabel('SID 3 Cutoff',[0,1,2]),/^SID1-3\b/);
+ assert.match(lcdKnobLabel('SID 6 cutoff',[3,4,5]),/^SID4-6\b/);
+ for(const name of ['SID 4 pulse width','SID 1 Resonance','SID 3 Release'])
+  assert.ok(lcdKnobLabel(name,[0,1,2]).length<=16,name);
+});
+
 test('the studio shows knob writes on the screen; Prefs has the option',()=>{
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(studio,/lcd\.show\(\{name:lcdLabel\(input\.getAttribute\('aria-label'\)\|\|''\),value:input\.getAttribute\('aria-valuetext'\)\|\|input\.value,/);
+ assert.match(studio,/lcd\.show\(\{name:lcdKnobLabel\(input\.getAttribute\('aria-label'\)\|\|'',midiKnobs\.focusChips\),value:input\.getAttribute\('aria-valuetext'\)\|\|input\.value,/);
  assert.match(html,/<input id="midiLcd" type="checkbox" disabled>/);
 });

@@ -12,6 +12,7 @@
  *  4. Pad pressure reaches the worklet as aftertouch, and ends at 0 on release.
  *  5. DAW mode: Drum-layout pads lit in lane colours; a pad hit blinks white.
  *  6. DAW mode: pad pressure (on DAW In) still reaches the worklet as aftertouch.
+ *  6b. DAW mode screen: knob 1's name row names the focused SID, and the SID range with Track focus All.
  *  7. MAP shows the Launchkey pad on each on-screen drum pad; a pad can be remapped.
  *
  * Needs dist/residfp.wasm (npm run build:wasm) and Chrome; playwright-core in node_modules
@@ -190,6 +191,26 @@ async function main(){
    await lk('keyUp',64);
    const dawAt=(await workletMessages()).filter(m=>m.type==='aftertouch');
    check('DAW mode: pad pressure (DAW In) reaches the worklet',dawAt.some(m=>m.pressure===1),'pressures '+dawAt.map(m=>m.pressure).join(', '));
+   // 6b. Screen: knob 1's name row names the focused SID; with Track focus All, the range (not SID 3).
+   const toggle=(id,on)=>page.evaluate(([id,on])=>{const box=document.getElementById(id);
+    if(box&&!box.disabled&&box.checked!==on){box.checked=on;box.dispatchEvent(new Event('change'))}return box?.checked},[id,on]);
+   const lcdOn=await toggle('midiLcd',true);await delay(400);
+   const pickupWas=await page.evaluate(()=>document.getElementById('midiKnobPickup')?.checked);
+   await toggle('midiKnobPickup',false);
+   const knobName=async(value)=>{
+    await lk('clearSent');await lk('knob',1,value);await delay(200);
+    const name=await page.evaluate(()=>globalThis.__launchkey.state&&globalThis.__launchkey.sent.daw
+     .filter(m=>m[0]===0xf0&&m[6]===0x07&&m[7]===0x38).at(-1));
+    return name?String.fromCharCode(...name.slice(8,-1)):'';
+   };
+   for(let i=0;i<3;i++){await lk('button','trackPrev');await delay(50)}
+   await lk('button','trackNext');await delay(100);// SID 2
+   const one=await knobName(30);
+   for(let i=0;i<2;i++){await lk('button','trackNext');await delay(50)}// All
+   const all=await knobName(90);
+   await toggle('midiKnobPickup',Boolean(pickupWas));
+   check('screen: knob 1 names SID 2, then SID 1-3 with focus All',lcdOn&&/^SID2\b/.test(one)&&/^SID1-3\b/.test(all),
+    'SID 2 focus "'+one+'", All "'+all+'"');
   }else check('DAW mode switch available for the Launchkey',false);
 
   // 7. MAP: the on-screen drum pads show their Launchkey pad, and can be remapped:
