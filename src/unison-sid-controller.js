@@ -2,6 +2,10 @@ import {SidRegisters} from './sid-registers.js?v=__BUILD_ID__';
 import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
 import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=__BUILD_ID__';
 import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
+import {velocityGain,createSlotLevels} from './velocity-level.js?v=__BUILD_ID__';
+
+/** Melodic SIDs whose volume follows velocity (drum chips take velocity per hit, as lane level). */
+const MELODIC_CHIPS=3;
 
 /** Sent with a pitch start when the voice has no envelope: holds the played pitch. */
 const FLAT_PITCH_ENVELOPE=Object.freeze({enabled:false,interpolation:'linear',end:'hold',points:Object.freeze([Object.freeze({ms:0,semitones:0})])});
@@ -10,7 +14,9 @@ const FLAT_PITCH_ENVELOPE=Object.freeze({enabled:false,interpolation:'linear',en
 // SID 4–6 are monophonic drum chips (kick, snare, cymbals), each using voice 0.
 // voiceCount is the melodic budget; unisonCount is the layers per sounding pitch.
 export class UnisonSidController {
- constructor(write,{voiceCount=1,unisonCount=1,mode='mono',detune=0,onPitchStart=()=>{},onPitchStop=()=>{},onPitchRetune=()=>{},onDrumNoteEvicted=()=>{}}={}){
+ constructor(write,{voiceCount=1,unisonCount=1,mode='mono',detune=0,velocityAmount=1,onPitchStart=()=>{},onPitchStop=()=>{},onPitchRetune=()=>{},onDrumNoteEvicted=()=>{},
+  // Velocity plan V2: a melodic SID's level (0..1) changed at a note-on; the caller scales its volume.
+  onChipLevel=()=>{}}={}){
   this.chips=Array.from({length:SID_CHIP_COUNT},(_,chip)=>new SidRegisters((reg,value)=>write(chip*0x20+reg,value)));
   this.onPitchStart=onPitchStart;this.onPitchStop=onPitchStop;this.onPitchRetune=onPitchRetune;
   this.slotPitchOffset=[];
@@ -19,15 +25,23 @@ export class UnisonSidController {
   // Glide: last played pitch per SID (offset included), each slot's glide settings, and sounding slots.
   this.chipLastNote=[];this.slotGlide=[];this.sounding=new Set();
   this.onDrumNoteEvicted=onDrumNoteEvicted;
+  this.onChipLevel=onChipLevel;
+  // Velocity level per gated voice slot; the last level sent per melodic SID (null: none yet,
+  // so the first note on a SID always sends one, whatever another controller left there).
+  this.slotLevels=createSlotLevels();this.chipLevelSent=new Array(MELODIC_CHIPS).fill(null);
+  this.velocityAmount=1;
   this.voiceCount=1;this.unisonCount=1;this.mode='mono';
   this.detune=0;this.liveDetune=0;this.held=[];this.monoTokens=new Map();
   this.current=null;this.currentToken=null;this.settings=null;this.currentSlotMap=null;
   this.polyNotes=new Map();this.sequence=0;
   this.layerStacks=Array.from({length:SID_CHIP_COUNT},()=>null);
   this.layerPoly=Array.from({length:SID_CHIP_COUNT},()=>new Map());
-  this.configure({voiceCount,unisonCount,mode,detune});
+  this.configure({voiceCount,unisonCount,mode,detune,velocityAmount});
  }
- configure({voiceCount=this.voiceCount,unisonCount=this.unisonCount,mode=this.mode,detune=this.detune}={}){
+ configure({voiceCount=this.voiceCount,unisonCount=this.unisonCount,mode=this.mode,detune=this.detune,velocityAmount=this.velocityAmount}={}){
+  // Patch Velocity amount (0..1): applies from the next note-on.
+  const amount=Number(velocityAmount);
+  this.velocityAmount=Number.isFinite(amount)?Math.max(0,Math.min(1,amount)):1;
   const count=Math.max(1,Math.min(9,Math.round(Number(voiceCount)||1)));
   const layers=Math.max(1,Math.min(count,Math.round(Number(unisonCount)||1)));
   const assignment=['mono','legato','duo','poly'].includes(mode)?mode:'mono';
@@ -81,8 +95,9 @@ export class UnisonSidController {
   return this.unisonCount===1?0:
    (index-(this.unisonCount-1)/2)*2*this.liveDetune/(this.unisonCount-1)/100;
  }
- trigger(slots,note,settings){
+ trigger(slots,note,settings,velocity=FULL_VELOCITY){
   const getter=typeof settings==='function'?settings:()=>settings;
+  this.gateLevels(slots,velocity);
   // Unison layers of one note glide alike: read last pitch and sounding voices before any slot updates them.
   const lastBefore=[...this.chipLastNote],soundingBefore=new Set(this.sounding);
   slots.forEach((slot,i)=>{
@@ -115,8 +130,29 @@ export class UnisonSidController {
   this.glideOverlap=false;
   return getter;
  }
+ /**
+  * Velocity level for slots about to gate: the SID's level becomes its loudest gated slot,
+  * sent before any of the note's writes (velocity plan V2). Never called at note-off.
+  */
+ gateLevels(slots,velocity){
+  const gain=velocityGain(velocity,this.velocityAmount);
+  const chips=new Set();
+  for(const slot of slots){
+   const chip=Math.floor(slot/3);
+   if(chip>=MELODIC_CHIPS)continue;
+   this.slotLevels.gate(slot,gain);
+   chips.add(chip);
+  }
+  for(const chip of chips){
+   const level=this.slotLevels.level(chip);
+   if(level===this.chipLevelSent[chip])continue;
+   this.chipLevelSent[chip]=level;
+   this.onChipLevel(chip,level);
+  }
+ }
  releaseSlots(slots){
   for(const slot of slots){
+   this.slotLevels.release(slot);
    this.sounding.delete(slot);
    this.onPitchStop(slot);
    const voice=this.voice(slot);
@@ -147,7 +183,7 @@ export class UnisonSidController {
   }
   if(poly.has(note))this.releaseLayerPoly(chip,note);
   const slots=[targetSlot];
-  poly.set(note,{token,index:slotIndex,slots,slotMap,velocity,getter:this.trigger(slots,note,getter)});
+  poly.set(note,{token,index:slotIndex,slots,slotMap,velocity,getter:this.trigger(slots,note,getter,velocity)});
   return token;
  }
  noteOnLayer(chip,note,settings,chipMask,drumSlot=null,velocity=FULL_VELOCITY){
@@ -171,7 +207,7 @@ export class UnisonSidController {
    }
    // Mono: a new key while one is held counts as overlapping for Legato glide.
    if(prior){this.glideOverlap=true;this.releaseLayerStack(chip);}
-   const applied=this.trigger(this.stackSlots(0,slotMap),note,getter);
+   const applied=this.trigger(this.stackSlots(0,slotMap),note,getter,velocity);
    this.layerStacks[chip]={note,token,slotMap,velocity,getter:applied};
    return token;
   }
@@ -181,7 +217,7 @@ export class UnisonSidController {
   const used=new Set([...poly.values()].map(entry=>entry.index));
   let index=0;while(used.has(index))index++;
   const slots=this.stackSlots(index,slotMap);
-  poly.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter)});
+  poly.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter,velocity)});
   return token;
  }
  noteOffLayer(chip,note,token){
@@ -242,7 +278,7 @@ export class UnisonSidController {
     if(this.current!==null)this.glideOverlap=true;
     this.releaseVoices();
     this.current=note;this.currentToken=token;this.currentSlotMap=slotMap;
-    this.settings=this.trigger(this.stackSlots(0,slotMap),note,getter);
+    this.settings=this.trigger(this.stackSlots(0,slotMap),note,getter,velocity);
    }
    return token;
   }
@@ -251,7 +287,7 @@ export class UnisonSidController {
   const used=new Set([...this.polyNotes.values()].map(entry=>entry.index));
   let index=0;while(used.has(index))index++;
   const slots=this.stackSlots(index,slotMap);
-  this.polyNotes.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter)});
+  this.polyNotes.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter,velocity)});
   return token;
  }
  releaseVoices(){
@@ -280,7 +316,7 @@ export class UnisonSidController {
      this.retuneSlots(this.stackSlots(0,next.slotMap),fallback,{legato:true});
     }else{
      this.glideOverlap=true;this.releaseVoices();this.current=fallback;this.currentToken=next.token;
-     this.settings=this.trigger(this.stackSlots(0,next.slotMap),fallback,next.getter);
+     this.settings=this.trigger(this.stackSlots(0,next.slotMap),fallback,next.getter,next.velocity);
     }
    }else this.releaseVoices();
    return;
@@ -304,6 +340,14 @@ export class UnisonSidController {
    for(const note of [...this.layerPoly[chip].keys()])this.releaseLayerPoly(chip,note);
   }
   this.held=[];this.monoTokens.clear();this.settings=null;
+  // Back to full level, so the next note starts from the patch volume. Only SIDs this
+  // controller lowered: one that has sent nothing yet sends its level with its first note.
+  this.slotLevels.clear();
+  for(let chip=0;chip<MELODIC_CHIPS;chip++){
+   if(this.chipLevelSent[chip]===null||this.chipLevelSent[chip]===1)continue;
+   this.chipLevelSent[chip]=1;
+   this.onChipLevel(chip,1);
+  }
  }
  forceSilent(){this.panic();for(const chip of this.chips)chip.forceSilent()}
  setLiveDetune(cents){

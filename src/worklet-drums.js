@@ -38,8 +38,10 @@ export function createWorkletDrums({sampleRate}){
    if(after[laneId]?.token!==owner.token)record(['off',laneId,owner.note,owner.releaseAt,-1]);
  }
 
- function hitLane(laneId,mirror,frame,step){
-  const lane=mirror?.drumLanes?.[laneId];
+ function hitLane(laneId,mirror,frame,step,velocity=127){
+  const mirrored=mirror?.drumLanes?.[laneId];
+  // Velocity plan V2: a pad hit's velocity scales the lane level (the drum SID's volume for the hit).
+  const lane=mirrored&&velocity<127?{...mirrored,level:mirrored.level*Math.max(1,velocity)/127}:mirrored;
   const bus=mirror?.drumBuses?.[drumBusIndexForLane(laneId)];
   if(!lane){skip('no-lane');return []}
   if(!bus){skip('no-bus');return []}
@@ -100,9 +102,11 @@ export function createWorkletDrums({sampleRate}){
    return out;
   },
   /** A grid-cell tap: plays one lane now, as the page's triggerDrumLane() does. */
-  audition(laneId,mirror,frame){
+  /** A grid tap or MIDI pad: velocity 1–127 scales the hit level (default 127, the lane's own level). */
+  audition(laneId,mirror,frame,{velocity=127}={}){
    if(!DRUM_LANE_IDS.includes(laneId))throw new RangeError('drum lane '+laneId);
-   const commands=hitLane(laneId,mirror,frame,-1);
+   const v=Number.isFinite(velocity)?Math.max(1,Math.min(127,Math.round(velocity))):127;
+   const commands=hitLane(laneId,mirror,frame,-1,v);
    if(commands.length)stats.auditions++;
    return commands;
   },
