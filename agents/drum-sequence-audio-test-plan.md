@@ -71,9 +71,18 @@ Thresholds live in **fixture metadata** (expected profile per reference groove),
 ## 5–6. Capture and analysis
 
 ```bash
-node scripts/drum-sequence-audition-record.mjs --out artifacts/drum-audio
+npm run drum-audio:record -- --out artifacts/drum-audio   # Node render (CI)
+npm run drum-audio:record:browser -- --out artifacts/drum-audio   # Chrome + page (local A/B)
 node scripts/drum-sequence-audition-analyze.mjs --manifest artifacts/drum-audio/manifest.json
 ```
+
+**Node render (since 2026-12-10):** `scripts/drum-sequence-node-render.mjs` loads `src/residfp-worklet.js`
+in a `vm` context with `dist/residfp.wasm` and the worklet sequencer modules, sends the page's mirror
+messages (fixture grid, default drum kit lanes, SID 4–6 buses), starts **worklet drums** with a
+`sequencer-shadow` run, calls `process()` in 128-frame blocks and saves the worklet's WAV capture
+(the same pre-FX mono PCM as the app's WAV recorder). It tests the worklet and engine, not the page:
+no main-thread drum timer and no master FX. No Chromium, so the CI job is much shorter.
+Plumbing test with a stand-in engine: `test/drum-node-render.test.js`.
 
 Analysis: `src/drum-audio-analysis.js`; unit tests in `test/drum-audio-analysis.test.js`.
 
@@ -83,8 +92,8 @@ Analysis: `src/drum-audio-analysis.js`; unit tests in `test/drum-audio-analysis.
 | --- | --- |
 | **A1** | Done |
 | **A2** | Done (`scripts/drum-sequence-trace-smoke.mjs`; local only since 2026-12-10, CI relies on the Node drum scheduling tests) |
-| **A3** | Record script |
+| **A3** | Record script (Node render in CI; browser recorder for local A/B) |
 | **A4** | Tune profiles from real WAV |
-| **A5** | Optional GHA job |
+| **A5** | Done: `.github/workflows/drum-audio.yml` (Node render, no browser) |
 
 *Full risks, CI, and success criteria: see git history of this file.*
