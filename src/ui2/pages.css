@@ -84,6 +84,8 @@
 :root[data-ui="2"] .ss-synth-group.is-midi-focus[data-engine="0"]{--midi-focus:var(--sid1)}
 :root[data-ui="2"] .ss-synth-group.is-midi-focus[data-engine="1"]{--midi-focus:var(--sid2)}
 :root[data-ui="2"] .ss-synth-group.is-midi-focus[data-engine="2"]{--midi-focus:var(--sid3)}
+/* Drum SID column the knobs move (Track ◀ ▶ on the DRUMS page). */
+:root[data-ui="2"] .ss-drums-sid.is-midi-focus{box-shadow:inset 0 0 0 calc(2 * var(--u)) var(--focus)}
 
 /* ── SYNTH (U3c): LFOs and the target picker ───────────────────────────────── */
 :root[data-ui="2"] .ss-synth-lfos{flex:1 1 auto;min-width:0}

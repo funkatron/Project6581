@@ -109,6 +109,7 @@ export function mountMidiInput({
  const drumSelect=$('midiDrumChannel');
  const dawToggle=$('midiDawMode');
  const lcdToggle=$('midiLcd');
+ const pickupToggle=$('midiKnobPickup');
  if(!enable||!portSelect||!channelSelect||!status)return {releaseAll:()=>{},profile:null,settings};
  let access=null,accessSysex=false,activeInput=null,profile=profileForPort(''),wheelMoved=false,daw=null,lcd=null,dawMessage='';
  // Screen text needs sysex permission; asked for only when a controller's screen option is on.
@@ -144,10 +145,11 @@ export function mountMidiInput({
   const ports=findDawPorts(access,activeInput.name);
   if(!ports){dawMessage='No DAW port found for '+(activeInput.name||'this controller')+'.';reportDaw();return}
   daw=createLaunchkeyDaw({...ports,
-   // Buttons report on DAW In in DAW mode: the same control-change path as the MIDI port.
-   onControl:onMidiMessage,
-   // Drum-layout pads also arrive on DAW In in DAW mode (channel 10): they play drums as usual.
-   onDrum:onMidiMessage,
+   // Buttons report on DAW In in DAW mode: the same control-change path as the MIDI port,
+   // with the profile's DAW-only entries (port:'daw') first.
+   onControl:event=>onMidiMessage(event,{daw:true}),
+   // Drum-layout pads (channel 10) and keys that arrive on DAW In play as usual.
+   onDrum:event=>onMidiMessage(event,{daw:true}),
    onPad:(note,velocity,channel)=>onDawPad(note,velocity,channel),
    onPadMode:()=>reportDaw()});
   daw.enter('drum');
@@ -171,7 +173,7 @@ export function mountMidiInput({
   const filter=Number(channelSelect.value);
   return !filter||filter===channel;
  }
- function onMidiMessage(event){
+ function onMidiMessage(event,{daw:fromDaw=false}={}){
   if(!enable?.checked)return;
   const msg=parseMidiMessage(event.data);
   if(!msg)return;
@@ -191,7 +193,7 @@ export function mountMidiInput({
   // Profile-mapped controls (knobs, mod wheel, buttons). A fixed-channel mapping
   // works whatever the channel filter, as the drum pads do.
   if(msg.kind==='cc'&&msg.controller!==64){
-   const control=controlForCc(profile,msg.channel,msg.controller);
+   const control=controlForCc(profile,msg.channel,msg.controller,{daw:fromDaw});
    if(control){
     if(!control.channel&&!channelMatches(msg.channel))return;
     if(control.action==='mod-wheel')wheelMoved=msg.value!==0;
@@ -339,6 +341,11 @@ export function mountMidiInput({
  });
  // Leave DAW mode when the page goes away, so the Launchkey is not left lit and in DAW mode.
  globalThis.addEventListener?.('pagehide',()=>{if(daw)leaveDaw()});
+ // Knob pickup applies to every controller (knobs and mapped faders).
+ if(pickupToggle){
+  pickupToggle.checked=settings.state.knobPickup;
+  pickupToggle.addEventListener('change',()=>settings.set({knobPickup:pickupToggle.checked}));
+ }
  bendSelect?.addEventListener('change',()=>{
   const range=Number(bendSelect.value);
   if(!PITCH_BEND_RANGES.includes(range)){syncProfileControls();return}

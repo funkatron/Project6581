@@ -253,6 +253,10 @@ export function mountDrumSlotVoicePanels({
         step,
         value => formatControlValue(prop, value),
       );
+      // MIDI knobs find these by prop on the DRUMS page (midi-knob-control.js); the name is for
+      // screen readers and the Launchkey screen.
+      slider.input.dataset.drumProp = prop;
+      slider.input.setAttribute('aria-label', 'SID ' + (bus.slot + 4) + ' ' + label.toLowerCase());
       slider.input.addEventListener('input', () => {
         const value = Number(slider.input.value);
         slider.output.textContent = formatControlValue(prop, value);
@@ -271,6 +275,8 @@ export function mountDrumSlotVoicePanels({
           step,
           value => formatControlValue(prop, value),
         );
+        slider.input.dataset.drumProp = prop;
+        slider.input.setAttribute('aria-label', 'SID ' + (bus.slot + 4) + ' ' + label.toLowerCase());
         slider.input.addEventListener('input', () => {
           const value = Number(slider.input.value);
           slider.output.textContent = formatControlValue(prop, value);
