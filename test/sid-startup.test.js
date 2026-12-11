@@ -36,6 +36,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
    {model:6581,pan:0,outputBoostDb:6,voice:{enabled:true},filter:{}}
   ],
   syncEngineChipModels:async()=>{},
+  audioOutput:{attach:async()=>{}},
   syncEnginePans(){},
   workletMirror:{reset(){},revision:0,digestAt:()=>null},
   syncEngineChipGains(){},
