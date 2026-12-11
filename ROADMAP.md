@@ -198,6 +198,19 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** A documented iPad setup plays the synth from both a physical controller and another app on the same iPad. Supported desktop browsers pass the same note-lifecycle checks.
 
+## Priority 3b: audio output and DAW integration
+
+**Goal:** Choose where the sound goes, control latency and sample rate, follow a DAW's tempo, and route audio and MIDI between Project6581 and a DAW. Planned before desktop packaging (Priority 4); everything here works in the browser and carries over to a desktop app.
+
+- [ ] **Output device picker** in **Prefs → Audio engine** (`AudioContext.setSinkId`), remembered per machine, with fallback to the system default when the device is missing. Chrome lists all outputs only after a one-time microphone permission; nothing is recorded.
+- [ ] **Latency setting** (low / balanced / safe `latencyHint`), showing the browser-reported base and output latency.
+- [ ] **Sample-rate setting** (device default, 44.1, 48, 96 kHz) after auditing every timing and DSP path for fixed 48 kHz assumptions; drum fixtures checked at all three rates.
+- [ ] **MIDI clock sync:** follow external clock, start, stop, continue and song position from any MIDI input; tempo estimated from a rolling window; clock offset control; drums and arps stay locked to the DAW.
+- [ ] **DAW routing guide** (`docs/daw-routing.md`) for Linux (PipeWire), macOS (BlackHole, IAC Driver) and Windows 11 (virtual audio cable, Windows MIDI Services loopback), linked from Prefs.
+- [ ] **Later: separate outputs.** Send drums and synth (or each SID) to different channels of a multichannel interface: multichannel destination, a channel merger after the drum and synth buses, a routing UI, and checks for the FX and recording paths. Touches the engine; scheduled after the items above.
+
+**Completion checks:** Defaults sound and time exactly as before. On Raiden, a DAW can send notes and clock to Project6581 and record its audio in time by following only the routing guide.
+
 ## Priority 4: package Project6581 as an application
 
 **Goal:** Make the synthesizer feel like an installable music application on iPad and desktop while retaining the browser version. Begins after **Step E** (desktop MIDI) unless packaging is needed earlier solely for iPad MIDI (**Step G**).
