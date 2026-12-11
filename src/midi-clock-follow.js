@@ -178,7 +178,7 @@ export function createMidiClockFollower({
     source:enabled()?'midi-clock':'internal',
     offsetMs:offset(),
     reanchors,
-    following:[...grids.keys()],
+    following:enabled()?[...grids.keys()]:[],
     ...clock.snapshot(now)
    };
   }
