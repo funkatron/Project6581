@@ -771,6 +771,9 @@ const renderChordUi=mountKeyboardChordUi($,{
  },
  turnOffGame:()=>performanceArp.set({gameOn:false})
 });
+// Chord mode plays every chord note at the velocity of the key that set the chord
+// (the last key down; found by the Launchkey mock test, 2026-12-11).
+let chordVelocity=FULL_VELOCITY;
 const blockChord=createBlockChord({
  describe:(root,capacity)=>keyboardChord(root,chordSettings,transport.scale,capacity),
  play(note){
@@ -779,7 +782,7 @@ const blockChord=createBlockChord({
   const source='key:chord:'+note;
   const targets=layer?chips.map(chip=>({mask:[chip],owner:source+'@'+chip})):[{mask:chips,owner:source}];
   const dispatched=targets.flatMap(({mask,owner})=>{
-   const token=playOne(note,owner,mask,{layer,flush:false});
+   const token=playOne(note,owner,mask,{layer,flush:false,velocity:chordVelocity});
    return token===undefined?[]:[{owner,token}];
   });
   if(!dispatched.length)return null;
@@ -799,8 +802,9 @@ const blockChord=createBlockChord({
   renderChord();
  }
 });
-function syncChord(releaseDirectNotes){
+function syncChord(releaseDirectNotes,{velocity}={}){
  if(!chordSettings.enabled)return false;
+ if(velocity!==undefined)chordVelocity=clampVelocity(velocity);
  releaseDirectNotes?.();
  const {chips,layer}=chordRoute();
  blockChord.sync(transport.held.at(-1),sidController?.capacityForRoute(chips,{layer})??0);

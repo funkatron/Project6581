@@ -50,7 +50,7 @@ export function createKeyGesture({
   const hadNotes=activeNotes().length;
   transport.pressNote(note,{capture:(gameEnabled()||arpEnabled())&&latchOn()});
   if(!gameEnabled()&&!arpEnabled()){
-   if(syncChord())return;
+   if(syncChord(undefined,{velocity}))return;
    const resolved=performanceNote(note);
    const playNow=countHeldResolvingTo(transport.held,performanceNote,resolved)===1;
    if(playNow)play(note,undefined,{velocity});
