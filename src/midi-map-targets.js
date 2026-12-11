@@ -6,6 +6,7 @@
 // (`sid1.filter.cutoff`, from data-engine), else its accessible name (`@LFO 1 Depth`).
 // Buttons: LED toggles, SID mute/solo, and the action buttons listed below. A
 // press clicks them, which is what a tap does.
+// Drum pads (PADS): key `pad:<lane>`; a mapped note plays the lane at its velocity.
 
 /** Action buttons that can be mapped, by id. Page tabs, Prefs and Help stay out (map mode needs them). */
 export const MAPPABLE_BUTTON_IDS=Object.freeze([
@@ -14,6 +15,9 @@ export const MAPPABLE_BUTTON_IDS=Object.freeze([
 ]);
 /** Button classes that can be mapped: LED toggles, SID on/off, SID mute and solo. */
 const MAPPABLE_BUTTON_SELECTOR='.ss-led,.ss-synth-on,.ss-synth-ms__btn';
+/** The on-screen drum pads (PADS): one per drum lane. */
+const DRUM_PAD_SELECTOR='.ss-pad[data-lane]';
+const isDrumPad=element=>Boolean(element?.dataset?.lane)&&element.classList?.contains?.('ss-pad');
 
 const SID_PARAM=/^\d+$/;
 
@@ -23,6 +27,7 @@ function cssString(text){return '"'+String(text).replace(/["\\]/g,'\\$&')+'"'}
 export function controlKey(element){
  if(!element)return '';
  if(element.id)return '#'+element.id;
+ if(isDrumPad(element))return 'pad:'+element.dataset.lane;
  const engine=element.dataset?.engine;
  if(element.type==='range'&&SID_PARAM.test(engine??'')){
   const chip='sid'+(Number(engine)+1);
@@ -46,6 +51,10 @@ export function visualFor(element){
 
 /** A spoken-style name for a control, for the map banner and the saved mapping. */
 export function controlLabel(element){
+ if(isDrumPad(element)){
+  const lane=element.querySelector?.('.ss-pad__name')?.textContent?.trim()||element.dataset.lane;
+  return lane+' pad';
+ }
  const name=element?.getAttribute?.('aria-label')||element?.textContent?.trim()||'';
  // Gen LED labels carry state ("Latch, off. Tap to toggle."): keep the name only.
  return name.replace(/,\s*(on|off|running|stopped)\.\s*Tap to toggle\.$/i,'').slice(0,120);
@@ -66,6 +75,7 @@ export function mappableTargets(doc){
  for(const element of doc.querySelectorAll('input[type="range"]'))add(element,'slider');
  for(const element of doc.querySelectorAll(MAPPABLE_BUTTON_SELECTOR+','+MAPPABLE_BUTTON_IDS.map(id=>'#'+id).join(',')))
   if(element.tagName==='BUTTON')add(element,'button');
+ for(const element of doc.querySelectorAll(DRUM_PAD_SELECTOR))add(element,'button');
  return out;
 }
 
@@ -78,6 +88,8 @@ export function findControl(doc,key){
   return doc.querySelector('input[type="range"][aria-label='+label+']')
    ??doc.querySelector('button[aria-label='+label+']');
  }
+ const pad=/^pad:([a-z]+)$/.exec(key);
+ if(pad)return doc.querySelector('.ss-pad[data-lane="'+pad[1]+'"]');
  const sid=/^sid([1-3])\.(?:filter\.)?([a-zA-Z]+)$/.exec(key);
  if(sid){
   const attr=key.includes('.filter.')?'data-filter':'data-prop';

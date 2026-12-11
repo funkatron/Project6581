@@ -3,6 +3,7 @@ import {drumStep} from './sequencer-steps.js?v=__BUILD_ID__';
 import {drumSequence,drumLaneAudible} from './transport-state.js?v=__BUILD_ID__';
 import {resolveDrumHitsOnStep} from './drum-voice-policy.js?v=__BUILD_ID__';
 import {drumBusIndexForLane} from './drum-bus-engines.js?v=__BUILD_ID__';
+import {drumChipForBus} from './sid-engines.js?v=__BUILD_ID__';
 import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=__BUILD_ID__';
 
 // Step 3c-2 (worklet plays the drums): the worklet side of "Worklet drum timing".
@@ -39,9 +40,7 @@ export function createWorkletDrums({sampleRate}){
  }
 
  function hitLane(laneId,mirror,frame,step,velocity=127){
-  const mirrored=mirror?.drumLanes?.[laneId];
-  // Velocity plan V2: a pad hit's velocity scales the lane level (the drum SID's volume for the hit).
-  const lane=mirrored&&velocity<127?{...mirrored,level:mirrored.level*Math.max(1,velocity)/127}:mirrored;
+  const lane=mirror?.drumLanes?.[laneId];
   const bus=mirror?.drumBuses?.[drumBusIndexForLane(laneId)];
   if(!lane){skip('no-lane');return []}
   if(!bus){skip('no-bus');return []}
@@ -53,7 +52,10 @@ export function createWorkletDrums({sampleRate}){
    if(player.owners()[other]?.token!==owner.token&&other!==laneId)record(['off',other,owner.note,frame,-1]);
   if(before[laneId])record(['off',laneId,before[laneId].note,frame,-1]);
   record(['on',laneId,lane.note,frame,step]);
-  return result.commands;
+  // Velocity: the drum SID's output level for this hit (Raiden 2026-12-11: scaling its $D418
+  // volume instead stepped the chip's DC, so pad hits clicked). Every hit sets it; 127 = full.
+  const chip=drumChipForBus(drumBusIndexForLane(laneId));
+  return [{type:'chip-level',chip,level:Math.max(1,Math.min(127,velocity))/127},...result.commands];
  }
  function releaseDue(frame){
   const before=player.owners();
@@ -102,7 +104,7 @@ export function createWorkletDrums({sampleRate}){
    return out;
   },
   /** A grid-cell tap: plays one lane now, as the page's triggerDrumLane() does. */
-  /** A grid tap or MIDI pad: velocity 1–127 scales the hit level (default 127, the lane's own level). */
+  /** A grid tap or MIDI pad: velocity 1–127 sets the drum SID's output level for the hit (127 = full). */
   audition(laneId,mirror,frame,{velocity=127}={}){
    if(!DRUM_LANE_IDS.includes(laneId))throw new RangeError('drum lane '+laneId);
    const v=Number.isFinite(velocity)?Math.max(1,Math.min(127,Math.round(velocity))):127;

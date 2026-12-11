@@ -150,6 +150,15 @@ test('a blocked microphone disables the button and reports it',async()=>{
  assert.equal(els.audioOutputStatus.dataset.state,'denied');
 });
 
+test('allowing the microphone reports the outputs found and marks the button done',async()=>{
+ const {els}=mount({permissionState:'prompt'});
+ await settle();
+ els.audioOutputShowAll.dispatch('click');
+ await settle();await settle();await settle();
+ assert.equal(els.audioOutputStatus.dataset.state,'listed');
+ assert.equal(els.audioOutputShowAll.disabled,true);
+});
+
 test('no microphone (no prompt shown) says so instead of claiming it is blocked',async()=>{
  const {els}=mount({devices:[{kind:'audiooutput',deviceId:'default',label:''}],permissionState:'prompt',error:'NotFoundError'});
  await settle();

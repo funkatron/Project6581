@@ -465,11 +465,10 @@ function applyDrumChipFilter(chip,overrides={}){
  sidController.setFilter(registers,chip);
  return true;
 }
-// velocity (MIDI pads, velocity plan V2) scales the lane level, so a soft hit sets a lower drum SID volume.
-function applyDrumEngineFilterForLane(laneId,{velocity=FULL_VELOCITY}={}){
- const kitLane=validateDrumKit(drumKit).lanes[laneId];
- if(!kitLane)return;
- const lane=velocity<FULL_VELOCITY?{...kitLane,level:kitLane.level*clampVelocity(velocity)/FULL_VELOCITY}:kitLane;
+// The lane's own level sets the drum SID volume; velocity is the chip's output level (triggerDrumLane).
+function applyDrumEngineFilterForLane(laneId){
+ const lane=validateDrumKit(drumKit).lanes[laneId];
+ if(!lane)return;
  const busIndex=drumBusIndexForLane(laneId);
  const chip=drumChipForBus(busIndex);
  const volume=drumBusVolumeForLane(engines[chip].filter,lane,laneId);
@@ -503,7 +502,8 @@ function auditionDrumLane(laneId,{velocity=FULL_VELOCITY}={}){
  }
  triggerDrumLane(laneId,{velocity});
 }
-// velocity (MIDI pads) scales the hit level (velocity plan V2).
+// velocity (MIDI pads): the drum SID's output level for the hit, not its $D418 volume
+// (Raiden 2026-12-11: a volume change stepped the chip's DC, so pad hits clicked).
 function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCITY}={}){
  if(!sidController)return;
  const laneRow=validateDrumKit(drumKit).lanes[laneId];
@@ -535,7 +535,8 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCIT
   if(owner?.chip!==chip)continue;
   stopDrumOwner(key);
  }
- applyDrumEngineFilterForLane(laneId,{velocity});
+ applyDrumEngineFilterForLane(laneId);
+ sidAudio?.setChipLevel?.(chip,clampVelocity(velocity)/FULL_VELOCITY);
  const busFilter=engines[chip].filter;
  const settings={...voice,pitchEnvelope:voice.pitchEnvelope};
  const traceStart=sidAudio?.beginNoteTrace();
@@ -1217,6 +1218,12 @@ function handleMappedNote(msg,profile){
  if(midiMap?.learn(msg.channel,msg.note,{msg:'note',pressed}))return true;
  const mapping=midiMappingsFor(profile).find(m=>m.msg==='note'&&m.channel===msg.channel&&m.cc===msg.note);
  if(!mapping)return false;
+ const lane=/^pad:([a-z]+)$/.exec(mapping.key)?.[1];
+ if(lane){
+  // A note mapped to a drum pad plays its lane at the note's velocity, as the controller's pads do.
+  if(pressed&&msg.velocity>0&&!sidMusicalInputBlocked())auditionDrumLane(lane,{velocity:msg.curvedVelocity??msg.velocity});
+  return true;
+ }
  applyMapping(mapping,pressed?msg.velocity:0,{doc:document,knobs:midiKnobs,last:midiMapLast});
  return true;
 }
@@ -1318,7 +1325,7 @@ function midiProfileTags(){
     tags.push({...base,key:'sid'+(chip+1)+'.'+(FILTER_KNOBS.includes(control.param)?'filter.':'')+control.param});
   }else if(PROFILE_TAG_TARGETS[control.action])tags.push({...base,key:PROFILE_TAG_TARGETS[control.action]});
  }
- // The controller's drum pads play the on-screen drum pads (display-only targets below).
+ // The controller's drum pads play the on-screen drum pads (PADS; map targets `pad:<lane>`).
  const drumChannel=profile?.drumChannel??10;
  for(const [note,lane] of Object.entries(profile?.drumNotes??{})){
   tags.push({key:'pad:'+lane,channel:drumChannel,cc:Number(note),
@@ -1326,10 +1333,7 @@ function midiProfileTags(){
  }
  return tags;
 }
-/** On-screen drum pads (PADS): shown in MAP with the controller pad that plays them. */
-function midiDisplayTargets(){
- return [...document.querySelectorAll('.ss-pad[data-lane]')].map(pad=>({key:'pad:'+pad.dataset.lane,visual:pad,label:pad.textContent.trim()}));
-}
+
 const midiMap=createMidiMapMode({
  doc:document,win:window,toggle:$('midiMapToggle'),
  getMappings:()=>midiMappingsFor(midiInput.profile),
@@ -1341,7 +1345,6 @@ const midiMap=createMidiMapMode({
   paintMidiMapPrefs();
  },
  getProfileTags:midiProfileTags,
- getDisplayTargets:midiDisplayTargets,
  ccName:(channel,cc,opts)=>ccName(midiInput.profile,channel,cc,opts),
  midiState:()=>({ready:Boolean(midiInput.profile),controller:midiInput.profile?.name??'controller'})
 });

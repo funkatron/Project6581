@@ -171,6 +171,11 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.gainDb))
           this.exports?.sid_set_chip_gain?.(data.chip,Math.round(data.gainDb));
       }
+      else if(data?.type==='set-chip-level'){
+        // A drum hit's velocity (page-timed drums): output level after the chip, 0..1.
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.level))
+          this.exports?.sid_set_chip_level?.(data.chip,Math.round(Math.max(0,Math.min(1,data.level))*1000));
+      }
       else if(data?.type==='set-chip-mute'){
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT)
           this.exports?.sid_set_chip_mute?.(data.chip,data.muted?1:0);
@@ -435,6 +440,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     const e=this.exports;
     for(const command of commands){
       if(command.type==='write'){e.sid_write(command.register,command.value);this.writes++}
+      else if(command.type==='chip-level')e.sid_set_chip_level?.(command.chip,Math.round(command.level*1000));
       else if(command.type==='pitch-envelope-start')this.startPitchEnvelope(command);
       else if(command.type==='pitch-envelope-retune')this.retunePitchEnvelope(command);
       else if(command.type==='pitch-envelope-stop')this.stopPitchEnvelope(command);

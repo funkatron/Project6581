@@ -23,7 +23,7 @@ export function mountAudioOutputPref($,{
  const supported=audioOutputSupported(AudioContextCtor,mediaDevices);
  let outputs=[],saved=readSavedAudioOutput(storage),context=null;
  let permission='unknown',lastError='',target=resolveAudioOutput(saved,outputs);
- let refreshing=null,noMicrophone=false;
+ let refreshing=null,noMicrophone=false,justListed=false;
 
  function setStatus(state,text){
   if(!status)return;
@@ -71,6 +71,12 @@ export function mountAudioOutputPref($,{
    setStatus('no-microphone','System default. This computer has no microphone, so the browser can’t ask for access; allow Microphone for this site in the browser’s site settings to list other outputs.');
    return;
   }
+  if(target.match==='default'&&justListed&&permission==='granted'){
+   // Raiden 2026-12-11: allowing gave no feedback; say what was found.
+   const count=outputs.length;
+   setStatus('listed',count===1?'1 output found. Choose it in Output device.':count+' outputs found. Choose one in Output device.');
+   return;
+  }
   if(target.match==='default'){
    setStatus(permission==='denied'?'denied':'default',permission==='denied'
     ?'System default. Microphone access is blocked for this site, so other outputs can’t be listed; allow it in the browser’s site settings to list them.'
@@ -82,6 +88,8 @@ export function mountAudioOutputPref($,{
  function renderButton(){
   if(!button)return;
   button.disabled=!supported||permission==='granted'||permission==='denied'||(noMicrophone&&!pickerSupported());
+  // Once allowed the button has nothing left to do: its label says so.
+  button.textContent=permission==='granted'?'All outputs shown':'Show all outputs';
  }
  function snapshot(){
   return {
@@ -120,6 +128,7 @@ export function mountAudioOutputPref($,{
   return refreshing;
  }
  async function choose(deviceId){
+  justListed=false;
   const output=outputs.find(item=>item.deviceId===deviceId);
   saved=output?{deviceId:output.deviceId,label:output.label}:null;
   writeSavedAudioOutput(storage,saved);
@@ -158,6 +167,7 @@ export function mountAudioOutputPref($,{
    for(const track of stream.getTracks?.()??[])track.stop();
    permission='granted';
    noMicrophone=false;
+   justListed=true;
   }catch(error){
    if(error?.name==='NotAllowedError'||error?.name==='SecurityError'){
     // Blocked, or the prompt was dismissed: the permission state tells which.
@@ -169,6 +179,10 @@ export function mountAudioOutputPref($,{
   }
   renderButton();
   await refresh();
+  if(justListed&&outputs.length){
+   select?.focus?.();
+   try{select?.showPicker?.()}catch{} // opens the list where the browser allows it
+  }
  }
 
  if(!supported){
