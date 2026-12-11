@@ -21,6 +21,9 @@
  *  disabled while following (the slider keeps the patch's 100); LFOs and the delay read the
  *  clock's tempo; the drum status line shows it; Clock offset is saved and applied; with
  *  Follow start and stop off, MIDI stop and start leave the drums alone.
+ *  Step A3c2, a fourth run ("clock port"): a second input sending clock; Auto takes the first
+ *  sender and ignores the other; choosing the other input in Prefs moves to it; start from the
+ *  input not chosen is ignored; with Tempo source Internal the choice is disabled.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
  * playwright-core in node_modules (npm i --no-save playwright-core).
@@ -92,7 +95,7 @@ function onsets(samples,sampleRate){
 const gapsOf=times=>times.slice(1).map((at,i)=>at-times[i]).slice(1);
 const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
 
-async function scenario(browser,{label,tempoSource,workletDrums}){
+async function scenario(browser,{label,tempoSource,workletDrums,clockPort=false}){
  const context=await browser.newContext({viewport:{width:1366,height:1024}});
  const page=await context.newPage();
  const errors=[];
@@ -143,6 +146,12 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
  const tag=label+': ',gapEach=GAP_EACH_MS[workletDrums?'worklet':'page'];
  const path_=workletDrums?'worklet':'page',gapMean=GAP_MEAN_MS[path_],gapMeanSlow=GAP_MEAN_AFTER_CHANGE_MS[path_];
 
+ if(clockPort){
+  await clockPortChecks({page,hooks,lk,tag:label+': '});
+  check(label+': no page errors',errors.length===0,errors.join(' | '));
+  await context.close();
+  return;
+ }
  // 1. Clock without start.
  await lk('clock',{bpm:120});
  await delay(2000);
@@ -269,6 +278,55 @@ async function scenario(browser,{label,tempoSource,workletDrums}){
  await context.close();
 }
 
+async function clockPortChecks({page,hooks,lk,tag}){
+ const portStatus=()=>page.evaluate(()=>{
+  const status=document.getElementById('clockPortStatus'),select=document.getElementById('clockPort');
+  return {state:status.dataset.state,port:status.dataset.port,others:status.dataset.others,disabled:select.disabled,
+   options:[...select.options].map(option=>option.textContent),saved:localStorage.getItem('project6581.midi-clock-port')};
+ });
+ await lk('addClockPort');
+ await delay(300);
+ let status=await portStatus();
+ check(tag+'the new input is listed; Auto by default',status.options.includes('Clock Source')&&status.options[0]==='Auto'&&!status.disabled,
+  JSON.stringify(status));
+ await lk('clock',{bpm:120,port:'aux'});
+ await delay(2000);
+ let clock=await hooks('midiClock');
+ status=await portStatus();
+ check(tag+'Auto locks to the input sending clock',status.state==='auto-locked'&&status.port==='Clock Source'
+  &&Math.abs(clock.bpm-120)<=0.5&&clock.port==='Clock Source',JSON.stringify(status)+', bpm '+clock.bpm?.toFixed(2)+', port '+clock.port);
+ await lk('clock',{bpm:90});
+ await delay(1500);
+ clock=await hooks('midiClock');
+ status=await portStatus();
+ check(tag+'a second clock (Launchkey MIDI In, 90) is ignored and named',Math.abs(clock.bpm-120)<=0.5&&status.others==='1',
+  'bpm '+clock.bpm?.toFixed(2)+', '+JSON.stringify(status));
+ await page.evaluate(()=>{
+  const select=document.getElementById('clockPort');
+  select.value=[...select.options].find(option=>/MIDI In/.test(option.textContent)).value;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ await delay(3500);
+ clock=await hooks('midiClock');
+ status=await portStatus();
+ check(tag+'choosing the Launchkey MIDI In follows it (90) and is saved',Math.abs(clock.bpm-90)<=0.5&&status.state==='port-receiving'
+  &&/MIDI In/.test(status.port)&&/MIDI In/.test(JSON.parse(status.saved??'{}').name??''),'bpm '+clock.bpm?.toFixed(2)+', '+JSON.stringify(status));
+ await lk('realtime',[0xfa],'aux');
+ await delay(500);
+ check(tag+'start from the input not chosen is ignored',await hooks('drumRunning')===false);
+ await lk('realtime',[0xfa]);
+ await page.waitForFunction(()=>globalThis.__project6581Test.drumRunning(),null,{timeout:2000}).catch(()=>{});
+ check(tag+'start from the chosen input starts the drums',await hooks('drumRunning')===true);
+ await lk('clockStop',{stop:true});
+ await lk('clockStop',{port:'aux'});
+ await page.evaluate(()=>{
+  const select=document.getElementById('tempoSource');
+  select.value='internal';select.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ status=await portStatus();
+ check(tag+'Tempo source Internal: Clock port disabled, status off',status.disabled&&status.state==='off',JSON.stringify(status));
+}
+
 async function main(){
  if(!existsSync(path.join(root,'dist/residfp.wasm')))throw new Error('Missing dist/residfp.wasm — npm run build:wasm');
  const server=await serve();
@@ -278,6 +336,7 @@ async function main(){
   await scenario(browser,{label:'worklet drums',tempoSource:'midi-clock',workletDrums:true});
   await scenario(browser,{label:'page-timer drums',tempoSource:'midi-clock',workletDrums:false});
   await scenario(browser,{label:'internal',tempoSource:'internal',workletDrums:true});
+  await scenario(browser,{label:'clock port',tempoSource:'midi-clock',workletDrums:true,clockPort:true});
  }finally{
   await browser.close();
   server.close();

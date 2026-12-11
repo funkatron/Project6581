@@ -138,8 +138,14 @@ export function mountMidiInput({
  onDawPad=()=>{},onDawState=()=>{},
  // MIDI map mode and note mappings see notes before the keyboard and drum pads. True means handled.
  onNote=()=>false,
- // MIDI clock, start, continue, stop and song position from the notes port: (bytes, timeStamp).
+ // MIDI clock, start, continue, stop and song position: (bytes, timeStamp, port). From the notes
+ // port; while clockListening() is true, from every input instead (port: {id, name}).
  onRealtime=null,
+ // True while the clock may come from any input (Tempo source: MIDI clock). Only then are other
+ // inputs listened to: on older Windows drivers an open input can be unavailable to other apps.
+ clockListening=()=>false,
+ // The inputs there now, [{id, name}] (the Clock port choice lists them); [] when MIDI is off.
+ onPorts=null,
  settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
@@ -233,7 +239,8 @@ export function mountMidiInput({
   // System real-time (0xF8 clock … 0xFF) and song position (0xF2) are not notes or controls.
   const status=event.data?.[0];
   if(status>=0xf8||status===0xf2){
-   if(!fromDaw)onRealtime?.(event.data,event.timeStamp);
+   // While every input is listened to for clock (syncClockListeners), the notes port is too.
+   if(!fromDaw&&!clockListeners.has(activeInput?.id))onRealtime?.(event.data,event.timeStamp,activeInput?{id:activeInput.id,name:activeInput.name||activeInput.id}:null);
    return;
   }
   const msg=parseMidiMessage(event.data);
@@ -270,6 +277,31 @@ export function mountMidiInput({
   if(!channelMatches(msg.channel))return;
   controller.onMidiMessage(event);
  }
+ // Clock listeners on every input (step A3c2). addEventListener, never onmidimessage, so the
+ // notes port's and the Launchkey DAW port's own handlers stay as they are. Never closes a port.
+ const clockListeners=new Map();// id → {input, handler}
+ function syncClockListeners(){
+  const wanted=Boolean(enable?.checked&&access&&clockListening());
+  const inputs=wanted?listInputs(access):[];
+  for(const [id,entry] of clockListeners){
+   if(inputs.some(input=>input.id===id&&input===entry.input))continue;
+   entry.input.removeEventListener?.('midimessage',entry.handler);
+   clockListeners.delete(id);
+  }
+  for(const input of inputs){
+   if(clockListeners.has(input.id))continue;
+   const port={id:input.id,name:input.name||input.id};
+   const handler=event=>{
+    if(!enable?.checked)return;
+    const status=event.data?.[0];
+    if(status>=0xf8||status===0xf2)onRealtime?.(event.data,event.timeStamp,port);
+   };
+   input.addEventListener?.('midimessage',handler);
+   // addEventListener does not open a port as onmidimessage does.
+   try{const opened=input.open?.();opened?.catch?.(()=>{})}catch{/* stays closed: no clock from it */}
+   clockListeners.set(input.id,{input,handler});
+  }
+ }
  function releaseAll(){
   controller.releaseAll();
   pressure.reset();
@@ -300,6 +332,8 @@ export function mountMidiInput({
   // arrive there, and DAW mode opens it itself (launchkey-daw.js).
   const all=access?listInputs(access):[];
   const inputs=all.filter(input=>performanceInputFor(all,input)===input);
+  // Clock port lists every input, DAW ports too (they can be chosen as the clock source).
+  onPorts?.(enable.checked?all.map(input=>({id:input.id,name:input.name||input.id})):[]);
   for(const input of inputs){
    const option=document.createElement('option');
    option.value=input.id;
@@ -334,6 +368,7 @@ export function mountMidiInput({
   const prev=portSelect.value;
   if(activeInput&&!access.inputs.has(activeInput.id))releaseAll();
   fillPorts(prev);
+  syncClockListeners();
   void connectPort(portSelect.value);
  }
  async function requestAccess(){
@@ -349,6 +384,7 @@ export function mountMidiInput({
    access.onstatechange=onStateChange;
    fillPorts(portSelect.value);
    await connectPort(portSelect.value);
+   syncClockListeners();
   }catch{
    enable.checked=false;
    settings.set({enabled:false});
@@ -361,6 +397,8 @@ export function mountMidiInput({
   else{
    releaseAll();
    bindInput(null);
+   syncClockListeners();
+   onPorts?.([]);
    setStatus('MIDI input off.');
    announceStatus('MIDI input off');
   }
@@ -399,8 +437,11 @@ export function mountMidiInput({
     if(activeInput)activeInput.onmidimessage=null;
     activeInput=null;
     if(daw)leaveDaw();
+    for(const entry of clockListeners.values())entry.input.removeEventListener?.('midimessage',entry.handler);
+    clockListeners.clear();
     fillPorts(prev);
     await connectPort(portSelect.value);
+    syncClockListeners();
    }catch{
     settings.setProfileSettings(profile,{lcd:false});
     syncProfileControls();
@@ -459,6 +500,8 @@ export function mountMidiInput({
   get daw(){return daw?.active?daw:null},
   /** The Launchkey screen while it shows knob values (launchkey-lcd.js), else null. */
   get lcd(){return daw?.active?lcd:null},
+  /** Call when clockListening() may have changed: adds or removes the clock listeners. */
+  syncClockListeners,
   settings
  };
 }

@@ -85,6 +85,7 @@ export function formatMidiClock(snapshot){
    +' · transport '+(snapshot.tempoOnly?'none (tempo only)':snapshot.transport)
    +(snapshot.present?'':' · not arriving now')
    +' · re-anchored '+snapshot.reanchors+'× · lost '+snapshot.lostCount+'×'
+   +(snapshot.port?' · port '+snapshot.port:'')
   :'no MIDI clock received';
  if(snapshot.source!=='midi-clock')return label+'internal'+(snapshot.ticksSeen?' (MIDI clock seen: '+clock+')':'');
  return label+'MIDI clock · '+clock+' · offset '+snapshot.offsetMs+' ms'

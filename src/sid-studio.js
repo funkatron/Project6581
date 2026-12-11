@@ -62,7 +62,8 @@ import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
-import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
+import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,mountClockPortPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
+import {createClockPortFilter,readClockPort} from "./midi-clock-port.js?v=__BUILD_ID__";
 import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
@@ -145,7 +146,25 @@ const tempoSourcePref=mountTempoSourcePref($,{
   drumRestartIfRunning();
   if(arpsPlaying())restartGenerators();
   syncMasterTempo();
+  // Other inputs are listened to for clock only while the tempo source is MIDI clock.
+  midiInput.syncClockListeners();
+  clockPortPref.refresh();
  }
+});
+// Clock port (step A3c2): Auto or one input. A new clock source resets the follower, so two
+// sources are never mixed (the held tempo stays).
+let clockPortIds=new Set();
+// Assigned just below; the filter may ask for the choice while the Prefs control mounts.
+let clockPortPref=null;
+const clockPorts=createClockPortFilter({
+ choice:()=>clockPortPref?.choice??readClockPort(),
+ portIds:()=>[...clockPortIds],
+ onSwitch:port=>{traceStudio('clock-port',{port:port?.name??null});clockFollow.reset()}
+});
+clockPortPref=mountClockPortPref($,{
+ getSnapshot:()=>clockPorts.snapshot(performance.now()),
+ active:()=>tempoSource==='midi-clock'&&$('midiEnable')?.checked===true,
+ onChange:()=>clockPorts.choiceChanged()
 });
 paintMasterTempo($,null);
 mountClockOffsetPref($,{onChange:ms=>{clockOffsetMs=ms;traceStudio('clock-offset',{ms});tempoSourcePref.refresh()}});
@@ -165,7 +184,10 @@ function syncMasterTempo(){
  publishMasterFxFromDom();
 }
 // Read when the Audio timing panel or a diagnostics export is built.
-Object.defineProperty(audioTiming,'midiClock',{enumerable:true,get:()=>clockFollow.snapshot(performance.now())});
+Object.defineProperty(audioTiming,'midiClock',{enumerable:true,get:()=>{
+ const now=performance.now();
+ return {...clockFollow.snapshot(now),port:clockPorts.snapshot(now).source};
+}});
 const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
 // MIDI mod wheel (cents, live) and whether it has moved; read by updateModulation, so declared early.
 let midiModWheel=0,modWheelArmed=false;
@@ -1314,11 +1336,21 @@ const midiInput=mountMidiInput({
  onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
+ clockListening:()=>tempoSource==='midi-clock',
+ onPorts:list=>{
+  const ids=new Set(list.map(port=>port.id));
+  for(const id of clockPortIds)if(!ids.has(id))clockPorts.drop(id);
+  clockPortIds=ids;
+  clockPortPref.setPorts(list);
+ },
  onNote:handleMappedNote,
- onRealtime:(bytes,at)=>{
-  // The Prefs status line: about once per quarter note, and on start, continue and stop.
+ onRealtime:(bytes,at,port)=>{
+  // Only the clock port's messages (Auto: the first input sending clock) reach the follower.
+  if(!clockPorts.accept(port,bytes,at))return;
+  // The Prefs status lines: about once per quarter note, and on start, continue and stop.
   if(clockFollow.message(bytes,at)&&(bytes[0]!==0xf8||++clockMessages%24===0)){
    tempoSourcePref.refresh();
+   clockPortPref.refresh();
    syncMasterTempo();
   }
  },
@@ -2696,7 +2728,7 @@ if(testHooksEnabled()){
    if($('arpSync').checked)restartGenerators();
   },
   capturePcmWav:captureTestHooksPcmWav,
-  getMidiClock:()=>clockFollow.snapshot(performance.now()),
+  getMidiClock:()=>({...clockFollow.snapshot(performance.now()),port:clockPorts.snapshot(performance.now()).source}),
   getMasterTempo:()=>({bpm:masterTempoBpm(),fxBpm:masterFxBpm(),slider:Number($('masterBpm').value)}),
   panic,
  });

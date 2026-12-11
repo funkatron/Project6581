@@ -74,7 +74,13 @@
   sysexEnabled:true,onstatechange:null,
   addEventListener(){},removeEventListener(){}
  };
- let clockRun=null;
+ // MIDI clock runs, one per input ('midi': the Launchkey's MIDI In, 'aux': addClockPort()).
+ const clockRuns=new Map();
+ let auxIn=null;
+ const clockPort=name=>{
+  if(name==='aux'){if(!auxIn)throw new Error('call addClockPort() first');return auxIn}
+  return midiIn;
+ };
  const mock=globalThis.__launchkey={
   state,sent,
   requests:[],
@@ -104,8 +110,15 @@
   /** LED messages the app sent to the pads (channel 10 static / 11 flashing; session ch 1–3). */
   ledMessages(){return sent.daw.filter(([status])=>[0x90,0x91,0x92,0x99,0x9a,0x9b].includes(status))},
   clearSent(){sent.daw.length=0;sent.midi.length=0},
-  /** One real-time or song-position message on MIDI In, e.g. [0xfa] start, [0xf2, lsb, msb]. */
-  realtime(bytes){midiIn.emit(bytes)},
+  /** One real-time or song-position message on MIDI In (or port 'aux'), e.g. [0xfa] start, [0xf2, lsb, msb]. */
+  realtime(bytes,port='midi'){clockPort(port).emit(bytes)},
+  /** Adds a third input, "Clock Source" (a DAW's clock port), and reports it as a state change. */
+  addClockPort(){
+   if(auxIn)return;
+   auxIn=input('aux-clock-in','Clock Source');
+   access.inputs.set(auxIn.id,auxIn);
+   access.onstatechange?.({port:auxIn});
+  },
   /**
    * Sends MIDI clock (0xF8, 24 per quarter note) on MIDI In from a self-correcting timer,
    * as a DAW does. Each clock carries the time it was due as its timestamp, as Web MIDI
@@ -113,25 +126,27 @@
    * start: 0xFA first, then the first clock one clock later.
    * Calling it again while running changes the tempo in place.
    */
-  clock({bpm=120,start=false}={}){
-   const gap=60000/bpm/24;
-   if(clockRun){clockRun.gap=gap;clockRun.next=performance.now()+gap;return}
-   const run=clockRun={gap,next:performance.now()+(start?gap:0),sent:0};
-   if(start)midiIn.emit([0xfa]);
+  clock({bpm=120,start=false,port='midi'}={}){
+   const gap=60000/bpm/24,target=clockPort(port);
+   const running=clockRuns.get(port);
+   if(running){running.gap=gap;running.next=performance.now()+gap;return}
+   const run={gap,next:performance.now()+(start?gap:0),sent:0};
+   clockRuns.set(port,run);
+   if(start)target.emit([0xfa]);
    const tick=()=>{
-    if(clockRun!==run)return;
+    if(clockRuns.get(port)!==run)return;
     // Catch up if the timer was late; a real source does not drop clocks.
-    while(run.next<=performance.now()){midiIn.emit([0xf8],run.next);run.sent++;run.next+=run.gap}
+    while(run.next<=performance.now()){target.emit([0xf8],run.next);run.sent++;run.next+=run.gap}
     setTimeout(tick,Math.max(0,run.next-performance.now()));
    };
    tick();
   },
   /** Stops the clock; stop: sends 0xFC first (many DAWs keep sending clock after it: use realtime([0xfc]) for that). */
-  clockStop({stop=false}={}){
-   if(stop)midiIn.emit([0xfc]);
-   clockRun=null;
+  clockStop({stop=false,port='midi'}={}){
+   if(stop)clockPort(port).emit([0xfc]);
+   clockRuns.delete(port);
   },
-  get clocksSent(){return clockRun?.sent??0}
+  get clocksSent(){return clockRuns.get('midi')?.sent??0}
  };
  Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:async options=>{
   mock.requests.push({sysex:Boolean(options?.sysex)});
