@@ -2,7 +2,7 @@ import {parseMidiMessage} from './midi-message.js?v=__BUILD_ID__';
 import {findDawPorts,createLaunchkeyDaw} from './launchkey-daw.js?v=__BUILD_ID__';
 import {createLaunchkeyLcd,lcdModelByte} from './launchkey-lcd.js?v=__BUILD_ID__';
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
-import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
+import {profileForPort,pickDefaultInput,performanceInputFor,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 import {applyVelocityCurve,normalizeVelocityCurve,VELOCITY_CURVES} from './velocity-curve.js?v=__BUILD_ID__';
 import {shapePressure} from './aftertouch.js?v=__BUILD_ID__';
@@ -296,7 +296,10 @@ export function mountMidiInput({
   blank.value='';
   blank.textContent='— Select input —';
   portSelect.append(blank);
-  const inputs=access?listInputs(access):[];
+  // A known controller's DAW port is not offered while its MIDI port is present: notes never
+  // arrive there, and DAW mode opens it itself (launchkey-daw.js).
+  const all=access?listInputs(access):[];
+  const inputs=all.filter(input=>performanceInputFor(all,input)===input);
   for(const input of inputs){
    const option=document.createElement('option');
    option.value=input.id;
@@ -307,12 +310,15 @@ export function mountMidiInput({
   else{
    // Remembered port, else the controller's performance port (never a DAW or loopback port when another exists).
    const saved=settings.state;
-   portSelect.value=pickDefaultInput(inputs,{rememberedId:saved.portId,rememberedName:saved.portName});
+   portSelect.value=pickDefaultInput(all,{rememberedId:saved.portId,rememberedName:saved.portName});
   }
  }
  async function connectPort(id){
   if(!access){bindInput(null);return}
-  const input=id?access.inputs.get(id):null;
+  // Never bind a known controller's DAW port for notes when its MIDI port is there.
+  const chosen=id?access.inputs.get(id):null;
+  const input=chosen?performanceInputFor(listInputs(access),chosen):null;
+  if(input&&input!==chosen)portSelect.value=input.id;
   if(!input||(activeInput&&activeInput!==input))releaseAll();
   const before=activeInput;
   bindInput(input||null);

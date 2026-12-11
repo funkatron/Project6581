@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {profileForPort,rankInputPort,pickDefaultInput,GENERIC_PROFILE,normalizePitchBendRange,drumLaneForNote,normalizeDrumChannel,controlForCc,profileHasKnobs,KNOB_PARAMS} from '../src/midi-controller-profiles.js';
+import {profileForPort,rankInputPort,pickDefaultInput,performanceInputFor,GENERIC_PROFILE,normalizePitchBendRange,drumLaneForNote,normalizeDrumChannel,controlForCc,profileHasKnobs,KNOB_PARAMS} from '../src/midi-controller-profiles.js';
 import {createMidiSettings,readMidiSettings,MIDI_SETTINGS_KEY} from '../src/midi-settings.js';
 import {mountMidiInput} from '../src/midi-input.js';
 
@@ -30,9 +30,23 @@ test('default port is the Launchkey MIDI port, never its DAW port or the Linux l
 });
 
 test('a remembered port wins, by id or by name',()=>{
- assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'daw'}),'daw');
+ assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'thru'}),'thru');
  assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'gone',rememberedName:'Midi Through Port-0'}),'thru');
  assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'gone',rememberedName:'gone'}),'midi');
+});
+
+test('a Launchkey DAW port resolves to the same device\'s MIDI port, when that port is present',()=>{
+ const [daw,midi,thru]=RAIDEN;
+ assert.equal(performanceInputFor(RAIDEN,daw),midi);
+ assert.equal(performanceInputFor(RAIDEN,midi),midi);
+ assert.equal(performanceInputFor(RAIDEN,thru),thru);
+ assert.equal(performanceInputFor([daw,thru],daw),daw,'the DAW port alone stays as chosen');
+ const other={id:'m49',name:'Launchkey MK3 49 LKMK3 MIDI In'};
+ assert.equal(performanceInputFor([daw,other],daw),daw,'another Launchkey\'s MIDI port is not a substitute');
+ const generic={id:'g',name:'Some DAW In'};
+ assert.equal(performanceInputFor([generic,{id:'k',name:'Some MIDI In'}],generic),generic,'unknown controllers are left alone');
+ assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'daw'}),'midi','a remembered DAW port is not restored');
+ assert.equal(pickDefaultInput(RAIDEN,{rememberedId:'gone',rememberedName:'Launchkey MK3 37 LKMK3 DAW In'}),'midi');
 });
 
 test('settings persist on the device, with pitch-bend range per controller profile (default ±12)',()=>{
@@ -99,6 +113,22 @@ test('enabling MIDI on Raiden picks the Launchkey MIDI port and names the profil
  assert.match(env.elements.midiStatus.textContent,/Launchkey MK3 37 LKMK3 MIDI In[^]*Novation Launchkey MK3/,'names the port and the profile');
  const saved=JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY));
  assert.equal(saved.enabled,true);assert.equal(saved.portName,'Launchkey MK3 37 LKMK3 MIDI In');
+});
+
+test('a saved Launchkey DAW port is replaced by its MIDI port: keys play, and the MIDI port is saved',async()=>{
+ const env=fakeEnvironment({saved:{enabled:true,portId:'daw',portName:'Launchkey MK3 37 LKMK3 DAW In',channel:0}});
+ env.mount();await settle();
+ assert.equal(env.elements.midiPort.value,'midi');
+ assert.deepEqual(env.elements.midiPort.options.map(o=>o.value),['','midi','thru'],'the DAW port is not offered');
+ env.ports.get('midi').onmidimessage({data:[0x90,60,100]});
+ assert.deepEqual(env.keys,[60],'a key on the MIDI port plays');
+ const saved=JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY));
+ assert.equal(saved.portId,'midi');assert.equal(saved.portName,'Launchkey MK3 37 LKMK3 MIDI In');
+ // Even if the DAW port's id reaches the picker (an old page, a script), the MIDI port is bound.
+ env.elements.midiPort.options.push({value:'daw'});
+ env.elements.midiPort.value='daw';env.fire('midiPort');await settle();
+ assert.equal(env.elements.midiPort.value,'midi');
+ assert.ok(env.ports.get('midi').onmidimessage,'still listening on the MIDI port');
 });
 
 test('after a reload, saved MIDI turns back on without a click only when the browser already allows it',async()=>{

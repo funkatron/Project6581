@@ -261,3 +261,19 @@ test('the DAW-mode echo and other channel 16 notes never play (Raiden 2026-12-11
  assert.deepEqual(usual,[]);
  assert.deepEqual(pads,[]);
 });
+
+test('a saved DAW In port: DAW mode still opens DAW In, and notes are read from MIDI In',async()=>{
+ const env=mountWith({dawMode:true});
+ env.settings.set({portId:'daw',portName:'Launchkey MK3 37 LKMK3 DAW In'});
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ const midiIn=env.access.inputs.get('midi'),dawIn=env.access.inputs.get('daw');
+ assert.equal(env.elements.midiPort.value,'midi');
+ assert.ok(midiIn.onmidimessage,'keys port has a listener');
+ assert.ok(dawIn.onmidimessage,'DAW port has a listener');
+ assert.notEqual(midiIn.onmidimessage,dawIn.onmidimessage,'each port has its own handler');
+ assert.deepEqual(env.access.outputs.get('o-daw').sent[0],[...DAW_ENTER]);
+ assert.equal(env.api.daw.active,true);
+ // DAW mode off again: the keys port keeps its listener.
+ env.elements.midiDawMode.checked=false;env.fire('midiDawMode');
+ assert.ok(midiIn.onmidimessage,'keys port still has a listener');
+});
