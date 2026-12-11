@@ -173,7 +173,7 @@ test('Prefs has the drum pads channel control, 10 selected, and the studio plays
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  assert.match(html,/<select id="midiDrumChannel"><option value="0">Off<\/option>.*<option value="10" selected>10<\/option>/);
- assert.match(studio,/onDrumHit:lane=>\{if\(!sidMusicalInputBlocked\(\)\)auditionDrumLane\(lane\)\}/);
+ assert.match(studio,/onDrumHit:\(lane,velocity\)=>\{if\(!sidMusicalInputBlocked\(\)\)auditionDrumLane\(lane,\{velocity\}\)\}/);
 });
 
 test('the Launchkey profile maps knobs 1–8, the mod wheel and Track ◀ ▶; generic maps only the GM mod wheel',()=>{

@@ -45,7 +45,7 @@ function runPage({transport,sequence,route,enabled=[true,true,true],root=false,p
  const rec=recorder(clock.now);
  let tokens=0;
  try{
-  const scope=vm.createContext({sidEventLog:{enabled:false},sidInputEvent:null,sidContext:{state:'running'},activeSeqStep:-1,
+  const scope=vm.createContext({FULL_VELOCITY:127,sidEventLog:{enabled:false},sidInputEvent:null,sidContext:{state:'running'},activeSeqStep:-1,
    sidController:{noteOn:(note,_getter,options)=>{const token=++tokens;rec.on(note,options,token);return token},noteOff:(note,token)=>rec.off(note,token)},
    sidAudio:null,canDispatchNote,shouldBlockMusicalInput,needsAudioResume,restoreSidOutput(){},
    pendingSidStartup:null,pendingSidClose:null,presetLoading:false,sidCleanupBlocked:false,sidStarting:false,

@@ -1,6 +1,7 @@
 import {SidRegisters} from './sid-registers.js?v=__BUILD_ID__';
 import {SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
 import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=__BUILD_ID__';
+import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 
 /** Sent with a pitch start when the voice has no envelope: holds the played pitch. */
 const FLAT_PITCH_ENVELOPE=Object.freeze({enabled:false,interpolation:'linear',end:'hold',points:Object.freeze([Object.freeze({ms:0,semitones:0})])});
@@ -136,7 +137,7 @@ export class UnisonSidController {
   this.releaseSlots(this.stackSlots(0,stack.slotMap));
   this.layerStacks[chip]=null;
  }
- noteOnDrumLane(chip,note,getter,slotMap,poly,token,drumSlot){
+ noteOnDrumLane(chip,note,getter,slotMap,poly,token,drumSlot,velocity=FULL_VELOCITY){
   const slotIndex=Math.max(0,Math.min(slotMap.length-1,drumSlot));
   const targetSlot=slotMap[slotIndex];
   for(const [pitched,entry] of [...poly.entries()]){
@@ -146,17 +147,17 @@ export class UnisonSidController {
   }
   if(poly.has(note))this.releaseLayerPoly(chip,note);
   const slots=[targetSlot];
-  poly.set(note,{token,index:slotIndex,slots,slotMap,getter:this.trigger(slots,note,getter)});
+  poly.set(note,{token,index:slotIndex,slots,slotMap,velocity,getter:this.trigger(slots,note,getter)});
   return token;
  }
- noteOnLayer(chip,note,settings,chipMask,drumSlot=null){
+ noteOnLayer(chip,note,settings,chipMask,drumSlot=null,velocity=FULL_VELOCITY){
   if(!Number.isInteger(chip)||chip<0||chip>=SID_CHIP_COUNT)throw new RangeError('layer chip');
   const token=++this.sequence;
   const getter=typeof settings==='function'?settings:()=>settings;
   const mask=Array.isArray(chipMask)&&chipMask.length?chipMask:[chip];
   const drumLane=isDrumChip(chip);
   if(drumLane){
-   return this.noteOnDrumLane(chip,note,getter,[chip*3],this.layerPoly[chip],token,0);
+   return this.noteOnDrumLane(chip,note,getter,[chip*3],this.layerPoly[chip],token,0,velocity);
   }
   const slotMap=this.buildSlotMap(mask);
   const mode=this.mode;
@@ -164,14 +165,14 @@ export class UnisonSidController {
   if(mode==='mono'||mode==='legato'){
    const prior=this.layerStacks[chip];
    if(mode==='legato'&&prior){
-    prior.note=note;prior.token=token;prior.getter=getter;prior.slotMap=slotMap;
+    prior.note=note;prior.token=token;prior.getter=getter;prior.slotMap=slotMap;prior.velocity=velocity;
     this.retuneSlots(this.stackSlots(0,slotMap),note,{legato:true});
     return token;
    }
    // Mono: a new key while one is held counts as overlapping for Legato glide.
    if(prior){this.glideOverlap=true;this.releaseLayerStack(chip);}
    const applied=this.trigger(this.stackSlots(0,slotMap),note,getter);
-   this.layerStacks[chip]={note,token,slotMap,getter:applied};
+   this.layerStacks[chip]={note,token,slotMap,velocity,getter:applied};
    return token;
   }
   const poly=this.layerPoly[chip];
@@ -180,7 +181,7 @@ export class UnisonSidController {
   const used=new Set([...poly.values()].map(entry=>entry.index));
   let index=0;while(used.has(index))index++;
   const slots=this.stackSlots(index,slotMap);
-  poly.set(note,{token,index,slots,slotMap,getter:this.trigger(slots,note,getter)});
+  poly.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter)});
   return token;
  }
  noteOffLayer(chip,note,token){
@@ -215,12 +216,17 @@ export class UnisonSidController {
   // A gliding voice is moved by the worklet; writing the target now would jump.
   if(!(glideMs>0))this.chip(slot).setFrequency(this.voice(slot),tuned);
  })}
- noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null}={}){
+ /**
+  * velocity 1–127 (default 127). Kept with each held note (`velocity` on its entry, `velocityOf`);
+  * no register uses it yet (velocity plan V1; V2 sets the chip volume from it).
+  */
+ noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null,velocity=FULL_VELOCITY}={}){
   if(!Number.isFinite(note))throw new RangeError('MIDI note');
+  velocity=clampVelocity(velocity);
   const isolated=Number.isInteger(layerChip)?layerChip:
    (Array.isArray(chipMask)&&chipMask.length===1?chipMask[0]:null);
   if(Number.isInteger(isolated)&&isolated>=0&&isolated<SID_CHIP_COUNT){
-   return this.noteOnLayer(isolated,note,settings,chipMask,drumSlot);
+   return this.noteOnLayer(isolated,note,settings,chipMask,drumSlot,velocity);
   }
   const token=++this.sequence;
   const getter=typeof settings==='function'?settings:()=>settings;
@@ -228,7 +234,7 @@ export class UnisonSidController {
   const capacity=this.capacityFor(slotMap);
   if(this.mode==='mono'||this.mode==='legato'){
    this.held=this.held.filter(pitch=>pitch!==note);this.held.push(note);
-   this.monoTokens.set(note,{token,getter,slotMap});
+   this.monoTokens.set(note,{token,getter,slotMap,velocity});
    if(this.mode==='legato'&&this.current!==null){
     this.current=note;this.currentToken=token;this.settings=getter;this.currentSlotMap=slotMap;
     this.retuneSlots(this.stackSlots(0,slotMap),note,{legato:true});
@@ -245,7 +251,7 @@ export class UnisonSidController {
   const used=new Set([...this.polyNotes.values()].map(entry=>entry.index));
   let index=0;while(used.has(index))index++;
   const slots=this.stackSlots(index,slotMap);
-  this.polyNotes.set(note,{token,index,slots,slotMap,getter:this.trigger(slots,note,getter)});
+  this.polyNotes.set(note,{token,index,slots,slotMap,velocity,getter:this.trigger(slots,note,getter)});
   return token;
  }
  releaseVoices(){
@@ -282,6 +288,13 @@ export class UnisonSidController {
   const entry=this.polyNotes.get(note);
   if(!entry||(token!==undefined&&token!==entry.token))return;
   this.releasePoly(note);
+ }
+ /** The velocity a held note was played at (any mode or layer), or null if it isn't held. */
+ velocityOf(note){
+  const entry=this.polyNotes.get(note)??this.monoTokens.get(note)
+   ??this.layerPoly.map(poly=>poly.get(note)).find(Boolean)
+   ??this.layerStacks.find(stack=>stack?.note===note);
+  return entry?.velocity??null;
  }
  panic(){
   this.releaseVoices();

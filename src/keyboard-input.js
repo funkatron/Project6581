@@ -1,6 +1,7 @@
 import {needsAudioResume} from './sid-note-gate.js?v=__BUILD_ID__';
 import {selectRoot} from './arp-composition.js?v=__BUILD_ID__';
 import {countHeldResolvingTo} from './western-scales.js?v=__BUILD_ID__';
+import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 
 // Physical keys and the on-screen keyboard. The studio still owns play(), stop(),
 // and the arp clock; this module asks those to run.
@@ -14,13 +15,17 @@ export function createKeyGesture({
  if(!transport)throw new TypeError('createKeyGesture requires transport');
  if(!latchOn)latchOn=()=>transport.arp.latch;
  let queuedKeyNotes=[];
+ // Velocity of each queued key, so it plays as struck once audio starts.
+ const queuedVelocity=new Map();
  function flushQueuedKeys(){
   const sidContext=getSidContext();
   if(sidContext?.state!=='running')return;
   const notes=queuedKeyNotes;queuedKeyNotes=[];
-  for(const note of notes)beginKey(note,true);
+  const velocities=new Map(queuedVelocity);queuedVelocity.clear();
+  for(const note of notes)beginKey(note,true,{velocity:velocities.get(note)});
  }
- function beginKey(note,fromQueue=false){
+ function beginKey(note,fromQueue=false,{velocity=FULL_VELOCITY}={}){
+  velocity=clampVelocity(velocity);
   if(!fromQueue){
    audioTiming.keyAt=performance.now();
    audioTiming.keyEnergyMs=null;
@@ -37,6 +42,7 @@ export function createKeyGesture({
   if(sidContext&&needsAudioResume(sidContext.state)){
    armSidResume();
    if(!queuedKeyNotes.includes(note))queuedKeyNotes.push(note);
+   queuedVelocity.set(note,velocity);
    if(sidContext.state==='running')flushQueuedKeys();
    return;
   }
@@ -47,16 +53,18 @@ export function createKeyGesture({
    if(syncChord())return;
    const resolved=performanceNote(note);
    const playNow=countHeldResolvingTo(transport.held,performanceNote,resolved)===1;
-   if(playNow)play(note);
+   if(playNow)play(note,undefined,{velocity});
    directOwned.add(note);
    return;
   }
   const restart=!hadNotes||(!game.timer&&!arp.timer);
   if(restart)restartGenerators();
  }
- function keyDown(note){beginKey(note)}
+ /** A key goes down. velocity 1–127 (MIDI after its curve; on-screen keys use Prefs); default 127. */
+ function keyDown(note,{velocity}={}){beginKey(note,false,{velocity})}
  function keyUp(note){
   queuedKeyNotes=queuedKeyNotes.filter(queued=>queued!==note);
+  queuedVelocity.delete(note);
   transport.releaseNote(note);
   if(!gameEnabled()&&!arpEnabled()){
    if(syncChord())return;
@@ -78,12 +86,14 @@ export function createKeyGesture({
    if(!gameEnabled())arpStopVoice();
   }
  }
- return {flushQueuedKeys,clearQueuedKeys:()=>{queuedKeyNotes=[]},beginKey,keyDown,keyUp};
+ return {flushQueuedKeys,clearQueuedKeys:()=>{queuedKeyNotes=[];queuedVelocity.clear()},beginKey,keyDown,keyUp};
 }
 
 export function mountKeyboard(deps){
  const {$,keys,names,keyboardState,traceInput,panic,restartGenerators,gameEnabled,latchOn,isSeqPreview,
-  pitchInScale=()=>true,getArpKeyVisual,transport}=deps;
+  pitchInScale=()=>true,getArpKeyVisual,transport,
+  // Prefs → On-screen keyboard velocity (pointer and computer keys).
+  keyboardVelocity=()=>FULL_VELOCITY}=deps;
  const {keyDown,keyUp,flushQueuedKeys,clearQueuedKeys}=createKeyGesture(deps);
  const MIN_OCTAVE=0,MAX_OCTAVE=7;
  const compactKeyboard=()=>matchMedia('(max-width:900px), (max-height:620px)').matches;
@@ -106,7 +116,7 @@ export function mountKeyboard(deps){
    key.textContent=names[note%12]+(Math.floor(note/12)-1);
    key.setAttribute('aria-label','Play '+key.textContent);
    let activePointer=null;
-   key.addEventListener('pointerdown',e=>{if(activePointer!==null)return;e.preventDefault();activePointer=e.pointerId;key.setPointerCapture(e.pointerId);key.classList.add('down');traceInput(note,'pointer','down',()=>keyDown(note))});
+   key.addEventListener('pointerdown',e=>{if(activePointer!==null)return;e.preventDefault();activePointer=e.pointerId;key.setPointerCapture(e.pointerId);key.classList.add('down');traceInput(note,'pointer','down',()=>keyDown(note,{velocity:keyboardVelocity()}))});
    const end=e=>{if(activePointer!==e.pointerId)return;activePointer=null;key.classList.remove('down');traceInput(note,'pointer',e.type,()=>keyUp(note))};
    key.addEventListener('pointerup',end);
    key.addEventListener('pointercancel',end);
@@ -143,7 +153,7 @@ export function mountKeyboard(deps){
  });
  try{if(window.localStorage.getItem('project6581.keyboard-visible')==='no')setKeyboardVisible(false)}catch{}
  const layout='awsedftgyhujkolp;';
- window.addEventListener('keydown',e=>{if(e.repeat||e.target.matches('input,select,button,textarea,[contenteditable="true"]'))return;const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;const key=keys.get(note);if(key){e.preventDefault();key.classList.add('down');traceInput(note,'keyboard','down',()=>keyDown(note))}}});
+ window.addEventListener('keydown',e=>{if(e.repeat||e.target.matches('input,select,button,textarea,[contenteditable="true"]'))return;const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;const key=keys.get(note);if(key){e.preventDefault();key.classList.add('down');traceInput(note,'keyboard','down',()=>keyDown(note,{velocity:keyboardVelocity()}))}}});
  window.addEventListener('keyup',e=>{const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;keys.get(note)?.classList.remove('down');if(transport.isHeld(note))traceInput(note,'keyboard','up',()=>keyUp(note));else keyUp(note)}});
  return {flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard};
 }
