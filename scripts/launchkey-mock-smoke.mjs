@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+/**
+ * Browser smoke test with a mock Launchkey 37 MK3 (test/fixtures/launchkey-mock.js):
+ * the real app, real reSIDfp WASM and real audio worklet in headless Chrome, driven
+ * through fake Web MIDI ports that behave like the hardware on Raiden.
+ *
+ * Checks (each prints PASS/FAIL with its numbers):
+ *  1. MIDI connects to the Launchkey's MIDI In.
+ *  2. Key velocity sets the SID level (chip-level message) and the recorded loudness
+ *     (Root Arp off: arps play at full velocity by design); chord mode keeps velocity too.
+ *  3. Drum pad velocity sets the hit loudness (Standalone, channel 10).
+ *  4. Pad pressure reaches the worklet as aftertouch, and ends at 0 on release.
+ *  5. DAW mode: Drum-layout pads lit in lane colours; a pad hit blinks white.
+ *  6. DAW mode: pad pressure (on DAW In) still reaches the worklet as aftertouch.
+ *
+ * Needs dist/residfp.wasm (npm run build:wasm) and Chrome; playwright-core in node_modules
+ * (npm i --no-save playwright-core).
+ *   node scripts/launchkey-mock-smoke.mjs [--port 8777] [--keep-wav DIR]
+ */
+import {createServer} from 'node:http';
+import {createReadStream,existsSync} from 'node:fs';
+import {mkdir,writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright-core';
+import {decodeWavMonoPcm} from '../src/drum-audio-analysis.js';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const args=process.argv.slice(2);
+const port=Number(args[args.indexOf('--port')+1])||8777;
+const keepWav=args.includes('--keep-wav')?path.resolve(args[args.indexOf('--keep-wav')+1]):null;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
+
+function serve(){
+ return new Promise(resolve=>{
+  const server=createServer((req,res)=>{
+   const url=(req.url??'/').split('?')[0];
+   const file=path.join(root,decodeURIComponent(url==='/'?'/index.html':url));
+   if(!file.startsWith(root)||!existsSync(file)){res.writeHead(404);res.end();return}
+   res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream',
+    'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'});
+   createReadStream(file).pipe(res);
+  });
+  server.listen(port,()=>resolve(server));
+ });
+}
+
+// Records what the page sends the audio worklet: aftertouch, and chip-level items in write batches.
+const workletSpy=()=>{
+ const seen=globalThis.__workletMessages=[];
+ // Runs in the page (addInitScript), where MessagePort exists.
+ const Port=globalThis.MessagePort;
+ const original=Port.prototype.postMessage;
+ Port.prototype.postMessage=function(message,...rest){
+  if(message?.type==='aftertouch')seen.push({type:'aftertouch',pressure:message.pressure,chips:message.chips});
+  if(message?.type==='writes'&&Array.isArray(message.writes))
+   for(const item of message.writes)if(item?.type==='chip-level')seen.push({...item});
+  return original.call(this,message,...rest);
+ };
+};
+
+const results=[];
+function check(name,ok,detail){
+ results.push({name,ok});
+ console.log((ok?'PASS':'FAIL')+'  '+name+(detail?'  ('+detail+')':''));
+}
+const rms=(samples,sampleRate,fromMs,toMs)=>{
+ const a=Math.floor(fromMs*sampleRate/1000),b=Math.min(samples.length,Math.floor(toMs*sampleRate/1000));
+ let sum=0;for(let i=a;i<b;i++)sum+=samples[i]*samples[i];
+ return Math.sqrt(sum/Math.max(1,b-a));
+};
+
+async function main(){
+ if(!existsSync(path.join(root,'dist/residfp.wasm')))throw new Error('Missing dist/residfp.wasm — npm run build:wasm');
+ const server=await serve();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
+  args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+ try{
+  const page=await browser.newPage({viewport:{width:1366,height:1024}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript({path:path.join(root,'test/fixtures/launchkey-mock.js')});
+  await page.addInitScript(workletSpy);
+  await page.goto(`http://127.0.0.1:${port}/index.html?testHooks=1`,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelectorAll('#keyboard .key').length>=12,null,{timeout:60000});
+  await page.click('#keyboard .key');
+  await page.waitForFunction(()=>globalThis.__project6581Test?.ready?.(),null,{timeout:120000});
+  await page.evaluate(()=>globalThis.__project6581Test.panic());
+
+  // 1. MIDI on: the app picks the Launchkey's MIDI In.
+  await page.evaluate(()=>{const box=document.getElementById('midiEnable');box.checked=true;box.dispatchEvent(new Event('change'))});
+  await page.waitForFunction(()=>/Launchkey/.test(document.getElementById('midiPort')?.selectedOptions?.[0]?.textContent??''),null,{timeout:10000});
+  const portName=await page.evaluate(()=>document.getElementById('midiPort').selectedOptions[0].textContent);
+  check('MIDI connects to the Launchkey MIDI In',/MIDI In/.test(portName),portName);
+
+  // One SID, one note at a time: Mono, unison 1, keyboard on SID 1, Root Arp off.
+  await page.evaluate(()=>{
+   const set=(id,value)=>{const el=document.getElementById(id);if(!el)return;el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))};
+   set('voiceAssign','mono');set('unisonCount','1');set('keyboardRoute','sid1');
+   const arp=document.getElementById('arpOn');
+   if(arp?.checked){arp.checked=false;arp.dispatchEvent(new Event('change',{bubbles:true}))}
+  });
+  await delay(300);
+  const capture=async(ms,script)=>{
+   const recording=page.evaluate(ms=>globalThis.__project6581Test.capturePcmWav(ms).then(r=>Array.from(r.bytes)),ms);
+   await delay(60);
+   await script();
+   const bytes=Buffer.from(await recording);
+   const decoded=decodeWavMonoPcm(bytes);
+   return {...decoded,bytes};
+  };
+  const lk=(method,...a)=>page.evaluate(({method,a})=>globalThis.__launchkey[method](...a),{method,a});
+  const workletMessages=()=>page.evaluate(()=>globalThis.__workletMessages.splice(0));
+  await workletMessages();
+
+  // 2. Key velocity: a hard note, then a soft one.
+  const vel=await capture(1400,async()=>{
+   await lk('keyDown',60,127);await delay(450);await lk('keyUp',60);await delay(250);
+   await lk('keyDown',60,25);await delay(450);await lk('keyUp',60);
+  });
+  const levels=(await workletMessages()).filter(m=>m.type==='chip-level'&&m.chip===0).map(m=>Math.round(m.level*100)/100);
+  const loud=rms(vel.samples,vel.sampleRate,150,450),soft=rms(vel.samples,vel.sampleRate,850,1150);
+  check('key velocity → SID 1 level (chip-level messages)',levels.includes(1)&&levels.some(l=>Math.abs(l-25/127)<0.01),'levels '+levels.join(', '));
+  check('soft key is quieter in the recording',soft>0&&soft<loud*0.6,'RMS hard '+loud.toFixed(4)+', soft '+soft.toFixed(4));
+
+  // 2b. Chord mode: every chord note plays at the key's velocity.
+  const chordOn=await page.evaluate(()=>{const button=document.getElementById('chordToggle');
+   if(!button)return false;if(button.getAttribute('aria-pressed')!=='true')button.click();return button.getAttribute('aria-pressed')==='true'});
+  if(chordOn){
+   await page.evaluate(()=>{const el=document.getElementById('voiceAssign');el.value='poly';el.dispatchEvent(new Event('change',{bubbles:true}))});
+   await delay(200);await workletMessages();
+   await lk('keyDown',60,40);await delay(200);await lk('keyUp',60);await delay(200);
+   const chordLevels=(await workletMessages()).filter(m=>m.type==='chip-level').map(m=>Math.round(m.level*100)/100);
+   check('chord mode: the chord plays at the key\'s velocity',chordLevels.some(l=>Math.abs(l-40/127)<0.01),'levels '+chordLevels.join(', '));
+   await page.evaluate(()=>{
+    const button=document.getElementById('chordToggle');
+    if(button.getAttribute('aria-pressed')==='true')button.click();
+    const el=document.getElementById('voiceAssign');el.value='mono';el.dispatchEvent(new Event('change',{bubbles:true}));
+   });
+   await delay(200);
+  }else check('chord mode turns on (#chordToggle)',false);
+
+  // 3. Drum pad velocity (Standalone): pad 1 = Kick on channel 10.
+  const pads=await capture(1400,async()=>{
+   await lk('padDown',1,127);await delay(100);await lk('padUp',1);await delay(600);
+   await lk('padDown',1,25);await delay(100);await lk('padUp',1);
+  });
+  const hardHit=rms(pads.samples,pads.sampleRate,0,600),softHit=rms(pads.samples,pads.sampleRate,700,1300);
+  check('soft pad hit is quieter than a hard one',softHit>0&&softHit<hardHit*0.8,'RMS hard '+hardHit.toFixed(4)+', soft '+softHit.toFixed(4));
+
+  // 4. Pad pressure → aftertouch in the worklet, 0 on release.
+  await workletMessages();
+  await lk('keyDown',64,100);
+  await lk('padPressure',1,127);await delay(150);
+  await lk('padPressure',1,0);await delay(150);
+  await lk('keyUp',64);
+  const at=(await workletMessages()).filter(m=>m.type==='aftertouch');
+  check('pad pressure reaches the worklet as aftertouch',at.some(m=>m.pressure===1&&m.chips.includes(0))&&at.at(-1)?.pressure===0,
+   'pressures '+at.map(m=>m.pressure).join(', '));
+
+  // 5. DAW mode: pad LEDs in lane colours; a hit blinks white.
+  await lk('clearSent');
+  const dawAvailable=await page.evaluate(()=>{const box=document.getElementById('midiDawMode');return Boolean(box&&!box.disabled)});
+  if(dawAvailable){
+   await page.evaluate(()=>{const box=document.getElementById('midiDawMode');box.checked=true;box.dispatchEvent(new Event('change'))});
+   await delay(300);
+   const daw=await page.evaluate(()=>globalThis.__launchkey.state.daw);
+   check('DAW mode on (9F 0C 7F sent and echoed)',daw===true);
+   // Pad lights need the Pad LEDs pref; turn it on if it isn't.
+   await page.evaluate(()=>{const box=document.getElementById('midiPadLeds');if(box&&!box.checked){box.checked=true;box.dispatchEvent(new Event('change'))}});
+   await delay(300);
+   const leds=await page.evaluate(()=>globalThis.__launchkey.ledMessages());
+   const colourOf=note=>leds.filter(m=>m[0]===0x99&&m[1]===note).at(-1)?.[2];
+   const lanes=[40,41,42,43].map(colourOf);
+   check('Drum-layout pads 1–4 lit on channel 10',lanes.every(c=>c>0),'colours '+lanes.join(', '));
+   await lk('clearSent');
+   await lk('padDown',1,100);await delay(30);
+   const blink=await page.evaluate(()=>globalThis.__launchkey.ledMessages());
+   await lk('padUp',1);await delay(200);
+   const after=await page.evaluate(()=>globalThis.__launchkey.ledMessages());
+   check('a pad hit blinks white, then shows its colour again',blink.some(m=>m[0]===0x99&&m[1]===40&&m[2]===3)&&after.at(-1)?.[2]===lanes[0],
+    'messages '+JSON.stringify(after.filter(m=>m[1]===40)));
+   // 6. DAW mode pad pressure arrives on DAW In.
+   await workletMessages();
+   await lk('keyDown',64,100);
+   await lk('padPressure',1,127);await delay(150);
+   await lk('padPressure',1,0);await delay(150);
+   await lk('keyUp',64);
+   const dawAt=(await workletMessages()).filter(m=>m.type==='aftertouch');
+   check('DAW mode: pad pressure (DAW In) reaches the worklet',dawAt.some(m=>m.pressure===1),'pressures '+dawAt.map(m=>m.pressure).join(', '));
+  }else check('DAW mode switch available for the Launchkey',false);
+
+  check('no page errors',errors.length===0,errors.slice(0,3).join(' | '));
+  if(keepWav){
+   await mkdir(keepWav,{recursive:true});
+   await writeFile(path.join(keepWav,'velocity.wav'),vel.bytes);
+   await writeFile(path.join(keepWav,'pads.wav'),pads.bytes);
+  }
+ }finally{
+  await browser.close();
+  server.close();
+ }
+ const failed=results.filter(r=>!r.ok).length;
+ console.log(`\n${results.length-failed}/${results.length} passed`);
+ process.exitCode=failed?1:0;
+}
+main().catch(err=>{console.error(err);process.exit(1)});
