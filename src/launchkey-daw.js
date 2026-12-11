@@ -45,7 +45,7 @@ function deviceStem(name){
  if(win)return win[1].trim();
  return text.replace(/\b(midi|daw)\b.*$/,'').trim();
 }
-function isDawName(name){
+export function isDawName(name){
  const text=words(name);
  return /\bdaw\b/.test(text)||/^midi(in|out)2\b/.test(text);
 }
