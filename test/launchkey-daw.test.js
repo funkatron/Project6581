@@ -222,3 +222,16 @@ test('DAW mode: pad pressure on DAW In (poly and channel aftertouch) takes the u
  dawIn.onmidimessage({data:[0xa0,96,50]});// Session pad pressure, channel 1
  assert.deepEqual(usual,[[0xa9,40,90],[0xd0,64],[0xa0,96,50]]);
 });
+
+test('the DAW-mode echo and other channel 16 notes never play (Raiden 2026-12-11: stuck low C)',()=>{
+ const access=raidenAccess();
+ const {input:dawIn,output:dawOut}=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ const usual=[],pads=[];
+ const daw=createLaunchkeyDaw({input:dawIn,output:dawOut,onControl:()=>{},onDrum:e=>usual.push([...e.data]),onPad:(...a)=>pads.push(a)});
+ daw.enter('drum');
+ dawIn.onmidimessage({data:[0x9f,0x0c,0x7f]});// DAW mode on, echoed
+ dawIn.onmidimessage({data:[0x9f,0x0b,0x7f]});// touch events option
+ dawIn.onmidimessage({data:[0x8f,0x0c,0x00]});
+ assert.deepEqual(usual,[]);
+ assert.deepEqual(pads,[]);
+});

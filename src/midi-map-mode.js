@@ -46,8 +46,10 @@ export function mappingTags({mappings,profileTags=[],ccName}){
  * @param {()=>Array} [options.getProfileTags] [{key, channel, cc, label, short}] for built-in mappings
  * @param {(channel:number,cc:number,opts?:{short?:boolean})=>string} options.ccName
  * @param {()=>{ready:boolean,controller:string}} options.midiState MIDI on and which controller
+ * @param {()=>Array<{key:string,visual:Element}>} [options.getDisplayTargets] controls that only show
+ *   their controller default (e.g. the on-screen drum pads, played by the Launchkey pads); not mappable
  */
-export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTags=()=>[],ccName,midiState,toggle=null}){
+export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTags=()=>[],ccName,midiState,toggle=null,getDisplayTargets=()=>[]}){
  let active=false,selected=null,message='',timer=null,frame=0;
  let targets=[];
  const layer=doc.createElement('div');
@@ -91,7 +93,9 @@ export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTag
   targets=mappableTargets(doc);
   const tags=mappingTags({mappings:getMappings(),profileTags:getProfileTags(),ccName});
   const nodes=[];
-  for(const target of targets){
+  // Display-only controls: boxed and tagged only when they have a controller default.
+  const shown=[...targets,...getDisplayTargets().filter(target=>tags.has(target.key)).map(target=>({...target,display:true}))];
+  for(const target of shown){
    const rect=target.visual.getBoundingClientRect();
    if(rect.width<2||rect.height<2||rect.bottom<0||rect.top>(win.innerHeight??Infinity))continue;
    const box=doc.createElement('div');
@@ -100,6 +104,7 @@ export function createMidiMapMode({doc,win,getMappings,setMappings,getProfileTag
    box.style.left=(rect.left+1)+'px';box.style.top=(rect.top+1)+'px';
    box.style.width=(rect.width-2)+'px';box.style.height=(rect.height-2)+'px';
    const tag=tags.get(target.key);
+   if(target.display)box.classList.add('is-display');
    if(tag){
     box.classList.add(tag.profile?'is-profile':'is-mapped');
     const label=doc.createElement('span');

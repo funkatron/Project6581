@@ -23,7 +23,7 @@ export function mountAudioOutputPref($,{
  const supported=audioOutputSupported(AudioContextCtor,mediaDevices);
  let outputs=[],saved=readSavedAudioOutput(storage),context=null;
  let permission='unknown',lastError='',target=resolveAudioOutput(saved,outputs);
- let refreshing=null;
+ let refreshing=null,noMicrophone=false;
 
  function setStatus(state,text){
   if(!status)return;
@@ -66,6 +66,11 @@ export function mountAudioOutputPref($,{
    }
    return;
   }
+  if(target.match==='default'&&noMicrophone&&permission!=='granted'){
+   // Raiden 2026-12-11: no input device, so Chrome refused without ever showing a prompt.
+   setStatus('no-microphone','System default. This computer has no microphone, so the browser can’t ask for access; allow Microphone for this site in the browser’s site settings to list other outputs.');
+   return;
+  }
   if(target.match==='default'){
    setStatus(permission==='denied'?'denied':'default',permission==='denied'
     ?'System default. Microphone access is blocked for this site, so other outputs can’t be listed; allow it in the browser’s site settings to list them.'
@@ -76,7 +81,7 @@ export function mountAudioOutputPref($,{
  }
  function renderButton(){
   if(!button)return;
-  button.disabled=!supported||permission==='granted'||permission==='denied';
+  button.disabled=!supported||permission==='granted'||permission==='denied'||(noMicrophone&&!pickerSupported());
  }
  function snapshot(){
   return {
@@ -124,15 +129,43 @@ export function mountAudioOutputPref($,{
   await applyToContext();
   onChange(snapshot());
  }
+ function pickerSupported(){
+  return typeof mediaDevices?.selectAudioOutput==='function';
+ }
+ async function queryPermission(){
+  if(typeof permissions?.query!=='function')return null;
+  try{return (await permissions.query({name:'microphone'})).state}
+  catch{return null}
+ }
  async function showAll(){
-  if(!supported||typeof mediaDevices?.getUserMedia!=='function')return;
+  if(!supported)return;
+  if(pickerSupported()){
+   // The browser's own output picker: no microphone needed.
+   let picked=null;
+   try{picked=await mediaDevices.selectAudioOutput()}
+   catch{picked=null} // cancelled
+   if(picked?.deviceId){
+    await refresh();
+    if(!outputs.some(item=>item.deviceId===picked.deviceId))outputs.push({deviceId:picked.deviceId,label:picked.label||''});
+    await choose(picked.deviceId);
+   }
+   return;
+  }
+  if(typeof mediaDevices?.getUserMedia!=='function')return;
   try{
    // Only to unlock the output list: the stream is stopped at once and never used.
    const stream=await mediaDevices.getUserMedia({audio:true});
    for(const track of stream.getTracks?.()??[])track.stop();
    permission='granted';
-  }catch{
-   permission='denied';
+   noMicrophone=false;
+  }catch(error){
+   if(error?.name==='NotAllowedError'||error?.name==='SecurityError'){
+    // Blocked, or the prompt was dismissed: the permission state tells which.
+    permission=(await queryPermission())??'denied';
+   }else{
+    // NotFoundError and friends: no input device, so no prompt was ever shown.
+    noMicrophone=true;
+   }
   }
   renderButton();
   await refresh();

@@ -10,11 +10,15 @@ export const SESSION_BOTTOM_NOTE=112;
 const STATIC_LED=0x90;
 
 /** Palette indices: lane colour when a step is on, a darker shade of it when off. */
+// Launchkey palette indices matching the DRUMS page track colours (ui2/tokens.css
+// --drum-kick teal-green, --drum-snare rust-orange, --drum-hat violet; Edward, 2026-12-11).
+// The palette runs in groups of four, bright to dim: `off` is the group's dim shade.
+// Both hats share the violet; Open hat uses the next shade so pads 3 and 4 differ.
 export const LANE_COLOURS=Object.freeze({
- kick:Object.freeze({on:5,off:7}),// red
- sn:Object.freeze({on:13,off:15}),// yellow
- ch:Object.freeze({on:37,off:39}),// cyan
- oh:Object.freeze({on:45,off:47})// blue
+ kick:Object.freeze({on:33,off:35}),// teal-green
+ sn:Object.freeze({on:9,off:11}),// orange
+ ch:Object.freeze({on:49,off:51}),// violet
+ oh:Object.freeze({on:50,off:51})// violet, second shade
 });
 export const PLAYHEAD_ON=3;// white
 export const PLAYHEAD_OFF=1;// grey

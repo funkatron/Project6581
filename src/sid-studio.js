@@ -1318,7 +1318,17 @@ function midiProfileTags(){
     tags.push({...base,key:'sid'+(chip+1)+'.'+(FILTER_KNOBS.includes(control.param)?'filter.':'')+control.param});
   }else if(PROFILE_TAG_TARGETS[control.action])tags.push({...base,key:PROFILE_TAG_TARGETS[control.action]});
  }
+ // The controller's drum pads play the on-screen drum pads (display-only targets below).
+ const drumChannel=profile?.drumChannel??10;
+ for(const [note,lane] of Object.entries(profile?.drumNotes??{})){
+  tags.push({key:'pad:'+lane,channel:drumChannel,cc:Number(note),
+   label:ccName(profile,drumChannel,Number(note),{msg:'note'}),short:ccName(profile,drumChannel,Number(note),{msg:'note',short:true})});
+ }
  return tags;
+}
+/** On-screen drum pads (PADS): shown in MAP with the controller pad that plays them. */
+function midiDisplayTargets(){
+ return [...document.querySelectorAll('.ss-pad[data-lane]')].map(pad=>({key:'pad:'+pad.dataset.lane,visual:pad,label:pad.textContent.trim()}));
 }
 const midiMap=createMidiMapMode({
  doc:document,win:window,toggle:$('midiMapToggle'),
@@ -1331,6 +1341,7 @@ const midiMap=createMidiMapMode({
   paintMidiMapPrefs();
  },
  getProfileTags:midiProfileTags,
+ getDisplayTargets:midiDisplayTargets,
  ccName:(channel,cc,opts)=>ccName(midiInput.profile,channel,cc,opts),
  midiState:()=>({ready:Boolean(midiInput.profile),controller:midiInput.profile?.name??'controller'})
 });
