@@ -88,6 +88,30 @@ export function createGridTimer({
    const k=Math.max(grid.first,Math.ceil((at-grid.anchor)/grid.ms-1e-9));
    return Math.max(0,grid.anchor+k*grid.ms-now());
   },
+  /**
+   * The next step: {n, at}. n is the number onStep will report for it; at is when
+   * (on the now() clock) it is due. null when stopped.
+   */
+  peek(){
+   if(!grid)return null;
+   return {n:grid.n-grid.first,at:grid.anchor+grid.n*grid.ms};
+  },
+  /**
+   * Moves the running grid: step 0 (as onStep counts) is due at firstAt and steps
+   * are ms apart. The step count is kept, so the next step keeps its number and
+   * moves to its place on the new grid (a step now in the past runs at once; whole
+   * passed steps are skipped, as after a stall). For an outside tempo (MIDI clock).
+   * Returns false when stopped.
+   */
+  retime({ms,firstAt}){
+   if(!(ms>0))throw new RangeError('grid timer interval must be positive');
+   if(!Number.isFinite(firstAt))throw new RangeError('grid timer first step time must be a number');
+   if(!grid)return false;
+   grid.ms=ms;
+   grid.anchor=firstAt-grid.first*ms;
+   if(pending!==null){clearTimer(pending);schedule()}
+   return true;
+  },
   get running(){return grid!==null}
  };
  return api;

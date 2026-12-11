@@ -96,3 +96,39 @@ test('runDue runs a step that is due now, once, and leaves a future step alone',
  timer.stop();
  assert.equal(timer.runDue(),false);
 });
+
+test('peek reports the next step; retime moves the grid and keeps the step count',()=>{
+ const clock=fakeClock();
+ const {timer,steps}=stepper(clock);
+ assert.deepEqual(timer.peek(),{n:1,at:100});
+ clock.advance(250);                       // steps 0,1,2 at 0,100,200; now 250
+ assert.deepEqual(timer.peek(),{n:3,at:300});
+ // Faster grid: step 0 at 10, 80 ms apart → step 3 at 250 (now), step 4 at 330.
+ assert.equal(timer.retime({ms:80,firstAt:10}),true);
+ assert.deepEqual(timer.peek(),{n:3,at:250});
+ clock.advance(100);
+ assert.deepEqual(steps.slice(3).map(s=>[s.n,s.skipped,s.at,s.nextAt]),[[3,0,250,330],[4,0,330,410]]);
+ // Slower grid: step 5 moves out to 0 + 5 × 120 = 600.
+ timer.retime({ms:120,firstAt:0});
+ clock.advance(260);
+ assert.deepEqual(steps.slice(5).map(s=>[s.n,s.at]),[[5,600]]);
+ assert.equal(clock.pending,1,'one timeout only after retimes');
+ timer.stop();
+ assert.equal(timer.peek(),null);
+ assert.equal(timer.retime({ms:100,firstAt:0}),false);
+});
+
+test('retime that leaves steps in the past skips whole passed steps; bad values throw',()=>{
+ const clock=fakeClock();
+ const {timer,steps}=stepper(clock,{immediate:false});   // first step (n 0) at 100
+ assert.deepEqual(timer.peek(),{n:0,at:100});
+ clock.advance(50);
+ // Step 0 was at -230, 100 ms apart: at 50, steps 0 and 1 have passed, step 2 (-30) is late by less than one.
+ timer.retime({ms:100,firstAt:-230});
+ clock.advance(0);
+ assert.deepEqual(steps.map(s=>[s.n,s.skipped,s.at]),[[2,2,50]]);
+ clock.advance(100);
+ assert.deepEqual(steps.map(s=>[s.n,s.at]),[[2,50],[3,70]]);
+ assert.throws(()=>timer.retime({ms:0,firstAt:0}),RangeError);
+ assert.throws(()=>timer.retime({ms:100,firstAt:NaN}),RangeError);
+});
