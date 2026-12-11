@@ -107,3 +107,19 @@ test('velocity changes no register write yet (V1), in every mode, and is kept wi
  const layered=run(scripts.layer[0],90,(c)=>c.noteOn(48,settings,{chipMask:[2],layerChip:2,velocity:90})).c;
  assert.equal(layered.velocityOf(48),90);
 });
+
+test('chord mode gets the key\'s velocity (the chord plays at it)',()=>{
+ const chords=[];
+ const played=[];
+ const g=createKeyGesture({
+  audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
+  armSidResume(){},hasController:()=>true,countKeyPress(){},activeNotes:()=>[],arp:{},transport:createTransportState(),
+  game:{timer:null},gameEnabled:()=>false,arpEnabled:()=>false,directOwned:new Set(),
+  play:(note,_s,o)=>played.push([note,o?.velocity]),stop(){},restartGenerators(){},stopGenerators(){},
+  gameRestart(){},arpStopVoice(){},arpNotes:()=>[],isSeqPreview:()=>false,performanceNote:note=>note,$:()=>({}),
+  syncChord:(_release,options)=>{chords.push(options?.velocity);return true}
+ });
+ g.keyDown(60,{velocity:40});
+ assert.deepEqual(chords,[40]);
+ assert.deepEqual(played,[],'the chord plays the notes, not the key');
+});

@@ -75,8 +75,10 @@ export function createLaunchkeyDaw({output,input,onControl,onDrum=()=>{},onPad=(
  const send=bytes=>{try{output.send(bytes)}catch{/* port closed */}};
  function onMessage(event){
   const data=event?.data;
-  if(!data||data.length<3)return;
+  if(!data||data.length<2)return;
   const kind=data[0]&0xf0,channel=(data[0]&0x0f)+1;
+  // Channel aftertouch is the only two-byte message the Launchkey sends here.
+  if(data.length<3&&kind!==0xd0)return;
   if(kind===0xb0&&channel===16&&data[1]===PAD_MODE_CC){
    padMode=padModeName(data[2]);
    onPadMode(padMode);
@@ -87,6 +89,9 @@ export function createLaunchkeyDaw({output,input,onControl,onDrum=()=>{},onPad=(
    onControl(event);
    return;
   }
+  // Pad pressure (poly or channel aftertouch) takes the usual path, as in Standalone
+  // (found by the Launchkey mock test, 2026-12-11: DAW mode dropped it).
+  if(kind===0xa0||kind===0xd0){onDrum(event);return}
   if(kind!==0x90&&kind!==0x80)return;
   if(channel===DRUM_CHANNEL||!isPadNote(data[1],padMode)){onDrum(event);return}
   onPad(data[1],kind===0x80?0:data[2],channel);

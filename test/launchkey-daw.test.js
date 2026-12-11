@@ -210,3 +210,15 @@ test('Launchkey pad pressure (drum channel, poly) reaches onPressure after the t
  assert.deepEqual(pressures,[],'Prefs off: pressure stays 0');
  assert.equal(env.settings.profileSettings(profileForPort('Launchkey MK3')).aftertouch,false);
 });
+
+test('DAW mode: pad pressure on DAW In (poly and channel aftertouch) takes the usual path',()=>{
+ const access=raidenAccess();
+ const {input:dawIn,output:dawOut}=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ const usual=[];
+ const daw=createLaunchkeyDaw({input:dawIn,output:dawOut,onControl:()=>{},onDrum:e=>usual.push([...e.data]),onPad:()=>{}});
+ daw.enter('drum');
+ dawIn.onmidimessage({data:[0xa9,40,90]});// Drum-layout pad pressure, channel 10
+ dawIn.onmidimessage({data:[0xd0,64]});// channel pressure: two bytes
+ dawIn.onmidimessage({data:[0xa0,96,50]});// Session pad pressure, channel 1
+ assert.deepEqual(usual,[[0xa9,40,90],[0xd0,64],[0xa0,96,50]]);
+});

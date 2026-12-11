@@ -4,3 +4,4 @@ dist/
 tmp/
 _site/
 vendor/libsidplayfp/
+vendor/libresidfp/
