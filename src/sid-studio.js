@@ -1217,6 +1217,12 @@ function handleMappedNote(msg,profile){
  if(midiMap?.learn(msg.channel,msg.note,{msg:'note',pressed}))return true;
  const mapping=midiMappingsFor(profile).find(m=>m.msg==='note'&&m.channel===msg.channel&&m.cc===msg.note);
  if(!mapping)return false;
+ const lane=/^pad:([a-z]+)$/.exec(mapping.key)?.[1];
+ if(lane){
+  // A note mapped to a drum pad plays its lane at the note's velocity, as the controller's pads do.
+  if(pressed&&msg.velocity>0&&!sidMusicalInputBlocked())auditionDrumLane(lane,{velocity:msg.curvedVelocity??msg.velocity});
+  return true;
+ }
  applyMapping(mapping,pressed?msg.velocity:0,{doc:document,knobs:midiKnobs,last:midiMapLast});
  return true;
 }
@@ -1318,7 +1324,7 @@ function midiProfileTags(){
     tags.push({...base,key:'sid'+(chip+1)+'.'+(FILTER_KNOBS.includes(control.param)?'filter.':'')+control.param});
   }else if(PROFILE_TAG_TARGETS[control.action])tags.push({...base,key:PROFILE_TAG_TARGETS[control.action]});
  }
- // The controller's drum pads play the on-screen drum pads (display-only targets below).
+ // The controller's drum pads play the on-screen drum pads (PADS; map targets `pad:<lane>`).
  const drumChannel=profile?.drumChannel??10;
  for(const [note,lane] of Object.entries(profile?.drumNotes??{})){
   tags.push({key:'pad:'+lane,channel:drumChannel,cc:Number(note),
@@ -1326,10 +1332,7 @@ function midiProfileTags(){
  }
  return tags;
 }
-/** On-screen drum pads (PADS): shown in MAP with the controller pad that plays them. */
-function midiDisplayTargets(){
- return [...document.querySelectorAll('.ss-pad[data-lane]')].map(pad=>({key:'pad:'+pad.dataset.lane,visual:pad,label:pad.textContent.trim()}));
-}
+
 const midiMap=createMidiMapMode({
  doc:document,win:window,toggle:$('midiMapToggle'),
  getMappings:()=>midiMappingsFor(midiInput.profile),
@@ -1341,7 +1344,6 @@ const midiMap=createMidiMapMode({
   paintMidiMapPrefs();
  },
  getProfileTags:midiProfileTags,
- getDisplayTargets:midiDisplayTargets,
  ccName:(channel,cc,opts)=>ccName(midiInput.profile,channel,cc,opts),
  midiState:()=>({ready:Boolean(midiInput.profile),controller:midiInput.profile?.name??'controller'})
 });

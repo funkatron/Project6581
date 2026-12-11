@@ -20,6 +20,15 @@ test('controls get stable keys: id, then SID and parameter, then accessible name
  assert.ok(!MAPPABLE_BUTTON_IDS.includes('tabVoice'),'page tabs stay usable in map mode');
 });
 
+test('drum pads are mappable buttons keyed by lane',()=>{
+ const pad={dataset:{lane:'kick'},classList:{contains:c=>c==='ss-pad'},getAttribute:()=>null,querySelector:()=>({textContent:'KICK'})};
+ assert.equal(controlKey(pad),'pad:kick');
+ assert.match(controlLabel(pad),/KICK/);
+ const queries=[];
+ findControl({querySelector:q=>{queries.push(q);return null}},'pad:sn');
+ assert.deepEqual(queries,['.ss-pad[data-lane="sn"]']);
+});
+
 test('a key finds its control again after a re-render',()=>{
  const queries=[];
  const doc={getElementById:id=>({id}),querySelector:q=>{queries.push(q);return null}};
