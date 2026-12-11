@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {assignMapping,mappingTags,UNLEARNABLE_CCS} from '../src/midi-map-mode.js';
 import {controlKey,controlLabel,findControl,applyMapping,MAPPABLE_BUTTON_IDS} from '../src/midi-map-targets.js';
 import {normalizeMidiMappings,createMidiSettings,MIDI_SETTINGS_KEY} from '../src/midi-settings.js';
-import {ccName,profileForPort,GENERIC_PROFILE} from '../src/midi-controller-profiles.js';
+import {ccName,drumPadForNote,profileForPort,GENERIC_PROFILE} from '../src/midi-controller-profiles.js';
 import {bindHelpGesture} from '../src/ui-help-gesture.js';
 
 const LAUNCHKEY=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
@@ -114,15 +114,15 @@ test('MAP is in the top bar only with Web MIDI; Prefs can clear all mappings; st
  assert.match(read('src/ui2/components-local.css'),/--midi-map:#2f7bf5/);
 });
 
-test('notes can be mapped: learned on press, named as notes, one mapping per note and channel',()=>{
+test('notes can be mapped: learned on press, named as notes (no pad map), one mapping per note and channel',()=>{
  const learned=assignMapping([{channel:10,cc:40,key:'#panic',kind:'button',label:'Stop all',msg:'cc'}],
   {channel:10,cc:40,key:'#genLedLatch',kind:'button',label:'Latch',msg:'note'});
  assert.deepEqual(learned.map(m=>m.key),['#panic','#genLedLatch'],'CC 40 and note 40 are different sources');
  const again=assignMapping(learned,{channel:10,cc:40,key:'#seqRun',kind:'button',label:'Run',msg:'note'});
  assert.deepEqual(again.map(m=>m.key),['#panic','#seqRun']);
- assert.equal(ccName(LAUNCHKEY,10,40,{msg:'note'}),'ch 10 note E2');
+ assert.equal(ccName(GENERIC_PROFILE,10,40,{msg:'note'}),'ch 10 note E2');
  assert.equal(ccName(LAUNCHKEY,1,60,{msg:'note',short:true}),'1/C4');
- const tags=mappingTags({mappings:[{channel:10,cc:40,key:'#seqRun',msg:'note'}],ccName:(c,n,o)=>ccName(LAUNCHKEY,c,n,o)});
+ const tags=mappingTags({mappings:[{channel:10,cc:40,key:'#seqRun',msg:'note'}],ccName:(c,n,o)=>ccName(GENERIC_PROFILE,c,n,o)});
  assert.deepEqual(tags.get('#seqRun'),{text:'10/E2',title:'ch 10 note E2',profile:false});
  assert.deepEqual(normalizeMidiMappings([{channel:10,cc:40,key:'#a',msg:'note'},{channel:10,cc:40,key:'#b',msg:'cc'}]).map(m=>m.msg),['note','cc']);
 });
@@ -149,4 +149,20 @@ test('the studio and MIDI input route notes through map mode before the keyboard
  assert.ok(input.indexOf("onNote(msg,profile))return;")<input.indexOf('const drums=drumChannel();'),'before the drum channel and keys');
  assert.match(studio,/if\(midiMap\?\.learn\(msg\.channel,msg\.note,\{msg:'note',pressed\}\)\)return true;/);
  assert.match(studio,/onNote:handleMappedNote,/);
+});
+
+test('Launchkey drum pads are named by pad number and lane, not raw notes',()=>{
+ const LK=profileForPort('Launchkey MK3 37 LKMK3 MIDI In');
+ assert.deepEqual(drumPadForNote(LK,10,40),{pad:1,lane:'kick'},'top-left pad');
+ assert.deepEqual(drumPadForNote(LK,10,43),{pad:4,lane:'oh'});
+ assert.deepEqual(drumPadForNote(LK,10,51),{pad:8,lane:null});
+ assert.deepEqual(drumPadForNote(LK,10,36),{pad:9,lane:null},'bottom-left pad');
+ assert.deepEqual(drumPadForNote(LK,10,47),{pad:16,lane:null});
+ assert.equal(drumPadForNote(LK,1,40),null,'a key on channel 1 is not a pad');
+ assert.equal(drumPadForNote(LK,10,60),null);
+ assert.equal(drumPadForNote(GENERIC_PROFILE,10,40),null,'no pad map: raw notes');
+ const raw=ccName(GENERIC_PROFILE,10,40,{msg:'note'});
+ assert.notEqual(ccName(LK,10,40,{msg:'note'}),raw);
+ assert.notEqual(ccName(LK,10,40,{msg:'note',short:true}),ccName(GENERIC_PROFILE,10,40,{msg:'note',short:true}));
+ assert.equal(ccName(LK,1,40,{msg:'note'}),ccName(GENERIC_PROFILE,1,40,{msg:'note'}));
 });
