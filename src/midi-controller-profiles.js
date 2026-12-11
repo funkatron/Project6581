@@ -79,6 +79,9 @@ export const MIDI_CONTROLLER_PROFILES=Object.freeze([
   // Four pads, chosen by Edward on his Launchkey 37 MK3 in Drum mode (2026-12-09);
   // the other twelve pads stay silent.
   drumNotes:Object.freeze({40:'kick',41:'sn',42:'ch',43:'oh'}),
+  // Drum-layout pad notes in pad order (map mode names them): pads 1–8 top row,
+  // 9–16 bottom row, left to right — the numbering of the Session step pads.
+  drumPadNotes:Object.freeze([40,41,42,43,48,49,50,51,36,37,38,39,44,45,46,47]),
   controls:LAUNCHKEY_MK3_CONTROLS,
   // Has a DAW interface for pad lights and pad mode (launchkey-daw.js).
   daw:true
@@ -183,8 +186,27 @@ export function midiNoteName(note){return NOTE_LETTERS[note%12]+(Math.floor(note
  * A physical control's name for display: the profile's label, else "ch 1 CC 74"
  * (short "1/74"); for a note (msg 'note'), "ch 10 note E2" (short "10/E2").
  */
+/** Drum lane names for map mode (the drum grid's row names). */
+export const DRUM_LANE_NAMES=Object.freeze({kick:'Kick',sn:'Snare',ch:'Closed hat',oh:'Open hat'});
+
+/**
+ * A controller's drum pad for a note on its drum channel: {pad (1-based), lane} or null.
+ * Profiles list their pads in `drumPadNotes`; the lane comes from `drumNotes`.
+ */
+export function drumPadForNote(profile,channel,note){
+ const pads=profile?.drumPadNotes;
+ if(!pads||channel!==(profile.drumChannel??10))return null;
+ const index=pads.indexOf(note);
+ return index<0?null:{pad:index+1,lane:drumLaneForNote(note,profile)};
+}
+
 export function ccName(profile,channel,cc,{short=false,msg='cc'}={}){
- if(msg==='note')return short?channel+'/'+midiNoteName(cc):'ch '+channel+' note '+midiNoteName(cc);
+ if(msg==='note'){
+  // Launchkey Drum-layout pads: "Drum pad 1 (Kick)", short "Pad 1".
+  const pad=drumPadForNote(profile,channel,cc);
+  if(pad)return short?'Pad '+pad.pad:'Drum pad '+pad.pad+(pad.lane?' ('+DRUM_LANE_NAMES[pad.lane]+')':'');
+  return short?channel+'/'+midiNoteName(cc):'ch '+channel+' note '+midiNoteName(cc);
+ }
  const entry=(profile?.controls??[]).find(item=>item.cc===cc&&(item.channel===channel||item.channel===0));
  if(entry?.label)return short?(entry.short??entry.label):entry.label;
  return short?channel+'/'+cc:'ch '+channel+' CC '+cc;
