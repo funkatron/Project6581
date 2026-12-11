@@ -88,6 +88,9 @@ export function createPerformanceInstrumentState($,{onChange,formatDetune}={}){
       el.addEventListener(event,()=>{
         if(syncing)return;
         readDom();
+        // Write clamped values back (Unison ≤ Voices) with change events, so every view of
+        // a control (the VOICES readouts, the chord checklist) shows what the engine plays.
+        syncDom({emitChange:true});
         notify();
       });
     }
@@ -112,6 +115,7 @@ export function createPerformanceInstrumentState($,{onChange,formatDetune}={}){
   }
 
   readDom();
+  syncDom({emitChange:false});
   bindDom();
 
   return {

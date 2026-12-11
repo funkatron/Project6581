@@ -73,8 +73,10 @@ export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode=
   get capacity(){return shadow.capacity},
   capacityForRoute(chips,options){return shadow.capacityForRoute(chips,options)},
   configure(options={}){return run({op:'configure',options:{...options}},()=>shadow.configure(options))},
-  noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null,velocity}={}){
+  noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null,velocity,layerGroup=null}={}){
    const options={chipMask:Array.isArray(chipMask)?[...chipMask]:null,layerChip,drumSlot};
+   // Layer (per SID): the whole layer, so Unison counts across it (UnisonSidController.layerPlan).
+   if(Array.isArray(layerGroup))options.layerGroup=[...layerGroup];
    // Velocity rides with the note (velocity plan V1); omitted means full velocity.
    if(velocity!==undefined)options.velocity=velocity;
    const live=settings===liveGetter&&typeof liveGetter==='function';
@@ -175,12 +177,12 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
    * The worklet's own note-on (G3 generators), with the page's live settings:
    * what the page's playOne() asks of its controller. Returns {token, writes}.
    */
-  play(note,{chipMask=null,layerChip=null}={}){
+  play(note,{chipMask=null,layerChip=null,layerGroup=null}={}){
    if(!controller)throw new Error('worklet note before init');
    const token=counted(()=>{
     const saved=controller.sequence;
     controller.sequence=WORKLET_TOKEN_BASE+localTokens++;
-    const value=controller.noteOn(note,liveGetter,{chipMask,layerChip});
+    const value=controller.noteOn(note,liveGetter,{chipMask,layerChip,layerGroup});
     // Page tokens keep counting where they were.
     controller.sequence=saved;
     return value;

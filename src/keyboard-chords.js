@@ -1,4 +1,5 @@
 import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=__BUILD_ID__';
+import {layerCapacity,layerShape} from './sid-engines.js?v=__BUILD_ID__';
 
 const SHAPES={
  major:[4,7,''],minor:[3,7,'m'],sus2:[2,7,'sus2'],sus4:[5,7,'sus4'],
@@ -74,7 +75,9 @@ export function createBlockChord({play,describe,show,flush=()=>{}}){
 /** How many chord tones fit, mirroring UnisonSidController.capacityForRoute (no audio needed). */
 export function chordCapacity({mode='mono',voices=1,unison=1,chips=[],layer=false}){
  if(!chips.length)return 0;
- const slots=Math.min(voices,(layer?1:chips.length)*3);
+ // Layer: Unison and Voices count across SID 1–3 (layerShape).
+ if(layer)return layerCapacity({mode,voices,unison});
+ const slots=Math.min(voices,chips.length*3);
  if(!slots)return 0;
  const available=Math.floor(slots/Math.min(unison,slots));
  return mode==='mono'||mode==='legato'?1:mode==='duo'?Math.min(2,available):available;
@@ -93,9 +96,10 @@ export function chordChecklist({mode,voices,unison,chips,layer,rootArp,gameArp,s
  items.push(mode==='poly'?{state:'ok',text:'Assign: Poly.'}:
   {state:'warn',text:'Assign: '+MODE_NAMES[mode]+' plays '+(mode==='duo'?'2 tones':'the root only')+'. Choose Poly.'});
  if(mode==='poly'&&chips.length){
-  const where=layer?'each SID (Layer)':chips.length===1?'one SID':chips.length+' SIDs';
+  const where=layer?'the layer (SID 1–3)':chips.length===1?'one SID':chips.length+' SIDs';
+  const perSid=layer?layerShape({voices,unison}).perSid:0;
   items.push(fit>=3?{state:'ok',text:'Voices '+voices+' ÷ Unison '+unison+' on '+where+': 3 tones fit.'}:
-   {state:'warn',text:layer?'Layer gives each SID 3 voices; with Unison '+unison+' only '+fit+' tone'+(fit===1?' fits':'s fit')+'. Use Unison 1, or play target All.':
+   {state:'warn',text:layer?'Layer: Unison '+unison+' plays '+perSid+' per SID; Voices '+voices+' leaves room for '+fit+' tone'+(fit===1?'':'s')+'. Need Voices 9 and Unison 5 or less.':
     'Voices '+voices+' ÷ Unison '+unison+' on '+where+': only '+fit+' tone'+(fit===1?' fits':'s fit')+'. Need Voices ≥ 3 × Unison'+(chips.length===1?' (one SID has 3 voices, so Unison 1).':'.')});
  }
  items.push(gameArp?{state:'warn',text:'Game Arp is on: chord mode is paused.'}:{state:'ok',text:'Game Arp off.'});
