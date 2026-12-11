@@ -465,11 +465,10 @@ function applyDrumChipFilter(chip,overrides={}){
  sidController.setFilter(registers,chip);
  return true;
 }
-// velocity (MIDI pads, velocity plan V2) scales the lane level, so a soft hit sets a lower drum SID volume.
-function applyDrumEngineFilterForLane(laneId,{velocity=FULL_VELOCITY}={}){
- const kitLane=validateDrumKit(drumKit).lanes[laneId];
- if(!kitLane)return;
- const lane=velocity<FULL_VELOCITY?{...kitLane,level:kitLane.level*clampVelocity(velocity)/FULL_VELOCITY}:kitLane;
+// The lane's own level sets the drum SID volume; velocity is the chip's output level (triggerDrumLane).
+function applyDrumEngineFilterForLane(laneId){
+ const lane=validateDrumKit(drumKit).lanes[laneId];
+ if(!lane)return;
  const busIndex=drumBusIndexForLane(laneId);
  const chip=drumChipForBus(busIndex);
  const volume=drumBusVolumeForLane(engines[chip].filter,lane,laneId);
@@ -503,7 +502,8 @@ function auditionDrumLane(laneId,{velocity=FULL_VELOCITY}={}){
  }
  triggerDrumLane(laneId,{velocity});
 }
-// velocity (MIDI pads) scales the hit level (velocity plan V2).
+// velocity (MIDI pads): the drum SID's output level for the hit, not its $D418 volume
+// (Raiden 2026-12-11: a volume change stepped the chip's DC, so pad hits clicked).
 function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCITY}={}){
  if(!sidController)return;
  const laneRow=validateDrumKit(drumKit).lanes[laneId];
@@ -535,7 +535,8 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCIT
   if(owner?.chip!==chip)continue;
   stopDrumOwner(key);
  }
- applyDrumEngineFilterForLane(laneId,{velocity});
+ applyDrumEngineFilterForLane(laneId);
+ sidAudio?.setChipLevel?.(chip,clampVelocity(velocity)/FULL_VELOCITY);
  const busFilter=engines[chip].filter;
  const settings={...voice,pitchEnvelope:voice.pitchEnvelope};
  const traceStart=sidAudio?.beginNoteTrace();

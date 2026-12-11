@@ -151,16 +151,17 @@ test('patch velocity amount: saved 0–100, missing means 100',()=>{
  assert.throws(()=>validatePresetSettings(base),RangeError);
 });
 
-test('a soft pad hit sets a lower drum SID volume than a hard one (worklet drums)',async()=>{
+test('a pad hit\'s velocity sets the drum SID output level, never its $D418 volume (worklet drums)',async()=>{
  const {createWorkletDrums}=await import('../src/worklet-drums.js');
  const {emptyMirror,applyMirrorMessage}=await import('../src/sequencer-mirror.js');
  const {pageMirrorMessages}=await import('../scripts/drum-sequence-node-render.mjs');
  const mirror=pageMirrorMessages({sequence:{},bpm:120}).messages.reduce(applyMirrorMessage,emptyMirror());
- const kickVolume=velocity=>{
-  const commands=createWorkletDrums({sampleRate:48000}).audition('kick',mirror,0,{velocity});
-  return commands.filter(c=>c.type==='write'&&c.register===0x78).at(-1).value&15;
- };
- assert.ok(kickVolume(40)<kickVolume(127),'soft hit quieter');
- assert.equal(kickVolume(127),createWorkletDrums({sampleRate:48000}).audition('kick',mirror,0).filter(c=>c.type==='write'&&c.register===0x78).at(-1).value&15,
-  'velocity 127 = no velocity (the lane\'s own level)');
+ const hit=velocity=>createWorkletDrums({sampleRate:48000}).audition('kick',mirror,0,{velocity});
+ const volume=commands=>commands.filter(c=>c.type==='write'&&c.register===0x78).at(-1).value&15;
+ const level=commands=>commands.find(c=>c.type==='chip-level');
+ // Raiden 2026-12-11: a volume change per hit stepped the chip's DC (a click).
+ assert.equal(volume(hit(40)),volume(hit(127)),'same $D418 volume at any velocity');
+ assert.deepEqual(level(hit(127)),{type:'chip-level',chip:3,level:1});
+ assert.ok(Math.abs(level(hit(40)).level-40/127)<1e-9);
+ assert.equal(hit(40)[0].type,'chip-level','the level is set before the hit\'s writes');
 });
