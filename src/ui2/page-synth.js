@@ -286,6 +286,24 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  const lfoGroups=el(doc,'div','ss-groups ss-synth-grow');
  lfoModule.body.append(lfoGroups);
  row2.append(filterModule.element,mixModule.element,lfoModule.element);
+ // Aftertouch routes (velocity plan V3): a header button opens them in a dialog, so the
+ // full LFOs row keeps its layout. The v1 fieldset moves into the dialog unchanged.
+ const atRoutes=$('aftertouchRoutes');
+ if(atRoutes&&doc.createElement('dialog').showModal){
+  const dialog=el(doc,'dialog','ss-at-dialog');
+  dialog.setAttribute('aria-label','Aftertouch routes');
+  const done=el(doc,'button','ss-at-dialog__done','Done');
+  done.type='button';
+  done.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+  dialog.append(atRoutes,done);
+  doc.body.append(dialog);
+  const open=el(doc,'button','ss-module__act','Aftertouch');
+  open.type='button';
+  open.setAttribute('aria-haspopup','dialog');
+  open.addEventListener('click',()=>dialog.showModal());
+  lfoModule.head.insertBefore(open,lfoModule.head.querySelector('.ss-module__help'));
+ }
  // ── Pitch envelope sheet (U3d) and the monitor view when the keyboard is hidden ──
  const pitchReadouts=[];
  const renderPitchReadouts=()=>pitchReadouts.forEach((r,chip)=>{
