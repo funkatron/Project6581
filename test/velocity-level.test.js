@@ -103,31 +103,41 @@ function workletHarness(){
  return {processor,writes,send:data=>processor.port.onmessage({data}),render:()=>processor.process([],[[new Float32Array(128)]])};
 }
 
-test('worklet volume scaler: SID 1–3 $D418 follows the level; mode bits kept; drums untouched',()=>{
+test('worklet volume scaler: SID 1–3 $D418 ramps to the level; mode bits kept; drums untouched',()=>{
  const h=workletHarness();
- h.processor.setChipLevel(0,0.5);
+ const p=h.processor;
+ const ramp=blocks=>{for(let i=0;i<blocks;i++)p.rampChipLevels()};
+ p.setChipLevel(0,0.5);ramp(20);
  assert.deepEqual(h.writes,[],'no base volume yet: nothing to rewrite');
- h.processor.exports.sid_write(0x18,0x1f);
+ p.exports.sid_write(0x18,0x1f);
  assert.deepEqual(h.writes.at(-1),[0x18,0x18],'lowpass kept, volume 15 → 8');
- h.processor.setChipLevel(0,1);
- assert.deepEqual(h.writes.at(-1),[0x18,0x1f],'level 1 rewrites the patch volume');
- h.processor.setChipLevel(3,0.1);
- h.processor.exports.sid_write(0x78,0x1f);
+ p.setChipLevel(0,1);
+ assert.deepEqual(h.writes.at(-1),[0x18,0x18],'no jump at the note-on: the ramp moves it');
+ ramp(1);assert.equal(h.writes.at(-1)[1]&15,12,'up 4 steps in one block');
+ ramp(1);assert.equal(h.writes.at(-1)[1]&15,15);
+ h.writes.length=0;
+ p.setChipLevel(0,1/15);
+ for(let i=0;i<20;i++)p.rampChipLevels();
+ const steps=h.writes.filter(([r])=>r===0x18).map(([,v])=>v&15);
+ assert.deepEqual(steps,[14,13,12,11,10,9,8,7,6,5,4,3,2,1],'down one volume step per block: no big DC step on the 6581');
+ p.setChipLevel(3,0.1);
+ p.exports.sid_write(0x78,0x1f);
  assert.deepEqual(h.writes.at(-1),[0x78,0x1f],'drum SID volume is never scaled');
- h.processor.exports.sid_write(0x04,0x41);
+ p.exports.sid_write(0x04,0x41);
  assert.deepEqual(h.writes.at(-1),[0x04,0x41],'other registers pass through');
- h.processor.setChipLevel(1,0.5);
- h.processor.exports.sid_reset();
- h.processor.exports.sid_write(0x38,0x1f);
+ p.setChipLevel(1,0.5);ramp(20);
+ p.exports.sid_reset();
+ p.exports.sid_write(0x38,0x1f);
  assert.deepEqual(h.writes.at(-1),[0x38,0x1f],'a reset returns every SID to full level');
 });
 
-test('a queued chip-level applies in order with the note writes around it',()=>{
+test('a queued chip-level takes effect from the next block, ramping',()=>{
  const h=workletHarness();
  h.send({type:'writes',writes:[[0x18,0x1f],{type:'chip-level',chip:0,level:0.5},[0x04,0x41]]});
  h.render();
- const order=h.writes.filter(([reg])=>reg===0x18||reg===0x04);
- assert.deepEqual(order.slice(0,3),[[0x18,0x1f],[0x18,0x18],[0x04,0x41]]);
+ assert.deepEqual(h.writes.filter(([reg])=>reg===0x18||reg===0x04).slice(0,2),[[0x18,0x1f],[0x04,0x41]],'the note plays first');
+ for(let i=0;i<10;i++)h.render();
+ assert.equal(h.writes.filter(([reg])=>reg===0x18).at(-1)[1]&15,8,'then ramps to the level');
 });
 
 test('patch velocity amount: saved 0–100, missing means 100',()=>{
@@ -141,16 +151,17 @@ test('patch velocity amount: saved 0–100, missing means 100',()=>{
  assert.throws(()=>validatePresetSettings(base),RangeError);
 });
 
-test('a soft pad hit sets a lower drum SID volume than a hard one (worklet drums)',async()=>{
+test('a pad hit\'s velocity sets the drum SID output level, never its $D418 volume (worklet drums)',async()=>{
  const {createWorkletDrums}=await import('../src/worklet-drums.js');
  const {emptyMirror,applyMirrorMessage}=await import('../src/sequencer-mirror.js');
  const {pageMirrorMessages}=await import('../scripts/drum-sequence-node-render.mjs');
  const mirror=pageMirrorMessages({sequence:{},bpm:120}).messages.reduce(applyMirrorMessage,emptyMirror());
- const kickVolume=velocity=>{
-  const commands=createWorkletDrums({sampleRate:48000}).audition('kick',mirror,0,{velocity});
-  return commands.filter(c=>c.type==='write'&&c.register===0x78).at(-1).value&15;
- };
- assert.ok(kickVolume(40)<kickVolume(127),'soft hit quieter');
- assert.equal(kickVolume(127),createWorkletDrums({sampleRate:48000}).audition('kick',mirror,0).filter(c=>c.type==='write'&&c.register===0x78).at(-1).value&15,
-  'velocity 127 = no velocity (the lane\'s own level)');
+ const hit=velocity=>createWorkletDrums({sampleRate:48000}).audition('kick',mirror,0,{velocity});
+ const volume=commands=>commands.filter(c=>c.type==='write'&&c.register===0x78).at(-1).value&15;
+ const level=commands=>commands.find(c=>c.type==='chip-level');
+ // Raiden 2026-12-11: a volume change per hit stepped the chip's DC (a click).
+ assert.equal(volume(hit(40)),volume(hit(127)),'same $D418 volume at any velocity');
+ assert.deepEqual(level(hit(127)),{type:'chip-level',chip:3,level:1});
+ assert.ok(Math.abs(level(hit(40)).level-40/127)<1e-9);
+ assert.equal(hit(40)[0].type,'chip-level','the level is set before the hit\'s writes');
 });

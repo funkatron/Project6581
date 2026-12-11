@@ -377,6 +377,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       setPan(chip,pan){if(!closed&&node)node.port.postMessage({type:'set-pan',chip,pan:Math.round(pan)});},
       setChipGain(chip,gainDb){if(!closed&&node)node.port.postMessage({type:'set-chip-gain',chip,gainDb:Math.round(gainDb)});},
+      // Drum hit velocity: the chip's output level 0..1 (glides ~1 ms natively).
+      setChipLevel(chip,level){if(!closed&&node)node.port.postMessage({type:'set-chip-level',chip,level});},
       setChipMute(chip,muted){if(!closed&&node)node.port.postMessage({type:'set-chip-mute',chip,muted:Boolean(muted)});},
       setModulationConfig(config){if(!closed&&node)node.port.postMessage({type:'modulation-config',...config});},
       // MIDI mod wheel: extra vibrato depth in cents (0–100) on melodic chips `chips`.

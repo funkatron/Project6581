@@ -93,6 +93,9 @@ export function createLaunchkeyDaw({output,input,onControl,onDrum=()=>{},onPad=(
   // (found by the Launchkey mock test, 2026-12-11: DAW mode dropped it).
   if(kind===0xa0||kind===0xd0){onDrum(event);return}
   if(kind!==0x90&&kind!==0x80)return;
+  // Channel 16 notes are DAW-mode control (the device echoes 9F 0C 7F on entry; 0A/0B are
+  // option switches), never keys or pads. Raiden 2026-12-11: the echo played a stuck low C.
+  if(channel===16)return;
   if(channel===DRUM_CHANNEL||!isPadNote(data[1],padMode)){onDrum(event);return}
   onPad(data[1],kind===0x80?0:data[2],channel);
  }

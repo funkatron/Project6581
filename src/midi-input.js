@@ -241,7 +241,8 @@ export function mountMidiInput({
   // MIDI map mode and its mappings see every control change first, on any channel
   // (a mapping keeps the channel it was learned on). True means handled.
   if(msg.kind==='cc'&&onCc(msg,profile))return;
-  if((msg.kind==='note-on'||msg.kind==='note-off')&&onNote(msg,profile))return;
+  // curvedVelocity: after Prefs → Velocity curve, for notes mapped to drum pads.
+  if((msg.kind==='note-on'||msg.kind==='note-off')&&onNote({...msg,curvedVelocity:applyVelocityCurve(msg.velocity,velocityCurve())},profile))return;
   const drums=drumChannel();
   // Aftertouch: pad pressure arrives on the drum channel (Launchkey), so the drum channel
   // counts too; other channels follow the channel filter. Note-offs end their poly pressure.

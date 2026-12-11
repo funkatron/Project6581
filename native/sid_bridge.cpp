@@ -27,6 +27,11 @@ std::array<float, kChipCount> chip_gain{};
 // Mute/solo for the synth SIDs (UI state, not saved in presets): 0 = muted, 1 = audible.
 std::array<float, kChipCount> chip_mute_gain{};
 std::array<float, kChipCount> chip_peak{};
+// Hit level (drum pad velocity): a gain after the chip's output filter, so a change
+// never steps the 6581's DC the way a $D418 volume change does. Glides ~1 ms per sample.
+std::array<float, kChipCount> chip_level_target{};
+std::array<float, kChipCount> chip_level_out{};
+float chip_level_coef = 1.f;
 int diagnostic_chip_count = kChipCount;
 int init_stage = 0;
 char init_error[256] = "";
@@ -64,6 +69,9 @@ int sid_init(int model, int sample_rate) {
     }
     chip_gain.fill(1.f);
     chip_mute_gain.fill(1.f);
+    chip_level_target.fill(1.f);
+    chip_level_out.fill(1.f);
+    chip_level_coef = 1.f - std::exp(-1.f / (0.001f * static_cast<float>(sample_rate)));
     for (int drum = 3; drum < kChipCount; ++drum) chip_gain[drum] = gain_from_db(6);
     init_stage = 6;
     return 1;
@@ -95,6 +103,11 @@ void sid_set_pan(int chip, int panPercent) {
 void sid_set_chip_gain(int chip, int gainDb) {
   if (chip < 0 || chip >= kChipCount) return;
   chip_gain[chip] = gain_from_db(gainDb);
+}
+// Hit level in per mille (0..1000): 1000 = the chip's full output.
+void sid_set_chip_level(int chip, int levelPermille) {
+  if (chip < 0 || chip >= kChipCount) return;
+  chip_level_target[chip] = static_cast<float>(std::max(0, std::min(1000, levelPermille))) / 1000.f;
 }
 void sid_set_chip_mute(int chip, int muted) {
   if (chip < 0 || chip >= kChipCount) return;
@@ -133,8 +146,11 @@ void accumulate_chips(int first, int end, int frames) {
     constexpr float kBusDivisor = static_cast<float>(kChipCount);
     int32_t* busL = index < 3 ? keys_acc_l : drums_acc_l;
     int32_t* busR = index < 3 ? keys_acc_r : drums_acc_r;
+    const float levelTarget = chip_level_target[index];
+    float level = chip_level_out[index];
     for (int i = 0; i < frames; ++i) {
-      const int32_t sample = static_cast<int32_t>(static_cast<float>(scratch[i]) * busGain);
+      level += (levelTarget - level) * chip_level_coef;
+      const int32_t sample = static_cast<int32_t>(static_cast<float>(scratch[i]) * busGain * level);
       const float normalized = static_cast<float>(std::abs(sample)) / 32768.f;
       const float leftBus = normalized * leftGain / kBusDivisor;
       const float rightBus = normalized * rightGain / kBusDivisor;
@@ -143,6 +159,7 @@ void accumulate_chips(int first, int end, int frames) {
       busL[i] += static_cast<int32_t>(sample * leftGain);
       busR[i] += static_cast<int32_t>(sample * rightGain);
     }
+    chip_level_out[index] = std::abs(levelTarget - level) < 1e-4f ? levelTarget : level;
     // Per-chip meters track post-pan bus contribution (matches mixed PCM master meter).
     chip_peak[index] = std::max(chip_peak[index] * 0.85f, blockPeak);
   }

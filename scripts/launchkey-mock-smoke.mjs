@@ -12,6 +12,7 @@
  *  4. Pad pressure reaches the worklet as aftertouch, and ends at 0 on release.
  *  5. DAW mode: Drum-layout pads lit in lane colours; a pad hit blinks white.
  *  6. DAW mode: pad pressure (on DAW In) still reaches the worklet as aftertouch.
+ *  7. MAP shows the Launchkey pad on each on-screen drum pad; a pad can be remapped.
  *
  * Needs dist/residfp.wasm (npm run build:wasm) and Chrome; playwright-core in node_modules
  * (npm i --no-save playwright-core).
@@ -190,6 +191,27 @@ async function main(){
    const dawAt=(await workletMessages()).filter(m=>m.type==='aftertouch');
    check('DAW mode: pad pressure (DAW In) reaches the worklet',dawAt.some(m=>m.pressure===1),'pressures '+dawAt.map(m=>m.pressure).join(', '));
   }else check('DAW mode switch available for the Launchkey',false);
+
+  // 7. MAP: the on-screen drum pads show their Launchkey pad, and can be remapped:
+  //    tapping one selects it without playing; a Launchkey pad note then plays it.
+  await page.evaluate(()=>{const box=document.getElementById('midiDawMode');if(box?.checked){box.checked=false;box.dispatchEvent(new Event('change'))}});
+  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().toLowerCase()==='pads')?.click());
+  await delay(200);
+  await page.click('#midiMapToggle');await delay(400);
+  const padTags=await page.evaluate(()=>{
+   const pads=[...document.querySelectorAll('.ss-pad[data-lane]')].map(p=>p.getBoundingClientRect());
+   return [...document.querySelectorAll('.ss-map-box')].filter(box=>{const r=box.getBoundingClientRect();
+    return pads.some(p=>Math.abs(p.left+1-r.left)<2&&Math.abs(p.top+1-r.top)<2)}).map(box=>box.querySelector('.ss-map-tag')?.textContent??'');
+  });
+  check('MAP: on-screen drum pads tagged with their Launchkey pads',padTags.length===4&&padTags.every(t=>/^Pad \d$/.test(t)),padTags.join(', '));
+  const tapSilent=await capture(500,async()=>{await page.click('.ss-pad[data-lane="kick"]');await delay(50)});
+  check('MAP: tapping the KICK pad selects it without playing',rms(tapSilent.samples,tapSilent.sampleRate,0,500)<0.002,
+   'RMS '+rms(tapSilent.samples,tapSilent.sampleRate,0,500).toFixed(4));
+  await lk('padDown',5,100);await delay(50);await lk('padUp',5);await delay(100);
+  await page.click('#midiMapToggle');await delay(200);
+  const learned=await capture(700,async()=>{await lk('padDown',5,127);await delay(100);await lk('padUp',5)});
+  check('a Launchkey pad learned onto KICK plays the kick',rms(learned.samples,learned.sampleRate,0,600)>0.005,
+   'RMS '+rms(learned.samples,learned.sampleRate,0,600).toFixed(4));
 
   check('no page errors',errors.length===0,errors.slice(0,3).join(' | '));
   if(keepWav){

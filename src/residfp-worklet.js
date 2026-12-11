@@ -109,6 +109,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // (15 ms), on the melodic SIDs the keyboard plays. Routes come with modulation-config.
     this.pressure=0;this.pressureTarget=0;this.pressureChips=[];
     this.pressureCoeff=1-Math.exp(-128/(0.015*sampleRate));
+    // Base cutoff per SID, smoothed per block (applyAudioClockModulation).
+    this.cutoffSmooth=new Array(SID_CHIP_COUNT).fill(null);
+    this.smoothCoeff=1-Math.exp(-128/(0.015*sampleRate));
     this.lfoPhase=[];
     // Step 3a: copy of the page's sequencing state (sequencer-mirror.js).
     this.mirror=null;this.mirrorError=null;this.mirrorStatusPending=false;this.mirrorStatusFrame=-Infinity;
@@ -167,6 +170,11 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       else if(data?.type==='set-chip-gain'){
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.gainDb))
           this.exports?.sid_set_chip_gain?.(data.chip,Math.round(data.gainDb));
+      }
+      else if(data?.type==='set-chip-level'){
+        // A drum hit's velocity (page-timed drums): output level after the chip, 0..1.
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.level))
+          this.exports?.sid_set_chip_level?.(data.chip,Math.round(Math.max(0,Math.min(1,data.level))*1000));
       }
       else if(data?.type==='set-chip-mute'){
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT)
@@ -432,6 +440,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     const e=this.exports;
     for(const command of commands){
       if(command.type==='write'){e.sid_write(command.register,command.value);this.writes++}
+      else if(command.type==='chip-level')e.sid_set_chip_level?.(command.chip,Math.round(command.level*1000));
       else if(command.type==='pitch-envelope-start')this.startPitchEnvelope(command);
       else if(command.type==='pitch-envelope-retune')this.retunePitchEnvelope(command);
       else if(command.type==='pitch-envelope-stop')this.stopPitchEnvelope(command);
@@ -529,9 +538,20 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(chip>=DRUM_CHIP_START)continue;
       const engine=config.engines[chip];
       if(!engine)continue;
+      // Cutoff glides to its setting over ~15 ms, so knob and slider steps don't zipper
+      // (Raiden 2026-12-11: knob 1 with pickup off). LFO and aftertouch offsets add after it.
+      const cutoffTarget=Number(engine.filter.cutoff);
+      let cutoff=this.cutoffSmooth[chip];
+      if(!Number.isFinite(cutoff))cutoff=cutoffTarget;
+      else{
+        cutoff+=(cutoffTarget-cutoff)*this.smoothCoeff;
+        // Snap within one cutoff register step (9950 Hz / 2047 ≈ 4.9 Hz).
+        if(Math.abs(cutoffTarget-cutoff)<4.9)cutoff=cutoffTarget;
+      }
+      this.cutoffSmooth[chip]=cutoff;
       const base={
         volume:Number(engine.filter.volume),
-        cutoff:Number(engine.filter.cutoff),
+        cutoff,
         resonance:Number(engine.filter.resonance)
       };
       const offsets={};
@@ -587,9 +607,13 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
    */
   scaleVolume(e){
     this.chipVolumeBase=new Array(DRUM_CHIP_START).fill(null);
+    // chipLevel: the target from note-ons; chipLevelOut: what is written, ramped per block
+    // (rampChipLevels) so a level change is many small volume steps, not one click
+    // (Raiden 2026-12-11: soft note after a hard chord clicked on the 6581).
     this.chipLevel=new Array(DRUM_CHIP_START).fill(1);
+    this.chipLevelOut=new Array(DRUM_CHIP_START).fill(1);
     const scaled=(chip,value)=>{
-      const base=value&15,level=this.chipLevel[chip];
+      const base=value&15,level=this.chipLevelOut[chip];
       const nibble=base===0||level>=1?base:Math.max(1,Math.min(15,Math.round(base*level)));
       return (value&0xf0)|nibble;
     };
@@ -598,14 +622,21 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(chip<DRUM_CHIP_START&&(register&0x1f)===0x18){
         this.chipVolumeBase[chip]=value;
         value=scaled(chip,value);
+        written[chip]=value;
       }
       e.sid_write(register,value);
     };
+    // The last value written per SID: the ramp rewrites only when the volume step changes.
+    const written=new Array(DRUM_CHIP_START).fill(null);
     this.writeChipVolume=chip=>{
       const base=this.chipVolumeBase[chip];
-      if(base!==null)e.sid_write(chip*0x20+0x18,scaled(chip,base));
+      if(base===null)return;
+      const value=scaled(chip,base);
+      if(value===written[chip])return;
+      written[chip]=value;
+      e.sid_write(chip*0x20+0x18,value);
     };
-    const forget=()=>{this.chipVolumeBase.fill(null);this.chipLevel.fill(1)};
+    const forget=()=>{this.chipVolumeBase.fill(null);this.chipLevel.fill(1);this.chipLevelOut.fill(1);written.fill(null)};
     const overrides={
       sid_write:{value:write},
       sid_init:{value:(model,rate)=>{forget();return e.sid_init(model,rate)}}
@@ -613,13 +644,25 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
     return Object.create(e,overrides);
   }
-  /** A melodic SID's velocity level (0..1), from a note-on; rewrites its volume at once. */
+  /** A melodic SID's velocity level (0..1), from a note-on; the written volume ramps to it. */
   setChipLevel(chip,level){
     if(!Number.isInteger(chip)||chip<0||chip>=DRUM_CHIP_START||!this.chipLevel)return;
-    const next=Number.isFinite(level)?Math.max(0,Math.min(1,level)):1;
-    if(next===this.chipLevel[chip])return;
-    this.chipLevel[chip]=next;
-    this.writeChipVolume(chip);
+    this.chipLevel[chip]=Number.isFinite(level)?Math.max(0,Math.min(1,level)):1;
+  }
+  /**
+   * Once per block: move each SID's written level toward its target, at most 4 volume
+   * steps up (~10 ms to full) or 1 step down (~40 ms from full to 1) per block, and
+   * rewrite $D418 when the written nibble changes.
+   */
+  rampChipLevels(){
+    if(!this.chipLevelOut)return;
+    for(let chip=0;chip<DRUM_CHIP_START;chip++){
+      const target=this.chipLevel[chip],out=this.chipLevelOut[chip];
+      if(out===target)continue;
+      const next=target>out?Math.min(target,out+4/15):Math.max(target,out-1/15);
+      this.chipLevelOut[chip]=next;
+      this.writeChipVolume(chip);
+    }
   }
   trackReleases(e){
     const silencer=new ReleaseSilencer((register,value)=>e.sid_write(register,value),SID_CHIP_COUNT);
@@ -649,6 +692,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.pressure+=(this.pressureTarget-this.pressure)*this.pressureCoeff;
       if(Math.abs(this.pressureTarget-this.pressure)<0.001)this.pressure=this.pressureTarget;
     }
+    this.rampChipLevels();
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;
     for(const item of this.queue){

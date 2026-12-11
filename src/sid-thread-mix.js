@@ -23,8 +23,8 @@ export const DEFAULT_THREAD_LEAD_BLOCKS=8;
 export const THREAD_LEAD_CHOICES=Object.freeze([8,4]);
 // Flat op stream: [code, args...]. Every worker applies every op so all
 // instances keep identical register and configuration state.
-export const OP={write:0,chipModel:1,pan:2,gain:3,mute:4,reset:5,init:6};
-const OP_ARGS=[2,2,2,2,2,0,2];
+export const OP={write:0,chipModel:1,pan:2,gain:3,mute:4,reset:5,init:6,level:7};
+const OP_ARGS=[2,2,2,2,2,0,2,2];
 // Native layout: keys L, keys R, drums L, drums R; one int32 per frame each.
 export const BUS_COUNT=4;
 const STEM_SCALE=Math.fround(1/(THREAD_CHIP_COUNT*32768));
@@ -46,6 +46,7 @@ export function applyThreadOps(e,ops){
   else if(code===OP.pan)e.sid_set_pan(a,b);
   else if(code===OP.gain)e.sid_set_chip_gain(a,b);
   else if(code===OP.mute)e.sid_set_chip_mute(a,b);
+  else if(code===OP.level)e.sid_set_chip_level?.(a,b);
   else if(code===OP.reset)e.sid_reset();
   else if(code===OP.init){if(!e.sid_init(a,b))throw Error('SID reinitialization failed in render worker')}
   i+=1+args;count++;
@@ -112,6 +113,7 @@ export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,
   sid_set_pan(chip,pan){local.sid_set_pan(chip,pan);op(OP.pan,chip,pan)},
   sid_set_chip_gain(chip,db){local.sid_set_chip_gain(chip,db);op(OP.gain,chip,db)},
   sid_set_chip_mute(chip,muted){local.sid_set_chip_mute(chip,muted);op(OP.mute,chip,muted)},
+  sid_set_chip_level(chip,permille){local.sid_set_chip_level?.(chip,permille);op(OP.level,chip,permille)},
   sid_reset(){local.sid_reset();op(OP.reset)},
   // Reduced-chip diagnostics stay on the single-thread path.
   sid_set_diagnostic_chip_count:count=>count===THREAD_CHIP_COUNT?count:0,

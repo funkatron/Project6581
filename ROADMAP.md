@@ -331,6 +331,11 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Scope decision:** No stereo **Spread** (detune-as-width) milestone. Per-engine **pan** and triple SID cards are shipped separately.
 
+**Open (Edward, Raiden hardware test 2026-12-11):**
+
+- [ ] **Active Voices:** light each voice more brightly while it is playing, so sounding voices stand out from idle ones.
+- [ ] **Aftertouch button:** move it from the LFOs header to the **VOICES** section, as a button under the **Assign** section, lined up vertically with the **Velocity** control.
+
 ## Modulation-center (shipped)
 
 **Goal:** Readable modulation without moving slider thumbs during playback.

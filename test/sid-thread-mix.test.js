@@ -120,3 +120,10 @@ test('worker layouts cover all six chips once: 3 x 2 by default, 6 x 1 by choice
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/<option value="3" selected>3 × 2 chips<\/option><option value="6">6 × 1 chip<\/option>/);
 });
+
+test('a chip output level (drum hit velocity) reaches every render worker',()=>{
+ const calls=[];
+ const e={sid_set_chip_level:(chip,permille)=>calls.push([chip,permille])};
+ assert.equal(applyThreadOps(e,[OP.level,4,250]),1);
+ assert.deepEqual(calls,[[4,250]]);
+});

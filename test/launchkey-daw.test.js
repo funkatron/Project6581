@@ -248,3 +248,16 @@ test('MIDI clock, transport and song position from the notes port go to onRealti
  plain.access.inputs.get('midi').onmidimessage({data:[0xf8],timeStamp:1});
  assert.deepEqual(plain.controls,[]);
 });
+
+test('the DAW-mode echo and other channel 16 notes never play (Raiden 2026-12-11: stuck low C)',()=>{
+ const access=raidenAccess();
+ const {input:dawIn,output:dawOut}=findDawPorts(access,'Launchkey MK3 37 LKMK3 MIDI In');
+ const usual=[],pads=[];
+ const daw=createLaunchkeyDaw({input:dawIn,output:dawOut,onControl:()=>{},onDrum:e=>usual.push([...e.data]),onPad:(...a)=>pads.push(a)});
+ daw.enter('drum');
+ dawIn.onmidimessage({data:[0x9f,0x0c,0x7f]});// DAW mode on, echoed
+ dawIn.onmidimessage({data:[0x9f,0x0b,0x7f]});// touch events option
+ dawIn.onmidimessage({data:[0x8f,0x0c,0x00]});
+ assert.deepEqual(usual,[]);
+ assert.deepEqual(pads,[]);
+});
