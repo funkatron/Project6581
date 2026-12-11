@@ -95,7 +95,13 @@ export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAss
  const loadError=sent.find(m=>m?.type==='error');
  if(loadError)throw new Error('SID engine: '+loadError.message);
  const {messages,engines}=pageMirrorMessages({sequence:fixture.sequence??{},bpm});
- for(let chip=0;chip<engines.length;chip++)post({type:'set-chip-model',chip,model:engines[chip].model});
+ // The page's engine setup (sid-studio.js syncEngineChipModels / syncEnginePans / syncEngineChipGains):
+ // drum chips get their output boost (+24 dB by default); without it the kick is near silent.
+ for(let chip=0;chip<engines.length;chip++){
+  post({type:'set-chip-model',chip,model:engines[chip].model});
+  post({type:'set-pan',chip,pan:Math.round(engines[chip].pan??0)});
+  post({type:'set-chip-gain',chip,gainDb:Math.round(chip>=3?(engines[chip].outputBoostDb??24):0)});
+ }
  for(const message of messages)post({type:'sequencer-mirror',...message});
  const rate=fixture.sequence?.rate??4;
  const totalFrames=LEAD_FRAMES+Math.ceil((stepMilliseconds(bpm,rate)*16*bars+TAIL_MS)*SAMPLE_RATE/1000);

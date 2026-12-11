@@ -12,9 +12,10 @@ function fakeWebAssembly(){
  const memory={buffer:new ArrayBuffer(1<<20)};
  const PCM=0;
  let phase=0;
- const writes=[];
+ const writes=[],gains=[];
  const exports={
-  memory,_initialize(){},sid_init:()=>1,sid_reset(){},sid_set_chip_model:()=>1,
+  memory,_initialize(){},sid_init:()=>1,sid_reset(){},sid_set_chip_model:()=>1,sid_set_pan(){},
+  sid_set_chip_gain(chip,db){gains[chip]=db},
   sid_write(register,value){regs[register]=value;writes.push([register,value,frame])},
   sid_pcm_ptr:()=>PCM,
   sid_render(frames){
@@ -26,7 +27,7 @@ function fakeWebAssembly(){
    return frames;
   }
  };
- return {writes,impl:{instantiate:async()=>({instance:{exports}})}};
+ return {writes,gains,impl:{instantiate:async()=>({instance:{exports}})}};
 }
 
 test('the Node render mirrors the page: fixture grid, default drum kit lanes and SID 4–6 buses',()=>{
@@ -42,9 +43,10 @@ test('the Node render mirrors the page: fixture grid, default drum kit lanes and
 
 test('worklet drums gate the kick on its steps and the WAV covers the bars plus the tail',async()=>{
  const fixture=listFixtures(new Set(['kick-four-on-floor']))[0].data;
- const {writes,impl}=fakeWebAssembly();
+ const {writes,gains,impl}=fakeWebAssembly();
  const {wav,frames,errors}=await renderDrumFixture({wasmBytes:new Uint8Array(8),fixture,bpm:120,bars:2,WebAssemblyImpl:impl});
  assert.deepEqual(errors,[]);
+ assert.deepEqual(gains,[0,0,0,24,24,24],'drum chips get the page\'s output boost');
  const stepFrames=stepMilliseconds(120,4)*SAMPLE_RATE/1000;
  assert.ok(frames>=stepFrames*32,'two bars recorded');
  // Kick on steps 1, 5, 9, 13, through two bars and on into the tail, one per four steps.
