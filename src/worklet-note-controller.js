@@ -104,7 +104,9 @@ export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode=
 /** First token of the worklet's own notes (G3 generators); page tokens count up from 1. */
 export const WORKLET_TOKEN_BASE=1e9;
 
-export function createWorkletNoteController({write,startPitchEnvelope=()=>{},retunePitchEnvelope=()=>{},stopPitchEnvelope=()=>{}}){
+export function createWorkletNoteController({write,startPitchEnvelope=()=>{},retunePitchEnvelope=()=>{},stopPitchEnvelope=()=>{},
+ // Velocity plan V2: SID 1–3 levels from note-ons (the worklet's volume scaler).
+ setChipLevel=()=>{}}){
  let writes=0,controller=null,localTokens=0;
  const live=Array.from({length:LIVE_CHIPS},()=>null);
  const stats={ops:0,writes:0,errors:0,lastError:null};
@@ -118,7 +120,8 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
   onPitchStart:(slot,note,envelope,vibrato=null,glide=null)=>startPitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note),
    points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,...(vibrato?{vibrato}:{}),...(glide?{glide}:{})}),
   onPitchRetune:(slot,note,glide=null)=>retunePitchEnvelope({register:slotRegister(slot),baseFrequency:noteFrequency(note),...(glide?{glide}:{})}),
-  onPitchStop:slot=>stopPitchEnvelope({register:slotRegister(slot)})
+  onPitchStop:slot=>stopPitchEnvelope({register:slotRegister(slot)}),
+  onChipLevel:(chip,level)=>setChipLevel(chip,level)
  });
  function dispatch(op){
   if(op.op==='init'){controller=create(op.options??{});return}

@@ -456,9 +456,11 @@ function applyDrumChipFilter(chip,overrides={}){
  sidController.setFilter(registers,chip);
  return true;
 }
-function applyDrumEngineFilterForLane(laneId){
- const lane=validateDrumKit(drumKit).lanes[laneId];
- if(!lane)return;
+// velocity (MIDI pads, velocity plan V2) scales the lane level, so a soft hit sets a lower drum SID volume.
+function applyDrumEngineFilterForLane(laneId,{velocity=FULL_VELOCITY}={}){
+ const kitLane=validateDrumKit(drumKit).lanes[laneId];
+ if(!kitLane)return;
+ const lane=velocity<FULL_VELOCITY?{...kitLane,level:kitLane.level*clampVelocity(velocity)/FULL_VELOCITY}:kitLane;
  const busIndex=drumBusIndexForLane(laneId);
  const chip=drumChipForBus(busIndex);
  const volume=drumBusVolumeForLane(engines[chip].filter,lane,laneId);
@@ -485,15 +487,15 @@ function triggerDrumStep(rawHits){
 function auditionDrumLane(laneId,{velocity=FULL_VELOCITY}={}){
  const worklet=drum.running?drum.worklet:workletDrumTiming.active();
  if(sidAudio&&worklet){
-  // velocity: MIDI drum pads as struck (velocity plan V1; the hit level uses it from V2).
+  // velocity: MIDI drum pads as struck; scales the hit level (velocity plan V2).
   sidAudio.sendSequencerMirror?.({type:'sequencer-drums',action:'audition',lane:laneId,velocity});
   bumpDrumBusMeter(laneId);
   return;
  }
  triggerDrumLane(laneId,{velocity});
 }
-// velocity is carried for the velocity plan's V2 (hit level); unused until then.
-function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity:_velocity=FULL_VELOCITY}={}){
+// velocity (MIDI pads) scales the hit level (velocity plan V2).
+function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCITY}={}){
  if(!sidController)return;
  const laneRow=validateDrumKit(drumKit).lanes[laneId];
  if(!laneRow||drumLaneLevelGain(laneRow)<=0)return;
@@ -524,7 +526,7 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity:_velocity=FU
   if(owner?.chip!==chip)continue;
   stopDrumOwner(key);
  }
- applyDrumEngineFilterForLane(laneId);
+ applyDrumEngineFilterForLane(laneId,{velocity});
  const busFilter=engines[chip].filter;
  const settings={...voice,pitchEnvelope:voice.pitchEnvelope};
  const traceStart=sidAudio?.beginNoteTrace();
@@ -632,13 +634,13 @@ function updateUnison(){
  if(unisonUpdating)return;
  unisonUpdating=true;
  try{
- const {voiceCount:voices,unisonCount:layers,mode,detune}=performanceInstrument.getState();
+ const {voiceCount:voices,unisonCount:layers,mode,detune,velocity}=performanceInstrument.getState();
  if(sidController&&(sidController.voiceCount!==voices||sidController.unisonCount!==layers||sidController.mode!==mode)){
   // Assignments change only after releasing owned notes and running generators.
   traceStudio('unison-change',{voices,layers,mode,route:performanceRouting.keyboard});
   panic('unison-config');transport.clearNotes();
  }else traceStudio('unison-update',{voices,layers,mode,detune});
- sidController?.configure({voiceCount:voices,unisonCount:layers,mode,detune});
+ sidController?.configure({voiceCount:voices,unisonCount:layers,mode,detune,velocityAmount:velocity/100});
  $('detune').disabled=layers===1;
  performanceInstrument.syncDetuneDisplay();
  const max=mode==='mono'||mode==='legato'?1:mode==='duo'?Math.min(2,Math.floor(voices/layers)):Math.floor(voices/layers);
@@ -978,7 +980,7 @@ const CLOCK_NAMES=['root','game'];
 let noteControllers=null;
 function noteControllerOptions(){
  const inst=performanceInstrument.getState();
- return {voiceCount:inst.voiceCount,unisonCount:inst.unisonCount,mode:inst.mode,detune:inst.detune,
+ return {voiceCount:inst.voiceCount,unisonCount:inst.unisonCount,mode:inst.mode,detune:inst.detune,velocityAmount:inst.velocity/100,
   onDrumNoteEvicted:note=>clearDrumOwnersForMidiNote(note),liveGetter:voiceSettingsForSlot};
 }
 function syncNoteControllerReport(){
@@ -1701,7 +1703,7 @@ async function startSid({gesture=false}={}){
     $('recordToggle').disabled=false;
     $('recordStatus').textContent='';
     noteControllers={
-     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onPitchStart:(slot,note,envelope,vibrato,glide)=>audio.startPitchEnvelope(slot,note,envelope,vibrato,glide),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note,glide)=>audio.retunePitchEnvelope(slot,note,glide)}),
+     direct:options=>new UnisonSidController((register,value)=>audio.write(register,value),{...options,onChipLevel:(chip,level)=>audio.chipLevel(chip,level),onPitchStart:(slot,note,envelope,vibrato,glide)=>audio.startPitchEnvelope(slot,note,envelope,vibrato,glide),onPitchStop:slot=>audio.stopPitchEnvelope(slot),onPitchRetune:(slot,note,glide)=>audio.retunePitchEnvelope(slot,note,glide)}),
      worklet:options=>noteControllerModule.createNoteControllerProxy(op=>audio.noteOp(op),options),
      supported:noteControllerModule.workletNotesSupported
     };

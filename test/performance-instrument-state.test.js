@@ -28,5 +28,11 @@ test('applyFromPreset restores instrument block',()=>{
   const {$}=mockInstrumentControls();
   const instrument=createPerformanceInstrumentState($);
   instrument.applyFromPreset({voiceCount:4,unisonCount:2,mode:'legato',detune:20});
-  assert.deepEqual(instrument.getState(),{voiceCount:4,unisonCount:2,mode:'legato',detune:20});
+  // A patch without a velocity amount (saved before it existed) follows velocity fully.
+  assert.deepEqual(instrument.getState(),{voiceCount:4,unisonCount:2,mode:'legato',detune:20,velocity:100});
+  // The control steps by 25 % (Off, 25, 50, 75, 100): other saved values snap to the nearest.
+  instrument.applyFromPreset({voiceCount:4,unisonCount:2,mode:'legato',detune:20,velocity:35});
+  assert.equal(instrument.getState().velocity,25);
+  instrument.applyFromPreset({voiceCount:4,unisonCount:2,mode:'legato',detune:20,velocity:0});
+  assert.equal(instrument.getState().velocity,0);
 });

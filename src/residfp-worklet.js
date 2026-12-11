@@ -258,7 +258,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Release tracking wraps the active exports (threaded stand-in included),
       // so silencing writes reach whichever engine renders.
-      this.exports=this.trackReleases(active);
+      this.exports=this.scaleVolume(this.trackReleases(active));
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
       this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
@@ -297,7 +297,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     const drums=this.drumsApi();
     if(!drums)return;
     try{
-      if(message.action==='audition')this.drumCommands.push(...drums.audition(message.lane,this.mirror,currentFrame));
+      if(message.action==='audition')this.drumCommands.push(...drums.audition(message.lane,this.mirror,currentFrame,{velocity:message.velocity}));
       else if(message.action==='stop')this.drumCommands.push(...drums.stopAll(currentFrame));
     }catch(err){this.port.postMessage({type:'sequencer-shadow-status',sampleRate,steps:[],dropped:0,lead:null,error:String(err?.message??err)})}
   }
@@ -309,7 +309,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       write:(register,value)=>this.exports.sid_write(register,value),
       startPitchEnvelope:command=>this.startPitchEnvelope(command),
       retunePitchEnvelope:command=>this.retunePitchEnvelope(command),
-      stopPitchEnvelope:command=>this.stopPitchEnvelope(command)
+      stopPitchEnvelope:command=>this.stopPitchEnvelope(command),
+      // Velocity plan V2: the worklet's controller sets SID 1–3 levels directly.
+      setChipLevel:(chip,level)=>this.setChipLevel(chip,level)
     });
     return this.noteController;
   }
@@ -550,6 +552,49 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   }
   // Routes every register write through the release tracker; reset and
   // reinitialization clear its state. All other exports pass through unchanged.
+  /**
+   * Velocity plan V2: SID 1–3 volume follows the velocity level. Every write to a melodic
+   * chip's $D418 is kept as the base and written with its volume nibble scaled by that
+   * chip's level (same formula as velocity-level.js scaledVolumeNibble: patch volume ×
+   * level, at least 1 when the patch volume is above 0). Level 1 passes writes unchanged.
+   * Drum chips (SID 4–6) are never scaled: their hits carry velocity as lane level.
+   */
+  scaleVolume(e){
+    this.chipVolumeBase=new Array(DRUM_CHIP_START).fill(null);
+    this.chipLevel=new Array(DRUM_CHIP_START).fill(1);
+    const scaled=(chip,value)=>{
+      const base=value&15,level=this.chipLevel[chip];
+      const nibble=base===0||level>=1?base:Math.max(1,Math.min(15,Math.round(base*level)));
+      return (value&0xf0)|nibble;
+    };
+    const write=(register,value)=>{
+      const chip=register>>5;
+      if(chip<DRUM_CHIP_START&&(register&0x1f)===0x18){
+        this.chipVolumeBase[chip]=value;
+        value=scaled(chip,value);
+      }
+      e.sid_write(register,value);
+    };
+    this.writeChipVolume=chip=>{
+      const base=this.chipVolumeBase[chip];
+      if(base!==null)e.sid_write(chip*0x20+0x18,scaled(chip,base));
+    };
+    const forget=()=>{this.chipVolumeBase.fill(null);this.chipLevel.fill(1)};
+    const overrides={
+      sid_write:{value:write},
+      sid_init:{value:(model,rate)=>{forget();return e.sid_init(model,rate)}}
+    };
+    if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
+    return Object.create(e,overrides);
+  }
+  /** A melodic SID's velocity level (0..1), from a note-on; rewrites its volume at once. */
+  setChipLevel(chip,level){
+    if(!Number.isInteger(chip)||chip<0||chip>=DRUM_CHIP_START||!this.chipLevel)return;
+    const next=Number.isFinite(level)?Math.max(0,Math.min(1,level)):1;
+    if(next===this.chipLevel[chip])return;
+    this.chipLevel[chip]=next;
+    this.writeChipVolume(chip);
+  }
   trackReleases(e){
     const silencer=new ReleaseSilencer((register,value)=>e.sid_write(register,value),SID_CHIP_COUNT);
     silencer.enabled=this.releaseSilenceEnabled;
@@ -579,6 +624,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(Array.isArray(item)){e.sid_write(item[0],item[1]);this.writes++}
       else if(item?.type==='note-op')this.applyNoteOp(item);
       else if(item?.type==='sequencer-generators')this.applyGeneratorControl(item);
+      // Velocity plan V2: the page controller's level for a SID, in order with that note's writes.
+      else if(item?.type==='chip-level')this.setChipLevel(item.chip,item.level);
     }
     if(this.generators?.running){
       try{this.generators.block(blockEnd,this.mirror?.transport)}catch(err){this.generatorError(err)}

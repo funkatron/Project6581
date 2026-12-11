@@ -218,7 +218,9 @@ export function validatePresetSettings(value){
     voiceCount:integer(ins.voiceCount,'voice count',1,9),
     unisonCount:integer(ins.unisonCount,'unison layers',1,integer(ins.voiceCount,'voice count',1,9)),
     mode:choice(ins.mode,'voice assignment',ASSIGNMENTS),
-    detune:numeric(ins.detune,'detune',0,100)
+    detune:numeric(ins.detune,'detune',0,100),
+    // Velocity amount, % (velocity plan V2); patches saved before it follow velocity fully.
+    velocity:numeric(ins.velocity??100,'velocity amount',0,100)
    },
    lfos:sound.lfos.map((lfo,i)=>{
     object(lfo,'LFO '+(i+1));

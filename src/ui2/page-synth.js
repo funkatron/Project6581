@@ -172,6 +172,9 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  const readouts=el(doc,'div','ss-synth-voices__ro');
  const voiceCount=mountReadout($('voiceCount'),{label:'Voices',name:'Voices, total SID oscillators',vertical:true,host:readouts,doc,win});
  const unison=mountReadout($('unisonCount'),{label:'Unison',name:'Unison, oscillators per note',vertical:true,host:readouts,doc,win});
+ // Velocity amount (velocity plan V2): how much playing strength sets the SID volume.
+ // A readout under Voices and Unison, so the VOICES module keeps its width.
+ const velocity=$('velocityAmount')?mountReadout($('velocityAmount'),{label:'Velocity',name:'Velocity, how much playing strength sets the volume',vertical:true,host:readouts,doc,win}):null;
  voicesRun.append(assign.element,detune.element,readouts);
 
  const active=el(doc,'div','ss-synth-active');
@@ -202,7 +205,8 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   slots.forEach((voices,chip)=>voices.forEach((on,voice)=>dots[chip][voice].classList.toggle('is-lit',on)));
   active.setAttribute('aria-label',voiceSlotsLabel(slots));
  };
- const renderVoices=()=>{voiceCount.refresh();unison.refresh();renderActive()};
+ const renderVoices=()=>{voiceCount.refresh();unison.refresh();velocity?.refresh();renderActive()};
+ $('velocityAmount')?.addEventListener('change',()=>velocity?.refresh());
  $('voiceCount')?.addEventListener('change',renderVoices);
  $('unisonCount')?.addEventListener('change',renderVoices);
  renderVoices();
