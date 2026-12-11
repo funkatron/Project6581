@@ -12,6 +12,7 @@
  *  4. Pad pressure reaches the worklet as aftertouch, and ends at 0 on release.
  *  5. DAW mode: Drum-layout pads lit in lane colours; a pad hit blinks white.
  *  6. DAW mode: pad pressure (on DAW In) still reaches the worklet as aftertouch.
+ *  7. MAP shows the Launchkey pad on each on-screen drum pad.
  *
  * Needs dist/residfp.wasm (npm run build:wasm) and Chrome; playwright-core in node_modules
  * (npm i --no-save playwright-core).
@@ -190,6 +191,15 @@ async function main(){
    const dawAt=(await workletMessages()).filter(m=>m.type==='aftertouch');
    check('DAW mode: pad pressure (DAW In) reaches the worklet',dawAt.some(m=>m.pressure===1),'pressures '+dawAt.map(m=>m.pressure).join(', '));
   }else check('DAW mode switch available for the Launchkey',false);
+
+  // 7. MAP: the on-screen drum pads show the Launchkey pad that plays them (display-only tags).
+  await page.evaluate(()=>{const box=document.getElementById('midiDawMode');if(box?.checked){box.checked=false;box.dispatchEvent(new Event('change'))}});
+  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().toLowerCase()==='pads')?.click());
+  await delay(200);
+  await page.click('#midiMapToggle');await delay(400);
+  const padTags=await page.evaluate(()=>[...document.querySelectorAll('.ss-map-box.is-display .ss-map-tag')].map(t=>t.textContent));
+  check('MAP: on-screen drum pads tagged with their Launchkey pads',padTags.length===4,padTags.join(', '));
+  await page.click('#midiMapToggle');
 
   check('no page errors',errors.length===0,errors.slice(0,3).join(' | '));
   if(keepWav){

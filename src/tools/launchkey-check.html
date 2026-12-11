@@ -82,7 +82,7 @@
 
 <script>
 // Approximate on-screen colours for the Novation palette (Launchkey MK3 Programmer's Reference Guide v1, p. 11).
-const PALETTE_HINT={0:'#000',1:'#555',2:'#aaa',3:'#fff',5:'#f22',7:'#702',9:'#f80',13:'#ee2',15:'#661',21:'#2e2',37:'#2ee',39:'#155',45:'#22f',47:'#116',49:'#82f',53:'#f2f',57:'#f28'};
+const PALETTE_HINT={0:'#000',1:'#555',2:'#aaa',3:'#fff',5:'#f22',7:'#702',9:'#f80',11:'#630',13:'#ee2',15:'#661',21:'#2e2',33:'#2c8',35:'#154',37:'#2ee',39:'#155',45:'#22f',47:'#116',49:'#82f',50:'#64c',51:'#326',53:'#f2f',57:'#f28'};
 const $=id=>document.getElementById(id);
 const hex=bytes=>[...bytes].map(b=>b.toString(16).toUpperCase().padStart(2,'0')).join(' ');
 let access=null,page=0,entered=false;

@@ -8,12 +8,13 @@ function memoryStorage(initial={}){
  const map=new Map(Object.entries(initial));
  return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),map};
 }
-function fakeMediaDevices(devices,{grant=true}={}){
+function fakeMediaDevices(devices,{grant=true,error=null}={}){
  const listeners=[];
  const media={
   devices,granted:false,stopped:0,
   async enumerateDevices(){return media.devices},
   async getUserMedia(){
+   if(error)throw Object.assign(new Error('fail'),{name:error});
    if(!grant)throw Object.assign(new Error('blocked'),{name:'NotAllowedError'});
    media.granted=true;
    return {getTracks:()=>[{stop(){media.stopped++}}]};
@@ -37,14 +38,16 @@ const outputs=[
  {kind:'audiooutput',deviceId:'hdmi',label:'HDMI'},
 ];
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
-function mount({devices=outputs,storage=memoryStorage(),permissionState='granted',grant=true,Ctor=FakeContext}={}){
+function mount({devices=outputs,storage=memoryStorage(),permissionState='granted',grant=true,error=null,picker=null,Ctor=FakeContext}={}){
  const els={audioOutputDevice:fakeElement(),audioOutputShowAll:fakeElement(),audioOutputStatus:fakeElement()};
- const media=fakeMediaDevices(devices,{grant});
- const permissions={async query(){return {state:permissionState,onchange:null}}};
+ const media=fakeMediaDevices(devices,{grant,error});
+ if(picker)media.selectAudioOutput=picker;
+ const state={value:permissionState};
+ const permissions={async query(){return {state:state.value,onchange:null}},state};
  const pref=mountAudioOutputPref(id=>els[id],{
   storage,mediaDevices:media,permissions,AudioContextCtor:Ctor,createOption:()=>fakeElement(),
  });
- return {els,media,pref,storage};
+ return {els,media,pref,storage,permissions};
 }
 const optionValues=select=>select.children.map(option=>option.value);
 
@@ -137,12 +140,40 @@ test('a saved device that needs permission says so instead of failing silently',
 });
 
 test('a blocked microphone disables the button and reports it',async()=>{
- const {els}=mount({devices:[{kind:'audiooutput',deviceId:'default',label:''}],permissionState:'prompt',grant:false});
+ const m=mount({devices:[{kind:'audiooutput',deviceId:'default',label:''}],permissionState:'prompt',grant:false});
+ const {els}=m;
  await settle();
+ m.permissions.state.value='denied'; // the browser reports the block once getUserMedia is refused
  els.audioOutputShowAll.dispatch('click');
  await settle();await settle();
  assert.equal(els.audioOutputShowAll.disabled,true);
  assert.equal(els.audioOutputStatus.dataset.state,'denied');
+});
+
+test('no microphone (no prompt shown) says so instead of claiming it is blocked',async()=>{
+ const {els}=mount({devices:[{kind:'audiooutput',deviceId:'default',label:''}],permissionState:'prompt',error:'NotFoundError'});
+ await settle();
+ els.audioOutputShowAll.dispatch('click');
+ await settle();await settle();
+ assert.equal(els.audioOutputStatus.dataset.state,'no-microphone');
+});
+
+test('a dismissed prompt leaves Show all outputs available',async()=>{
+ const {els}=mount({devices:[{kind:'audiooutput',deviceId:'default',label:''}],permissionState:'prompt',grant:false});
+ await settle();
+ els.audioOutputShowAll.dispatch('click');
+ await settle();await settle();
+ assert.equal(els.audioOutputShowAll.disabled,false);
+});
+
+test('the browser output picker chooses a device without the microphone',async()=>{
+ const {els,media,storage}=mount({permissionState:'prompt',picker:async()=>({deviceId:'usb',label:'USB Interface'})});
+ await settle();
+ els.audioOutputShowAll.dispatch('click');
+ await settle();await settle();await settle();
+ assert.equal(media.granted,false);
+ assert.equal(els.audioOutputDevice.value,'usb');
+ assert.match(storage.getItem(AUDIO_OUTPUT_STORAGE_KEY),/usb/);
 });
 
 test('a failed switch keeps the previous output and reports an error',async()=>{
