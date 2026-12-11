@@ -150,7 +150,7 @@ test('the SID cards tag sliders with their SID; Prefs and the studio wire the kn
  assert.match(panels,/input\.dataset\.engine=String\(index\);/);
  assert.match(html,/<p id="midiKnobStatus"[^>]*role="status">/);
  assert.match(studioSource,/onControl:\(control,value\)=>handleMidiControl\(control,value,\{knobs:midiKnobs,setModWheel:setMidiModWheel,/);
- assert.match(studioSource,/pitchLfo:\(modWheelArmed&&!isDrumChip\(chip\)\)\|\|/);
+ assert.match(studioSource,/pitchLfo:\(\(modWheelArmed\|\|pressureArmed\)&&!isDrumChip\(chip\)\)\|\|/);
  assert.match(css,/\.ss-synth-group\.is-midi-focus\{box-shadow:inset/);
 });
 

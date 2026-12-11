@@ -8,7 +8,8 @@ import {canDispatchNote,needsAudioResume,shouldBlockMusicalInput} from './sid-no
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {createArpKeyVisual} from "./arp-key-visual.js?v=__BUILD_ID__";
 import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-track.js?v=__BUILD_ID__";
-import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS,SYNCED_DIVISION_OPTIONS} from "./lfo-modulation.js?v=__BUILD_ID__";
+import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS,SYNCED_DIVISION_OPTIONS,LFO_TARGETS} from "./lfo-modulation.js?v=__BUILD_ID__";
+import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,AFTERTOUCH_WORKLET_TARGETS,AFTERTOUCH_PITCH_TARGETS} from "./aftertouch.js?v=__BUILD_ID__";
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
@@ -106,6 +107,12 @@ const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(
 const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
 // MIDI mod wheel (cents, live) and whether it has moved; read by updateModulation, so declared early.
 let midiModWheel=0,modWheelArmed=false;
+// Aftertouch (velocity plan V3): the patch's two routes, and the pressure (0..1, after the
+// controller's threshold). Live, never saved; pressureArmed works like modWheelArmed.
+let aftertouchState=normalizeAftertouch(null);
+let midiPressure=0,pressureArmed=false,pressureFrame=null;
+/** Routes the page applies (pulse, PWM, ADSR, detune…); the worklet does filter and pitch. */
+const PAGE_AFTERTOUCH_TARGETS=AFTERTOUCH_TARGETS.filter(target=>!AFTERTOUCH_WORKLET_TARGETS.includes(target)&&!AFTERTOUCH_PITCH_TARGETS.includes(target));
 // Launchkey pad step sequencer (created with MIDI input); the drum clock lights its playhead.
 let midiPadSequencer=null;
 // Launchkey Drum-layout pads in DAW mode: lane colours, a white blink on every hit.
@@ -1080,6 +1087,48 @@ let midiPitchBend=0;
 function applyPitchBend(){sidController?.setPitchBend?.(midiPitchBend,routeMask(performanceRouting.keyboard))}
 // MIDI mod wheel: extra vibrato depth (cents) on the same SIDs; live, never saved.
 function applyModWheel(){sidAudio?.setModWheel?.(midiModWheel,routeMask(performanceRouting.keyboard))}
+// Aftertouch route controls (Modulation → Aftertouch; the LFOs header in UI v2): two target
+// pickers (LFO targets without Volume) and amounts −100…+100 %.
+function syncAftertouchControls(){
+ aftertouchState.routes.forEach((route,i)=>{
+  const target=$('atTarget'+(i+1)),amount=$('atAmount'+(i+1)),out=$('atAmount'+(i+1)+'Value');
+  if(target)target.value=route.target;
+  if(amount)amount.value=String(Math.round(route.amount*100));
+  if(out)out.textContent=Math.round(route.amount*100)+'%';
+ });
+}
+function readAftertouchControls(){
+ aftertouchState=normalizeAftertouch({routes:aftertouchState.routes.map((route,i)=>({
+  target:$('atTarget'+(i+1))?.value??route.target,
+  amount:Number($('atAmount'+(i+1))?.value??route.amount*100)/100
+ }))});
+ syncAftertouchControls();
+ if(midiPressure>0&&!pressureArmed&&routesMovePitch(aftertouchState.routes))pressureArmed=true;
+ refreshPresetDirty();
+ updateModulation();
+}
+for(let i=1;i<=2;i++){
+ const target=$('atTarget'+i);
+ if(target&&!target.options.length)for(const id of AFTERTOUCH_TARGETS){
+  const option=document.createElement('option');
+  option.value=id;option.textContent=LFO_TARGET_LABELS[id]??id;
+  target.append(option);
+ }
+ target?.addEventListener('change',readAftertouchControls);
+ $('atAmount'+i)?.addEventListener('input',readAftertouchControls);
+}
+syncAftertouchControls();
+// Aftertouch: the worklet applies filter and pitch routes on the audio clock; page-side
+// routes (pulse, ADSR…) refresh the live voices at most once per frame.
+function applyPressure(){sidAudio?.setAftertouch?.(midiPressure,routeMask(performanceRouting.keyboard))}
+function setMidiPressure(pressure){
+ midiPressure=pressure;
+ // Vibrato runs from note-on: once pressure arrives with a pitch route, melodic notes start it.
+ if(pressure>0&&!pressureArmed&&routesMovePitch(aftertouchState.routes)){pressureArmed=true;updateModulation()}
+ applyPressure();
+ if(pressureFrame===null&&aftertouchState.routes.some(route=>route.amount&&PAGE_AFTERTOUCH_TARGETS.includes(route.target)))
+  pressureFrame=requestAnimationFrame(()=>{pressureFrame=null;updateModulation()});
+}
 function setMidiModWheel(cents){
  midiModWheel=cents;
  // Vibrato runs from note-on: once the wheel has moved, melodic notes start it
@@ -1089,6 +1138,7 @@ function setMidiModWheel(cents){
 }
 $('keyboardRoute')?.addEventListener('change',applyPitchBend);
 $('keyboardRoute')?.addEventListener('change',applyModWheel);
+$('keyboardRoute')?.addEventListener('change',applyPressure);
 // MIDI knobs move the focused SID's sliders (Track ◀ ▶: SID 1, 2, 3, All; on the DRUMS page SID 4, 5, 6, All drums).
 let midiKnobsActive=false;
 const midiKnobs=createMidiKnobControl({
@@ -1165,6 +1215,7 @@ const midiInput=mountMidiInput({
  // Drum pads play a lane as the on-screen pads do.
  // velocity after the controller's curve (Prefs).
  onDrumHit:(lane,velocity)=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane,{velocity})},
+ onPressure:setMidiPressure,
  onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
@@ -1314,7 +1365,9 @@ function pushAudioModulationConfig(){
    ...lfoState.map(lfo=>({...lfo,engines:lfo.engines??'all'})),
    // Drum LFOs run on the main thread (the worklet skips drum chips); listed for phase bookkeeping only.
    ...drumLfoStates.map((_,i)=>effectiveDrumLfoRow(i,bpm)).filter(row=>row.enabled&&row.depth)
-  ]
+  ],
+  // Aftertouch routes: the worklet applies the filter and pitch ones (velocity plan V3).
+  aftertouch:{routes:aftertouchState.routes.map(route=>({...route}))}
  });
 }
 function modulationBaseForEngine(chip){
@@ -1439,14 +1492,22 @@ function updateModulation({uiOnly=false}={}){
   const base=modulationBaseForEngine(chip);
   const chipLfos=chipLfoScopes(chip,effectiveLfos);
   const active=chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0);
-  const values=active&&modulation
+  const lfoValues=active&&modulation
    ?modulation.modulate(base,chipLfos,time,{pulseActive,unisonActive}):base;
+  // Aftertouch page-side routes on the SIDs the keyboard plays (filter and pitch: the worklet).
+  const pressed=!isDrumChip(chip)&&routeMask(performanceRouting.keyboard).includes(chip)
+   ?pressureOffsets(aftertouchState.routes,midiPressure,{only:PAGE_AFTERTOUCH_TARGETS}):{};
+  const values=Object.keys(pressed).length?{...lfoValues}:lfoValues;
+  for(const [target,offset] of Object.entries(pressed)){
+   const [min,max]=LFO_TARGETS[target];
+   values[target]=Math.max(min,Math.min(max,Number(values[target])+offset));
+  }
   engineModValues[chip]=values;
   const livePulse=pulseActive&&modulation
    ?modulation.pulseWithPwm(values.pulse,values.pwmDepth,values.pwmRate,time):values.pulse;
   const live={...sound,pitchEnvelope:sound.pitchEnvelope,pulse:livePulse,
    attack:values.attack,decay:values.decay,sustain:values.sustain,release:values.release,
-   pitchLfo:(modWheelArmed&&!isDrumChip(chip))||chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
+   pitchLfo:((modWheelArmed||pressureArmed)&&!isDrumChip(chip))||chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
   engineLiveSettings[chip]=live;
   if(chip===0)currentSidSettings=live;
   const card=querySidEngineCard(chip);
@@ -1492,8 +1553,9 @@ function updateModulation({uiOnly=false}={}){
  sidController.setLiveDetune(globalDetune);
  // A new note controller starts unbent; re-send the wheel's position.
  applyPitchBend();
- // A new audio engine has no mod wheel either.
+ // A new audio engine has no mod wheel or aftertouch either.
  applyModWheel();
+ applyPressure();
  for(let chip=0;chip<engines.length;chip++){
   // Drum ADSR and pulse belong to the lane hit. Rewriting them from the
   // engine card voice (often a sustaining square) while the sequencer runs
@@ -2109,6 +2171,7 @@ function snapshotPresetSettings(){
    instrument:performanceInstrument.getState(),
    lfos:lfoState.map(lfo=>({...lfo})),
    drumLfos:drumLfoRowsForSave(),
+   aftertouch:{routes:aftertouchState.routes.map(route=>({...route}))},
    drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}})),
    fx:readMasterFxFromDom()
   },
@@ -2197,6 +2260,8 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  syncVoiceCountOptions();
  syncUnisonCountOptions();
  next.sound.lfos.forEach((lfo,i)=>Object.assign(lfoState[i],lfo));
+ aftertouchState=normalizeAftertouch(next.sound.aftertouch);
+ syncAftertouchControls();
  next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  $('masterBpm').value=String(next.performance.masterBpm);
  $('masterBpmValue').textContent=String(next.performance.masterBpm);

@@ -381,6 +381,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       setModulationConfig(config){if(!closed&&node)node.port.postMessage({type:'modulation-config',...config});},
       // MIDI mod wheel: extra vibrato depth in cents (0–100) on melodic chips `chips`.
       setModWheel(depth,chips){if(!closed&&node)node.port.postMessage({type:'mod-wheel',depth,chips:[...chips]});},
+      // Aftertouch 0..1 on these melodic SIDs (velocity plan V3); the worklet smooths it.
+      setAftertouch(pressure,chips){if(!closed&&node)node.port.postMessage({type:'aftertouch',pressure,chips:[...chips]});},
       sendSequencerMirror(message){if(!closed&&node)node.port.postMessage(message);},
       // Step G3: generator control goes after any queued note ops, so the worklet applies them in order.
       sendGenerators(message){if(!closed&&node){batcher.flush();node.port.postMessage(message)}},

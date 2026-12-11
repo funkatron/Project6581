@@ -5,6 +5,39 @@ import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
 import {applyVelocityCurve,normalizeVelocityCurve,VELOCITY_CURVES} from './velocity-curve.js?v=__BUILD_ID__';
+import {shapePressure} from './aftertouch.js?v=__BUILD_ID__';
+
+/**
+ * Aftertouch input (velocity plan V3): channel pressure and poly (per-key or per-pad)
+ * pressure become one pressure, the highest held. Poly pressure ends with its note.
+ * The Launchkey's keys send none; its pads send poly pressure on the drum channel.
+ */
+export function createPressureTracker({onPressure=()=>{}}={}){
+ const poly=new Map();
+ let channel=0,last=0;
+ const key=(ch,note)=>ch+':'+note;
+ function emit(){
+  let raw=channel;
+  for(const value of poly.values())if(value>raw)raw=value;
+  if(raw===last)return;
+  last=raw;
+  onPressure(raw/127);
+ }
+ return {
+  /** Handles pressure and note-off messages; true when the message was pressure. */
+  onMessage(msg){
+   if(msg.kind==='channel-aftertouch'){channel=msg.value;emit();return true}
+   if(msg.kind==='poly-aftertouch'){
+    if(msg.value>0)poly.set(key(msg.channel,msg.note),msg.value);else poly.delete(key(msg.channel,msg.note));
+    emit();return true;
+   }
+   if(msg.kind==='note-off'&&poly.delete(key(msg.channel,msg.note)))emit();
+   return false;
+  },
+  reset(){poly.clear();channel=0;emit()},
+  get raw(){return last}
+ };
+}
 
 function listInputs(access){
  const out=[];
@@ -99,6 +132,8 @@ export function createMidiInputController({
 export function mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
  onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},onCc=()=>false,
+ // Aftertouch 0..1 after the controller's threshold (Prefs); 0 when it ends or input stops.
+ onPressure=()=>{},
  // Launchkey DAW mode: Session pads, and the DAW connection state ({active, padMode, message}).
  onDawPad=()=>{},onDawState=()=>{},
  // MIDI map mode and note mappings see notes before the keyboard and drum pads. True means handled.
@@ -111,6 +146,8 @@ export function mountMidiInput({
  const status=$('midiStatus');
  const bendSelect=$('midiPitchBendRange');
  const velocityCurveSelect=$('midiVelocityCurve');
+ const aftertouchToggle=$('midiAftertouch');
+ const aftertouchThresholdSelect=$('midiAftertouchThreshold');
  const drumSelect=$('midiDrumChannel');
  const dawToggle=$('midiDawMode');
  const lcdToggle=$('midiLcd');
@@ -121,6 +158,12 @@ export function mountMidiInput({
  const wantsSysex=()=>Object.values(settings.state.profiles??{}).some(saved=>saved?.lcd===true);
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
  const velocityCurve=()=>settings.profileSettings(profile).velocityCurve;
+ let shapedPressure=0;
+ const sendPressure=value=>{if(value===shapedPressure)return;shapedPressure=value;onPressure(value)};
+ const pressure=createPressureTracker({onPressure:raw=>{
+  const s=settings.profileSettings(profile);
+  sendPressure(s.aftertouch?shapePressure(raw,s.aftertouchThreshold):0);
+ }});
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
   onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange())),velocityCurve});
  function setStatus(text){status.textContent=text}
@@ -128,6 +171,9 @@ export function mountMidiInput({
  function syncProfileControls(){
   if(bendSelect)bendSelect.value=String(bendRange());
   if(velocityCurveSelect)velocityCurveSelect.value=velocityCurve();
+  const s=settings.profileSettings(profile);
+  if(aftertouchToggle)aftertouchToggle.checked=s.aftertouch;
+  if(aftertouchThresholdSelect)aftertouchThresholdSelect.value=String(Math.round(s.aftertouchThreshold*100));
   if(drumSelect)drumSelect.value=String(drumChannel());
   if(dawToggle){
    dawToggle.disabled=!profile.daw;
@@ -188,8 +234,12 @@ export function mountMidiInput({
   // (a mapping keeps the channel it was learned on). True means handled.
   if(msg.kind==='cc'&&onCc(msg,profile))return;
   if((msg.kind==='note-on'||msg.kind==='note-off')&&onNote(msg,profile))return;
-  // The drum channel plays drum lanes and never the keyboard, whatever the channel filter.
   const drums=drumChannel();
+  // Aftertouch: pad pressure arrives on the drum channel (Launchkey), so the drum channel
+  // counts too; other channels follow the channel filter. Note-offs end their poly pressure.
+  if((msg.kind==='channel-aftertouch'||msg.kind==='poly-aftertouch')&&!(drums&&msg.channel===drums)&&!channelMatches(msg.channel))return;
+  if(pressure.onMessage(msg))return;
+  // The drum channel plays drum lanes and never the keyboard, whatever the channel filter.
   if(drums&&msg.channel===drums){
    if(msg.kind==='note-on'){
     const lane=drumLaneForNote(msg.note,profile);
@@ -213,6 +263,7 @@ export function mountMidiInput({
  }
  function releaseAll(){
   controller.releaseAll();
+  pressure.reset();
   // A changed port or channel may never send the wheel back to zero.
   if(wheelMoved){wheelMoved=false;onControl({channel:0,cc:1,action:'mod-wheel'},0)}
  }
@@ -353,6 +404,13 @@ export function mountMidiInput({
   pickupToggle.checked=settings.state.knobPickup;
   pickupToggle.addEventListener('change',()=>settings.set({knobPickup:pickupToggle.checked}));
  }
+ aftertouchToggle?.addEventListener('change',()=>{
+  settings.setProfileSettings(profile,{aftertouch:aftertouchToggle.checked});
+  if(!aftertouchToggle.checked)sendPressure(0);
+ });
+ aftertouchThresholdSelect?.addEventListener('change',()=>{
+  settings.setProfileSettings(profile,{aftertouchThreshold:Number(aftertouchThresholdSelect.value)/100});
+ });
  velocityCurveSelect?.addEventListener('change',()=>{
   const curve=velocityCurveSelect.value;
   if(!VELOCITY_CURVES.includes(curve)){syncProfileControls();return}

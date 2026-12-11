@@ -10,6 +10,7 @@ import {normalizeChordSettings} from './keyboard-chords.js?v=__BUILD_ID__';
 import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
 import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
+import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
 import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 // Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
 // fx.input {keys,drums} chooses what runs through the one effects chain; a missing input has both on.
@@ -234,6 +235,8 @@ export function validatePresetSettings(value){
     };
    }),
    drumLfos:validateDrumLfos(sound.drumLfos,sound.drumLfo),
+   // Aftertouch routes (velocity plan V3); patches saved before them get the vibrato default.
+   aftertouch:normalizeAftertouch(sound.aftertouch),
    drumBuses:validateDrumBusEngines(sound.drumBuses),
    fx:validateMasterFx(sound.fx)
   },

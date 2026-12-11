@@ -105,6 +105,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.modulationConfig=null;
     // MIDI mod wheel: extra vibrato depth (cents) on the listed melodic chips. Live, never saved.
     this.modWheel={depth:0,chips:[]};
+    // Aftertouch (velocity plan V3): target pressure from the page, smoothed per block
+    // (15 ms), on the melodic SIDs the keyboard plays. Routes come with modulation-config.
+    this.pressure=0;this.pressureTarget=0;this.pressureChips=[];
+    this.pressureCoeff=1-Math.exp(-128/(0.015*sampleRate));
     this.lfoPhase=[];
     // Step 3a: copy of the page's sequencing state (sequencer-mirror.js).
     this.mirror=null;this.mirrorError=null;this.mirrorStatusPending=false;this.mirrorStatusFrame=-Infinity;
@@ -173,6 +177,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       else if(data?.type==='modulation-config'){
         this.modulationConfig=data;
         this.lfoPhase=Array.isArray(data.lfos)?data.lfos.map(()=>data.phaseOffset??0):[];
+      }
+      else if(data?.type==='aftertouch'){
+        this.pressureTarget=Number.isFinite(data.pressure)?Math.max(0,Math.min(1,data.pressure)):0;
+        this.pressureChips=Array.isArray(data.chips)?data.chips.filter(chip=>Number.isInteger(chip)&&chip>=0&&chip<DRUM_CHIP_START):[];
       }
       else if(data?.type==='mod-wheel'){
         const depth=Number.isFinite(data.depth)?Math.max(0,Math.min(100,data.depth)):0;
@@ -360,13 +368,28 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       division:Number.isFinite(v.division)&&v.division>=0.25&&v.division<=64?v.division:16,delay:n(v.delay,0,1000,0)};
   }
   // LFO offsets for the pitch targets on one melodic chip, in target units.
+  /** Aftertouch route offsets for one SID, for the targets in `ranges` ({target:[min,max]}). */
+  pressureOffsets(chip,ranges){
+    const offsets={};
+    const routes=this.modulationConfig?.aftertouch?.routes;
+    if(!(this.pressure>0)||!Array.isArray(routes)||!this.pressureChips.includes(chip))return offsets;
+    for(const route of routes){
+      const range=ranges[route?.target];
+      const amount=Number(route?.amount);
+      if(!range||!Number.isFinite(amount)||!amount)continue;
+      // The LFO scale: full pressure at amount 1 = half the target range (aftertouch.js pressureOffset).
+      offsets[route.target]=(offsets[route.target]??0)+this.pressure*Math.max(-1,Math.min(1,amount))*(range[1]-range[0])/2;
+    }
+    return offsets;
+  }
   pitchLfoOffsets(chip){
     const offsets={pitchOffset:0,vibratoDepth:0,vibratoRate:0};
     if(chip>=DRUM_CHIP_START)return offsets;
     if(this.modWheel.depth>0&&this.modWheel.chips.includes(chip))offsets.vibratoDepth+=this.modWheel.depth;
+    const ranges={pitchOffset:[-24,24],vibratoDepth:[0,100],vibratoRate:[0.5,12]};
+    for(const [target,offset] of Object.entries(this.pressureOffsets(chip,ranges)))offsets[target]+=offset;
     const config=this.modulationConfig;
     if(!config||!Array.isArray(config.lfos))return offsets;
-    const ranges={pitchOffset:[-24,24],vibratoDepth:[0,100],vibratoRate:[0.5,12]};
     for(const [index,lfo] of config.lfos.entries()){
       if(!lfo.enabled||!lfo.depth||!ranges[lfo.target])continue;
       const scope=lfo.engines??'all';
@@ -521,6 +544,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         const offset=this.lfoWaveValue(lfo.wave,(this.lfoPhase[lfoIndex]??0)+(lfo.phase??0),lfo.seed??0)*depth*(max-min)/2;
         offsets[lfo.target]=(offsets[lfo.target]??0)+offset;
       }
+      // Aftertouch routes to cutoff and resonance (never volume: velocity owns it).
+      for(const [target,offset] of Object.entries(this.pressureOffsets(chip,{cutoff:targets.cutoff,resonance:targets.resonance})))
+        offsets[target]=(offsets[target]??0)+offset;
       const values={...base};
       for(const [target,offset] of Object.entries(offsets)){
         const [min,max]=targets[target];
@@ -618,6 +644,11 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(this.drumShadow?.running)drumSteps=this.drumShadow.advance(blockEnd,this.mirror?.transport)??[];
     if(this.drumShadow||this.workletDrums)this.flushShadowStatus();
     const e=this.exports;if(!e)return true;
+    // Aftertouch smoothing, once per block before modulation and pitch read it.
+    if(this.pressure!==this.pressureTarget){
+      this.pressure+=(this.pressureTarget-this.pressure)*this.pressureCoeff;
+      if(Math.abs(this.pressureTarget-this.pressure)<0.001)this.pressure=this.pressureTarget;
+    }
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;
     for(const item of this.queue){
