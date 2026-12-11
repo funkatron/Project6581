@@ -218,7 +218,8 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   sync?.refresh();
   rate?.refresh();
   const following=syncBox?syncBox.checked:true;
-  note.textContent=tempoNote({sync:following,masterBpm:$('masterBpm')?.value??''});
+  const master=$('masterBpm');
+  note.textContent=tempoNote({sync:following,masterBpm:master?.dataset?.displayBpm||(master?.value??'')});
   note.hidden=!following;
   bpmBox.hidden=following;
  }
@@ -281,6 +282,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  panel.addEventListener('click',soon);
  $('masterBpm')?.addEventListener('input',refreshTransport);
  $('masterBpm')?.addEventListener('change',refreshTransport);
+ $('masterBpm')?.addEventListener('tempo-display',refreshTransport);
 
  // Live level: L/R split of each drum SID's peak by its pan (as the v1 SID card meter).
  onChipLevels((levelsByChip,busLevels)=>{

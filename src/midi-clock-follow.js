@@ -26,6 +26,7 @@ export const TEMPO_SOURCE_KEY='project6581.tempo-source';
 export const CLOCK_OFFSET_KEY='project6581.midi-clock-offset-ms';
 export const TEMPO_SOURCES=Object.freeze(['internal','midi-clock']);
 export const CLOCK_OFFSET_LIMIT_MS=50;
+export const CLOCK_TRANSPORT_KEY='project6581.midi-clock-transport';
 
 /** 'midi-clock' only when saved as that; anything else (or no storage) is 'internal'. */
 export function readTempoSource(storage=globalThis.localStorage){
@@ -53,6 +54,25 @@ export function writeClockOffsetMs(storage=globalThis.localStorage,value=0){
  const ms=clampClockOffsetMs(value);
  try{storage?.setItem(CLOCK_OFFSET_KEY,String(ms))}catch{/* private mode: not saved */}
  return ms;
+}
+
+/** Prefs → Follow start and stop: on unless saved as 'off'. */
+export function readClockTransport(storage=globalThis.localStorage){
+ try{return storage?.getItem(CLOCK_TRANSPORT_KEY)!=='off'}
+ catch{return true}
+}
+export function writeClockTransport(storage=globalThis.localStorage,on=true){
+ const value=on!==false;
+ try{storage?.setItem(CLOCK_TRANSPORT_KEY,value?'on':'off')}catch{/* private mode: not saved */}
+ return value;
+}
+/** The tempo LFOs, the delay and the header read: the clock's while it sets one, else the master BPM. */
+export function effectiveMasterBpm(sliderBpm,clockBpm){
+ return Number.isFinite(clockBpm)&&clockBpm>0?clockBpm:sliderBpm;
+}
+/** A tempo for display: whole numbers as they are, others to one decimal (127.5). */
+export function formatBpm(bpm){
+ return String(Math.round(Number(bpm)*10)/10);
 }
 
 /** One diagnostics line for the Audio timing panel, from a follower's snapshot(). */
@@ -85,6 +105,8 @@ export function ticksPerStep(rate){
  *   false the clock is still read (for diagnostics) but nothing is retimed, stepMs()
  *   is null and no transport callback fires.
  * @param {()=>number} [options.offsetMs]
+ * @param {()=>boolean} [options.transport] false: MIDI start, continue and stop are ignored
+ *   (the tempo is still followed)
  * @param {number} [options.lostAfterMs] a pause this long between clocks drops the reference
  * @param {(e:{count:number,at:number})=>void} [options.onStart] the first clock after MIDI start
  * @param {(e:{count:number,tick:number,tickMs:number|null,at:number})=>void} [options.onContinue]
@@ -92,7 +114,7 @@ export function ticksPerStep(rate){
  * @param {()=>void} [options.onStop]
  */
 export function createMidiClockFollower({
- clock=createMidiClock(),enabled=()=>false,offsetMs=()=>0,lostAfterMs=500,
+ clock=createMidiClock(),enabled=()=>false,offsetMs=()=>0,transport=()=>true,lostAfterMs=500,
  onStart=null,onContinue=null,onStop=null
 }={}){
  let count=-1,ref=null,tickMs=null,lastAt=null,pending=null,reanchors=0;
@@ -128,7 +150,7 @@ export function createMidiClockFollower({
   if(pending&&event.running){
    const kind=pending;
    pending=null;
-   if(!enabled())return;
+   if(!enabled()||!transport())return;
    if(kind==='start')onStart?.({count,at:event.at});
    else onContinue?.({count,tick:event.tick,tickMs,at:event.at});
   }
@@ -143,7 +165,7 @@ export function createMidiClockFollower({
    else if(event.kind==='continue')pending='continue';
    else if(event.kind==='stop'){
     pending=null;
-    if(enabled())onStop?.();
+    if(enabled()&&transport())onStop?.();
    }
    return true;
   },
@@ -156,6 +178,17 @@ export function createMidiClockFollower({
   /** One step at `rate` in milliseconds at the clock's tempo (held when the clock stops); null: use the internal tempo. */
   stepMs(rate){
    return enabled()&&tickMs!==null?ticksPerStep(rate)*tickMs:null;
+  },
+  /** The clock's tempo in BPM (held when the clock stops); null: use the master BPM. */
+  bpm(){
+   return enabled()&&tickMs!==null?60000/(MIDI_CLOCK_TICKS_PER_QUARTER*tickMs):null;
+  },
+  /** Another clock source: forget the reference and the transport state; the tempo is held. */
+  reset(){
+   clock.reset();
+   forget();
+   lastAt=null;
+   pending=null;
   },
   /** Keeps a running grid timer on the clock from now on (adopted at its current phase). */
   follow(key,timer,rate){

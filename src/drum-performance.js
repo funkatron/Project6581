@@ -4,6 +4,7 @@ import {drumStep} from './sequencer-steps.js?v=__BUILD_ID__';
 import {stepMilliseconds} from './arp-composition.js?v=__BUILD_ID__';
 import {drumBpm} from './drum-lane-trigger.js?v=__BUILD_ID__';
 import {drumSequence} from './transport-state.js?v=__BUILD_ID__';
+import {formatBpm} from './midi-clock-follow.js?v=__BUILD_ID__';
 
 /**
  * "Worklet drum timing": the page asks the worklet to play steps from this far
@@ -80,7 +81,11 @@ export function mountDrumPerformance({
     if (!status) return;
     const seq = liveSequence();
     const rateLabel = RATE_LABEL[seq.rate] ?? '1/16';
-    const bpm = drumBpm(seq, transport.masterBpm);
+    // While the MIDI clock sets the steps, its tempo (127.5), not the master BPM.
+    const ext = clockStepMs(seq);
+    const bpm = ext !== null ? formatBpm(60000 / (ext * Number(seq.rate))) : drumBpm(seq, transport.masterBpm);
+    status.dataset.bpm = String(bpm);
+    status.dataset.tempoSource = ext !== null ? 'midi-clock' : 'internal';
     const step = running ? ' step ' + ((stepIndex % DRUM_STEP_COUNT) + 1) : '';
     status.textContent =
       (running ? 'Drum preview · ' + bpm + ' BPM · ' + rateLabel + step : '16 steps · 4 lanes · stopped');

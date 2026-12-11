@@ -61,8 +61,8 @@ import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
-import {createMidiClockFollower,readTempoSource,readClockOffsetMs,ticksPerStep} from "./midi-clock-follow.js?v=__BUILD_ID__";
-import {mountTempoSourcePref} from "./midi-clock-ui.js?v=__BUILD_ID__";
+import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
+import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createMidiKnobControl,findKnobSlider,handleMidiControl,paintMidiFocus,knobStatusText} from "./midi-knob-control.js?v=__BUILD_ID__";
 import {profileHasKnobs} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
@@ -108,13 +108,15 @@ function diagnosticTimingSnapshot(){
 const workletMirror=createMirrorSender(message=>sidAudio?.sendSequencerMirror?.(message));
 // Step 3b: the worklet counts drum steps alongside the page timer (no playback change).
 // MIDI clock as the tempo source (audio output plan, step A3b). Off unless Prefs → MIDI
-// controller → Tempo source is MIDI clock (saved per machine). The offset has no control yet.
-const clockOffsetMs=readClockOffsetMs();
+// controller → Tempo source is MIDI clock (saved per machine). Offset and Follow start and stop
+// (step A3c) are in the same Prefs group.
+let clockOffsetMs=readClockOffsetMs(),clockTransport=readClockTransport();
 let tempoSource=readTempoSource(),clockMessages=0;
 const arpsPlaying=()=>(gameEnabled()||arpEnabled())&&(transport.activeNotes().length>0||seqPreview);
 const clockFollow=createMidiClockFollower({
  enabled:()=>tempoSource==='midi-clock',
  offsetMs:()=>clockOffsetMs,
+ transport:()=>clockTransport,
  // MIDI start: drums from step 1 and running arps from their first step, on this clock.
  onStart({count}){
   if(sidMusicalInputBlocked())return;
@@ -142,8 +144,26 @@ const tempoSourcePref=mountTempoSourcePref($,{
   traceStudio('tempo-source',{source});
   drumRestartIfRunning();
   if(arpsPlaying())restartGenerators();
+  syncMasterTempo();
  }
 });
+paintMasterTempo($,null);
+mountClockOffsetPref($,{onChange:ms=>{clockOffsetMs=ms;traceStudio('clock-offset',{ms});tempoSourcePref.refresh()}});
+mountClockTransportPref($,{onChange:on=>{clockTransport=on;traceStudio('clock-transport',{on})}});
+/** The tempo LFOs and the delay follow: the MIDI clock's while it sets one, else the master BPM. */
+function masterTempoBpm(){return effectiveMasterBpm(Number($('masterBpm').value),clockFollow.bpm())}
+// The header shows the clock's tempo while following; LFOs and the delay take a new one only
+// when it moved by 0.1 BPM or more (each push resets the LFO phase). Never restarts sequencers,
+// and the slider (the patch's master BPM) is left as it is.
+let appliedClockBpm=null;
+function syncMasterTempo(){
+ const bpm=clockFollow.bpm();
+ if(bpm===appliedClockBpm||(bpm!==null&&appliedClockBpm!==null&&Math.abs(bpm-appliedClockBpm)<0.1))return;
+ appliedClockBpm=bpm;
+ paintMasterTempo($,bpm);
+ updateModulation();
+ publishMasterFxFromDom();
+}
 // Read when the Audio timing panel or a diagnostics export is built.
 Object.defineProperty(audioTiming,'midiClock',{enumerable:true,get:()=>clockFollow.snapshot(performance.now())});
 const drumShadow=createShadowComparator({now:()=>sidAudio?.context.currentTime??0,post:message=>sidAudio?.sendSequencerMirror?.(message)});
@@ -1296,7 +1316,10 @@ const midiInput=mountMidiInput({
  onNote:handleMappedNote,
  onRealtime:(bytes,at)=>{
   // The Prefs status line: about once per quarter note, and on start, continue and stop.
-  if(clockFollow.message(bytes,at)&&(bytes[0]!==0xf8||++clockMessages%24===0))tempoSourcePref.refresh();
+  if(clockFollow.message(bytes,at)&&(bytes[0]!==0xf8||++clockMessages%24===0)){
+   tempoSourcePref.refresh();
+   syncMasterTempo();
+  }
  },
  // Launchkey DAW mode (Prefs): status for now; the pad sequencer and lights build on it.
  onDawPad:(note,velocity)=>midiPadSequencer?.pad(note,velocity),
@@ -1439,7 +1462,7 @@ function updateSidFilter(overrides={},engineIndex=0){
 }
 function pushAudioModulationConfig(){
  if(!sidAudio?.setModulationConfig)return;
- const bpm=Number($('masterBpm').value);
+ const bpm=masterTempoBpm();
  sidAudio.setModulationConfig({
   bpm,
   engines:engines.map(engine=>({
@@ -1538,7 +1561,7 @@ function effectiveDrumLfoRow(index,bpm){
 function chipLfoScopes(chip,effectiveLfos){
  const scopes=lfosForEngine(effectiveLfos,chip);
  if(!isDrumChip(chip))return scopes;
- const drum=effectiveDrumLfoRow(chip-3,Number($('masterBpm').value));
+ const drum=effectiveDrumLfoRow(chip-3,masterTempoBpm());
  if(!drum.enabled||!drum.depth)return scopes.filter(lfo=>lfo.engines!=='4'&&lfo.engines!=='drums');
  return [...scopes.filter(lfo=>lfo.engines!=='4'&&lfo.engines!=='drums'),drum];
 }
@@ -1565,7 +1588,7 @@ function updateModulation({uiOnly=false}={}){
  syncLegacyFilterInputs();
  Object.assign(settings[0],engines[0].voice);
  const unisonActive=performanceInstrument.unisonCount>1;
- const bpm=Number($('masterBpm').value);
+ const bpm=masterTempoBpm();
  const effectiveLfos=lfoState.map(lfo=>lfo.sync&&modulation
   ?{...lfo,rate:modulation.syncedLfoHz(bpm,lfo.syncDivision)}:lfo);
  const time=(performance.now()-lfoStarted)/1000;
@@ -1651,7 +1674,7 @@ function updateModulation({uiOnly=false}={}){
   if(engines[chip].voice.wave==='square')sidController.setPulse(0,live.pulse,chip);
  }
 }
-$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;$('masterBpmValue').textContent=String(n);updateModulation();publishMasterFxFromDom();if($('arpSync').checked)restartGenerators();});
+$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;paintMasterTempo($,clockFollow.bpm());updateModulation();publishMasterFxFromDom();if($('arpSync').checked)restartGenerators();});
 function syncArpLocalBpmLayout(){
  setLayoutInert(document.querySelector('.arp-local-bpm'),$('arpSync').checked);
 }
@@ -2359,7 +2382,7 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  syncAftertouchControls();
  next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  $('masterBpm').value=String(next.performance.masterBpm);
- $('masterBpmValue').textContent=String(next.performance.masterBpm);
+ paintMasterTempo($,clockFollow.bpm());
  chordSettings=next.performance.chord;
  performanceArp.applyFromPreset(next.performance);
  $('arpPattern').value=next.performance.arp.pattern;
@@ -2412,6 +2435,9 @@ function formatMasterFxReadout(fx){
  $('fxLimiterReleaseValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterRelease(fx.limiter.release);
 }
 function masterFxBpm(){
+ // A MIDI clock's tempo is used as it is, also outside the slider's 40–240.
+ const clock=clockFollow.bpm();
+ if(clock!==null)return clock;
  const bpm=Number($('masterBpm').value);
  if(!Number.isFinite(bpm)||bpm<40||bpm>240)return 120;
  return bpm;
@@ -2662,7 +2688,7 @@ if(testHooksEnabled()){
    const n=Math.round(Number(bpm));
    if(!Number.isFinite(n)||n<40||n>240)return;
    $('masterBpm').value=String(n);
-   $('masterBpmValue').textContent=String(n);
+   paintMasterTempo($,clockFollow.bpm());
    transportDom.readDom();
    updateModulation();
    publishMasterFxFromDom();
@@ -2670,6 +2696,7 @@ if(testHooksEnabled()){
   },
   capturePcmWav:captureTestHooksPcmWav,
   getMidiClock:()=>clockFollow.snapshot(performance.now()),
+  getMasterTempo:()=>({bpm:masterTempoBpm(),fxBpm:masterFxBpm(),slider:Number($('masterBpm').value)}),
   panic,
  });
 }

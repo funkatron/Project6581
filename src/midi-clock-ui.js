@@ -2,7 +2,8 @@
 // status line. The choice is saved per machine (midi-clock-follow.js) and takes effect at
 // once; the caller restarts running sequencers in onChange.
 
-import {TEMPO_SOURCES,readTempoSource,writeTempoSource} from './midi-clock-follow.js?v=__BUILD_ID__';
+import {TEMPO_SOURCES,readTempoSource,writeTempoSource,readClockOffsetMs,writeClockOffsetMs,
+ readClockTransport,writeClockTransport,formatBpm} from './midi-clock-follow.js?v=__BUILD_ID__';
 
 /**
  * What the status line shows, from a follower snapshot:
@@ -64,4 +65,72 @@ export function mountTempoSourcePref($,{storage=globalThis.localStorage,getSnaps
   get source(){return source},
   refresh
  };
+}
+
+/**
+ * Prefs → Tempo → Clock offset (−50 … 50 ms): moves every followed step earlier or later.
+ * Saved per machine; the caller applies it (the follower reads it at each quarter note).
+ * @returns {{readonly offsetMs:number}}
+ */
+export function mountClockOffsetPref($,{storage=globalThis.localStorage,onChange=()=>{}}={}){
+ const input=$('clockOffset');
+ let offsetMs=readClockOffsetMs(storage);
+ function show(){
+  const out=$('clockOffsetValue');
+  if(!out)return;
+  out.textContent=offsetMs+' ms';
+  out.dataset.ms=String(offsetMs);
+ }
+ if(input){
+  input.value=String(offsetMs);
+  input.addEventListener('input',()=>{
+   offsetMs=writeClockOffsetMs(storage,input.value);
+   input.value=String(offsetMs);
+   show();
+   onChange(offsetMs);
+  });
+ }
+ show();
+ return {get offsetMs(){return offsetMs}};
+}
+
+/**
+ * Prefs → Tempo → Follow start and stop. Off: MIDI start, continue and stop are ignored and
+ * only the tempo is followed.
+ * @returns {{readonly on:boolean}}
+ */
+export function mountClockTransportPref($,{storage=globalThis.localStorage,onChange=()=>{}}={}){
+ const box=$('clockTransport');
+ let on=readClockTransport(storage);
+ if(box){
+  box.checked=on;
+  box.addEventListener('change',()=>{
+   on=writeClockTransport(storage,box.checked);
+   onChange(on);
+  });
+ }
+ return {get on(){return on}};
+}
+
+/**
+ * The master BPM while a MIDI clock sets the tempo (clockBpm a number): the slider is disabled
+ * and keeps its value (the patch's); every readout shows the clock's tempo. With clockBpm null:
+ * the slider is enabled and the readouts show its value.
+ * The slider carries the state (data-tempo-source, data-display-bpm) and fires 'tempo-display',
+ * so the other views (the ui2 top bar's BPM, the drum page's tempo note) repaint from it.
+ */
+export function paintMasterTempo($,clockBpm){
+ const slider=$('masterBpm'),out=$('masterBpmValue');
+ const following=Number.isFinite(clockBpm)&&clockBpm>0;
+ const text=following?formatBpm(clockBpm):String(slider?.value??'');
+ if(slider){
+  slider.disabled=following;
+  slider.dataset.tempoSource=following?'midi-clock':'internal';
+  slider.dataset.displayBpm=text;
+ }
+ if(out){
+  out.textContent=text;
+  out.dataset.bpm=text;
+ }
+ if(slider&&typeof Event==='function')slider.dispatchEvent?.(new Event('tempo-display'));
 }

@@ -41,6 +41,7 @@ export function mountStudioTestHooks({
  setMasterBpm,
  capturePcmWav,
  getMidiClock,
+ getMasterTempo,
  panic,
 }){
  return {
@@ -74,6 +75,8 @@ export function mountStudioTestHooks({
   },
   /** The MIDI clock follower's snapshot: source, bpm, transport, re-anchors, following. */
   midiClock:()=>getMidiClock?.()??null,
+  /** The tempo LFOs and the delay use ({bpm, fxBpm}) and the master BPM slider's own value. */
+  masterTempo:()=>getMasterTempo?.()??null,
   exportStudioTrace:()=>studioTrace.snapshot(),
   panic:()=>panic('test-hooks'),
   listDrumNoteOns:()=>countDrumSourcesInTrace(studioTrace.snapshot()),
