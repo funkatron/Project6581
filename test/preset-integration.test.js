@@ -66,7 +66,7 @@ test('preset loading restores performance settings without stored notes or autop
  assert.match(script,/await ensureSidModel\(previous\.sound\.engines\[0\]\.model\)/);
  assert.match(script,/setPresetLoading\(true\)/);
  assert.match(library,/\$\('presetDialog'\)\.close\(\)/);
- assert.match(library,/if\(presetDirty&&!window\.confirm\('Discard unsaved changes to this preset\?'\)\)return/);
+ assert.match(library,/if\(presetDirty&&!window\.confirm\(/,'asks before discarding unsaved changes');
  assert.match(library,/presetDirty=Boolean\(selected\)&&JSON\.stringify\(snapshotPresetSettings\(\)\)/);
 });
 

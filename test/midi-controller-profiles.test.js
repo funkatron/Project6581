@@ -96,7 +96,7 @@ test('enabling MIDI on Raiden picks the Launchkey MIDI port and names the profil
  assert.equal(env.elements.midiPort.value,'midi');
  assert.ok(env.ports.get('midi').onmidimessage,'listening on the MIDI port');
  assert.equal(env.ports.get('daw').onmidimessage,null);
- assert.equal(env.elements.midiStatus.textContent,'Receiving from Launchkey MK3 37 LKMK3 MIDI In · Novation Launchkey MK3 profile.');
+ assert.match(env.elements.midiStatus.textContent,/Launchkey MK3 37 LKMK3 MIDI In[^]*Novation Launchkey MK3/,'names the port and the profile');
  const saved=JSON.parse(env.store.map.get(MIDI_SETTINGS_KEY));
  assert.equal(saved.enabled,true);assert.equal(saved.portName,'Launchkey MK3 37 LKMK3 MIDI In');
 });

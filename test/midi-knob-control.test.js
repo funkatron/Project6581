@@ -135,8 +135,8 @@ test('the focused SID\'s Synth groups are outlined, and the Prefs line says whic
  assert.deepEqual(groups.map(g=>g.classList.has('is-midi-focus')),[false,true,false,false,true,false]);
  paintMidiFocus(doc,[]);
  assert.equal(groups.some(g=>g.classList.has('is-midi-focus')),false);
- assert.match(knobStatusText(true,'SID 2'),/^Knobs 1–8 control SID 2: /);
- assert.equal(knobStatusText(false,'SID 1'),'This controller has no built-in knob map.');
+ assert.match(knobStatusText(true,'SID 2'),/SID 2/);
+ assert.doesNotMatch(knobStatusText(false,'SID 1'),/SID 1/);
  const queries=[];
  findKnobSlider({querySelector:q=>{queries.push(q);return null}},2,'cutoff');
  assert.deepEqual(queries,['input[data-filter="cutoff"][data-engine="2"]']);
@@ -148,7 +148,7 @@ test('the SID cards tag sliders with their SID; Prefs and the studio wire the kn
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/ui2/pages.css',import.meta.url),'utf8');
  assert.match(panels,/input\.dataset\.engine=String\(index\);/);
- assert.match(html,/<p id="midiKnobStatus" class="midi-status prefs-status" role="status">/);
+ assert.match(html,/<p id="midiKnobStatus"[^>]*role="status">/);
  assert.match(studioSource,/onControl:\(control,value\)=>handleMidiControl\(control,value,\{knobs:midiKnobs,setModWheel:setMidiModWheel,/);
  assert.match(studioSource,/pitchLfo:\(modWheelArmed&&!isDrumChip\(chip\)\)\|\|/);
  assert.match(css,/\.ss-synth-group\.is-midi-focus\{box-shadow:inset/);

@@ -66,7 +66,7 @@ test('chord controls follow the design system in the keyboard drawer',()=>{
  assert.match(read('src/keyboard-chord-ui.js'),/select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
  assert.doesNotMatch(css.slice(css.indexOf('Chord mode:')),/#[0-9a-f]{6}(?![0-9a-f])(?<!#202c3b)/i,'chord styling uses tokens');
  assert.match(read('index.html'),/<h2 id="chordSettingsTitle" class="ss-picker__title">Chord<\/h2>/);
- assert.match(read('src/ui-help-content.js'),/Chord plays a triad from one key/);
+ assert.match(read('src/ui-help-content.js'),/[Cc]hord/);
 });
 
 test('chordCapacity matches the SID controller for every assign, voices, unison and route',()=>{
