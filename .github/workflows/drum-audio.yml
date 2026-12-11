@@ -54,6 +54,11 @@ jobs:
         run: npm run drum-audio:record -- --out artifacts/drum-audio --bars 2 --bpm 120
       - name: Analyze recordings vs profiles
         run: npm run drum-audio:analyze -- --manifest artifacts/drum-audio/manifest.json
+      # Prefs → Audio engine → Sample rate offers 44.1 and 96 kHz too: timing must hold at each.
+      - name: Render and analyze at 44.1 kHz
+        run: npm run drum-audio:record -- --out artifacts/drum-audio-44100 --bars 2 --bpm 120 --sample-rate 44100 && npm run drum-audio:analyze -- --manifest artifacts/drum-audio-44100/manifest.json
+      - name: Render and analyze at 96 kHz
+        run: npm run drum-audio:record -- --out artifacts/drum-audio-96000 --bars 2 --bpm 120 --sample-rate 96000 && npm run drum-audio:analyze -- --manifest artifacts/drum-audio-96000/manifest.json
       - name: Upload drum WAVs and manifest
         if: always()
         uses: actions/upload-artifact@v4
