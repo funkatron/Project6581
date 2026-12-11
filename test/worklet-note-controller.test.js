@@ -289,3 +289,11 @@ test('after a lost op (model switch clears the queue), later notes still match t
  proxy.noteOff(64,token);
  assert.deepEqual(log,[[4,0x20]],'the page token releases the worklet note');
 });
+
+test('velocity reaches the worklet controller with each note, clamped as on the page',()=>{
+ // Same writes on both paths (velocity changes no register in V1).
+ const {worklet}=assertParity({voiceCount:3,unisonCount:1,mode:'poly'},[
+  on(60,{velocity:40}),on(64,{velocity:0}),on(67,{velocity:'x'})
+ ]);
+ assert.deepEqual([60,64,67].map(note=>worklet.controller.velocityOf(note)),[40,1,127]);
+});

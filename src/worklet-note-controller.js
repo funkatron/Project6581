@@ -1,3 +1,4 @@
+import {clampVelocity} from './velocity-curve.js?v=__BUILD_ID__';
 import {UnisonSidController} from './unison-sid-controller.js?v=__BUILD_ID__';
 import {slotRegister,noteFrequency} from './note-writes.js?v=__BUILD_ID__';
 
@@ -72,8 +73,10 @@ export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode=
   get capacity(){return shadow.capacity},
   capacityForRoute(chips,options){return shadow.capacityForRoute(chips,options)},
   configure(options={}){return run({op:'configure',options:{...options}},()=>shadow.configure(options))},
-  noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null}={}){
+  noteOn(note,settings,{chipMask=null,layerChip=null,drumSlot=null,velocity}={}){
    const options={chipMask:Array.isArray(chipMask)?[...chipMask]:null,layerChip,drumSlot};
+   // Velocity rides with the note (velocity plan V1); omitted means full velocity.
+   if(velocity!==undefined)options.velocity=velocity;
    const live=settings===liveGetter&&typeof liveGetter==='function';
    const fixed=live?null:(typeof settings==='function'?settings(0):settings);
    const op={op:'noteOn',note,options,...(live?{live:true}:{fixed})};
@@ -132,7 +135,11 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
     // The page's shadow numbered this note; take its number so later noteOffs match.
     controller.sequence=op.token-1;
     const fixed=op.fixed;
-    controller.noteOn(op.note,op.live===true?liveGetter:()=>fixed,op.options??{});
+    // Velocity from the page (velocity plan V1), clamped as the page's controller does:
+    // numbers to 1–127, anything else full velocity.
+    const options={...(op.options??{})};
+    if('velocity' in options)options.velocity=clampVelocity(options.velocity);
+    controller.noteOn(op.note,op.live===true?liveGetter:()=>fixed,options);
     break;
    }
    case 'noteOff':controller.noteOff(op.note,op.token);break;

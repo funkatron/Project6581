@@ -3,6 +3,7 @@
 // settings such as pitch-bend range and MIDI map mode's mappings, so each
 // controller keeps its own.
 import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=__BUILD_ID__';
+import {normalizeVelocityCurve,DEFAULT_VELOCITY_CURVE} from './velocity-curve.js?v=__BUILD_ID__';
 
 export const MIDI_SETTINGS_KEY='project6581.midi';
 
@@ -54,6 +55,8 @@ export function normalizeMidiSettings(value){
    if(mappings.length)saved.mappings=mappings;
    if(entry.dawMode===true)saved.dawMode=true;
    if(entry.lcd===true)saved.lcd=true;
+   const velocityCurve=normalizeVelocityCurve(entry.velocityCurve,null);
+   if(velocityCurve&&velocityCurve!==DEFAULT_VELOCITY_CURVE)saved.velocityCurve=velocityCurve;
    if(Object.keys(saved).length)profiles[id]=saved;
   }
  }
@@ -89,7 +92,8 @@ export function createMidiSettings({storage=globalThis.localStorage}={}){
     drumChannel:normalizeDrumChannel(saved.drumChannel,profile.drumChannel??0),
     mappings:normalizeMidiMappings(saved.mappings),
     dawMode:saved.dawMode===true,
-    lcd:saved.lcd===true
+    lcd:saved.lcd===true,
+    velocityCurve:normalizeVelocityCurve(saved.velocityCurve)
    };
   },
   setProfileSettings(profile,patch){

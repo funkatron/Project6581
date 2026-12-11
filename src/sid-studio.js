@@ -63,6 +63,7 @@ import {createMidiButtonActions} from "./midi-buttons.js?v=__BUILD_ID__";
 import {createMidiMapMode} from "./midi-map-mode.js?v=__BUILD_ID__";
 import {createPadSequencer,LANE_LABELS} from "./launchkey-pad-sequencer.js?v=__BUILD_ID__";
 import {createDrumPadLights} from "./launchkey-drum-pad-lights.js?v=__BUILD_ID__";
+import {clampVelocity,FULL_VELOCITY} from "./velocity-curve.js?v=__BUILD_ID__";
 import {lcdLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
 import {announceStatus} from "./status-messages.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
@@ -480,16 +481,18 @@ function triggerDrumStep(rawHits){
  * Grid-cell tap: whoever plays the drums plays the tap, so SID 4–6 have one writer.
  * While the transport runs that is its player; when stopped, the setting decides.
  */
-function auditionDrumLane(laneId){
+function auditionDrumLane(laneId,{velocity=FULL_VELOCITY}={}){
  const worklet=drum.running?drum.worklet:workletDrumTiming.active();
  if(sidAudio&&worklet){
-  sidAudio.sendSequencerMirror?.({type:'sequencer-drums',action:'audition',lane:laneId});
+  // velocity: MIDI drum pads as struck (velocity plan V1; the hit level uses it from V2).
+  sidAudio.sendSequencerMirror?.({type:'sequencer-drums',action:'audition',lane:laneId,velocity});
   bumpDrumBusMeter(laneId);
   return;
  }
- triggerDrumLane(laneId);
+ triggerDrumLane(laneId,{velocity});
 }
-function triggerDrumLane(laneId,{drumSlot,skipFilter=false}={}){
+// velocity is carried for the velocity plan's V2 (hit level); unused until then.
+function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity:_velocity=FULL_VELOCITY}={}){
  if(!sidController)return;
  const laneRow=validateDrumKit(drumKit).lanes[laneId];
  if(!laneRow||drumLaneLevelGain(laneRow)<=0)return;
@@ -545,7 +548,7 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false}={}){
   diagnosticsUi.afterNoteEvent?.();
  },releaseMs));
 }
-function playOne(note,ownerKey,chipMask,{layer=false,flush=true}={}){
+function playOne(note,ownerKey,chipMask,{layer=false,flush=true,velocity=FULL_VELOCITY}={}){
  const eventId=sidEventLog.enabled?sidEventLog.begin('note-command',{note,source:ownerKey,action:'on',inputEventId:sidInputEvent,stepIndex:ownerKey==='game'&&activeSeqStep>=0?activeSeqStep:null,contextState:sidContext?.state??'unavailable',chipMask}):null;
  const gate=canDispatchNote({
   blocked:sidMusicalInputBlocked(),
@@ -563,7 +566,7 @@ function playOne(note,ownerKey,chipMask,{layer=false,flush=true}={}){
  const prior=activeOwners.get(ownerKey);
  if(prior)sidController.noteOff(prior.note,prior.token);
  const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
- const token=sidController.noteOn(note,voiceSettingsForSlot,{chipMask,layerChip});
+ const token=sidController.noteOn(note,voiceSettingsForSlot,{chipMask,layerChip,velocity});
  sidAudio?.endNoteTrace(eventId,traceStart);
  if(flush)sidAudio?.noteDispatched?.(ownerKey.startsWith('key:')?'keyboard':ownerKey.split('@')[0]);
  activeOwners.set(ownerKey,{note,token});
@@ -571,17 +574,18 @@ function playOne(note,ownerKey,chipMask,{layer=false,flush=true}={}){
  diagnosticsUi.afterNoteEvent?.();
  return token;
 }
-function play(note,source='key:'+note,{resolved=false}={}){
+// velocity 1–127: keys and pads as struck; arps and sequencers play at full velocity.
+function play(note,source='key:'+note,{resolved=false,velocity=FULL_VELOCITY}={}){
  if(!resolved)note=transport.resolveNote(note);
  restoreSidOutput();
  const route=routingSelectForSource(source);
  const chips=routeMask(route);
  if(dispatchUsesLayer(route,source,chips)){
   const root=typeof source==='string'&&source.includes('@')?source.slice(0,source.lastIndexOf('@')):source;
-  for(const chip of chips)playOne(note,root+'@'+chip,[chip],{layer:true});
+  for(const chip of chips)playOne(note,root+'@'+chip,[chip],{layer:true,velocity});
   return;
  }
- playOne(note,source,chips);
+ playOne(note,source,chips,{velocity});
 }
 function stop(note,source='key:'+note,{resolved=false}={}){
  if(!resolved)note=transport.resolveNote(note);
@@ -692,6 +696,20 @@ let loadBuiltInPhrase=()=>false;
 let applyWorkletReport=()=>{};
 let flushQueuedKeys=()=>{},clearQueuedKeys=()=>{};
 let keyDown=()=>{},keyUp=()=>{};
+// Prefs → Sound → On-screen keyboard velocity (pointer and computer keys); 127 plays as before.
+const KEYBOARD_VELOCITY_KEY='project6581.keyboard-velocity';
+let onScreenVelocity=FULL_VELOCITY;
+try{const saved=localStorage.getItem(KEYBOARD_VELOCITY_KEY);if(saved!==null)onScreenVelocity=clampVelocity(saved)}catch{/* private mode */}
+{
+ const slider=$('keyboardVelocity');
+ if(slider){
+  slider.value=String(onScreenVelocity);
+  slider.addEventListener('input',()=>{
+   onScreenVelocity=clampVelocity(slider.value);
+   try{localStorage.setItem(KEYBOARD_VELOCITY_KEY,String(onScreenVelocity))}catch{/* private mode */}
+  });
+ }
+}
 let releaseMidiNotes=()=>{};
 const gameEnabled=()=>performanceArp.gameOn;
 const arpEnabled=()=>performanceArp.rootOn;
@@ -1029,6 +1047,7 @@ let renderKeyboard=()=>{};
  activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
  gameRestart,arpStopVoice,arpNotes,performanceNote,syncChord,chordNotes,
  transport,
+ keyboardVelocity:()=>onScreenVelocity,
  isSeqPreview:()=>seqPreview,
  getScaleState:()=>transport.scale,
  pitchInScale:note=>isPitchInScale(note,transport.scale),
@@ -1131,7 +1150,8 @@ const midiInput=mountMidiInput({
  pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note),
  onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()},
  // Drum pads play a lane as the on-screen pads do.
- onDrumHit:lane=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane)},
+ // velocity after the controller's curve (Prefs).
+ onDrumHit:(lane,velocity)=>{if(!sidMusicalInputBlocked())auditionDrumLane(lane,{velocity})},
  onControl:(control,value)=>handleMidiControl(control,value,{knobs:midiKnobs,setModWheel:setMidiModWheel,buttons:midiButtons}),
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,

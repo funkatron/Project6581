@@ -4,6 +4,7 @@ import {createLaunchkeyLcd,lcdModelByte} from './launchkey-lcd.js?v=__BUILD_ID__
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {profileForPort,pickDefaultInput,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=__BUILD_ID__';
 import {createMidiSettings} from './midi-settings.js?v=__BUILD_ID__';
+import {applyVelocityCurve,normalizeVelocityCurve,VELOCITY_CURVES} from './velocity-curve.js?v=__BUILD_ID__';
 
 function listInputs(access){
  const out=[];
@@ -19,7 +20,9 @@ export function midiOwnerKey(channel,note){
 /** MIDI note routing isolated for unit tests and mountMidiInput. */
 export function createMidiInputController({
  traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,sourceTag='midi',
- onPitchBend=()=>{}
+ onPitchBend=()=>{},
+ // The controller's velocity curve (Prefs; velocity-curve.js).
+ velocityCurve=()=>'linear'
 }={}){
  let bent=false;
  const midiKeys=new Set();
@@ -30,13 +33,14 @@ export function createMidiInputController({
  if(!state){state={down:false,pending:new Set()};sustainByChannel.set(channel,state)}
  return state;
 }
- function noteOn(channel,note){
+ function noteOn(channel,note,velocity){
   const key=midiOwnerKey(channel,note);
   if(midiKeys.has(key))return;
   midiKeys.add(key);
+  const curved=applyVelocityCurve(velocity,velocityCurve());
   traceInput(note,sourceTag,'down',()=>{
    if(!pitchPhysicallyHeld(note)){
-    keyDown(note);
+    keyDown(note,{velocity:curved});
     midiDroveDown.add(key);
    }
   });
@@ -66,7 +70,7 @@ export function createMidiInputController({
   if(!msg)return;
   if(msg.kind==='note-on'){
    if(isBlocked())return;
-   noteOn(msg.channel,msg.note);
+   noteOn(msg.channel,msg.note,msg.velocity);
   }else if(msg.kind==='note-off')noteOff(msg.channel,msg.note);
   else if(msg.kind==='cc'&&msg.controller===64){
    const sustain=sustainFor(msg.channel);
@@ -106,6 +110,7 @@ export function mountMidiInput({
  const channelSelect=$('midiChannel');
  const status=$('midiStatus');
  const bendSelect=$('midiPitchBendRange');
+ const velocityCurveSelect=$('midiVelocityCurve');
  const drumSelect=$('midiDrumChannel');
  const dawToggle=$('midiDawMode');
  const lcdToggle=$('midiLcd');
@@ -115,12 +120,14 @@ export function mountMidiInput({
  // Screen text needs sysex permission; asked for only when a controller's screen option is on.
  const wantsSysex=()=>Object.values(settings.state.profiles??{}).some(saved=>saved?.lcd===true);
  const bendRange=()=>settings.profileSettings(profile).pitchBendRange;
+ const velocityCurve=()=>settings.profileSettings(profile).velocityCurve;
  const controller=createMidiInputController({traceInput,keyDown,keyUp,isBlocked,pitchPhysicallyHeld,
-  onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange()))});
+  onPitchBend:value=>onPitchBend(pitchBendSemitones(value,bendRange())),velocityCurve});
  function setStatus(text){status.textContent=text}
  const drumChannel=()=>settings.profileSettings(profile).drumChannel;
  function syncProfileControls(){
   if(bendSelect)bendSelect.value=String(bendRange());
+  if(velocityCurveSelect)velocityCurveSelect.value=velocityCurve();
   if(drumSelect)drumSelect.value=String(drumChannel());
   if(dawToggle){
    dawToggle.disabled=!profile.daw;
@@ -186,7 +193,7 @@ export function mountMidiInput({
   if(drums&&msg.channel===drums){
    if(msg.kind==='note-on'){
     const lane=drumLaneForNote(msg.note,profile);
-    if(lane)onDrumHit(lane,msg.velocity);
+    if(lane)onDrumHit(lane,applyVelocityCurve(msg.velocity,velocityCurve()));
    }
    return;
   }
@@ -346,6 +353,11 @@ export function mountMidiInput({
   pickupToggle.checked=settings.state.knobPickup;
   pickupToggle.addEventListener('change',()=>settings.set({knobPickup:pickupToggle.checked}));
  }
+ velocityCurveSelect?.addEventListener('change',()=>{
+  const curve=velocityCurveSelect.value;
+  if(!VELOCITY_CURVES.includes(curve)){syncProfileControls();return}
+  settings.setProfileSettings(profile,{velocityCurve:normalizeVelocityCurve(curve)});
+ });
  bendSelect?.addEventListener('change',()=>{
   const range=Number(bendSelect.value);
   if(!PITCH_BEND_RANGES.includes(range)){syncProfileControls();return}
