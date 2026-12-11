@@ -138,6 +138,8 @@ export function mountMidiInput({
  onDawPad=()=>{},onDawState=()=>{},
  // MIDI map mode and note mappings see notes before the keyboard and drum pads. True means handled.
  onNote=()=>false,
+ // MIDI clock, start, continue, stop and song position from the notes port: (bytes, timeStamp).
+ onRealtime=null,
  settings=createMidiSettings(),permissions=globalThis.navigator?.permissions
 }={}){
  const enable=$('midiEnable');
@@ -228,6 +230,12 @@ export function mountMidiInput({
  }
  function onMidiMessage(event,{daw:fromDaw=false}={}){
   if(!enable?.checked)return;
+  // System real-time (0xF8 clock … 0xFF) and song position (0xF2) are not notes or controls.
+  const status=event.data?.[0];
+  if(status>=0xf8||status===0xf2){
+   if(!fromDaw)onRealtime?.(event.data,event.timeStamp);
+   return;
+  }
   const msg=parseMidiMessage(event.data);
   if(!msg)return;
   // MIDI map mode and its mappings see every control change first, on any channel

@@ -86,7 +86,7 @@ test('the Launchkey profile maps DAW-mode knobs (ch16 CC 21–28) and pads ▶ (
  assert.equal(find(16,104)?.action,'next-tab','Standalone pads ▶ still works');
 });
 
-function mountWith({dawMode=false,drums=[],pressures=[]}={}){
+function mountWith({dawMode=false,drums=[],pressures=[],realtime=null}={}){
  const listeners=new Map();
  const el=(id,extra={})=>({id,value:'',checked:false,disabled:false,textContent:'',options:[],
   addEventListener(type,fn){listeners.set(id+':'+type,fn)},replaceChildren(){this.options=[]},append(o){this.options.push(o)},...extra});
@@ -103,6 +103,7 @@ function mountWith({dawMode=false,drums=[],pressures=[]}={}){
  const states=[],controls=[];
  const api=mountMidiInput({$:id=>elements[id],traceInput:(_n,_s,_d,run)=>run(),keyDown(){},keyUp(){},
   onControl:(c,v)=>controls.push([c.action,v]),onDrumHit:(lane,v)=>drums.push([lane,v]),onDawState:s=>states.push(s),settings,
+  onRealtime:realtime?(bytes,at)=>realtime.push([[...bytes],at]):null,
   onPressure:p=>pressures.push(Math.round(p*100)/100),permissions:{query:async()=>({state:'prompt'})}});
  const fire=(id)=>listeners.get(id+':change')?.();
  return {api,elements,access,states,controls,fire,settings};
@@ -221,6 +222,31 @@ test('DAW mode: pad pressure on DAW In (poly and channel aftertouch) takes the u
  dawIn.onmidimessage({data:[0xd0,64]});// channel pressure: two bytes
  dawIn.onmidimessage({data:[0xa0,96,50]});// Session pad pressure, channel 1
  assert.deepEqual(usual,[[0xa9,40,90],[0xd0,64],[0xa0,96,50]]);
+});
+
+test('MIDI clock, transport and song position from the notes port go to onRealtime with their timestamp',async()=>{
+ const realtime=[],drums=[];
+ const env=mountWith({realtime,drums,dawMode:true});
+ const midiIn=env.access.inputs.get('midi'),dawIn=env.access.inputs.get('daw');
+ midiIn.onmidimessage?.({data:[0xf8],timeStamp:1});
+ assert.deepEqual(realtime,[],'MIDI input off: nothing is passed on');
+ env.elements.midiEnable.checked=true;env.fire('midiEnable');await settle();
+ midiIn.onmidimessage({data:[0xfa],timeStamp:10});
+ midiIn.onmidimessage({data:[0xf8],timeStamp:10.5});
+ midiIn.onmidimessage({data:[0xfb],timeStamp:11});
+ midiIn.onmidimessage({data:[0xfc],timeStamp:12});
+ midiIn.onmidimessage({data:[0xf2,8,0],timeStamp:13});
+ midiIn.onmidimessage({data:[0xfe],timeStamp:14});// active sensing: passed on, the clock ignores it
+ midiIn.onmidimessage({data:[0x99,0x28,0x64],timeStamp:15});// a drum pad is not real-time
+ assert.deepEqual(realtime,[[[0xfa],10],[[0xf8],10.5],[[0xfb],11],[[0xfc],12],[[0xf2,8,0],13],[[0xfe],14]]);
+ assert.equal(drums.length,1);
+ dawIn.onmidimessage({data:[0xf8],timeStamp:16});
+ assert.equal(realtime.length,6,'the DAW port is not a clock source');
+ // Without the option, clock bytes are dropped as before.
+ const plain=mountWith();
+ plain.elements.midiEnable.checked=true;plain.fire('midiEnable');await settle();
+ plain.access.inputs.get('midi').onmidimessage({data:[0xf8],timeStamp:1});
+ assert.deepEqual(plain.controls,[]);
 });
 
 test('the DAW-mode echo and other channel 16 notes never play (Raiden 2026-12-11: stuck low C)',()=>{

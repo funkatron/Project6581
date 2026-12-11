@@ -49,10 +49,20 @@ function createStepClock(sampleRate){
  return {
   get running(){return clock!==null},
   start(anchor,stepFrames){clock={anchor,stepFrames,n:0};pending=[]},
+  /** One step in frames; null when stopped. */
+  get stepFrames(){return clock?clock.stepFrames:null},
   stop(){clock=null;pending=[]},
   /** Re-anchors to the page clock; returns how many steps it skipped. */
-  sync(n,at,currentFrame){
+  sync(n,at,currentFrame,stepMs=null){
    if(!clock||!Number.isInteger(n)||!Number.isFinite(at))return 0;
+   // MIDI clock as the tempo source: a new step length from the next step on (it keeps its frame).
+   if(stepMs>0){
+    const stepFrames=stepMs*sampleRate/1000;
+    if(stepFrames!==clock.stepFrames){
+     clock.anchor+=Math.round(clock.n*(clock.stepFrames-stepFrames));
+     clock.stepFrames=stepFrames;
+    }
+   }
    const shift=Math.round(at*sampleRate-n*clock.stepFrames)-clock.anchor;
    if(Math.abs(shift)<threshold){pending=[];return 0}
    if(pending.length&&Math.sign(pending[0])!==Math.sign(shift))pending=[];
@@ -178,7 +188,7 @@ export function createWorkletGenerators({sampleRate,notes}){
    }
    if(action==='sync'){
     if(!run||message.run!==run.id||!CLOCKS.includes(message.clock))return;
-    const skipped=clocks[message.clock].sync(message.n,message.at,frame);
+    const skipped=clocks[message.clock].sync(message.n,message.at,frame,message.stepMs);
     if(skipped)arp.skip({[message.clock]:skipped});
     return;
    }
@@ -191,8 +201,10 @@ export function createWorkletGenerators({sampleRate,notes}){
    configure(message);
    const anchor=Math.round(message.firstAt*sampleRate);
    lead=anchor-frame;error=null;
-   if(run.rootOn)clocks.root.start(anchor,arpStepMs(transport)*sampleRate/1000);
-   if(run.gameOn)clocks.game.start(anchor,gameStepMs(transport)*sampleRate/1000);
+   // rootStepMs/gameStepMs: step lengths at an outside tempo (MIDI clock); else the mirrored transport's.
+   run.clockTempo=message.rootStepMs>0&&message.gameStepMs>0;
+   if(run.rootOn)clocks.root.start(anchor,(run.clockTempo?message.rootStepMs:arpStepMs(transport))*sampleRate/1000);
+   if(run.gameOn)clocks.game.start(anchor,(run.clockTempo?message.gameStepMs:gameStepMs(transport))*sampleRate/1000);
   },
   /** Plays everything due before blockEnd. */
   block(blockEnd,mirroredTransport){
@@ -216,7 +228,7 @@ export function createWorkletGenerators({sampleRate,notes}){
     }
     if(!clocks.game.running)continue;
     gateOffs(step.frame-1);
-    const result=arp.gameStep({frame:step.frame,stepFrames:gameStepMs(transport)*sampleRate/1000,
+    const result=arp.gameStep({frame:step.frame,stepFrames:run.clockTempo?clocks.game.stepFrames:gameStepMs(transport)*sampleRate/1000,
      arpEnabled:run.rootOn,heldNotes:activeNotes(transport),seqPreview:run.seqPreview,previewRootMidi:run.previewRootMidi,
      sequence:transport.game.sequence,resolve});
     counts.steps++;

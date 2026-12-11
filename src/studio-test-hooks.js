@@ -40,6 +40,7 @@ export function mountStudioTestHooks({
  getDrumRunning,
  setMasterBpm,
  capturePcmWav,
+ getMidiClock,
  panic,
 }){
  return {
@@ -71,6 +72,8 @@ export function mountStudioTestHooks({
    if(typeof capturePcmWav!=='function')throw new Error('PCM capture is not available');
    return capturePcmWav(durationMs);
   },
+  /** The MIDI clock follower's snapshot: source, bpm, transport, re-anchors, following. */
+  midiClock:()=>getMidiClock?.()??null,
   exportStudioTrace:()=>studioTrace.snapshot(),
   panic:()=>panic('test-hooks'),
   listDrumNoteOns:()=>countDrumSourcesInTrace(studioTrace.snapshot()),
