@@ -45,6 +45,7 @@ import {createPerformanceInstrumentState} from "./performance-instrument-state.j
 import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {createThreadedRenderPref,threadedRenderStatus} from "./threaded-render-pref.js?v=__BUILD_ID__";
+import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
@@ -124,7 +125,7 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
 const diagnosticsUi=mountDiagnosticsPanel({
  $,studioTrace,sidEventLog,getReportContext:()=>({
   build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
-  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,
+  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),
   threadedRender:sidAudio?.threadInfo??null,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
@@ -924,6 +925,8 @@ const force8580=mountForce8580Pref($,{onChange:async enabled=>{
  }catch(error){$('force8580Status').textContent='Could not apply: '+String(error.message||error)+'. Restart audio to apply.'}
 }});
 function forcedSidModel(){return force8580.model}
+// Prefs → Audio engine → Output device: setSinkId on the engine's context (no restart).
+const audioOutput=mountAudioOutputPref($,{onChange:snapshot=>traceStudio('audio-output',snapshot)});
 const releaseSilence=mountReleaseSilencePref($,{onChange:enabled=>sidAudio?.setReleaseSilence?.(enabled)});
 const workletDrumTiming=mountWorkletDrumTimingPref($,{
  getSupport:()=>audioTiming.sequencerModules,
@@ -1555,6 +1558,7 @@ async function startSid({gesture=false}={}){
     // an ungestured resume() can stay pending and block later presses.
     context=new AudioContext({latencyHint:'interactive'});
     sidContext=context;sidContextRetired=false;
+    audioOutput.attach(context).catch(()=>{});
     if(gesture)context.resume().catch(()=>{});
     context.onstatechange=()=>{
       if(!current()||sidContext!==context)return;
