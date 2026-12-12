@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--panel:#e9e1d3;--raised:#ded4c3;--rule:#c9531f;--ink:#2a2622;--muted:#5f574e;--control:#3b3631;--cink:#f3ebe2;--edge:#57504a;--tick:#8d8376;--block:#c64a17;--bink:#fff6ec;--led:#ff4b2b;--ledoff:#5a1d14;
+--kick:#3d6f5f;--snare:#8b5e48;--hat:#6a5d82;--mono:ui-monospace,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;width:1366px;height:1024px;position:relative;font-family:var(--sans);color:var(--ink);background:url(png/drums-page-before.png) 0 0/1366px 1024px no-repeat}
+.page{position:absolute;left:0;top:66px;width:1366px;height:658px;background:#c9c0b0;padding:8px 6px;display:flex;flex-direction:column;gap:8px}
+.mod{background:var(--panel);border:1px solid var(--rule);border-radius:3px;overflow:hidden;display:flex;flex-direction:column}
+.mod>h3{margin:0;background:var(--block);color:var(--bink);font-size:11.5px;letter-spacing:.08em;font-weight:700;padding:6px 9px;display:flex;justify-content:space-between;align-items:center}
+.mod>h3 .q{font-weight:700}
+.btn{background:var(--raised);border:1px solid #b9ae9c;border-radius:3px;font-size:11px;font-weight:700;letter-spacing:.05em;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 1px 1px rgba(0,0,0,.15)}
+.led{width:9px;height:9px;border-radius:50%;background:var(--ledoff);display:inline-block}.led.on{background:var(--led);box-shadow:0 0 5px var(--led)}
+.ledbtn{flex-direction:column;font-size:8.5px;gap:3px;width:40px;height:40px;padding:0}
+.ro{display:flex;flex-direction:column;gap:3px}.ro label{font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
+.ro .v{background:#f1ebe0;border:1px solid #b9ae9c;border-radius:3px;font-size:12px;height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:6px;white-space:nowrap}
+.ro .v:after{content:"⌄";font-size:12px;color:var(--muted);transform:translateY(-3px)}
+/* pattern */
+.pat{height:266px}
+.tr{display:flex;gap:8px;align-items:center;padding:6px 9px 3px}
+.tr .btn{height:32px}
+.grid{display:grid;grid-template-columns:262px repeat(16,1fr);gap:3px 4px;padding:2px 9px 9px;font-size:10.5px}
+.num{text-align:center;font-weight:600;color:var(--ink);height:14px}
+.lh{display:flex;align-items:center;gap:5px;height:40px;border-radius:2px;padding-right:4px}
+.lh .tab{width:16px;align-self:stretch;color:#fff;font-size:8px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.lh .nm{display:flex;flex-direction:column;gap:3px;flex:1}
+.lh .nm b{font-size:11px;letter-spacing:.06em}
+.hf{position:relative;height:16px;width:118px}
+.hf .trk{position:absolute;left:0;right:0;top:7px;height:2px;background:var(--control)}
+.hf .cap{position:absolute;top:1px;width:12px;height:14px;background:var(--control);border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.hf .cap:after{content:"";position:absolute;left:5px;top:2px;bottom:2px;width:2px}
+.hf .val{position:absolute;right:-30px;top:1px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.lh .ms{width:30px;height:30px;font-size:11px;padding:0}
+.cell{height:40px;border:1px solid #b9ae9c;border-radius:2px;background:#e4dccd}
+/* sids row */
+.sids{flex:1;flex-direction:row;display:flex;gap:6px;padding:6px 7px 7px}
+.sidcol{flex:1;border-radius:3px;display:flex;flex-direction:column;padding:0 9px 8px}
+.sidhd{display:flex;align-items:center;justify-content:space-between;padding:5px 0 4px;height:33px;border-bottom:2px solid;margin-bottom:7px}
+.sidhd b{font-size:10.5px;letter-spacing:.08em}
+.sidhd .mss{display:flex;gap:4px}.sidhd .mss .btn{width:26px;height:22px;padding:0;font-size:10px}
+.ros{display:grid;grid-template-columns:1.45fr 0.8fr 0.8fr 0.85fr;gap:6px}
+.lanesw{display:flex;border:1px solid var(--edge);border-radius:3px;overflow:hidden;height:22px;width:168px;margin-left:auto;margin-right:8px}
+.lanesw span{flex:1;font-size:9.5px;font-weight:700;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;background:#f1ebe0}
+.lanesw span.on{background:var(--control);color:var(--cink)}
+.fr{display:flex;align-items:flex-start;gap:0;margin-top:6px}
+.grp{display:flex;flex-direction:column;align-items:stretch;padding:0 3px}
+.grp+.grp{border-left:1px dashed #a99d8b}
+.gt{font-size:8.5px;letter-spacing:.1em;font-weight:700;color:var(--muted);text-align:center;margin-bottom:3px}
+.gt.lane{color:#fff;border-radius:2px;padding:1px 0}
+.row{display:flex;gap:0;align-items:flex-start}
+.f{width:37px;display:flex;flex-direction:column;align-items:center}
+.f .lab{font-size:9px;font-weight:700;letter-spacing:.05em;height:13px}
+.f .tr2{position:relative;width:37px;height:118px}
+.f .tk{position:absolute;left:6px;right:6px;height:1px;background:var(--tick)}
+.f .ln{position:absolute;left:17px;width:3px;top:4px;bottom:4px;background:var(--control);border-radius:2px}
+.f .cap{position:absolute;left:5px;width:27px;height:16px;background:var(--control);border-radius:2px;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.f .cap:after{content:"";position:absolute;left:3px;right:3px;top:7px;height:2px}
+.f .val{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:3px;height:12px;white-space:nowrap}
+.icons{display:flex;flex-direction:column;gap:4px;padding-top:13px;width:34px;align-items:center}
+.ic{width:30px;height:26px;border:1px solid #b9ae9c;border-radius:3px;background:#f1ebe0;display:flex;align-items:center;justify-content:center}
+.ic.on{background:var(--control)}.ic svg{width:20px;height:12px}
+.ic.on svg path{stroke:var(--cink)}
+.mtr{width:16px;display:flex;flex-direction:column;align-items:center;margin-top:13px}
+.mtr .bars{display:flex;gap:2px;height:118px}.mtr .bars i{width:5px;background:repeating-linear-gradient(to top,#a9c4b4 0 3px,transparent 3px 5px)}
+.mtr .lr{font-size:8px;color:var(--muted);margin-top:3px}
+.bot{display:flex;gap:6px;margin-top:auto;padding-top:6px}
+.bot .chip{flex:1;height:32px;border:1px solid #b9ae9c;border-radius:3px;background:#f1ebe0;display:flex;align-items:center;gap:7px;padding:0 8px;font-size:11px}
+.bot .chip.dim{opacity:.45}.bot .chip b{font-size:9px;letter-spacing:.07em;color:var(--muted)}
+.bot .chip .arr{margin-left:auto;color:var(--muted)}
+.callout{position:absolute;background:#2f56d6;color:#fff;font-size:11px;font-weight:600;border-radius:11px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff;z-index:5}
+</style></head><body>
+<div class="page">
+ <div class="mod pat"><h3>PATTERN<span class="q">?</span></h3>
+  <div class="tr"><div class="btn" style="width:98px">▶ PREVIEW</div><div class="btn" style="width:72px">■ STOP</div><div class="btn ledbtn" style="height:32px;width:42px"><span class="led on"></span>SYNC</div>
+   <div class="ro" style="flex-direction:row;align-items:center;gap:6px"><label>RATE</label><div class="v" style="width:72px">1/16</div></div>
+   <span style="font-size:12px;color:var(--muted);margin-left:6px">Follows master tempo, 128 BPM</span>
+   <span style="flex:1;text-align:center;font-size:11px;color:var(--muted)">16 steps · 4 lanes · stopped</span>
+   <div class="btn" style="height:32px">IMPORT GROOVE…</div><div class="btn" style="height:32px">EXPORT GROOVE…</div></div>
+  <div class="grid" id="grid"></div>
+ </div>
+ <div class="mod" style="flex:1"><h3>DRUM SIDS<span class="q">?</span></h3><div class="sids" id="sids"></div></div>
+</div>
+<script>
+const W={tri:'M1 10 L6 2 L11 10 L16 2 L19 6',saw:'M1 10 L8 2 L8 10 L15 2 L15 10',pul:'M1 10 L1 2 L8 2 L8 10 L15 10 L15 2 L19 2',noi:'M1 6 L3 2 L4 10 L6 3 L8 9 L9 4 L11 10 L13 2 L14 8 L16 3 L18 9'};
+const ic=(k,on)=>`<div class="ic${on?' on':''}"><svg viewBox="0 0 20 12"><path d="${W[k]}" fill="none" stroke="#2a2622" stroke-width="1.4"/></svg></div>`;
+const fad=(lab,pos,val,col)=>{let t='';for(let i=0;i<=4;i++)t+=`<span class="tk" style="top:${6+i*26.5}px"></span>`;return `<div class="f"><span class="lab">${lab}</span><div class="tr2">${t}<span class="ln"></span><span class="cap" style="top:${4+(1-pos)*94}px"><i style="position:absolute;left:3px;right:3px;top:7px;height:2px;background:${col}"></i></span></div><span class="val">${val}</span></div>`};
+// pattern grid
+const lanes=[['KICK','kick','4',[1,2,3,9,13,16],100],['SNARE','snare','5',[5,12],70],['CLOSED HAT','hat','',[1,2,4,5,6,8,9,10,13,14,16],20],['OPEN HAT','hat','',[3,7,11,15],20]];
+let g='<div></div>';for(let i=1;i<=16;i++)g+=`<div class="num">${i}</div>`;
+lanes.forEach(([n,t,s,on,lv],r)=>{
+ const tint=`var(--${t})`;
+ const tab=r<2?`<span class="tab" style="background:${tint}">${s}</span>`:(r===2?`<span class="tab" style="background:${tint};grid-row:span 2;writing-mode:vertical-rl;transform:rotate(180deg);font-size:8px;height:87px;align-self:flex-start">SID 6</span>`:`<span class="tab" style="background:transparent"></span>`);
+ g+=`<div class="lh" style="background:color-mix(in srgb,${tint} 22%,#e9e1d3)">${tab}<div class="nm"><b>${n}</b><div class="hf"><span class="trk"></span><span class="cap" style="left:${lv/100*106}px"></span><span class="val">${lv}</span></div></div><span class="led on" style="margin-right:4px"></span><div class="btn ms">M</div><div class="btn ms">S</div></div>`;
+ for(let i=1;i<=16;i++)g+=`<div class="cell" style="${on.includes(i)?`background:${tint};border-color:${tint}`:''}"></div>`;
+});
+document.getElementById('grid').innerHTML=g;
+// SID columns
+const sids=[
+ {t:'kick',name:'SID 4 · KICK',lanes:null,sound:'Low Thud Kick',pitch:'+48',model:'8580',boost:'+24 dB',wave:'tri',adsr:[[0,'0.00s'],[0,'0.00s'],[0,'0%'],[.12,'0.02s']],type:'LP',cut:[.55,'2.6k'],res:[1,'100%'],vol:[1,'100%'],pan:[.5,'C'],penv:'Kick drop',lfo:['','Off'] ,lfoon:false},
+ {t:'snare',name:'SID 5 · SNARE',lanes:null,sound:'Tight Snare',pitch:'+12',model:'6581',boost:'+24 dB',wave:'noi',adsr:[[0,'0.00s'],[.3,'0.11s'],[0,'0%'],[.25,'0.04s']],type:'BP',cut:[.62,'3.1k'],res:[.4,'40%'],vol:[.75,'75%'],pan:[.5,'C'],penv:'Off',lfo:['','Off'],lfoon:false},
+ {t:'hat',name:'SID 6 · CYMBALS',lanes:['CLOSED HAT','OPEN HAT'],sound:'Closed Hat',pitch:'0',model:'6581',boost:'+24 dB',wave:'noi',adsr:[[0,'0.00s'],[.2,'0.07s'],[0,'0%'],[.15,'0.02s']],type:'HP',cut:[.85,'7.4k'],res:[.2,'20%'],vol:[.8,'80%'],pan:[.6,'R20'],penv:'Off',lfo:['Cutoff · 1 Hz','On'],lfoon:true},
+];
+document.getElementById('sids').innerHTML=sids.map((s,k)=>{
+ const tint=`var(--${s.t})`;
+ const sw=s.lanes?`<div class="lanesw"><span class="on">CLOSED HAT</span><span>OPEN HAT</span></div>`:'';
+ const voiceTitle=s.lanes?`<div class="gt lane" style="background:${tint}">VOICE · CLOSED HAT</div>`:`<div class="gt">VOICE</div>`;
+ return `<div class="sidcol" style="background:color-mix(in srgb,${tint} 20%,#e9e1d3)">
+  <div class="sidhd" style="border-color:${tint}"><b>${s.name}</b>${sw}<div class="mss"><div class="btn" style="width:40px;gap:4px"><span class="led on"></span>ON</div><div class="btn">M</div><div class="btn">S</div></div></div>
+  <div class="ros"><div class="ro"><label>SOUND${s.lanes?' · CH':''}</label><div class="v">${s.sound}</div></div><div class="ro"><label>PITCH${s.lanes?' · CH + OH':''}</label><div class="v">${s.pitch}</div></div><div class="ro"><label>MODEL</label><div class="v">${s.model}</div></div><div class="ro"><label>BOOST</label><div class="v">${s.boost}</div></div></div>
+  <div class="fr">
+   <div class="grp">${voiceTitle}<div class="row"><div class="icons">${['tri','saw','pul','noi'].map(w=>ic(w,w===s.wave||(s.t==='kick'&&w==='noi'))).join('')}</div>${['A','D','S','R'].map((l,i)=>fad(l,s.adsr[i][0],s.adsr[i][1],tint)).join('')}</div></div>
+   <div class="grp"><div class="gt">FILTER</div><div class="row"><div class="icons">${['LP','BP','HP'].map(m=>`<div class="ic${m===s.type?' on':''}" style="font-size:9px;font-weight:700;${m===s.type?'color:#f3ebe2':''}">${m}</div>`).join('')}</div>${fad('CUT',s.cut[0],s.cut[1],tint)}${fad('RES',s.res[0],s.res[1],tint)}</div></div>
+   <div class="grp"><div class="gt">OUTPUT</div><div class="row">${fad('VOL',s.vol[0],s.vol[1],tint)}${fad('PAN',s.pan[0],s.pan[1],tint)}<div class="mtr"><div class="bars"><i></i><i></i></div><span class="lr">L R</span></div></div></div>
+  </div>
+  <div class="bot"><div class="chip"><b>P.ENV${s.lanes?' · CH':''}</b>${s.penv}<span class="arr">›</span></div><div class="chip${s.wave==='pul'?'':' dim'}"><b>PULSE${s.lanes?' · CH':''}</b>${s.wave==='pul'?'50%':'—'}<span class="arr">›</span></div><div class="chip"><span class="led${s.lfoon?' on':''}"></span><b>LFO</b>${s.lfo[0]||'Off'}<span class="arr">›</span></div></div>
+ </div>`}).join('');
+</script></body></html>
