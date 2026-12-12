@@ -31,6 +31,7 @@ import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
 import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
 import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
 import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
+import {factoryDrumKit,kitPatch,matchKit} from "./drum-kits.js?v=__BUILD_ID__";
 import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
 import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
 import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=__BUILD_ID__";
@@ -977,6 +978,40 @@ function applyDrumKit(value){
 function setDrumKitState(value){
  drumKit=validateDrumKit(value);
  refreshPresetDirty();
+}
+/**
+ * Applies a factory drum kit (src/drum-kits.js): lanes, SID 4–6 model, boost and
+ * bus filter, and the drum LFOs. Pan stays. Same fields a preset load writes;
+ * no transport restart, so a running pattern keeps its place.
+ */
+function applyFactoryDrumKit(id){
+ const kit=factoryDrumKit(id);
+ if(!kit)throw new RangeError('Unknown drum kit '+id);
+ const patch=kitPatch(kit);
+ drumKit=validateDrumKit(patch.drumKit);
+ patch.engines.forEach((sid,bus)=>{
+  const chip=drumChipForBus(bus);
+  const modelChanged=engines[chip].model!==sid.model;
+  engines[chip].model=sid.model;
+  engines[chip].outputBoostDb=sid.outputBoostDb;
+  engines[chip].filter={...sid.filter};
+  drumBuses[bus].filter={...sid.filter};
+  if(modelChanged&&sidAudio?.setChipModel)sidAudio.setChipModel(chip,sid.model).catch(()=>{});
+  drumChipFilterStamp[chip]='';
+  applyDrumChipFilter(chip);
+ });
+ patch.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
+ syncEngineChipGains();
+ enginePanelsUi?.render();
+ refreshDrumTuningUi();
+ drumPanelUi.render();
+ updateModulation();
+ refreshPresetDirty();
+ traceStudio('drum-kit',{id});
+}
+/** {id, edited} for the current drum kit, or null when its name is not a factory kit. */
+function currentDrumKitMatch(){
+ return matchKit(drumKit,engines,drumLfoStates);
 }
 drumSlotVoiceUi=mountDrumSlotVoicePanels({
  $,
@@ -2731,6 +2766,8 @@ if(testHooksEnabled()){
   getMidiClock:()=>({...clockFollow.snapshot(performance.now()),port:clockPorts.snapshot(performance.now()).source}),
   getMasterTempo:()=>({bpm:masterTempoBpm(),fxBpm:masterFxBpm(),slider:Number($('masterBpm').value)}),
   panic,
+  applyDrumKit:applyFactoryDrumKit,
+  getDrumKitMatch:currentDrumKitMatch,
  });
 }
 startSid();
