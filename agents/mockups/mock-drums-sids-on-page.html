@@ -36,7 +36,8 @@
 .sidhd b{font-size:10.5px;letter-spacing:.08em}
 .sidhd .mss{display:flex;gap:4px}.sidhd .mss .btn{width:26px;height:22px;padding:0;font-size:10px}
 .ros{display:grid;grid-template-columns:1.45fr 0.8fr 0.8fr 0.85fr;gap:6px}
-.lanesw{display:flex;border:1px solid var(--edge);border-radius:3px;overflow:hidden;height:22px;width:168px;margin-left:auto;margin-right:8px}
+.lanesw{display:flex;border:1px solid var(--edge);border-radius:11px;overflow:hidden;height:22px;width:158px;margin:0 2px;box-shadow:0 1px 1px rgba(0,0,0,.15)}
+.lanesw span+span{border-left:1px solid var(--edge)}
 .lanesw span{flex:1;font-size:9.5px;font-weight:700;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;background:#f1ebe0}
 .lanesw span.on{background:var(--control);color:var(--cink)}
 .fr{display:flex;align-items:flex-start;gap:0;margin-top:6px}
@@ -102,7 +103,7 @@ document.getElementById('sids').innerHTML=sids.map((s,k)=>{
  const sw=s.lanes?`<div class="lanesw"><span class="on">CLOSED HAT</span><span>OPEN HAT</span></div>`:'';
  const voiceTitle=s.lanes?`<div class="gt lane" style="background:${tint}">VOICE · CLOSED HAT</div>`:`<div class="gt">VOICE</div>`;
  return `<div class="sidcol" style="background:color-mix(in srgb,${tint} 20%,#e9e1d3)">
-  <div class="sidhd" style="border-color:${tint}"><b>${s.name}</b>${sw}<div class="mss"><div class="btn" style="width:40px;gap:4px"><span class="led on"></span>ON</div><div class="btn">M</div><div class="btn">S</div></div></div>
+  <div class="sidhd" style="border-color:${tint}"><b>${s.name}</b><div class="mss"><div class="btn" style="width:40px;gap:4px"><span class="led on"></span>ON</div>${sw}<div class="btn">M</div><div class="btn">S</div></div></div>
   <div class="ros"><div class="ro"><label>SOUND${s.lanes?' · CH':''}</label><div class="v">${s.sound}</div></div><div class="ro"><label>PITCH${s.lanes?' · CH + OH':''}</label><div class="v">${s.pitch}</div></div><div class="ro"><label>MODEL</label><div class="v">${s.model}</div></div><div class="ro"><label>BOOST</label><div class="v">${s.boost}</div></div></div>
   <div class="fr">
    <div class="grp">${voiceTitle}<div class="row"><div class="icons">${['tri','saw','pul','noi'].map(w=>ic(w,w===s.wave||(s.t==='kick'&&w==='noi'))).join('')}</div>${['A','D','S','R'].map((l,i)=>fad(l,s.adsr[i][0],s.adsr[i][1],tint)).join('')}</div></div>

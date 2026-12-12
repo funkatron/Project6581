@@ -20,6 +20,7 @@ Mockup source: [mockups/mock-drums-sids-on-page.html](mockups/mock-drums-sids-on
 
 ```
 SID 4 · KICK                          [● ON] [M] [S]
+SID 6 · CYMBALS    [● ON] (CLOSED HAT | OPEN HAT) [M] [S]
 SOUND [Low Thud Kick ▾]  PITCH [+48 ▾]  MODEL [8580 ▾]  BOOST [+24 dB ▾]
  VOICE                    │ FILTER          │ OUTPUT
  wave  A   D   S   R      │ LP  CUT  RES    │ VOL  PAN  meter
@@ -28,7 +29,7 @@ SOUND [Low Thud Kick ▾]  PITCH [+48 ▾]  MODEL [8580 ▾]  BOOST [+24 dB ▾]
 [P.ENV  Kick drop ›]   [PULSE — ›]   [● LFO  Off ›]
 ```
 
-- **SID 6** adds a **Closed hat | Open hat** switch in its header. It picks which lane the per-lane controls show: Sound, the Voice group (waves, ADSR), P.Env and Pulse. Those labels carry "· CH" or "· OH", and the Voice group's title takes the hat tint. Pitch offset, model, boost, filter and output belong to the SID and say so ("Pitch · CH + OH").
+- **SID 6** adds a **Closed hat | Open hat** segmented pill in its header, directly left of M and S (Edward, 2026-12-12). It picks which lane the per-lane controls show: Sound, the Voice group (waves, ADSR), P.Env and Pulse. Those labels carry "· CH" or "· OH", and the Voice group's title takes the hat tint. Pitch offset, model, boost, filter and output belong to the SID and say so ("Pitch · CH + OH").
 - The switch sits in the header, so all three columns keep their faders on one line and nothing moves when it is toggled (stable layout rule).
 - **Waves** are four toggle icons, more than one may be lit (drum waves are mixes, e.g. triangle + noise), at least one stays on.
 - **Pulse** (PW, PWM depth, PWM rate) is a chip, dimmed in place unless the lane's wave includes pulse; it opens a small sheet. Drums rarely use pulse, and the column has no room for three more faders.
