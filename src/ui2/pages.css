@@ -304,6 +304,16 @@
 :root[data-ui="2"] .ss-dsheet[hidden],:root[data-ui="2"] .ss-dsheet__scrim[hidden]{display:none}
 :root[data-ui="2"] .ss-dsheet__head{display:flex;align-items:center;gap:calc(8 * var(--u));padding:0 calc(4 * var(--u)) 0 calc(12 * var(--u))}
 :root[data-ui="2"] .ss-dsheet__spacer{flex:1}
+/* Pulse: a compact pop-up above its chip (left and bottom set from the chip). */
+:root[data-ui="2"] .ss-dsheet--pop{right:auto;min-height:0;width:auto}
+:root[data-ui="2"] .ss-dsheet--pop .ss-dsheet__head{min-height:0;height:calc(32 * var(--u))}
+:root[data-ui="2"] .ss-dsheet--pop{box-shadow:0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(0,0,0,.4)}
+:root[data-ui="2"] .ss-dsheet--pop .ss-dsheet__title{font-size:calc(10 * var(--u));white-space:nowrap}
+:root[data-ui="2"] .ss-dsheet--pop .ss-dsheet__body{padding:calc(8 * var(--u)) calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dsheet--pop .ss-dsheet__faders .ss-fader{width:calc(48 * var(--u))}
+:root[data-ui="2"] .ss-dsheet--pop .ss-dsheet__faders .ss-fader__slot{height:calc(130 * var(--u))}
+:root[data-ui="2"] .ss-dsheet--pop .ss-dsheet__close{width:calc(32 * var(--u));height:calc(32 * var(--u))}
+:root[data-ui="2"] .ss-dsheet__scrim--clear{background:transparent}
 :root[data-ui="2"] .ss-dsheet__title{margin:0;font:700 calc(11.5 * var(--u))/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
 :root[data-ui="2"] .ss-dsheet__body{flex:1;min-height:0;display:flex;gap:calc(12 * var(--u));padding:calc(12 * var(--u)) calc(14 * var(--u))}
 :root[data-ui="2"] .ss-dsheet:is([data-kind=pulse],[data-kind=lfo]) .ss-dsheet__body{justify-content:center}
