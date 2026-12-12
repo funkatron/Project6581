@@ -417,15 +417,17 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Per-drum-SID **Boost** 0 / +6 / +12 / +18 / +24 dB, default **+18 dB** (`outputBoostDb`, `DRUM_BOOST_DB`), applied before the mix; meters and recording include it.
 - [x] iPad listening pass at the default boost (owner, 2026-12-04): **the kick is hard to hear next to a loud PWM lead.** Tracked under better drum sounds below (sound design and EQ, not the boost default).
 
-## Planned: drum SID sections laid out like the synth
+## Drum SID sections laid out like the synth (built 2026-12-12; iPad pass open)
 
-**Goal:** the DRUMS page's drum SID sections (SID 4 Kick, SID 5 Snare, SID 6 Cymbals) follow the SYNTH page's design, with their main controls on the page. Today the strips show M/S, Pan, LFO and **Edit sound…**; voice, bus filter, output, pitch envelope and drum LFO controls are only in the drum sound editor (`src/ui2/drum-editor-modal.js`), so too much sits behind that button (owner, 2026-12-11).
+**Goal:** the DRUMS page's drum SID sections follow the SYNTH page's design, with their main controls on the page (owner, 2026-12-11). Design and plan: [agents/drums-page-design.md](agents/drums-page-design.md), [agents/drums-page-plan.md](agents/drums-page-plan.md).
 
-- [ ] Design first: lay the drum SID sections out with the SYNTH page's modules, fader pitch and spacing; decide which controls move onto the page and what, if anything, stays in the editor.
-- [ ] Build by adopting the existing drum controls (same nodes, ids and listeners), as the v2 pages do; no sound changes.
-- [ ] Stable layout: no reflow when a lane or SID changes.
+- [x] Design (#350): one column per drum SID; lane levels in the Pattern lane heads; pulse, pitch envelope and LFO in panels from chips; SID 6 Closed hat | Open hat pill in the header; no On, M/S or meter in the columns (owner's changes during the build).
+- [x] Build by adopting the existing drum controls (#351–#355): horizontal fader (S1), lane heads (S2), columns (S3), chip panels (S4), drum sound editor removed (S5).
+- [x] Stable layout: no reflow when the hat, wave or pulse state changes (checked in the browser smoke).
+- [ ] iPad pass ([ipad-ui2-qa.md](docs/ipad-ui2-qa.md), DRUMS).
+- [ ] Each drum SID's **On** switch is no longer on any page (the editor held it); its value stays in patches. Decide whether it needs a place.
 
-**Completion checks:** the owner signs off the design and an iPad pass; each drum SID's main sound controls are reachable without opening the editor; existing drum tests and fixtures pass unchanged.
+**Completion checks:** the owner signs off an iPad pass; each drum SID's main sound controls are reachable without opening anything; existing drum tests and fixtures pass unchanged.
 
 ## Drum hits on time (SID envelope delay)
 

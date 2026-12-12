@@ -121,3 +121,11 @@ Written 2026-12-12 · design: [drums-page-design.md](drums-page-design.md) (answ
 | A control adopted out of its card stops updating when v1 writes it without events (preset load) | Same refresh rule as the editor: refresh skins on `drum-sids-rendered`, preset state and next frame |
 | MIDI knobs or the Launchkey display find controls by card | The S3 query change; Launchkey mock smoke (`npm run test:launchkey-mock`) |
 | Dark theme and contrast | `test/ui2-contrast.test.js` and the a11y audit on the new elements |
+
+## 6. As built (2026-12-12, #351–#355)
+
+- **S2:** lane rows stay 44 px, not 40, to keep M and S at 44 × 44.
+- **S3:** the SID 6 pill adopts the v1 Edit CH/OH buttons instead of calling `setHatEditLane` (same behaviour, no new wiring). Edward's changes during the build: headers in the SYNTH `ss-group__h` style and height; no On, M, S or level meter in the columns. Page DOM checks are source tests plus the browser smoke (the test fake DOM has no selectors).
+- **S4:** Esc closes the panel from anywhere while it is open (a v1 rebuild can drop focus to the page body).
+- **S5:** also removed the editor-only helpers in `drums-logic.js`.
+- **Not run:** `scripts/ui-inventory.mjs` (the control inventory is from 2026-12-04), `scripts/ui2-a11y-audit.mjs`, `scripts/ui2-css/states.mjs`, `npm run test:launchkey-mock`: they need the Playwright package installed in the repo.

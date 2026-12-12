@@ -66,7 +66,17 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 - **Drum SIDs:** M/S are views of the lane flags (they click the lane M/S buttons; SID 6 = both hats, lit only when both). Pan adopts the SID card's `input[data-prop=pan]`; `renderDrumBusPanels()` fires `drum-sids-rendered` on `#drumPanel` (every bus tab change rebuilds the cards) and the page re-adopts. Meter: `onChipLevels(levels, busLevels)`, chip peak else bus peak, split by pan. LFO mirrors that SID's `#drumLfoOn0–2` (E1: one drum LFO per drum SID, `drum-lfo-rendered`).
 - **Edit sound…** (and the SID name) opens the U6 drum sound editor on that SID.
 
-## U6 drum sound editor (`src/ui2/drum-editor-modal.js`, `pages.css`)
+## U12 DRUMS columns (2026-12-12; replaces U5's Drum SIDs strips and U6)
+
+Plan and design: [drums-page-plan.md](drums-page-plan.md), [drums-page-design.md](drums-page-design.md).
+
+- **Lane heads (S2):** each `.drum-lane-level` is a horizontal fader (`mountFader(…,{orientation:'horizontal'})`, `.ss-fader--h`) under the lane name in `.ss-drums-lanename`, then the lane LED, then M and S. Lane rows stay 44 px (touch targets). Adoption skips a lane row that already holds `.ss-drums-lanename`.
+- **Columns (S3, `drum-sid-column.js`):** one per `DRUM_SIDS` entry, `data-drum-bus` = bus. Adopted from `#drumBusPanel{bus}` (voice: Sound, Pitch offset, `.drum-bus-waves`, A D S R rows, SID 6 `.drum-hat-edit`) and the `.sid-engine-card` inside it (Model, Boost, filter mode, cutoff, resonance, volume). v1 renders all three bus cards every time (two hidden), so all three columns adopt on each `drum-sids-rendered`. The header is `ss-group__h` (as SYNTH); SID 6's hat buttons become `.ss-pill` there. Focus returns to the twin of a tapped wave or hat button after v1 rebuilds the card. Not on the page: each SID's On switch (`data-prop=enabled`), SID M/S (lane M/S cover it), level meters.
+- **Chips and panel (S4, `drum-sheet.js`):** P.Env (adopts `.drum-bus-pitch .pitch-envelope-editor`), Pulse (the three pulse rows; chip `aria-disabled` unless the wave includes pulse), LFO (clicks `#drumBusTab{bus}` so `drum-lfo-panel-ui.js` shows that bus, then adopts `#drumLfoControls`). One sheet over the page; Esc (document listener while open), × and the scrim close it; focus returns to the chip. The column keeps references to the shape select and pulse range so the chips still read them after they move into the panel.
+- **MIDI knobs:** `findKnobSlider` matches `[data-drum-bus=n] input[data-drum-prop=…]` (card or column).
+- The drum sound editor (U6, below) was removed in S5; its section is kept for history.
+
+## U6 drum sound editor (removed 2026-12-12, U12; was `src/ui2/drum-editor-modal.js`)
 
 - Modal appended to `<body>`: tabs SID 4/5/6 (each clicks the v1 `#drumBusTab{n}`), Play (SID 6: Play CH, Play OH; dispatch `drum-audition` on `#drumPanel`, `sid-studio.js` calls `auditionDrumLane`), Done. While open every element outside the Panic path is `inert` (`inertSiblings`); the top bar sits above the scrim so Panic works. Esc (document listener) and Done close and return focus.
 - Adopts from the active v1 bus card: Edit CH/OH buttons, Sound and Pitch offset selects (readouts), waveform buttons (icons), the ADSR/pulse ranges (faders), and the pitch envelope fieldset (its three selects as readouts; graph and inspector stay v1). From the SID card: model, filter mode (switch), cutoff/resonance/volume (faders), enabled (LED), boost. `drum-slot-voice-ui.js` rebuilds the cards on tab, CH/OH, wave and preset changes → `drum-sids-rendered` → re-adopt (only nodes still in the card are taken; adopted ones were moved out). Focus returns to the twin of a tapped wave or CH/OH button.
