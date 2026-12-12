@@ -7,7 +7,7 @@ import {createNoteWriter} from './note-writes.js?v=__BUILD_ID__';
 import {UnisonSidController} from './unison-sid-controller.js?v=__BUILD_ID__';
 import {emptyMirror,applyMirrorMessage,mirrorDigest,mirrorSummary,createMirrorSender} from './sequencer-mirror.js?v=__BUILD_ID__';
 import {createDrumShadow,drumStepSeconds} from './sequencer-shadow.js?v=__BUILD_ID__';
-import {createDrumPlayer} from './drum-player.js?v=__BUILD_ID__';
+import {createDrumPlayer,drumBusPrimeCommands} from './drum-player.js?v=__BUILD_ID__';
 import {createWorkletDrums} from './worklet-drums.js?v=__BUILD_ID__';
 import {createWorkletGameArp} from './worklet-game-arp.js?v=__BUILD_ID__';
 import {createWorkletNoteController,createNoteControllerProxy} from './worklet-note-controller.js?v=__BUILD_ID__';
@@ -73,7 +73,9 @@ export function sequencerSelfTest(){
   const snare=drums.hit('sn',{note:38,level:70,voice:{wave:'noise',attack:0,decay:0.01,sustain:0,release:0.01}},
    {busFilter:{cutoff:1273,resonance:93,volume:73,mode:'bandpass'},frame:1920});
   expect('snare noise gate',snare.commands.filter(c=>c.register===0x84).at(-1)?.value,0x81);
-  expect('snare noise park',drums.releaseDue(3840).at(-1),{type:'write',register:0x84,value:0x08});
+  // A noise drum's note-off closes the gate and keeps the noise for the release (the worklet
+  // parks it afterwards); parking here cut it mid-decay.
+  expect('snare noise release',drums.releaseDue(3840).at(-1),{type:'write',register:0x84,value:0x80});
   // Worklet drums: with play:true, the shadow's first step (kick + closed hat) gates SID 4 and SID 6.
   const drumMirror={transport:state,
    drumLanes:{kick:{note:36,level:100,voice:{wave:'triangle',decay:0.01,release:0.01}},ch:{note:84,level:20,voice:{wave:'noise',decay:0.01,release:0.01}}},
@@ -113,14 +115,14 @@ export function sequencerSelfTest(){
 }
 
 const api=Object.freeze({
- version:9,
+ version:10,
  arpStep,gameStep,drumStep,
  createTransportState,applyTransportPatch,defaultTransport,
  activeNotes,arpNotes,resolveNote,drumSequence,arpStepMs,gameStepMs,
  createNoteWriter,
  emptyMirror,applyMirrorMessage,mirrorDigest,mirrorSummary,
  createDrumShadow,
- createDrumPlayer,createWorkletDrums,createWorkletGameArp,
+ createDrumPlayer,drumBusPrimeCommands,createWorkletDrums,createWorkletGameArp,
  createWorkletNoteController,createWorkletGenerators,
  selfTest:sequencerSelfTest
 });

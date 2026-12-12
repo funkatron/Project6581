@@ -339,7 +339,7 @@ test('Audio timing line for the worklet Game Arp',()=>{
 test('the worklet processor plays the Game Arp from a queued run, in order with note ops, and reports steps',async()=>{
  const source=readFileSync(new URL('../src/residfp-worklet.js',import.meta.url),'utf8');
  const {default:sequencer}=await import('../src/sequencer-worklet-modules.js');
- assert.equal(sequencer.version,9);
+ assert.equal(sequencer.version,10);
  const messages=[];let Processor;
  const scope=vm.createContext({AudioWorkletProcessor:class{port={postMessage:m=>messages.push(m)}},sampleRate:RATE,currentFrame:0,
   registerProcessor(_name,type){Processor=type}});

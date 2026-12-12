@@ -48,6 +48,15 @@ function copyBusStem(output,exports,ptr,frames){
 // that are already droning.
 const RELEASE_MS=[6,24,48,72,114,168,204,240,300,750,1500,2400,3000,9000,15000,24000];
 const RELEASE_SILENCE_MARGIN=1.25,RELEASE_SILENCE_PAD_MS=30;
+// Drum SIDs (4–6): a noise drum is always parked once its release has ended, with the setting
+// on or off: noise | test, which stops the 8580's hiss through the snare band-pass and hat
+// high-pass (boosted up to 24 dB) and restarts the noise for the next hit. Until 2026-12-11 the
+// note-off itself parked it, mid-decay: a click at the end of every hat and snare. The longer
+// pad covers the up to 33 ms the SID can take to start a release (rate counter wrap).
+const DRUM_PARK_PAD_MS=70,NOISE_ONLY=0x80,PARKED=0x08;
+// Priming a drum SID's filter registers (primeDrumBus): mute, write after the level has
+// glided to 0, unmute once the DC step has decayed (about 150 ms time constant).
+const DRUM_PRIME_MUTE_MS=20,DRUM_PRIME_SETTLE_MS=650;
 class ReleaseSilencer{
   constructor(write,chipCount){
     this.write=write;this.voices=chipCount*3;this.enabled=false;this.silenced=0;
@@ -56,7 +65,12 @@ class ReleaseSilencer{
     this.reset();
   }
   reset(){this.control.fill(0);this.sr.fill(0);this.gateOff.fill(-1);this.deadline.fill(Infinity)}
-  releaseFrames(srValue){return Math.ceil((RELEASE_MS[srValue&15]*RELEASE_SILENCE_MARGIN+RELEASE_SILENCE_PAD_MS)*sampleRate/1000)}
+  releaseFrames(srValue,voice=0){
+    const pad=voice>=DRUM_CHIP_START*3?DRUM_PARK_PAD_MS:RELEASE_SILENCE_PAD_MS;
+    return Math.ceil((RELEASE_MS[srValue&15]*RELEASE_SILENCE_MARGIN+pad)*sampleRate/1000);
+  }
+  /** A drum SID voice playing noise alone: parked after its release whatever the setting. */
+  noiseDrum(voice){return voice>=DRUM_CHIP_START*3&&(this.control[voice]&0xf0)===NOISE_ONLY}
   observe(register,value,frame){
     const chip=register>>5,offset=register&31;
     if(chip*3>=this.voices||offset>20)return;
@@ -65,17 +79,18 @@ class ReleaseSilencer{
       const previous=this.control[voice];this.control[voice]=value;
       if(value&1||!(value&0xf0)){this.gateOff[voice]=-1;this.deadline[voice]=Infinity;return}
       // Gate off with a waveform: release starts now unless it already started.
-      if(previous&1||this.gateOff[voice]<0){this.gateOff[voice]=frame;this.deadline[voice]=frame+this.releaseFrames(this.sr[voice])}
+      if(previous&1||this.gateOff[voice]<0){this.gateOff[voice]=frame;this.deadline[voice]=frame+this.releaseFrames(this.sr[voice],voice)}
     }else if(reg===6){
       this.sr[voice]=value;
-      if(this.gateOff[voice]>=0)this.deadline[voice]=Math.max(this.deadline[voice],this.gateOff[voice]+this.releaseFrames(value));
+      if(this.gateOff[voice]>=0)this.deadline[voice]=Math.max(this.deadline[voice],this.gateOff[voice]+this.releaseFrames(value,voice));
     }
   }
   due(frame){
-    if(!this.enabled)return;
     for(let voice=0;voice<this.voices;voice++){
       if(this.deadline[voice]>frame)continue;
-      const value=this.control[voice]&0x0e;
+      const park=this.noiseDrum(voice);
+      if(!this.enabled&&!park)continue;
+      const value=park?PARKED:this.control[voice]&0x0e;
       this.control[voice]=value;this.deadline[voice]=Infinity;this.gateOff[voice]=-1;
       this.write((voice/3|0)*0x20+(voice%3)*7+4,value);this.silenced++;
     }
@@ -119,6 +134,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.drumShadow=null;this.shadowStatusFrame=-Infinity;
     // Step 3c-2: the worklet plays drum steps (worklet-drums.js) when the page asks.
     this.workletDrums=null;this.drumCommands=[];
+    // Drum chips whose filter registers were written once ahead of the first hit (primeDrumBus).
+    this.drumPrimed=[false,false,false];this.drumPrimes=[];
     // Step G2: page note-controller calls arrive as ops in the write queue
     // (worklet-note-controller.js); null until the first op.
     this.noteController=null;this.noteControllerMissing=0;
@@ -173,8 +190,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       else if(data?.type==='set-chip-level'){
         // A drum hit's velocity (page-timed drums): output level after the chip, 0..1.
-        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.level))
+        if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.level)){
+          this.drumLevelTaken(data.chip);
           this.exports?.sid_set_chip_level?.(data.chip,Math.round(Math.max(0,Math.min(1,data.level))*1000));
+        }
       }
       else if(data?.type==='set-chip-mute'){
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT)
@@ -274,7 +293,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Release tracking wraps the active exports (threaded stand-in included),
       // so silencing writes reach whichever engine renders.
-      this.exports=this.scaleVolume(this.trackReleases(active));
+      this.exports=this.scaleVolume(this.drumVolume(this.trackReleases(active)));
+      this.drumPrimed.fill(false);this.drumPrimes=[];
+      for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
       this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
@@ -288,9 +309,45 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     try{
       this.mirror=api.applyMirrorMessage(this.mirror??api.emptyMirror(),message);
       this.mirrorError=null;
+      if(message?.part==='drum-bus')for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
     }catch(err){this.mirrorError=String(err?.message??err)}
     this.mirrorStatusPending=true;
     this.flushMirrorStatus();
+  }
+  /**
+   * Once per engine start and drum SID: write the bus filter's registers before the first
+   * hit, with the SID's output muted until the DC step that the first filter-mode and routing
+   * write makes has died away (it was a thump under the first kick, snare and hat). A hit in
+   * that time takes the level over (drumLevelTaken) and plays as before.
+   */
+  primeDrumBus(bus){
+    const api=globalThis.project6581Sequencer,e=this.exports;
+    if(!Number.isInteger(bus)||bus<0||bus>=this.drumPrimed.length||this.drumPrimed[bus])return;
+    const filter=this.mirror?.drumBuses?.[bus]?.filter;
+    if(!e?.sid_set_chip_level||!api?.drumBusPrimeCommands||!filter)return;
+    const chip=DRUM_CHIP_START+bus;
+    let writes;
+    try{writes=api.drumBusPrimeCommands(filter,chip)}catch{return}
+    this.drumPrimed[bus]=true;
+    e.sid_set_chip_level(chip,0);
+    this.drumPrimes.push({chip,writes,writeAt:currentFrame+Math.round(DRUM_PRIME_MUTE_MS*sampleRate/1000),
+      restoreAt:currentFrame+Math.round(DRUM_PRIME_SETTLE_MS*sampleRate/1000)});
+  }
+  /** A hit set this drum SID's level: priming no longer owns it. */
+  drumLevelTaken(chip){
+    if(this.drumPrimes.length)this.drumPrimes=this.drumPrimes.filter(prime=>prime.chip!==chip);
+  }
+  runDrumPrimes(){
+    if(!this.drumPrimes.length)return;
+    const e=this.exports;
+    for(const prime of this.drumPrimes){
+      if(prime.writes&&currentFrame>=prime.writeAt){
+        for(const command of prime.writes)if(command.type==='write')e.sid_write(command.register,command.value);
+        prime.writes=null;
+      }
+      if(currentFrame>=prime.restoreAt){e.sid_set_chip_level(prime.chip,1000);prime.done=true}
+    }
+    this.drumPrimes=this.drumPrimes.filter(prime=>!prime.done);
   }
   applySequencerShadow(message){
     const api=globalThis.project6581Sequencer;
@@ -440,7 +497,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     const e=this.exports;
     for(const command of commands){
       if(command.type==='write'){e.sid_write(command.register,command.value);this.writes++}
-      else if(command.type==='chip-level')e.sid_set_chip_level?.(command.chip,Math.round(command.level*1000));
+      else if(command.type==='chip-level'){this.drumLevelTaken(command.chip);e.sid_set_chip_level?.(command.chip,Math.round(command.level*1000))}
       else if(command.type==='pitch-envelope-start')this.startPitchEnvelope(command);
       else if(command.type==='pitch-envelope-retune')this.retunePitchEnvelope(command);
       else if(command.type==='pitch-envelope-stop')this.stopPitchEnvelope(command);
@@ -644,6 +701,44 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
     return Object.create(e,overrides);
   }
+  /**
+   * Drum SIDs (4–6): the $D418 volume nibble is applied as output level, not written.
+   * On the 8580 each volume step moves the chip's DC, and the drum boost (up to 24 dB)
+   * makes that a click: at the first hit after start (volume 0 → the lane's, about −20 dBFS),
+   * between lanes of different level on one SID (closed and open hat), and on every step of
+   * a volume LFO. The chip always gets volume 15 (the same DC as its reset state) and the
+   * nibble becomes a factor of the native output level (sid_set_chip_level, a ~1 ms glide
+   * after the chip), multiplied with the hit's velocity level. The emulated volume is linear
+   * in the nibble (within 4 %), so loudness is unchanged. Filter mode bits are written as given.
+   * Without sid_set_chip_level (an older WASM), writes pass through unchanged.
+   */
+  drumVolume(e){
+    if(typeof e.sid_set_chip_level!=='function')return e;
+    const chips=SID_CHIP_COUNT-DRUM_CHIP_START;
+    const volume=new Array(chips).fill(1),hit=new Array(chips).fill(1);
+    const apply=index=>e.sid_set_chip_level(DRUM_CHIP_START+index,Math.round(volume[index]*hit[index]*1000));
+    const forget=()=>{volume.fill(1);hit.fill(1)};
+    const overrides={
+      sid_write:{value:(register,value)=>{
+        const index=(register>>5)-DRUM_CHIP_START;
+        if(index>=0&&index<chips&&(register&0x1f)===0x18){
+          const next=(value&15)/15;
+          if(next!==volume[index]){volume[index]=next;apply(index)}
+          value|=15;
+        }
+        e.sid_write(register,value);
+      }},
+      sid_set_chip_level:{value:(chip,permille)=>{
+        const index=chip-DRUM_CHIP_START;
+        if(!(index>=0&&index<chips)){e.sid_set_chip_level(chip,permille);return}
+        hit[index]=Math.max(0,Math.min(1000,permille))/1000;
+        apply(index);
+      }},
+      sid_init:{value:(model,rate)=>{forget();return e.sid_init(model,rate)}}
+    };
+    if(e.sid_reset)overrides.sid_reset={value:()=>{forget();for(let index=0;index<chips;index++)apply(index);return e.sid_reset()}};
+    return Object.create(e,overrides);
+  }
   /** A melodic SID's velocity level (0..1), from a note-on; the written volume ramps to it. */
   setChipLevel(chip,level){
     if(!Number.isInteger(chip)||chip<0||chip>=DRUM_CHIP_START||!this.chipLevel)return;
@@ -693,6 +788,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(Math.abs(this.pressureTarget-this.pressure)<0.001)this.pressure=this.pressureTarget;
     }
     this.rampChipLevels();
+    this.runDrumPrimes();
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;
     for(const item of this.queue){
