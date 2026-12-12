@@ -104,32 +104,22 @@ Open `?ui=2`, SEQ.
 - [ ] Reset steps (asks first) and Clear latch work. Edits mark `*`.
 - [ ] No timing difference compared with `?ui=1` while dragging step faders.
 
-## DRUMS (U5)
+## DRUMS (U5, columns since U12)
 
-Open `?ui=2`, DRUMS.
+Open DRUMS.
 
 - [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Groove import and export work.
 - [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
 - [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
-- [ ] Lane levels: each fader changes its lane; the LED goes dark when the lane is muted or soloed out.
-- [ ] Drum SIDs: M/S on SID 4 and SID 5 match the Kick and Snare lane M/S both ways; SID 6 M/S sets both hats and lights only when both are on.
-- [ ] Pan fader per SID moves the sound; the stereo meter moves during Preview.
-- [ ] LFO on each SID card switches that SID's own drum LFO (SID 4, 5 and 6 independently).
-- [ ] SID name or Edit sound… opens the drum sound editor on that SID's tab.
-- [ ] No timing difference compared with `?ui=1` during Preview while dragging lane levels and pan.
-
-## Drum sound editor (U6)
-
-Open `?ui=2`, DRUMS, Edit sound….
-
-- [ ] Tabs SID 4 / 5 / 6; Play auditions (SID 6: Play CH and Play OH; they don't change the CH/OH selection).
-- [ ] Voice: Sound, Pitch offset ("Offset (CH + OH)" on SID 6), SID model, waveform buttons, A/D/S/R; PW, PWM and Rate appear only with Pulse on.
-- [ ] SID 6: Edit CH / OH switches what Voice and Pitch envelope edit.
-- [ ] Bus filter: LP/BP/HP, Cut, Res, Vol. Output: On, Boost, Pan (same value as the DRUMS page), level meter during Preview.
-- [ ] Pitch envelope: Shape, Curve, End; drag points in the graph.
-- [ ] Drum LFO module follows the SID tab (title shows the SID); each SID keeps its own settings.
-- [ ] Done and Esc close and return focus; Panic works while it is open; the page behind can't be touched.
-- [ ] Edited ADSR values stay where you put them after switching tabs (they used to shrink by the lane level).
+- [ ] Lane levels: the horizontal fader under each lane name changes its lane; double-tap sets 100; the LED goes dark when the lane is muted or soloed out.
+- [ ] The whole page fits without scrolling; the three SID columns line up.
+- [ ] Each column: Sound, Pitch, Model, Boost readouts; wave buttons (more than one may be lit); A D S R; LP/BP/HP, Cut, Res; Vol, Pan. Each moves the sound while Preview plays.
+- [ ] SID 6: Closed hat | Open hat in the header switches Sound, waves and A D S R (and the P.Env and Pulse panels), not the filter or output. Nothing on screen moves.
+- [ ] Pulse chip is dim on a noise drum; add the pulse wave and it lights and opens a small pop-up above it with PW, PWM and Rate; tap outside to close.
+- [ ] P.Env opens the same pitch sheet as SYNTH, on that SID's tab (SID 4 / 5 / 6): Shape, Curve, End; drag points in the graph. The chip shows the shape.
+- [ ] LFO: the light beside the chip switches that SID's drum LFO; the chip opens wave, rate, depth, On, Sync and target for that SID only.
+- [ ] Each panel closes by tapping outside it or ×; on Raiden also with Esc. Focus returns to the chip.
+- [ ] No timing difference while dragging lane levels and column faders during Preview.
 
 ## Drum pads (U7)
 
@@ -150,12 +140,12 @@ Open `?ui=2`, DRUMS, Edit sound….
 
 ## Help and accessibility (U9)
 
-Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mjs` (unnamed controls, duplicate ids, landmarks, tab-order jumps on every page and drum editor tab).
+Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mjs` (unnamed controls, duplicate ids, landmarks, tab-order jumps on every page, the DRUMS columns and each drum chip panel).
 
 - [ ] Each section ? opens its own help in the design-system popup; × and tapping outside close it; focus returns to the ?.
 - [ ] VoiceOver rotor → Landmarks: banner (top bar), the page, and each section by name (e.g. "Phaser").
 - [ ] VoiceOver swipe order follows the screen: top bar, then each section left to right. SYNTH reads one SID column at a time; SEQ Steps reads one step at a time (pitch, then length).
-- [ ] DRUMS: each SID card's Pan reads "SID 4 Pan" (5, 6) with its value.
+- [ ] DRUMS: each column's faders read with their SID (e.g. "SID 5 bus filter cutoff") and value.
 - [ ] Section header text is white on orange and easy to read.
 
 ## Page-specific
@@ -164,8 +154,7 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | --- | --- |
 | SYNTH | Slim keyboard (longer faders) |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
-| DRUMS | Lane mute/solo stays in sync with the Drum SIDs mute/solo; silent open-hat steps are hatched; pads drawer |
-| Drum sound editor | Opens as a modal; Panic works while it is open; Play CH and Play OH on SID 6; pulse controls appear only with Pulse |
+| DRUMS | Silent open-hat steps are hatched; pads drawer; chip panels open and close; Launchkey knobs move the focused drum SID's column faders |
 | FX | Keys, Drums and Bypass follow the one-state rule; disabled effects are hatched; Limiter, post meters and Reduction show "Coming soon" until supported |
 
 ## Log
