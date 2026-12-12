@@ -20,6 +20,7 @@ import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=__BUILD_ID__'
 import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createDrumSidColumn} from './drum-sid-column.js?v=__BUILD_ID__';
 import {createDrumSheet} from './drum-sheet.js?v=__BUILD_ID__';
+import {createPitchSheet} from './pitch-sheet.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
@@ -99,9 +100,12 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  sidsModule.element.classList.add('ss-drums-sids');
  // One column per drum SID, like the SYNTH page (drum-sid-column.js). Its chips open the
  // P.Env, Pulse and LFO panel (drum-sheet.js).
- let sheet=null;
+ let sheet=null,pitch=null;
+ // P.Env opens the SYNTH page's pitch sheet (one instance here, SID 4–6 tabs, no vibrato group);
+ // Pulse and LFO open the drum panel (drum-sheet.js).
+ const openChip=(kind,bus,from)=>kind==='penv'?pitch?.open(bus,from):sheet?.open(kind,bus,from);
  const sids=DRUM_SIDS.map(spec=>{
-  const col=createDrumSidColumn({spec,onChip:(kind,bus,from)=>(onChip??((k,b,f)=>sheet?.open(k,b,f)))(kind,bus,from),doc,win});
+  const col=createDrumSidColumn({spec,onChip:(kind,bus,from)=>(onChip??openChip)(kind,bus,from),doc,win});
   col.element.style.setProperty('background',tintBackground(spec.tint));
   col.lfo.addEventListener('click',()=>toggleLfo(spec.bus));
   sidsModule.body.append(col.element);
@@ -214,6 +218,11 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  }
  function adoptPans(){
   for(const sid of sids)sid.col.adopt($('drumBusPanel'+sid.spec.bus));
+  // Each bus card's pitch envelope editor (the edited lane's on SID 6) goes to the pitch sheet.
+  for(const sid of sids){
+   const editor=$('drumBusPanel'+sid.spec.bus)?.querySelector('.drum-bus-pitch .pitch-envelope-editor');
+   if(editor)pitch?.adopt(sid.spec.bus,editor);
+  }
   for(const sid of sids){
    const input=panel.querySelector('.sid-engine-card[data-engine="'+sid.spec.chip+'"] input[data-prop="pan"]');
    if(!input||input===sid.panInput)continue;
@@ -247,7 +256,14 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  // The chips' panel (S4), over the page like the SYNTH pitch sheet. Created after the page's
  // listeners: on `drum-sids-rendered` the columns adopt first, then the open panel.
  sheet=createDrumSheet({host:page,$,onHelp,doc,win});
+ pitch=createPitchSheet({doc,host:page,onHelp,vibrato:false,idPrefix:'ui2DrumPitchTab',
+  sids:DRUM_SIDS.map(spec=>({label:'SID '+spec.sid+' '+spec.name,tint:spec.tint})),
+  onChange:()=>{for(const sid of sids)sid.col.refresh()}});
+ for(const sid of sids){
+  const editor=$('drumBusPanel'+sid.spec.bus)?.querySelector('.drum-bus-pitch .pitch-envelope-editor');
+  if(editor)pitch.adopt(sid.spec.bus,editor);
+ }
  // Values edited in the panel show on the chips (P.Env shape, pulse width).
  for(const type of ['input','change'])page.addEventListener(type,()=>{for(const sid of sids)sid.col.refresh()});
- return {element:page,refresh,sids,sheet};
+ return {element:page,refresh,sids,sheet,pitch};
 }
