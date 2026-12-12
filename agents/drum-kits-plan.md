@@ -62,6 +62,11 @@ Saved in grooves, and in patches saved with **Include drum kit and pattern** (se
 
 - `FACTORY_PRESETS` (Drums category) gains the sounds the kits need, each a normal factory preset: **Clean Kick** and **Clean Snare** (8580), **Pulse Kick** (pulse + pitch drop), **Sync Hat Closed / Open** (ring and sync), **Rimshot**, **Mid Tom**, **High Tom**. Each with a `voice` and default `pitchEnvelope` as the existing drum presets.
 - `FACTORY_DRUM_KITS` adds **Clean 8580**, **Electro**, **Percussion** (lanes: Low Tom, Rimshot, Mid Tom in place of CH, Noise Clap in place of OH; lane names stay Kick/Snare/CH/OH in this round).
+- **Reference study first (Edward, 2026-12-12: "listen to some SID songs for inspiration").** Before drafting the sounds, capture how classic tunes build their drums. Claude can't listen, so it reads the register writes:
+  - Run each tune with `libsidplayfp-wasm` (`npm install --no-save --package-lock=false libsidplayfp-wasm`; `scripts/sid-lab-playback-probe.mjs`), sampling the registers every frame.
+  - For each drum hit, record the per-frame waveform sequence (e.g. noise on frame 1, then pulse or triangle), the pitch drop in semitones per frame, ADSR, pulse width, and filter mode and cutoff.
+  - Write the findings to `agents/drum-reference-notes.md` (no tune data checked in), and base Pulse Kick, Clean Kick/Snare, Rimshot, the toms and the sync hats on those patterns.
+  - The HVSC mirrors are blocked from the cloud sandbox, so Edward attaches the `.sid` files. Suggested set: Rob Hubbard (Commando, Monty on the Run), Martin Galway (Wizball), Jeroen Tel (Cybernoid II), Ben Daglish (The Last Ninja), Chris Hülsbeck (Turrican II).
 - Drafts only: Edward tunes by ear afterwards (K5 is that pass).
 - Tests: the factory audition matrix (`src/factory-audition-matrix.js`) covers the new presets; each kit renders its groove in the Node render without errors and with hits on time (`npm run drum-audio:timing` pattern per kit); the kits sound distinct by a crude check (RMS spectrum centroid differs between kits by more than a set margin per lane).
 - **Done when:** four kits listed; each plays the factory groove in the Node render; drum fixtures still pass for Factory 6581.
