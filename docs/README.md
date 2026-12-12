@@ -14,6 +14,7 @@ Start with the [playable synth](https://funkatron.github.io/Project6581/) or the
 | Doc | Purpose |
 | --- | --- |
 | [live-sid-engine.md](live-sid-engine.md) | WASM + AudioWorklet, routing, layer mode, LFO split |
+| [daw-routing.md](daw-routing.md) | Recording into a DAW, playing from its MIDI tracks, following its clock (Linux, macOS, Windows) |
 | [pitch-envelope.md](pitch-envelope.md) | Per-note pitch sweeps (worklet path, presets) |
 | [latency-investigation.md](latency-investigation.md) | Input-to-buffer diagnostics (not speaker latency) |
 | [audio-clock-lfo-investigation.md](audio-clock-lfo-investigation.md) | Future LFO scheduling research |
