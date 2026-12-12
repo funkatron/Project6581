@@ -115,7 +115,7 @@ Open DRUMS.
 - [ ] The whole page fits without scrolling; the three SID columns line up.
 - [ ] Each column: Sound, Pitch, Model, Boost readouts; wave buttons (more than one may be lit); A D S R; LP/BP/HP, Cut, Res; Vol, Pan. Each moves the sound while Preview plays.
 - [ ] SID 6: Closed hat | Open hat in the header switches Sound, waves and A D S R (and the P.Env and Pulse panels), not the filter or output. Nothing on screen moves.
-- [ ] Pulse chip is dim on a noise drum; add the pulse wave and it lights and opens PW, PWM and Rate.
+- [ ] Pulse chip is dim on a noise drum; add the pulse wave and it lights and opens a small pop-up above it with PW, PWM and Rate; tap outside to close.
 - [ ] P.Env opens the same pitch sheet as SYNTH, on that SID's tab (SID 4 / 5 / 6): Shape, Curve, End; drag points in the graph. The chip shows the shape.
 - [ ] LFO: the light beside the chip switches that SID's drum LFO; the chip opens wave, rate, depth, On, Sync and target for that SID only.
 - [ ] Each panel closes by tapping outside it or ×; on Raiden also with Esc. Focus returns to the chip.
