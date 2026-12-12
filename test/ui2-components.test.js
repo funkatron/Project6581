@@ -47,6 +47,18 @@ test('fader drag: input events while moving, one change on release, no jump on t
  assert.equal(ticks.layoutReads,1,'one layout read per gesture');
 });
 
+test('horizontal fader: right raises the value by the ticks\' width; vertical movement is ignored',()=>{
+ const {slot,input,events,ticks,fader}=faderSetup({orientation:'horizontal'});
+ assert.ok(fader.element.classList.contains('ss-fader--h'));
+ ticks.rect={top:0,left:0,width:100,height:16,bottom:16,right:100};
+ fire(slot,'pointerdown',{pointerId:1,clientX:10,clientY:5});
+ fire(slot,'pointermove',{pointerId:1,clientX:60,clientY:80});
+ assert.equal(input.value,'90','+50 px of a 100 px travel is +50');
+ fire(slot,'pointermove',{pointerId:1,clientX:0,clientY:80});
+ fire(slot,'pointerup',{pointerId:1,clientX:0});
+ assert.deepEqual(events,['input:90','input:30','change:30']);
+});
+
 test('fader: a tap with no movement fires nothing; a double-tap resets to the default',()=>{
  const {slot,input,events,clock}=faderSetup({defaultValue:25});
  const tap=()=>{

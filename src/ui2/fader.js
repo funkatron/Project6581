@@ -29,12 +29,14 @@ export function rangeOf(input,{curve='linear',step}={}){
  * @param {HTMLInputElement} input existing range input (moved into the skin)
  * @param {object} options label, color (sid1|sid2|sid3|global|kick|snare|hat),
  *   curve (linear|log|db), step (override), defaultValue, format(value) → text,
- *   track (px, lengthens the slot), now() for tests
+ *   track (px, lengthens the slot), orientation (vertical|horizontal: a horizontal
+ *   fader drags left-right and reads its travel from the ticks' width), now() for tests
  */
 export function mountFader(input,{label='',color='global',curve='linear',step,defaultValue=null,
- format=value=>String(value),track=null,doc=globalThis.document,now=()=>performance.now()}={}){
+ format=value=>String(value),track=null,orientation='vertical',doc=globalThis.document,now=()=>performance.now()}={}){
+ const horizontal=orientation==='horizontal';
  const range=rangeOf(input,{curve,step});
- const root=make(doc,'div','ss-fader ss-fader--'+color);
+ const root=make(doc,'div','ss-fader ss-fader--'+color+(horizontal?' ss-fader--h':''));
  const lab=make(doc,'span','ss-fader__lab');
  lab.textContent=label;
  lab.setAttribute('aria-hidden','true');
@@ -82,6 +84,7 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
  };
 
  // Drag state: the first pointer drags; any further pointer only switches fine mode.
+ // startY holds the start coordinate on the drag axis (clientX when horizontal).
  let drag=null,primary=null,startY=0,startValue='',startTime=0,moved=0,shift=false,lastTapAt=-Infinity;
  const extra=new Set();
  const syncFine=()=>drag?.setFine(shift||extra.size>0);
@@ -97,8 +100,9 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
   primary=event.pointerId;
   slot.setPointerCapture?.(event.pointerId);
   // The only layout read of the gesture: the ticks span exactly the cap's travel.
-  const travel=ticks.getBoundingClientRect().height;
-  startY=event.clientY;startValue=input.value;startTime=now();moved=0;shift=Boolean(event.shiftKey);
+  const box=ticks.getBoundingClientRect();
+  const travel=horizontal?box.width:box.height;
+  startY=horizontal?event.clientX:event.clientY;startValue=input.value;startTime=now();moved=0;shift=Boolean(event.shiftKey);
   drag=createRelativeDrag({value:Number(input.value),travel,range});
   syncFine();
   root.classList.add('is-active');
@@ -107,7 +111,8 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
  slot.addEventListener('pointermove',event=>{
   if(event.pointerId!==primary||!drag)return;
   if(Boolean(event.shiftKey)!==shift){shift=Boolean(event.shiftKey);syncFine()}
-  const dy=event.clientY-startY;
+  // Up and right both raise the value: createRelativeDrag takes down-positive movement.
+  const dy=horizontal?startY-event.clientX:event.clientY-startY;
   moved=Math.max(moved,Math.abs(dy));
   commit(drag.move(dy));
  });
