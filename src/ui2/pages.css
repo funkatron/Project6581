@@ -292,6 +292,43 @@
 :root[data-ui="2"] .ss-drums-row>.ss-module{display:flex;flex-direction:column;min-height:0}
 :root[data-ui="2"] .ss-drums-row .ss-module__body{flex:1;min-height:0;flex-direction:row;gap:calc(6 * var(--u))}
 :root[data-ui="2"] .ss-drums-sids{flex:1 1 auto;min-width:0}
+/* DRUMS chip panel (S4, drum-sheet.js): over the Drum SIDs row, like the SYNTH pitch sheet. */
+:root[data-ui="2"] .ss-dsheet__scrim{z-index:40}
+:root[data-ui="2"] .ss-dsheet{position:absolute;left:calc(10 * var(--u));right:calc(10 * var(--u));bottom:calc(8 * var(--u));min-height:calc(260 * var(--u));z-index:41;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--rule);border-radius:calc(8 * var(--u));box-shadow:0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(0,0,0,.35);overflow:hidden}
+:root[data-ui="2"] .ss-dsheet[hidden],:root[data-ui="2"] .ss-dsheet__scrim[hidden]{display:none}
+:root[data-ui="2"] .ss-dsheet__head{display:flex;align-items:center;gap:calc(8 * var(--u));padding:0 calc(4 * var(--u)) 0 calc(12 * var(--u))}
+:root[data-ui="2"] .ss-dsheet__spacer{flex:1}
+:root[data-ui="2"] .ss-dsheet__title{margin:0;font:700 calc(11.5 * var(--u))/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
+:root[data-ui="2"] .ss-dsheet__body{flex:1;min-height:0;display:flex;gap:calc(12 * var(--u));padding:calc(12 * var(--u)) calc(14 * var(--u))}
+:root[data-ui="2"] .ss-dsheet:is([data-kind=pulse],[data-kind=lfo]) .ss-dsheet__body{justify-content:center}
+:root[data-ui="2"] .ss-dsheet__faders .ss-fader{width:calc(56 * var(--u))}
+:root[data-ui="2"] .ss-dsheet__faders .ss-fader__slot{height:calc(170 * var(--u));flex:none}
+:root[data-ui="2"] .ss-dsheet__field{display:flex;flex-direction:column;gap:calc(3 * var(--u));min-width:calc(180 * var(--u))}
+:root[data-ui="2"] .ss-dsheet #drumLfoControls{display:block}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-envelope-editor{flex:1;min-width:0;margin:0;padding:0;border:0;display:flex;gap:calc(10 * var(--u));align-items:flex-start;background:transparent}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-envelope-editor>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] label.pitch-template{min-height:0}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-custom{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(8 * var(--u)) calc(12 * var(--u))}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-custom[hidden]{display:none}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-custom-row{grid-column:1/-1;display:flex;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .ss-readout-wrap{display:block;width:calc(140 * var(--u))}
+:root[data-ui="2"] .ss-dsheet .ss-dsheet__penvro{flex-direction:column;align-items:stretch;gap:calc(4 * var(--u));width:100%;height:auto}
+:root[data-ui="2"] .ss-dsheet__penvro .ss-readout__lab{font:700 calc(10 * var(--u))/calc(12 * var(--u)) var(--font-sans);letter-spacing:.06em;text-transform:uppercase;text-align:left;width:auto}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-graph-frame{height:calc(170 * var(--u));min-width:0;background:var(--readout-bg);border:0;border-radius:calc(4 * var(--u));box-shadow:inset 0 1px 3px rgba(0,0,0,.8)}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-graph .pitch-curve{stroke:var(--readout-ink)}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-graph .pitch-zero{stroke:#5a3a30}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-inspector{display:flex;flex-direction:column;gap:calc(8 * var(--u));width:calc(110 * var(--u));color:var(--ink);font:700 calc(11 * var(--u))/1.2 var(--font-sans)}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-inspector label{display:flex;flex-direction:column;gap:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-inspector input{height:calc(40 * var(--u));min-height:0;box-sizing:border-box;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--readout-bg);color:var(--readout-ink);font:600 calc(14 * var(--u))/1 var(--font-mono)}
+:root[data-ui="2"] .ss-dsheet[data-kind=penv] .pitch-inspector button{height:calc(40 * var(--u));min-height:0;border-radius:calc(5 * var(--u));border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);font:700 calc(12 * var(--u))/1 var(--font-sans)}
+:root[data-ui="2"] .ss-dsheet-lfoset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:calc(10 * var(--u))}
+:root[data-ui="2"] .ss-dsheet-lforow{display:flex;gap:calc(6 * var(--u));align-items:stretch}
+:root[data-ui="2"] .ss-dsheet-lforow .ss-fader{--fader-track:calc(130 * var(--u))}
+:root[data-ui="2"] .ss-dsheet-lfoleds{display:flex;flex-direction:column;gap:calc(6 * var(--u));padding-top:calc(22 * var(--u))}
+:root[data-ui="2"] .ss-dsheet-lfoleds .ss-led{width:calc(44 * var(--u))}
+:root[data-ui="2"] .ss-dsheet-lforow--2{flex-direction:column}
+:root[data-ui="2"] .ss-dsheet-lfonote{margin:0;font:600 calc(11 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted)}
+:root[data-ui="2"] .ss-dsheet-lfonote[hidden]{display:none}
 /* Drum SID columns (S3, drum-sid-column.js): header · readouts · Voice | Filter | Output · chips */
 :root[data-ui="2"] .ss-drums-sids.ss-module{gap:calc(4 * var(--u));padding-bottom:calc(4 * var(--u))}
 :root[data-ui="2"] .ss-drums-sids .ss-module__body{gap:calc(6 * var(--u));padding:calc(4 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u))}

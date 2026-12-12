@@ -19,6 +19,7 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createDrumSidColumn} from './drum-sid-column.js?v=__BUILD_ID__';
+import {createDrumSheet} from './drum-sheet.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
@@ -97,9 +98,10 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  const sidsModule=createModule({title:'Drum SIDs',helpKey:'drum-sids',onHelp,doc});
  sidsModule.element.classList.add('ss-drums-sids');
  // One column per drum SID, like the SYNTH page (drum-sid-column.js). Its chips open the
- // P.Env, Pulse and LFO panels (S4); until then they do nothing.
+ // P.Env, Pulse and LFO panel (drum-sheet.js).
+ let sheet=null;
  const sids=DRUM_SIDS.map(spec=>{
-  const col=createDrumSidColumn({spec,onChip:(kind,bus,from)=>onChip?.(kind,bus,from),doc,win});
+  const col=createDrumSidColumn({spec,onChip:(kind,bus,from)=>(onChip??((k,b,f)=>sheet?.open(k,b,f)))(kind,bus,from),doc,win});
   col.element.style.setProperty('background',tintBackground(spec.tint));
   col.lfo.addEventListener('click',()=>toggleLfo(spec.bus));
   sidsModule.body.append(col.element);
@@ -242,5 +244,10 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
 
  adoptPans();
  adoptGrid();
- return {element:page,refresh,sids};
+ // The chips' panel (S4), over the page like the SYNTH pitch sheet. Created after the page's
+ // listeners: on `drum-sids-rendered` the columns adopt first, then the open panel.
+ sheet=createDrumSheet({host:page,$,onHelp,doc,win});
+ // Values edited in the panel show on the chips (P.Env shape, pulse width).
+ for(const type of ['input','change'])page.addEventListener(type,()=>{for(const sid of sids)sid.col.refresh()});
+ return {element:page,refresh,sids,sheet};
 }

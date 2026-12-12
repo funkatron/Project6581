@@ -67,6 +67,17 @@ for (const engine of engines) {
     const columnsAfter = await drumColumns();
     assert.deepEqual(columnsAfter, columnsBefore.map(c => ({ ...c })), 'no duplicates and no width change after a rebuild');
     await page.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="ch"]').click();
+    // S4: each chip opens its panel over the page; Esc closes it and focus returns to the chip.
+    const drumSheet = () => page.evaluate(() => { const s = document.querySelector('.ss-dsheet'); return { open: !s.hidden, kind: s.dataset.kind }; });
+    for (const [kind, bus] of [['penv', 0], ['lfo', 2]]) {
+      const chipButton = page.locator('.ss-dsid[data-drum-bus="' + bus + '"] .ss-dsid__chip--' + kind);
+      await chipButton.click();
+      assert.deepEqual(await drumSheet(), { open: true, kind }, kind + ' panel opens');
+      await page.keyboard.press('Escape');
+      assert.equal((await drumSheet()).open, false, kind + ' panel closes on Esc');
+      assert.equal(await chipButton.evaluate(node => node === document.activeElement), true, 'focus back on the ' + kind + ' chip');
+    }
+    assert.equal(await page.evaluate(() => document.querySelector('.ss-dsheet #drumLfoControls fieldset')?.dataset.sid), '6', 'the LFO panel shows SID 6');
     await page.locator('#tabVoice').click();
     // The engine must actually finish initialization, not merely display its UI.
     const waitReady = async (model, timeout = 25000) => {
