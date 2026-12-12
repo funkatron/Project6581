@@ -1,7 +1,7 @@
 {
   "name": "project6581",
   "private": true,
-  "version": "0.104.1",
+  "version": "0.105.0",
   "type": "module",
   "scripts": {
     "test": "node --test",
