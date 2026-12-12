@@ -427,15 +427,18 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Completion checks:** the owner signs off the design and an iPad pass; each drum SID's main sound controls are reachable without opening the editor; existing drum tests and fixtures pass unchanged.
 
-## Planned: drum hits on time (SID envelope delay)
+## Drum hits on time (SID envelope delay)
 
 **Found 2026-12-11 while fixing drum clicks.** Most drum hits sound about 33 ms after their step, and now and then one sounds on time. It is the SID's envelope delay ("ADSR bug"): the envelope's rate counter is never reset, so when a gate opens while the counter is past the attack rate's value, the attack waits for the counter to wrap (32,768 cycles, 33 ms). reSIDfp emulates it. Measured in the Node render: closed hat on every other step, delays of 0 and 31.6–33.7 ms.
 
 C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` two frames before the note (GoatTracker's HR/gate timer, Furnace's envelope reset time). A live pad has no two frames of warning, so:
 
-- [ ] **Rotate the three voices of each drum SID** (Edward's idea, 2026-12-11): each hit plays on the next voice, which was restarted (gate off, ADSR `$0000`) after its own last hit ended and has had 33 ms to settle, so its attack starts at once. Works for pads and the sequencer alike. To check: the hit's `SR` write must not move the counter before the gate (write the release nibble at note-off); route all three voices through the bus filter; the hat choke becomes an explicit gate-off of the previous voice; a voice still releasing when its turn comes (long open hats at fast rates) is as late as today.
-- [ ] Measure in the Node render (`scripts/drum-sequence-node-render.mjs`): onset minus step time for every hit, before and after; add it to the drum audio analysis so CI holds it.
-- [ ] Then re-check **Clock offset** advice in the DAW routing guide: with hits on time, no fixed offset is needed for the drums.
+- [x] **Rotate the three voices of each drum SID** (Edward's idea, 2026-12-11; built 2026-12-12 in the worklet, `drumVoices` in `src/residfp-worklet.js`): each hit plays on the next voice. The previous voice is restarted (`SR` and `AD` `$00`) when the next hit arrives, so it is rested two hits later; that is also the choke (one hit at a time per drum SID). Works for pads and the sequencer, page and worklet timing, threaded render on or off.
+- [x] **The one-in-ten miss** (found while building): for one cycle after the gate the SID compares the rate counter with the decay rate, so even a rested voice was late one time in ten. The gate is written with decay = attack and sustain 15; the real `AD` and `SR` follow one block later.
+- [x] Measured in the Node render (`npm run drum-audio:timing`, in CI at 48, 44.1 and 96 kHz): 112 hits in six patterns, 90 late (31–35 ms) before, 0 after (−2.5…+2.3 ms).
+- [x] **Clock offset** advice removed from the DAW routing guide.
+- [ ] **By ear on Raiden and iPad.** With every hit on time the envelopes run as set: closed and open hats are shorter and quieter than the late hits were (closed hat peak about −5 dB), the snare a little louder. Adjust the kit's levels and decays if wanted ("better drum sounds" below).
+- Limit: hits less than about 20 ms apart on one drum SID can still be late (a restarted voice needs 40 ms).
 
 ## Planned: better drum sounds and more drum kits
 
