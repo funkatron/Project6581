@@ -30,7 +30,8 @@ test('FX sections and drum editor sections each have their own help',()=>{
  assert.match(editor,/title:'Bus filter',helpKey:'drum-bus-filter'/);
  assert.match(editor,/title:'Output',helpKey:'drum-output'/);
  const drums=read('src/ui2/page-drums.js');
- assert.match(drums,/title:'Lane levels',helpKey:'drum-lane-levels'/);
+ // Lane levels moved into the Pattern lane heads (drum-seq help covers them).
+ assert.doesNotMatch(drums,/title:'Lane levels'/);
  assert.match(drums,/title:'Drum SIDs',helpKey:'drum-sids'/);
 });
 
