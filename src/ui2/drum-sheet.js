@@ -5,7 +5,7 @@
 // - pulse: the bus card's Pulse width, PWM depth and PWM rate ranges (present only while the
 //   lane's wave includes pulse);
 // - lfo: `#drumLfoControls` (drum-lfo-panel-ui.js shows the selected bus: the v1 bus tab is
-//   clicked first, as the drum sound editor did).
+//   clicked first).
 // v1 rebuilds the cards (`drum-sids-rendered`) and the LFO (`drum-lfo-rendered`): the open body
 // is adopted again from the new nodes.
 import {mountFader} from './fader.js?v=__BUILD_ID__';

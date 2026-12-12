@@ -4,7 +4,7 @@ export async function eachState(p,fn){
  for(const t of ['tabVoice','tabPlay','tabDrum','tabFx']){await tab(t);await fn(t)}
  await tab('tabDrum');
  for(const i of [0,1,2]){await p.locator('.ss-drums-edit').nth(i).click();await p.waitForTimeout(300);await fn('dedit'+i);
-  if(i===2){await p.locator('.ss-dedit .drum-hat-edit-btn[data-hat=oh]').click().catch(()=>{});await p.waitForTimeout(200);await fn('dedit2oh')}
+  if(i===2){await p.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat=oh]').click().catch(()=>{});await p.waitForTimeout(200);await fn('dedit2oh')}
   await p.keyboard.press('Escape');await p.waitForTimeout(200)}
  await tab('tabVoice');
  await p.click('#preferencesOpen');await p.waitForTimeout(250);await fn('prefs');
