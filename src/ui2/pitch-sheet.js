@@ -33,7 +33,14 @@ export function pitchReadoutText(template){
  return {off:'Off',kick:'Kick',tom:'Tom',laser:'Laser',snare:'Snare',custom:'Custom'}[template]??'Off';
 }
 
-export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=()=>{}}={}){
+/**
+ * @param {object} options host, onHelp, onChange(active); sids: one {label, tint} per tab
+ *   (default SID 1–3; DRUMS passes SID 4–6 with the drum tints); vibrato: false leaves out the
+ *   Pitch, glide & vibrato group (drum SIDs have none); idPrefix for the tab ids.
+ */
+export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=()=>{},
+ sids=TINTS.map((tint,chip)=>({label:'SID '+(chip+1),tint})),vibrato=true,idPrefix='ui2PitchTab'}={}){
+ const tints=sids.map(spec=>spec.tint);
  const scrim=el(doc,'div','ss-pitchsheet__scrim');
  scrim.hidden=true;
  const sheet=el(doc,'section','ss-pitchsheet');
@@ -72,22 +79,22 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
   return inner;
  };
  const envHost=group('Envelope','env');
- const pvHost=group('Pitch, glide & vibrato','pv');
+ const pvHost=vibrato?group('Pitch, glide & vibrato','pv'):el(doc,'div');
  sheet.append(head,body);
  host.append(scrim,sheet);
 
  let active=0,opener=null;
- const panes=TINTS.map((tint,chip)=>{
-  const tab=el(doc,'button','ss-pitchsheet__tab ss-pitchsheet__tab--'+tint,'SID '+(chip+1));
+ const panes=sids.map(({tint,label},chip)=>{
+  const tab=el(doc,'button','ss-pitchsheet__tab ss-pitchsheet__tab--'+tint,label);
   tab.type='button';
   tab.setAttribute('role','tab');
-  tab.id='ui2PitchTab'+chip;
+  tab.id=idPrefix+chip;
   tab.addEventListener('click',()=>api.select(chip));
   tab.addEventListener('keydown',event=>{
    const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
    if(!step)return;
    event.preventDefault();
-   const next=(chip+step+TINTS.length)%TINTS.length;
+   const next=(chip+step+sids.length)%sids.length;
    api.select(next);
    panes[next].tab.focus?.();
   });
@@ -129,9 +136,9 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    if(isCustom)p.custom.removeAttribute('inert');else p.custom.setAttribute('inert','');
   });
   summary.textContent=pitchSummary(templateOf(active)?.value,pointsOf(active));
-  sheet.setAttribute('aria-label','Pitch envelope editor, SID '+(active+1));
-  sheet.classList.remove('ss-pitchsheet--sid1','ss-pitchsheet--sid2','ss-pitchsheet--sid3');
-  sheet.classList.add('ss-pitchsheet--'+TINTS[active]);
+  sheet.setAttribute('aria-label','Pitch envelope editor, '+sids[active].label);
+  for(const tint of tints)sheet.classList.remove('ss-pitchsheet--'+tint);
+  sheet.classList.add('ss-pitchsheet--'+tints[active]);
  }
 
  const onKey=event=>{if(event.key==='Escape'&&!sheet.hidden){event.preventDefault();api.close()}};
@@ -159,7 +166,7 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    p.template=template;
    const interp=editor.querySelector('[data-pitch-interp]');
    const end=editor.querySelector('[data-pitch-end]');
-   const name='SID '+(chip+1);
+   const name=sids[chip].label;
    template?.closest?.('label')?.classList.add('ss-retired');
    if(template){
     for(const option of template.options)option.textContent=PITCH_SHAPE_LABELS[option.value]??option.textContent;
@@ -194,7 +201,7 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
   vibratoValues(chip){return panes[chip].pvParts?.values()??null},
   templateSelect:templateOf,
   points:pointsOf,
-  select(chip){active=Math.max(0,Math.min(TINTS.length-1,chip));render();onChange(active)},
+  select(chip){active=Math.max(0,Math.min(sids.length-1,chip));render();onChange(active)},
   open(chip=active,from=null){
    opener=from;
    api.select(chip);
