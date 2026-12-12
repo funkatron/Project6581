@@ -38,3 +38,41 @@ test('four simultaneous lane hits use distinct drum owners', () => {
   const owners = hits.map((h) => drumOwnerKey(h.lane));
   assert.equal(new Set(owners).size, 4);
 });
+// ── Grooves carry SID 4–6 model, boost and filter (drumSids) ────────────────
+import {FACTORY_DRUM_KITS, factoryDrumKit, kitPatch, matchKit} from '../src/drum-kits.js';
+
+function grooveFromKit(id) {
+  const patch = kitPatch(factoryDrumKit(id));
+  return buildDrumGroove({name: patch.drumKit.name, drumSequence: defaultDrumSequence(), drumKit: patch.drumKit,
+    drumLfos: patch.drumLfos, drumSids: patch.engines});
+}
+
+test('a groove saved from any kit round-trips its SID 4–6 rows and reads back as that kit', () => {
+  for (const kit of FACTORY_DRUM_KITS) {
+    const parsed = parseDrumGrooveText(serializeDrumGroove(grooveFromKit(kit.id)));
+    assert.deepEqual(parsed.drumSids, kitPatch(kit).engines, kit.id);
+    const engines = defaultPresetSettings().sound.engines.map((engine, chip) => chip >= 3 ? {...engine, ...parsed.drumSids[chip - 3]} : engine);
+    assert.deepEqual(matchKit(parsed.drumKit, engines, parsed.drumLfos), {id: kit.id, edited: false}, kit.id);
+  }
+});
+
+test('a groove without drumSids (saved before them) still loads, with drumSids null', () => {
+  const text = serializeDrumGroove(buildDrumGroove({name: 'Old', drumSequence: defaultDrumSequence(), drumKit: defaultDrumKit()}));
+  assert.equal(JSON.parse(text).drumSids, undefined, 'nothing written when absent');
+  assert.equal(parseDrumGrooveText(text).drumSids, null);
+});
+
+test('invalid drumSids throw', () => {
+  const good = JSON.parse(serializeDrumGroove(grooveFromKit('electro')));
+  const cases = {
+    'two rows': g => { g.drumSids.pop(); },
+    'bad model': g => { g.drumSids[1].model = 6582; },
+    'bad boost': g => { g.drumSids[2].outputBoostDb = 5; },
+    'no filter': g => { delete g.drumSids[0].filter; },
+  };
+  for (const [label, breakIt] of Object.entries(cases)) {
+    const groove = structuredClone(good);
+    breakIt(groove);
+    assert.throws(() => parseDrumGrooveText(JSON.stringify(groove)), error => error instanceof TypeError || error instanceof RangeError, label);
+  }
+});
