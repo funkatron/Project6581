@@ -25,6 +25,7 @@ import {createDefaultEngines} from '../src/sid-engines.js';
 import {drumLaneTimbre} from '../src/drum-lane-trigger.js';
 import {defaultDrumKit,validateDrumKit,validateDrumSequence} from '../src/drum-step-sequencer.js';
 import {FACTORY_PRESETS} from '../src/preset-library.js';
+import {kitPatch} from '../src/drum-kits.js';
 import {stepMilliseconds} from '../src/arp-composition.js';
 import {encodeWav} from '../src/wav-encoder.js';
 
@@ -57,17 +58,25 @@ export function loadWorklet({source=readFileSync(path.join(root,'src/residfp-wor
  return {node,scope,sent,post};
 }
 
-/** The mirror messages the page sends (syncWorkletMirror): transport, default drum kit lanes, drum buses. */
-export function pageMirrorMessages({sequence,bpm}){
+/**
+ * The mirror messages the page sends (syncWorkletMirror): transport, drum kit lanes, drum buses.
+ * `kit`: a drum kit (src/drum-kits.js) whose lanes and SID 4–6 model, boost and filter replace the defaults.
+ */
+export function pageMirrorMessages({sequence,bpm,kit=null}){
  const seq=validateDrumSequence({enabled:true,steps:16,sync:true,localBpm:bpm,rate:4,...sequence});
  const transport=createTransportState();
  transport.set({masterBpm:bpm,drum:{rate:seq.rate,sync:seq.sync,localBpm:seq.localBpm,grid:seq.grid}});
  const engines=createDefaultEngines(6581);
+ const patch=kit?kitPatch(kit):null;
+ patch?.engines.forEach((sid,i)=>{
+  const engine=engines[3+i];
+  engine.model=sid.model;engine.outputBoostDb=sid.outputBoostDb;engine.filter={...sid.filter};
+ });
  const sent=[];
  const sender=createMirrorSender(message=>sent.push(structuredClone(message)));
  sender.reset();
  sender.syncTransport(transport.getState());
- for(const [laneId,lane] of Object.entries(validateDrumKit(defaultDrumKit()).lanes)){
+ for(const [laneId,lane] of Object.entries(validateDrumKit(patch?.drumKit??defaultDrumKit()).lanes)){
   const factory=FACTORY_PRESETS.find(preset=>preset.id===lane.presetId);
   if(!factory)throw new Error('No factory preset '+lane.presetId+' for drum lane '+laneId);
   const {voice,filter}=drumLaneTimbre(factory.settings,lane);
@@ -90,14 +99,14 @@ async function waitFor(check,label,{tries=200}={}){
  * Renders one fixture: loads the engine, mirrors the groove, runs worklet drums
  * for `bars` bars plus a tail, and returns {wav (ArrayBuffer), frames, errors}.
  */
-export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAssemblyImpl,sampleRate=SAMPLE_RATE}){
+export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAssemblyImpl,sampleRate=SAMPLE_RATE,kit=null}){
  const {node,scope,sent,post}=loadWorklet({WebAssemblyImpl,sampleRate});
  const LEAD_FRAMES=leadFramesFor(sampleRate);
  post({type:'load',bytes:wasmBytes,model:6581});
  await waitFor(()=>node.exports||sent.find(m=>m?.type==='error'),'the SID engine');
  const loadError=sent.find(m=>m?.type==='error');
  if(loadError)throw new Error('SID engine: '+loadError.message);
- const {messages,engines}=pageMirrorMessages({sequence:fixture.sequence??{},bpm});
+ const {messages,engines}=pageMirrorMessages({sequence:fixture.sequence??{},bpm,kit});
  // The page's engine setup (sid-studio.js syncEngineChipModels / syncEnginePans / syncEngineChipGains):
  // drum chips get their output boost (+24 dB by default); without it the kick is near silent.
  for(let chip=0;chip<engines.length;chip++){
