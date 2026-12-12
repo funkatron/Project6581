@@ -31,7 +31,7 @@ import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
 import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
 import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
 import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
-import {factoryDrumKit,kitPatch,matchKit} from "./drum-kits.js?v=__BUILD_ID__";
+import {FACTORY_DRUM_KITS,factoryDrumKit,kitPatch,matchKit} from "./drum-kits.js?v=__BUILD_ID__";
 import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
 import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
 import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=__BUILD_ID__";
@@ -1013,6 +1013,40 @@ function applyFactoryDrumKit(id){
 function currentDrumKitMatch(){
  return matchKit(drumKit,engines,drumLfoStates);
 }
+// Kit picker (K3): one option per factory kit. An edited or unknown kit shows as a
+// disabled "<name> *" option, so choosing any listed kit (even the same one) applies it.
+const CURRENT_KIT_OPTION='__current';
+const drumKitSelect=$('drumKit');
+function fillDrumKitOptions(){
+ if(!drumKitSelect)return;
+ drumKitSelect.replaceChildren(...FACTORY_DRUM_KITS.map(kit=>{
+  const option=document.createElement('option');
+  option.value=kit.id;option.textContent=kit.name;
+  return option;
+ }));
+}
+function syncDrumKitPicker(){
+ if(!drumKitSelect)return;
+ const match=currentDrumKitMatch();
+ let current=drumKitSelect.querySelector('option[value="'+CURRENT_KIT_OPTION+'"]');
+ if(match&&!match.edited){
+  current?.remove();
+  drumKitSelect.value=match.id;
+ }else{
+  if(!current){
+   current=document.createElement('option');
+   current.value=CURRENT_KIT_OPTION;current.disabled=true;
+   drumKitSelect.prepend(current);
+  }
+  current.textContent=drumKit.name+' *';
+  drumKitSelect.value=CURRENT_KIT_OPTION;
+ }
+ drumKitSelect.dispatchEvent(new Event('drum-kit-state'));
+}
+fillDrumKitOptions();
+drumKitSelect?.addEventListener('change',()=>{
+ if(drumKitSelect.value!==CURRENT_KIT_OPTION&&factoryDrumKit(drumKitSelect.value))applyFactoryDrumKit(drumKitSelect.value);
+});
 drumSlotVoiceUi=mountDrumSlotVoicePanels({
  $,
  getDrumKit:()=>drumKit,
@@ -2480,7 +2514,8 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
- $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
+ syncDrumKitPicker();
+$('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
 }
 function formatMasterFxReadout(fx){
  $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
@@ -2659,7 +2694,7 @@ function setPresetLoading(busy){
  for(const id of ['factoryPresetList','userPresetList'])
   $(id).querySelectorAll('button').forEach(button=>button.disabled=busy);
 }
-function refreshPresetDirty(){presetLibrary.refreshDirty();syncWorkletMirror();syncGeneratorConfig()}
+function refreshPresetDirty(){presetLibrary.refreshDirty();syncWorkletMirror();syncGeneratorConfig();syncDrumKitPicker()}
 presetLibrary=mountPresetLibrary({
  $,
  snapshotSettings:snapshotPresetSettings,
