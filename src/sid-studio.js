@@ -984,12 +984,9 @@ function setDrumKitState(value){
  * bus filter, and the drum LFOs. Pan stays. Same fields a preset load writes;
  * no transport restart, so a running pattern keeps its place.
  */
-function applyFactoryDrumKit(id){
- const kit=factoryDrumKit(id);
- if(!kit)throw new RangeError('Unknown drum kit '+id);
- const patch=kitPatch(kit);
- drumKit=validateDrumKit(patch.drumKit);
- patch.engines.forEach((sid,bus)=>{
+/** SID 4–6 model, boost and bus filter (kit or groove rows): engines and drum buses together, sent to the chips. */
+function applyDrumSidRows(rows){
+ rows.forEach((sid,bus)=>{
   const chip=drumChipForBus(bus);
   const modelChanged=engines[chip].model!==sid.model;
   engines[chip].model=sid.model;
@@ -1000,6 +997,13 @@ function applyFactoryDrumKit(id){
   drumChipFilterStamp[chip]='';
   applyDrumChipFilter(chip);
  });
+}
+function applyFactoryDrumKit(id){
+ const kit=factoryDrumKit(id);
+ if(!kit)throw new RangeError('Unknown drum kit '+id);
+ const patch=kitPatch(kit);
+ drumKit=validateDrumKit(patch.drumKit);
+ applyDrumSidRows(patch.engines);
  patch.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  syncEngineChipGains();
  enginePanelsUi?.render();
@@ -1228,7 +1232,8 @@ mountDrumGrooveIo({
   drumSequence:validateDrumSequence(transport.drumSequence),
   drumKit:validateDrumKit(drumKit),
   drumEngine:engines[3],
-  drumLfos:drumLfoRowsForSave()
+  drumLfos:drumLfoRowsForSave(),
+  drumSids:[3,4,5].map(chip=>({model:engines[chip].model,outputBoostDb:engines[chip].outputBoostDb,filter:{...engines[chip].filter}}))
  }),
  applyGroove:applyDrumGroove,
  onStatus:()=>{}
@@ -2442,6 +2447,11 @@ function applyDrumGroove(groove){
   engines[3].outputBoostDb=engine.outputBoostDb;
   Object.assign(engines[3].voice,engine.voice);
   Object.assign(engines[3].filter,engine.filter);
+  syncEngineChipGains();
+  enginePanelsUi?.render();
+ }
+ if(groove.drumSids){
+  applyDrumSidRows(groove.drumSids);
   syncEngineChipGains();
   enginePanelsUi?.render();
  }

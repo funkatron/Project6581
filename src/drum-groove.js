@@ -24,7 +24,25 @@ function validateOptionalDrumLfos(list, legacy) {
   return validateDrumLfos(list, legacy);
 }
 
-/** Validate standalone groove file (pattern + kit + optional SID 4 slice). */
+/**
+ * SID 4–6 model, boost and bus filter (the kit's per-SID fields, src/drum-kits.js), so a groove
+ * brings back the whole kit. Optional: grooves saved before it have only `drumEngine` (SID 4).
+ */
+function validateOptionalDrumSids(list) {
+  if (list === undefined || list === null) return null;
+  if (!Array.isArray(list) || list.length !== 3) throw new RangeError('Groove drumSids must list SID 4, 5 and 6');
+  return list.map((row, i) => {
+    const sid = object(row, 'Groove SID ' + (i + 4));
+    const engine = validateDrumEngineSlice({
+      model: sid.model,
+      outputBoostDb: validateDrumEngineBoost(sid.outputBoostDb),
+      filter: object(sid.filter, 'Groove SID ' + (i + 4) + ' filter'),
+    });
+    return {model: engine.model, outputBoostDb: engine.outputBoostDb, filter: {...engine.filter}};
+  });
+}
+
+/** Validate standalone groove file (pattern + kit + optional SID 4 slice + optional SID 4–6 rows). */
 export function validateDrumGroove(value) {
   const root = object(value, 'groove');
   const format = root.format;
@@ -42,10 +60,11 @@ export function validateDrumGroove(value) {
     });
   }
   const drumLfos = validateOptionalDrumLfos(root.drumLfos, root.drumLfo);
-  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos};
+  const drumSids = validateOptionalDrumSids(root.drumSids);
+  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids};
 }
 
-export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos}) {
+export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos, drumSids}) {
   return validateDrumGroove({
     format: DRUM_GROOVE_FORMAT,
     version: DRUM_GROOVE_VERSION,
@@ -54,6 +73,7 @@ export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLf
     drumKit,
     drumEngine,
     drumLfos,
+    drumSids,
   });
 }
 
@@ -68,6 +88,7 @@ export function serializeDrumGroove(groove) {
   };
   if (v.drumEngine) out.drumEngine = v.drumEngine;
   if (v.drumLfos) out.drumLfos = v.drumLfos;
+  if (v.drumSids) out.drumSids = v.drumSids;
   return JSON.stringify(out, null, 2);
 }
 

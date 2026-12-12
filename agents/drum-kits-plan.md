@@ -83,6 +83,13 @@ Saved in grooves, and in patches saved with **Include drum kit and pattern** (se
 
 - Help: `drum-seq` mentions the Kit picker; `docs/ipad-ui2-qa.md` DRUMS gets kit checks; ROADMAP ticks "kit list", "factory kits", "kit picker", "kits travel with grooves and presets".
 
+### K4b. Grooves carry SID 4–6 (`feat:`, added 2026-12-12)
+
+- Found in K4: groove files saved only SID 4's engine (`drumEngine`), so a groove made with a kit loaded as "<kit> *". Edward chose to save all three drum SIDs.
+- `src/drum-groove.js`: optional `drumSids` (three rows of `{model, outputBoostDb, filter}`, validated through `validateDrumEngineSlice`); `DRUM_GROOVE_VERSION` stays 1, and old files load with `drumSids:null`.
+- `src/sid-studio.js`: export writes `drumSids` from SID 4–6. Import applies them with `applyDrumSidRows` (the same path as a kit: engines, drum buses and chip filters together), after the legacy `drumEngine`.
+- Tests: round trip for every kit, and the result reads back as that kit (`matchKit`); old grooves; invalid rows throw. Browser: importing an Electro groove over Factory 6581 shows **Electro** (not edited), and Export writes all three SIDs.
+
 ### K5. Listening pass (Edward)
 
 - Edward plays each kit on Raiden and iPad; tuning changes go in small `fix:` PRs to the presets in K2.
