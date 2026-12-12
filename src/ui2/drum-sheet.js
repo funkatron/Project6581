@@ -125,8 +125,10 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  }
  function adopt(){
   if(sheet.hidden)return;
-  title.textContent=TITLES[kind]+' · SID '+spec().sid+' '+spec().name+(kind==='lfo'?'':laneText());
-  sheet.setAttribute('aria-label',title.textContent);
+  // The Pulse pop-up is narrow: SID number only (the full name stays in the aria-label).
+  const full=TITLES[kind]+' · SID '+spec().sid+' '+spec().name+(kind==='lfo'?'':laneText());
+  title.textContent=kind==='pulse'?TITLES[kind]+' · SID '+spec().sid+(bus===2?laneText().replace(/ · (Closed|Open) hat/,(m,w)=>' '+(w==='Open'?'OH':'CH')):''):full;
+  sheet.setAttribute('aria-label',full);
   sheet.dataset.kind=kind;
   help.setAttribute('aria-label','Help: '+TITLES[kind].toLowerCase());
   close.setAttribute('aria-label','Close '+TITLES[kind].toLowerCase());
@@ -152,12 +154,24 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   open(nextKind,nextBus,from=null){
    if(!TITLES[nextKind]||!Number.isInteger(nextBus)||nextBus<0||nextBus>2)return;
    kind=nextKind;bus=nextBus;opener=from;
+   // Pulse is a small pop-up just above its chip (Edward, 2026-12-12); LFO is the wide panel.
+   const pop=kind==='pulse';
+   sheet.classList.toggle('ss-dsheet--pop',pop);
+   scrim.classList.toggle('ss-dsheet__scrim--clear',pop);
+   sheet.style.removeProperty('left');sheet.style.removeProperty('bottom');
    scrim.hidden=false;
    sheet.hidden=false;
    doc.addEventListener('keydown',onDocKey);
    // The drum LFO panel shows the selected bus: select it in v1 first (rebuilds and fires events).
    if(kind==='lfo')$('drumBusTab'+bus)?.click();
    adopt();
+   if(pop&&from?.getBoundingClientRect&&host.getBoundingClientRect){
+    const box=host.getBoundingClientRect(),chipBox=from.getBoundingClientRect();
+    const width=sheet.getBoundingClientRect?.().width||0;
+    const left=Math.max(8,Math.min(chipBox.left-box.left,box.width-width-8));
+    sheet.style.setProperty('left',Math.round(left)+'px');
+    sheet.style.setProperty('bottom',Math.round(box.bottom-chipBox.top+6)+'px');
+   }
    // First control a user can reach: a skin button or a visible range (native selects are hidden).
    const first=[...body.querySelectorAll('button,input[type=range]')].find(node=>!node.closest('.ss-retired,[hidden]')&&!node.disabled);
    (first??close).focus?.();
