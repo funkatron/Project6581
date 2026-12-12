@@ -148,7 +148,9 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  }
 
  // ── Adoption ──
- let card=null,hatLane='ch';
+ // The pitch shape select and pulse width range move into the panel (drum-sheet.js) when it
+ // opens: keep references so the chips still read them.
+ let card=null,hatLane='ch',templateSelect=null,pulseInput=null;
  const take=(root,selector)=>root?.querySelector(selector)??null;
  function adoptVoice(c){
   const soundSelect=take(c,'select[aria-label$="sequence sound"]');
@@ -169,6 +171,8 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
   }
   // A D S R by their v1 row label; pulse rows stay in the card for the Pulse panel (S4).
   const rows=[...(c?.querySelectorAll('.drum-bus-controls .param-row')??[])];
+  templateSelect=take(c,'.drum-bus-pitch [data-pitch-template]')??(templateSelect?.isConnected===false?null:templateSelect);
+  pulseInput=rows.find(row=>row.querySelector('.param-label')?.textContent?.trim()==='Pulse width')?.querySelector('input[type=range]')??null;
   const found=VOICE_FADERS.map(label=>rows.find(row=>row.querySelector('.param-label')?.textContent?.trim()===label)?.querySelector('input[type=range]'));
   if(found.every(Boolean)){
    adsr.replaceChildren();
@@ -223,13 +227,10 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
   voice.head.textContent='Voice'+(hat?' · '+(hatLane==='oh'?'Open hat':'Closed hat'):'');
   penv.lab.textContent='P.Env'+lane;
   pulse.lab.textContent='Pulse'+lane;
-  const template=card?.querySelector('.drum-bus-pitch [data-pitch-template]');
+  const template=templateSelect;
   penv.text.textContent=template?.selectedOptions?.[0]?.textContent??template?.options?.[template.selectedIndex]?.textContent??'Off';
-  const pulseRow=[...(card?.querySelectorAll('.drum-bus-controls .param-row')??[])]
-   .find(row=>row.querySelector('.param-label')?.textContent?.trim()==='Pulse width');
-  const pulseInput=pulseRow?.querySelector('input[type=range]');
   // Pulse controls exist only while the lane's wave includes pulse (drumBusShowsPulse).
-  const hasPulse=Boolean(pulseInput)||Boolean(waves.querySelector('.drum-wave-btn[data-wave="square"][aria-pressed="true"]'));
+  const hasPulse=Boolean(waves.querySelector('.drum-wave-btn[data-wave="square"][aria-pressed="true"]'));
   pulse.button.setAttribute('aria-disabled',String(!hasPulse));
   pulse.text.textContent=hasPulse&&pulseInput?Math.round(Number(pulseInput.value))+'%':'—';
   lfoChip.text.textContent=lfo.getAttribute('aria-pressed')==='true'?'On':'Off';

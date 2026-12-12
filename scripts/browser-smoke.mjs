@@ -67,6 +67,25 @@ for (const engine of engines) {
     const columnsAfter = await drumColumns();
     assert.deepEqual(columnsAfter, columnsBefore.map(c => ({ ...c })), 'no duplicates and no width change after a rebuild');
     await page.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="ch"]').click();
+    // S4: each chip opens its panel over the page; Esc closes it and focus returns to the chip.
+    const drumSheet = () => page.evaluate(() => { const s = document.querySelector('.ss-dsheet'); return { open: !s.hidden, kind: s.dataset.kind }; });
+    // P.Env opens the SYNTH page's pitch sheet (its own instance on DRUMS, SID 4–6 tabs).
+    const drumPitch = () => page.evaluate(() => { const s = document.querySelector('#drumPanel .ss-pitchsheet'); return { open: !s.hidden, tab: s.querySelector('[role=tab][aria-selected=true]')?.textContent }; });
+    const penvChip = page.locator('.ss-dsid[data-drum-bus="1"] .ss-dsid__chip--penv');
+    await penvChip.click();
+    assert.deepEqual(await drumPitch(), { open: true, tab: 'SID 5 Snare' }, 'P.Env opens the pitch sheet on SID 5');
+    await page.keyboard.press('Escape');
+    assert.equal((await drumPitch()).open, false, 'the pitch sheet closes on Esc');
+    assert.equal(await penvChip.evaluate(node => node === document.activeElement), true, 'focus back on the P.Env chip');
+    for (const [kind, bus] of [['lfo', 2]]) {
+      const chipButton = page.locator('.ss-dsid[data-drum-bus="' + bus + '"] .ss-dsid__chip--' + kind);
+      await chipButton.click();
+      assert.deepEqual(await drumSheet(), { open: true, kind }, kind + ' panel opens');
+      await page.keyboard.press('Escape');
+      assert.equal((await drumSheet()).open, false, kind + ' panel closes on Esc');
+      assert.equal(await chipButton.evaluate(node => node === document.activeElement), true, 'focus back on the ' + kind + ' chip');
+    }
+    assert.equal(await page.evaluate(() => document.querySelector('.ss-dsheet #drumLfoControls fieldset')?.dataset.sid), '6', 'the LFO panel shows SID 6');
     await page.locator('#tabVoice').click();
     // The engine must actually finish initialization, not merely display its UI.
     const waitReady = async (model, timeout = 25000) => {
