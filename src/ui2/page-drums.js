@@ -65,6 +65,11 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  const rateSelect=$('drumRate');
  const rate=rateSelect?mountReadout(rateSelect,{label:'Rate',name:'Drum pattern rate',doc,win}):null;
  rate?.element.classList.add('ss-drums-rate');
+ // Kit (drum kits plan K3): factory kits; an edited kit reads "<name> *" (sid-studio.js syncDrumKitPicker).
+ const kitSelect=$('drumKit');
+ const kit=kitSelect?mountReadout(kitSelect,{label:'Kit',name:'Drum kit',doc,win}):null;
+ kit?.element.classList.add('ss-drums-kit');
+ kitSelect?.addEventListener('drum-kit-state',()=>kit?.refresh());
  // Tempo: a note while Sync follows the master, the local BPM range when it doesn't.
  // Both sit in one fixed-width slot, so switching never moves the neighbours.
  const tempo=el(doc,'div','ss-drums-tempo');
@@ -83,7 +88,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  const spacer=el(doc,'span','ss-drums-spacer');
  const grooveFile=$('drumGrooveFile');
  transport.append(...[adoptButton('drumSeqRun','Preview drum pattern'),adoptButton('drumSeqStop','Stop drum pattern'),
-  sync?.element,sync?.checkbox,rate?.element,tempo,key,status,spacer,
+  sync?.element,sync?.checkbox,rate?.element,kit?.element,tempo,key,status,spacer,
   adoptButton('drumGrooveImportBtn'),adoptButton('drumGrooveExport'),grooveFile].filter(Boolean));
  const scroller=$('drumGridScroller')??grid;
  pattern.body.append(transport,scroller);
@@ -168,6 +173,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  function refreshTransport(){
   sync?.refresh();
   rate?.refresh();
+  kit?.refresh();
   const following=syncBox?syncBox.checked:true;
   const master=$('masterBpm');
   note.textContent=tempoNote({sync:following,masterBpm:master?.dataset?.displayBpm||(master?.value??'')});
