@@ -13,6 +13,7 @@
     "test:launchkey-mock": "node scripts/launchkey-mock-smoke.mjs",
     "test:midi-clock": "node scripts/midi-clock-smoke.mjs",
     "drum-audio:analyze": "node scripts/drum-sequence-audition-analyze.mjs",
+    "drum-audio:timing": "node scripts/drum-hit-timing.mjs",
     "drum-audio:offline-kick": "node scripts/offline-kick-wave-compare.mjs",
     "lint": "npx --yes eslint@10.1.0 ."
   }

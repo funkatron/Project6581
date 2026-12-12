@@ -50,7 +50,8 @@ test('worklet drums gate the kick on its steps and the WAV covers the bars plus 
  const stepFrames=stepMilliseconds(120,4)*SAMPLE_RATE/1000;
  assert.ok(frames>=stepFrames*32,'two bars recorded');
  // Kick on steps 1, 5, 9, 13, through two bars and on into the tail, one per four steps.
- const kickOn=writes.filter(([register,value])=>register===0x64&&(value&1)===1).map(([,,at])=>at);
+ // Each hit gates the next of SID 4's three voices (drum voice rotation in the worklet).
+ const kickOn=writes.filter(([register,value])=>[0x64,0x6b,0x72].includes(register)&&(value&1)===1).map(([,,at])=>at);
  assert.ok(kickOn.length>=8,'at least two bars of kicks');
  // Writes apply at 128-frame block boundaries.
  for(let i=1;i<kickOn.length;i++)assert.ok(Math.abs(kickOn[i]-kickOn[i-1]-stepFrames*4)<=128,'kick '+(i+1)+' four steps after the last');

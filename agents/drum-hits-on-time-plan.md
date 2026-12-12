@@ -1,6 +1,6 @@
 # Drum hits on time: implementation plan
 
-Written 2026-12-11 (night) · branch `drum-hits-on-time` · starts from `main` v0.105.0 (`2519626`) · ROADMAP "Planned: drum hits on time (SID envelope delay)"
+Written 2026-12-11 (night), built 2026-12-12 · branch `drum-hits-on-time` · starts from `main` v0.105.0 (`2519626`) · ROADMAP "Planned: drum hits on time (SID envelope delay)"
 
 ## 1. Goal and scope
 
@@ -150,3 +150,13 @@ page / drum player / pitch envelope      (voice 1 registers, unchanged)
 | A choked hit's last 33 ms differs from today's | Listen (hands-on 3); compare rendered hat alternation with `main` |
 | Hits under 20 ms apart | Documented limit; unit test shows no crash, no stuck gate |
 | Pitch envelope on the kick (off by default) | Unit test 6 covers frequency writes following the sounding voice |
+
+## 8. As built (differences from the plan)
+
+- **D4 level check:** "within 3 % of `main`" was the wrong comparison. On `main` a late hit and an on-time hit of the same drum differ in level and length (closed hat peak 1,973 late, 1,153 on time; snare 8,269 late, 10,688 on time), because every later rate change of a late hit waits for a wrap too. The branch matches `main`'s **on-time** hits within 2 %. The test instead checks that three hits 2 s apart (one per voice) are alike within 15 % (measured: within 2 %).
+- **Audible change to expect:** every hit now has the envelope its ADSR sets. Hats are shorter and quieter than the late hits were (closed hat peak about −5 dB, open hat about −2 dB); the snare is about 2 dB louder; the kick is unchanged in level.
+- **D6 idle check:** with three voices routed, the idle output is quieter than on `main` (peak-to-peak 10 against 24 of 32,768). No hiss or DC step found.
+- **D6 profiles:** the three drum fixtures pass their profiles unchanged at 48, 44.1 and 96 kHz.
+- **`test/drum-node-render.test.js`:** its kick check read gate writes on register `$64` only; it now accepts the three voices' control registers.
+- **Open hats on every step:** the 18 ms prototype reading is the onset detector: a new open hat over the full-level tail of the previous one does not rise by a fifth at once. All other fast cases read on time (kick every step at 200 BPM, closed hat every step at 240 BPM, three lanes on every step).
+- **Timing result:** 112 hits in six patterns: 90 late on `main`, 0 on the branch, at 48, 44.1 and 96 kHz (−2.5…+2.3 ms).

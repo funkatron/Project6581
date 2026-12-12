@@ -34,7 +34,7 @@ What follows the clock: drums and arps with **Sync** on, tempo-synced LFOs and t
 | **Buffer size** | Smaller is quicker to respond; larger avoids crackles. Its latency is the same for every note, so the DAW's recording offset or Clock offset can cancel it |
 | **Sample rate** | Match the DAW's project rate to avoid a conversion |
 
-**Known today:** most drum hits sound about 33 ms after their step (the SID chip's envelope delay; see ROADMAP.md, "drum hits on time"). Until that is fixed, a Clock offset around **−30 ms** lines the drums up; the arps then run that much early.
+Drum hits start on their step (within one render block, about 3 ms), so the drums need no fixed Clock offset.
 
 ## Linux (PipeWire)
 
