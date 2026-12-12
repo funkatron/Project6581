@@ -1,5 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,presetComparableSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 const presetStateListeners=new Set();
 /** UI v2 top bar: called after every render with {name, dirty, kind}. Returns an unsubscribe. */
@@ -108,9 +108,14 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   presetMessage(message??(presetStorageError?'Local preset storage unavailable: '+presetStorageError:description),{announce:message!=null});
   for(const listener of presetStateListeners)listener({name,dirty:presetDirty,kind:selectedPreset?.kind??null});
  }
+ /** True when the current sound differs from what loading `preset` would apply (drums only if it has them). */
+ function differsFrom(preset){
+  const current=snapshotPresetSettings({includeDrums:preset.settings.includesDrums});
+  return JSON.stringify(presetComparableSettings(current))!==JSON.stringify(presetComparableSettings(preset.settings));
+ }
  function refreshDirty(){
   const preset=currentPreset();
-  const changed=Boolean(!selectedPreset&&draftName)||(Boolean(preset)&&JSON.stringify(snapshotPresetSettings())!==JSON.stringify(preset.settings));
+  const changed=Boolean(!selectedPreset&&draftName)||(Boolean(preset)&&differsFrom(preset));
   if(changed!==presetDirty){presetDirty=changed;renderPresetLibrary();}
  }
  function newPresetId(){
@@ -180,7 +185,8 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const index=userPresets.findIndex(preset=>preset.id===selectedPreset.id);
   if(index<0)throw new Error('User preset not found');
   const next=userPresets.slice();
-  next[index]={...next[index],settings:snapshotPresetSettings()};
+  // Save keeps the preset's own choice of drums.
+  next[index]={...next[index],settings:snapshotPresetSettings({includeDrums:next[index].settings.includesDrums})};
   savePresetList(next);presetDirty=false;renderPresetLibrary('Saved '+next[index].name);
  }));
  $('presetSaveAs').addEventListener('click',()=>guardPresetAction(()=>{
@@ -241,7 +247,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    savePresetList([...existing.values()]);
    const selected=currentPreset();
    if(selectedPreset||!draftName)
-    presetDirty=Boolean(selected)&&JSON.stringify(snapshotPresetSettings())!==JSON.stringify(selected.settings);
+    presetDirty=Boolean(selected)&&differsFrom(selected);
    const importedMessage='Imported '+imported.length+' preset(s).'+
     (presetDirty?' Selected preset has unsaved changes; Save will replace the imported settings.':
      ' Choose one from My presets.');

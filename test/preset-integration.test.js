@@ -17,7 +17,7 @@ test('preset UI compiles without changing SID native code',()=>{
  assert.match(script,/import \{mountPresetLibrary\} from "\.\/preset-library-ui\.js\?v=__BUILD_ID__";/);
  assert.match(script,/STARTUP_FACTORY_PRESET_ID/);
  assert.match(library,/selectFactoryPreset/);
- assert.match(script,/applyPresetControls\(startupPreset\.settings/);
+ assert.match(script,/applyPresetControls\(\{\.\.\.startupPreset\.settings,includesDrums:true\}/);
  assert.match(script,/dispatchUsesLayer/);
  assert.match(script,/syncEngineChipModels/);
  assert.match(script,/createReSidFpAudio tracks one in-flight setChipModel/);
@@ -52,7 +52,7 @@ test('preset loading restores performance settings without stored notes or autop
  assert.match(script,/routing:performanceRouting\.getState\(\)/);
  assert.match(script,/performanceRouting\.applyFromPreset/);
  assert.match(script,/presetLoadRequiresSilence/);
- assert.match(script,/if\(silenceAudio\)panic\(\);\s*resetPerformanceGenerators\(\)/);
+ assert.match(script,/if\(silenceAudio\)panic\(\);\s*resetPerformanceGenerators\(\{keepDrums\}\)/);
  assert.match(script,/await sidAudio\.setChipModel\(chip,engines\[chip\]\.model\)/);
  assert.match(script,/game\.step=0;arp\.root=null/);
  assert.match(script,/instrument:performanceInstrument\.getState\(\)/);
@@ -67,7 +67,7 @@ test('preset loading restores performance settings without stored notes or autop
  assert.match(script,/setPresetLoading\(true\)/);
  assert.match(library,/\$\('presetDialog'\)\.close\(\)/);
  assert.match(library,/if\(presetDirty&&!window\.confirm\(/,'asks before discarding unsaved changes');
- assert.match(library,/presetDirty=Boolean\(selected\)&&JSON\.stringify\(snapshotPresetSettings\(\)\)/);
+ assert.match(library,/presetDirty=Boolean\(selected\)&&differsFrom\(selected\)/);
 });
 
 test('preset actions cannot mutate settings while loading a different sound or importing files',()=>{
@@ -129,13 +129,14 @@ test('chip selection switches the live engine and restores the previous model on
 
 
 test('empty live Arp selections snapshot as Up and Action so presets can still load',()=>{
- const source=script.slice(script.indexOf('function snapshotPresetSettings()'),script.indexOf('function applyPresetControls('));
+ const source=script.slice(script.indexOf('function snapshotPresetSettings('),script.indexOf('function applyPresetControls('));
  const engines=[{model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},{model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},{model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},{model:6581,pan:0,outputBoostDb:6,voice:{enabled:true},filter:{}}];
  const drumSequence={enabled:false,rate:4,sync:true,localBpm:120,steps:16,grid:[]};
  const drumKit={name:'Factory 6581',lanes:{}};
  const app={
   $:id=>({value:['arpPattern','gameArpStyle','drumRate'].includes(id)?(id==='drumRate'?'4':''):'1',checked:id!=='drumSync'}),
   validatePresetSettings:value=>value,
+  stripPresetDrums:value=>value,
   validateDrumSequence:value=>value,
   validateDrumKit:value=>value,
   readDrumSequenceFromDom:(_,seq)=>seq,

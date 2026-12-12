@@ -13,7 +13,7 @@ import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,A
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {FACTORY_PRESETS,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
@@ -2386,10 +2386,11 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&sidRecorder?.recording&&!recordBusy)void stopAndSaveRecording();
 });
 // Sound + performance presets. Held/latching notes are intentionally not serialized.
-function snapshotPresetSettings(){
+function snapshotPresetSettings({includeDrums=true}={}){
  // A browser-restored select can have no selected option. Playback defaults to Up.
  const arpPattern=$('arpPattern').value||'up';
- return validatePresetSettings({
+ return stripPresetDrums(validatePresetSettings({
+ includesDrums:includeDrums,
   sound:{
    engines:engines.map(engine=>({model:engine.model,pan:engine.pan,outputBoostDb:engine.outputBoostDb,
     voice:{...engine.voice},filter:{...engine.filter}})),
@@ -2412,7 +2413,7 @@ function snapshotPresetSettings(){
    drumKit:validateDrumKit(drumKit),
    scale:transport.scale,chord:chordSettings
   }
- });
+ }));
 }
 function applyDrumFromPreset(perf){
  drumStop();
@@ -2460,10 +2461,12 @@ function applyDrumGroove(groove){
  drumPanelUi.render();
  refreshPresetDirty();
 }
-function resetPerformanceGenerators(){
+function resetPerformanceGenerators({keepDrums=false}={}){
  blockChord.clear();clearQueuedKeys();
- drumStop();
- performanceDrum.setRunning(false);
+ if(!keepDrums){
+  drumStop();
+  performanceDrum.setRunning(false);
+ }
  gameStop();
  stopArpClock();
  arpStopVoice();
@@ -2472,13 +2475,18 @@ function resetPerformanceGenerators(){
  for(const key of keys.values())key.classList.remove('down');
 }
 function applyPresetControls(next,{silenceAudio=true}={}){
+ // A preset without drums leaves the drum pattern, kit, SID 4–6 (except pan) and drum LFOs
+ // alone, and a running drum pattern keeps running.
+ const keepDrums=!next.includesDrums;
+ const drumsRunningAt=keepDrums&&drum.running?drum.step:null;
  drumChipFilterStamp.fill('');
  // Full panic when routing/voices/models require silence; always reset arp/seq UI state.
  if(silenceAudio)panic();
- resetPerformanceGenerators();
+ resetPerformanceGenerators({keepDrums});
  next.sound.engines.forEach((engine,index)=>{
-  engines[index].model=engine.model;
   engines[index].pan=engine.pan;
+  if(keepDrums&&index>=PRESET_DRUM_ENGINE_START)return;
+  engines[index].model=engine.model;
   engines[index].outputBoostDb=engine.outputBoostDb??engines[index].outputBoostDb;
   Object.assign(engines[index].voice,engine.voice);
   Object.assign(engines[index].filter,engine.filter);
@@ -2492,7 +2500,7 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  next.sound.lfos.forEach((lfo,i)=>Object.assign(lfoState[i],lfo));
  aftertouchState=normalizeAftertouch(next.sound.aftertouch);
  syncAftertouchControls();
- next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
+ if(!keepDrums)next.sound.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  $('masterBpm').value=String(next.performance.masterBpm);
  paintMasterTempo($,clockFollow.bpm());
  chordSettings=next.performance.chord;
@@ -2513,17 +2521,21 @@ function applyPresetControls(next,{silenceAudio=true}={}){
  transport.setSequence(validateSequence(next.performance.game.sequence));
  renderSequenceSteps();
  loadBuiltInPhrase($('gameArpStyle').value);
- applyDrumFromPreset(next.performance);
- drumBuses=validateDrumBusEngines(next.sound.drumBuses);
- for(let bus=0;bus<drumBuses.length;bus++){
-  const chip=drumChipForBus(bus);
-  if(engines[chip])engines[chip].filter={...drumBuses[bus].filter};
+ if(!keepDrums){
+  applyDrumFromPreset(next.performance);
+  drumBuses=validateDrumBusEngines(next.sound.drumBuses);
+  for(let bus=0;bus<drumBuses.length;bus++){
+   const chip=drumChipForBus(bus);
+   if(engines[chip])engines[chip].filter={...drumBuses[bus].filter};
+  }
  }
  renderKeyboard();renderChord();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
  applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
  if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
+ // A load that had to silence everything also stopped the drums: pick up where they were.
+ if(drumsRunningAt!==null&&!drum.running)drumStart({step:drumsRunningAt});
  syncDrumKitPicker();
 $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
 }
@@ -2742,7 +2754,9 @@ $('labPanel')?.addEventListener('lab-apply-preset',event=>{
 });
 const startupPreset=FACTORY_PRESETS.find(preset=>preset.id===STARTUP_FACTORY_PRESET_ID);
 if(startupPreset){
- applyPresetControls(startupPreset.settings,{silenceAudio:false});
+ // Boot sets up the drums too (pattern, Factory 6581 kit, drum controls), from the default
+ // drum fields the startup preset holds in memory, as before presets could leave drums out.
+ applyPresetControls({...startupPreset.settings,includesDrums:true},{silenceAudio:false});
  presetLibrary.selectFactoryPreset(STARTUP_FACTORY_PRESET_ID);
 }
 $('chip').addEventListener('change',async event=>{
