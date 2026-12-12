@@ -197,7 +197,7 @@ test('the batcher keeps ops in order with the register writes around them',()=>{
 test('the worklet processor applies ops at block start, in order with page writes, and reports stats',async()=>{
  const source=readFileSync(new URL('../src/residfp-worklet.js',import.meta.url),'utf8');
  const {default:sequencer}=await import('../src/sequencer-worklet-modules.js');
- assert.equal(sequencer.version,9);
+ assert.equal(sequencer.version,10);
  const messages=[];let Processor;
  const scope=vm.createContext({AudioWorkletProcessor:class{port={postMessage:m=>messages.push(m)}},sampleRate:48000,currentFrame:0,
   registerProcessor(_name,type){Processor=type}});

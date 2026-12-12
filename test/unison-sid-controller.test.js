@@ -209,7 +209,7 @@ test('kick, snare, and cymbals gate SID 4, 5, and 6',()=>{
  sid.panic();
  const released=gateOffs(writes.slice(offAt));
  assert.equal(released.length,3);
- assert.deepEqual(released.map(([register,value])=>[register,value]),[[100,0x90],[132,0x08],[164,0x08]]);
+ assert.deepEqual(released.map(([register,value])=>[register,value]),[[100,0x90],[132,0x80],[164,0x80]],'noise drums release with their waveform; the worklet parks them after the release');
  const again=writes.length;
  sid.noteOn(38,{...sound,wave:'noise'},{chipMask:[4],layerChip:4});
  assert.equal(gateOns(writes.slice(again)).length,1);

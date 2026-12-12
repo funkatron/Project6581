@@ -28,6 +28,17 @@ export function drumHitFilter(busFilter,laneId,level){
  return {...busFilter,volume:drumBusVolumeForLane(busFilter,{level},laneId)};
 }
 
+/**
+ * The writes that set a drum chip's filter registers from its bus filter, as a hit would
+ * (cutoff, resonance and routing, mode; the volume nibble is the bus volume). The worklet
+ * sends them once when it first learns a bus, with the chip's output muted: the first write
+ * of the filter mode and routing moves the 8580's DC, which was a thump under the first hit.
+ */
+export function drumBusPrimeCommands(busFilter,chip){
+ if(!busFilter)throw new TypeError('bus filter');
+ return createNoteWriter().setFilter(drumSlotFilterRegisters(filterRegistersFromUi(busFilter),0),chip,{force:true});
+}
+
 /** Frames from note-on to the drum's note-off. */
 export function drumReleaseFrames(voice,sampleRate){
  if(!(sampleRate>0))throw new RangeError('sample rate');

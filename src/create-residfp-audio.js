@@ -3,13 +3,28 @@ import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
+import {OUTPUT_GUARD_RANGE,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
-  let node=null,batcher=null,closed=false,bus=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
+  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
+  // Output guard, between the master bus and everything that takes its output (speakers,
+  // recordings): a soft knee from −1 dBFS up, so a peak over full scale is rounded off, not
+  // cut flat. A full-velocity kick peaks about 1.5× full scale for 2 ms; the safety limiter's
+  // 2 ms attack let it through and the output clipped it (a click). Below the knee the signal
+  // passes unchanged. The pre-gain maps ±OUTPUT_GUARD_RANGE onto the shaper's ±1 input.
+  const outputGuard=output=>{
+    if(typeof context.createWaveShaper!=='function'||typeof context.createGain!=='function')return output;
+    const pre=context.createGain(),shaper=context.createWaveShaper();
+    pre.gain.value=1/OUTPUT_GUARD_RANGE;
+    shaper.curve=outputGuardCurve();
+    shaper.oversample='none';
+    output.connect(pre);pre.connect(shaper);
+    return shaper;
+  };
   const safetyLimiter=()=>{
     if(typeof context.createDynamicsCompressor!=='function')return context.destination;
     safety=context.createDynamicsCompressor();
@@ -74,10 +89,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     node=new AudioWorkletNode(context,'residfp-processor',{numberOfOutputs:3,outputChannelCount:[2,2,2]});
     if(typeof createMasterFxBus==='function'){
       bus=createMasterFxBus(context,node);
+      busOut=outputGuard(bus.output);
       node.connect(bus.keysInput,1);
       node.connect(bus.drumsInput,2);
       // Safety limiter: catches peaks from the +18 dB output gain (residfp-worklet.js) before 0 dBFS.
-      {const out=safetyLimiter();bus.output.connect(out);if(out!==context.destination)out.connect(context.destination)}
+      {const out=safetyLimiter();busOut.connect(out);if(out!==context.destination)out.connect(context.destination)}
     }else{
       const out=safetyLimiter();node.connect(out);if(out!==context.destination)out.connect(context.destination);
     }
@@ -260,13 +276,13 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           const gain=context.createGain();gain.gain.value=0.125;
           gain.connect(context.destination);
           try{
-            bus.output.disconnect(safety);
-            try{bus.output.connect(gain)}catch(error){bus.output.connect(safety);throw error}
+            busOut.disconnect(safety);
+            try{busOut.connect(gain)}catch(error){busOut.connect(safety);throw error}
           }catch(error){gain.disconnect();throw error}
           bypassGain=gain;
         }else{
-          bus.output.disconnect(bypassGain);
-          try{bus.output.connect(safety)}catch(error){bus.output.connect(bypassGain);throw error}
+          busOut.disconnect(bypassGain);
+          try{busOut.connect(safety)}catch(error){busOut.connect(bypassGain);throw error}
           bypassGain.disconnect();bypassGain=null;
         }
       },
@@ -288,7 +304,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       createOutputProbe(){
         if(closed||!bus||!safety)throw new Error('Final output probe is unavailable');
         // Tap stereo signals separately to avoid hiding phase cancellation in a mono downmix.
-        const sources=[bus.output,bypassGain||safety],taps=[];
+        const sources=[busOut,bypassGain||safety],taps=[];
         const cleanup=()=>{
           for(const {source,splitter,analysers} of taps){
             try{source.disconnect(splitter)}catch{}
@@ -445,8 +461,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         const sink=ensureTap();
         if(sink&&bus){
           wavUsesTap=true;
-          try{bus.output.disconnect(sink)}catch{}
-          bus.output.connect(sink);
+          try{busOut.disconnect(sink)}catch{}
+          busOut.connect(sink);
           sink.port.postMessage({type:'record-start'});
           return;
         }

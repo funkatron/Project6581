@@ -177,8 +177,10 @@ export class UnisonSidController {
    this.onPitchStop(slot);
    const voice=this.voice(slot);
    const chip=this.chip(slot);
-   if(isDrumChip(Math.floor(slot/3))&&chip.noiseOnly(voice))chip.holdOscillator(voice);
-   else chip.noteOff(voice);
+   // Noise drums too: the gate closes and the release fades the hit out. Parking a noise
+   // drum here (test bit) cut it mid-decay, a click at the end of every hat and snare
+   // (2026-12-11). The audio worklet parks it once the release has ended (ReleaseSilencer).
+   chip.noteOff(voice);
   }
  }
  releaseLayerPoly(chip,note){

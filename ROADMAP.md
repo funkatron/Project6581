@@ -427,6 +427,16 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Completion checks:** the owner signs off the design and an iPad pass; each drum SID's main sound controls are reachable without opening the editor; existing drum tests and fixtures pass unchanged.
 
+## Planned: drum hits on time (SID envelope delay)
+
+**Found 2026-12-11 while fixing drum clicks.** Most drum hits sound about 33 ms after their step, and now and then one sounds on time. It is the SID's envelope delay ("ADSR bug"): the envelope's rate counter is never reset, so when a gate opens while the counter is past the attack rate's value, the attack waits for the counter to wrap (32,768 cycles, 33 ms). reSIDfp emulates it. Measured in the Node render: closed hat on every other step, delays of 0 and 31.6–33.7 ms.
+
+C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` two frames before the note (GoatTracker's HR/gate timer, Furnace's envelope reset time). A live pad has no two frames of warning, so:
+
+- [ ] **Rotate the three voices of each drum SID** (Edward's idea, 2026-12-11): each hit plays on the next voice, which was restarted (gate off, ADSR `$0000`) after its own last hit ended and has had 33 ms to settle, so its attack starts at once. Works for pads and the sequencer alike. To check: the hit's `SR` write must not move the counter before the gate (write the release nibble at note-off); route all three voices through the bus filter; the hat choke becomes an explicit gate-off of the previous voice; a voice still releasing when its turn comes (long open hats at fast rates) is as late as today.
+- [ ] Measure in the Node render (`scripts/drum-sequence-node-render.mjs`): onset minus step time for every hit, before and after; add it to the drum audio analysis so CI holds it.
+- [ ] Then re-check **Clock offset** advice in the DAW routing guide: with hits on time, no fixed offset is needed for the drums.
+
 ## Planned: better drum sounds and more drum kits
 
 **Goal:** The drums sound good in a mix and there is more than one kit to choose from. Today there is a single factory kit, **Factory 6581** (`defaultDrumKit()` in `src/drum-step-sequencer.js`): kick on SID 4, snare on SID 5, closed and open hat on SID 6. Each lane points at a factory sound (`presetId`) plus level, pitch offset and voice overrides.
