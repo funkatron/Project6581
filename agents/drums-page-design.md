@@ -1,6 +1,6 @@
 # DRUMS page: drum SID sections laid out like the synth (design)
 
-Written 2026-12-12 · ROADMAP "Planned: drum SID sections laid out like the synth" · **design for Edward's sign-off; no code yet**
+Written 2026-12-12 · ROADMAP "Planned: drum SID sections laid out like the synth" · **design; questions answered by Edward 2026-12-12; no code yet**
 
 | Before (v0.105.1) | Proposed |
 |---|---|
@@ -53,11 +53,14 @@ SOUND [Low Thud Kick ▾]  PITCH [+48 ▾]  MODEL [8580 ▾]  BOOST [+24 dB ▾]
 
 **The catch to plan for:** v1 shows the voice controls of **one bus at a time** (`#drumBusTab{n}`), and rebuilds the cards on every tab, CH/OH, wave and preset change (`drum-sids-rendered`). Three columns need all three buses' controls at once. The build needs either three v1 bus cards rendered side by side, or the page's own controls writing through the same `commitVoice` path. To be settled in the implementation plan after reading `drum-slot-voice-ui.js` in full.
 
-## Open questions for Edward
+## Decisions (Edward, 2026-12-12)
 
-1. **Lane levels in the lane heads** (horizontal), and the Lane levels module removed: OK?
-2. **Pulse, P.Env and LFO as sheets** from chips, rather than on the page: OK? (The alternative is a second row of modules, which makes the DRUMS page scroll.)
-3. **Retire the drum sound editor** entirely: OK, or keep it as a "big view" for the pitch envelope graph?
-4. Anything you want on the page that isn't here?
+| Question | Answer |
+|---|---|
+| Lane levels | In the lane heads, as horizontal faders; the Lane levels module is removed |
+| Pulse, pitch envelope, LFO | Panels opened from chips at the bottom of each column; no second row, no scrolling |
+| Drum sound editor | Retired |
+| Additions | None: build what the mockup shows |
+| SID 6 hat switch | Segmented pill in the column header, directly left of M and S |
 
 **Done when (from ROADMAP):** you sign off this design, then an iPad pass of the build; each drum SID's main controls are reachable without opening anything; existing drum tests and fixtures pass unchanged.
