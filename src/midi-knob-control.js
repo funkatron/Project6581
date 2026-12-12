@@ -71,13 +71,14 @@ export function knobReaches(from,to,slider){
 
 /**
  * The slider for one knob parameter on one SID: melodic sliders carry data-engine;
- * a drum SID's envelope sliders are on its bus card (data-drum-bus 0–2 = SID 4–6).
+ * a drum SID's envelope sliders are on its bus card or its DRUMS page column (data-drum-bus 0–2 = SID 4–6).
  */
 export function findKnobSlider(doc,chip,param){
  const spec=KNOB_SLIDERS[param];
  if(!spec||!doc?.querySelector)return null;
  if(chip>=3&&DRUM_KNOB_PROPS.includes(param))
-  return doc.querySelector('.drum-bus-card[data-drum-bus="'+(chip-3)+'"] input[data-drum-prop="'+param+'"]');
+  // The v1 bus card, or the DRUMS page column that adopted its faders (drum-sid-column.js).
+  return doc.querySelector('[data-drum-bus="'+(chip-3)+'"] input[data-drum-prop="'+param+'"]');
  return doc.querySelector(spec.selector+'[data-engine="'+chip+'"]');
 }
 
