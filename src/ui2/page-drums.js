@@ -1,5 +1,5 @@
 // UI v2 DRUMS page (U5, boards `Drums` and `DrumsHatClash`): Pattern over
-// Lane levels and Drum SIDs, built from the existing #drumPanel controls
+// Drum SIDs (lane levels in the Pattern lane heads), built from the existing #drumPanel controls
 // (adopted: same nodes, ids and listeners).
 // - Pattern keeps v1's #drumGrid cells (tap, help gesture, playhead) and lane
 //   M/S buttons, restyled; drum-panel-ui.js fires `drum-grid-rendered` when it
@@ -23,7 +23,7 @@ import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {createDrumEditor} from './drum-editor-modal.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
-import {DRUM_SIDS,LANE_NAMES,LANE_SHORT,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
+import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
 
 
@@ -44,6 +44,9 @@ function button(doc,className,text,label){
  if(label)b.setAttribute('aria-label',label);
  return b;
 }
+
+/** Lane level fader track in the Pattern lane heads (px at --u). */
+const LANE_LEVEL_TRACK=104;
 
 export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp}={}){
  const $=id=>doc.getElementById(id);
@@ -93,27 +96,12 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  pattern.body.append(transport,scroller);
  page.append(pattern.element);
 
- // ── Lane levels and Drum SIDs ──────────────────────────────────────────────
+ // ── Drum SIDs (lane levels live in the Pattern lane heads) ─────────────────
  const row=el(doc,'div','ss-drums-row');
  page.append(row);
- const levels=createModule({title:'Lane levels',helpKey:'drum-lane-levels',onHelp,doc});
- levels.element.classList.add('ss-drums-levels');
- const levelSlots={},laneLeds={};
- for(const tint of ['kick','snare','hat']){
-  const group=el(doc,'div','ss-drums-levelgroup');
-  group.style.setProperty('background',tintBackground(tint,{lane:true}));
-  for(const lane of DRUM_LANE_IDS.filter(id=>LANE_TINT[id]===tint)){
-   const slot=el(doc,'div','ss-drums-level');
-   slot.dataset.lane=lane;
-   const host=el(doc,'div','ss-drums-level__fader');
-   const led=createLedIndicator({label:LANE_NAMES[lane]+' lane',onText:'audible',offText:'muted',doc});
-   slot.append(host,led.element);
-   levelSlots[lane]=host;
-   laneLeds[lane]=led;
-   group.append(slot);
-  }
-  levels.body.append(group);
- }
+ // One LED per lane, kept across grid rebuilds (adoptGrid puts it back in the lane head).
+ const laneLeds={};
+ for(const lane of DRUM_LANE_IDS)laneLeds[lane]=createLedIndicator({label:LANE_NAMES[lane]+' lane',onText:'audible',offText:'muted',doc});
 
  const sidsModule=createModule({title:'Drum SIDs',helpKey:'drum-sids',onHelp,doc});
  sidsModule.element.classList.add('ss-drums-sids');
@@ -154,7 +142,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   sidsModule.body.append(column);
   return {spec,column,ms,lfo,pan,meter,panInput:null,panFader:null};
  });
- row.append(levels.element,sidsModule.element);
+ row.append(sidsModule.element);
 
  let editor=null;
 
@@ -243,17 +231,24 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
    }
    head.style.setProperty('background',tintBackground(hat?'hat':head.querySelector('.drum-lane-rail--v2')?'snare':'kick',{lane:true}));
   }
+  // Lane level: a horizontal fader under the lane name, then the lane LED, then M and S.
   const inputs=[...grid.querySelectorAll('input.drum-lane-level')];
   inputs.forEach((input,index)=>{
    const lane=DRUM_LANE_IDS[index];
-   const row=input.closest('.drum-lane-mixer-row');
-   const label=row?.querySelector('.drum-lane-label');
+   const laneRow=input.closest('.drum-lane-mixer-row');
+   if(!laneRow||laneRow.querySelector('.ss-drums-lanename'))return;
+   const label=laneRow.querySelector('.drum-lane-label');
    if(label)label.textContent=LANE_NAMES[lane];
-   retire(row?.querySelector('.drum-lane-mixer'));
-   const host=levelSlots[lane];
-   if(!host)return;
-   const fader=mountFader(input,{label:LANE_SHORT[lane],color:LANE_TINT[lane],format:v=>String(Math.round(v)),doc});
-   host.replaceChildren(fader.element);
+   const mixer=input.closest('.drum-lane-mixer');
+   const name=el(doc,'div','ss-drums-lanename');
+   laneRow.insertBefore(name,laneRow.firstChild);
+   if(label)name.append(label);
+   name.append(input);
+   mountFader(input,{orientation:'horizontal',color:LANE_TINT[lane],defaultValue:100,track:LANE_LEVEL_TRACK,
+    format:v=>String(Math.round(v)),doc});
+   retire(mixer);
+   const ms=laneRow.querySelector('.drum-lane-ms');
+   laneRow.insertBefore(laneLeds[lane].element,ms??null);
   });
   refresh();
  }

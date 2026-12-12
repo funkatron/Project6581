@@ -121,6 +121,16 @@ test('DRUMS page adopts every #drumPanel transport control and re-adopts after v
  assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-drums.js'));
 });
 
+test('lane levels are horizontal faders in the Pattern lane heads; no Lane levels module (S2)',()=>{
+ const page=read('src/ui2/page-drums.js');
+ assert.match(page,/mountFader\(input,\{orientation:'horizontal',color:LANE_TINT\[lane\],defaultValue:100/);
+ assert.doesNotMatch(page,/title:'Lane levels'/);
+ // Adoption is idempotent: a lane row already holding its name block is skipped.
+ assert.match(page,/if\(!laneRow\|\|laneRow\.querySelector\('\.ss-drums-lanename'\)\)return;/);
+ // The lane LED sits before the M/S group, kept across grid rebuilds.
+ assert.match(page,/laneRow\.insertBefore\(laneLeds\[lane\]\.element,ms\?\?null\)/);
+});
+
 test('pattern cells keep the grid value apart from the shown state (level 0 lanes still play)',()=>{
  const src=read('src/drum-panel-ui.js');
  assert.match(src,/cell\.dataset\.hit = hit \? '1' : '0';/);
