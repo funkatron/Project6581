@@ -8,7 +8,6 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('the panel adopts the v1 nodes for each chip kind',()=>{
  const src=read('src/ui2/drum-sheet.js');
- assert.match(src,/querySelector\('\.drum-bus-pitch \.pitch-envelope-editor'\)/,'P.Env: the bus card\'s pitch envelope editor');
  assert.match(src,/PULSE_FADERS=\['Pulse width','PWM depth','PWM rate \(Hz\)'\]/,'Pulse: the three pulse ranges');
  assert.match(src,/\$\('drumLfoControls'\)/,'LFO: the drum LFO panel, id kept');
  // The drum LFO panel shows the selected bus: the v1 tab is selected before adopting.
@@ -29,7 +28,10 @@ test('the panel re-adopts after v1 rebuilds, and closes by Esc from anywhere, Cl
 test('the DRUMS page opens the panel from the column chips; a disabled chip does nothing',()=>{
  const page=read('src/ui2/page-drums.js');
  assert.match(page,/sheet=createDrumSheet\(\{host:page,\$,onHelp,doc,win\}\)/);
- assert.match(page,/sheet\?\.open\(k,b,f\)/);
+ // P.Env opens the SYNTH pitch sheet (SID 4–6 tabs, no vibrato group); Pulse and LFO the drum panel.
+ assert.match(page,/kind==='penv'\?pitch\?\.open\(bus,from\):sheet\?\.open\(kind,bus,from\)/);
+ assert.match(page,/pitch=createPitchSheet\(\{doc,host:page,onHelp,vibrato:false,idPrefix:'ui2DrumPitchTab',/);
+ assert.match(page,/querySelector\('\.drum-bus-pitch \.pitch-envelope-editor'\)/);
  const col=read('src/ui2/drum-sid-column.js');
  assert.match(col,/if\(c\.button\.getAttribute\('aria-disabled'\)==='true'\)return;/);
  // Chips keep reading the shape and pulse after those nodes move into the panel.

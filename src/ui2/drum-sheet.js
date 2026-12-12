@@ -1,7 +1,7 @@
-// UI v2 DRUMS: the panel the column chips open (S4 of agents/drums-page-plan.md). One
+// UI v2 DRUMS: the panel the Pulse and LFO chips open (S4 of agents/drums-page-plan.md). One
 // non-modal sheet over the DRUMS page, as the SYNTH pitch sheet: Esc, Close or a tap on the
-// scrim closes it and focus returns to the chip. Three bodies, each adopting v1 nodes:
-// - penv: the bus card's pitch envelope editor (`.drum-bus-pitch fieldset.pitch-envelope-editor`);
+// scrim closes it and focus returns to the chip. (P.Env opens the SYNTH pitch sheet itself,
+// pitch-sheet.js, from page-drums.js.) Two bodies, each adopting v1 nodes:
 // - pulse: the bus card's Pulse width, PWM depth and PWM rate ranges (present only while the
 //   lane's wave includes pulse);
 // - lfo: `#drumLfoControls` (drum-lfo-panel-ui.js shows the selected bus: the v1 bus tab is
@@ -17,9 +17,8 @@ import {DRUM_SIDS,DRUM_VOICE_FADERS} from './drums-logic.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const PULSE_FADERS=['Pulse width','PWM depth','PWM rate (Hz)'];
-const TITLES={penv:'Pitch envelope',pulse:'Pulse',lfo:'Drum LFO'};
-const HELP={penv:'pitch-envelope',pulse:'drum-bus-kick',lfo:'drum-lfo'};
-const PITCH_SELECTS=[['[data-pitch-template]','Shape','Pitch envelope shape'],['[data-pitch-interp]','Curve','Pitch envelope curve'],['[data-pitch-end]','End','After last point']];
+const TITLES={pulse:'Pulse',lfo:'Drum LFO'};
+const HELP={pulse:'drum-bus-kick',lfo:'drum-lfo'};
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -79,25 +78,6 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  };
 
  // ── Bodies ──
- function adoptPitch(){
-  const editor=card()?.querySelector('.drum-bus-pitch .pitch-envelope-editor');
-  if(!editor)return;
-  for(const [selector,label,name] of PITCH_SELECTS){
-   const select=editor.querySelector(selector);
-   if(!select||select.closest('.ss-readout-wrap'))continue;
-   // The readout carries the label: drop the v1 label text.
-   for(const node of [...(select.parentNode?.childNodes??[])])if(node.nodeType===3)node.remove();
-   const wrap=el(doc,'span','ss-readout-wrap');
-   select.parentNode.insertBefore(wrap,select);
-   wrap.append(select);
-   const readout=mountReadout(select,{label,name,vertical:true,doc,win});
-   readout.element.classList.add('ss-dsheet__penvro');
-   // v1 writes these selects without events when the graph is edited.
-   editor.addEventListener('pointerup',()=>readout.refresh());
-   editor.addEventListener('change',()=>readout.refresh());
-  }
-  body.replaceChildren(editor);
- }
  function adoptPulse(){
   const rows=[...(card()?.querySelectorAll('.drum-bus-controls .param-row')??[])];
   const inputs=PULSE_FADERS.map(label=>rows.find(row=>row.querySelector('.param-label')?.textContent?.trim()===label)?.querySelector('input[type=range]'));
@@ -150,8 +130,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   sheet.dataset.kind=kind;
   help.setAttribute('aria-label','Help: '+TITLES[kind].toLowerCase());
   close.setAttribute('aria-label','Close '+TITLES[kind].toLowerCase());
-  if(kind==='penv')adoptPitch();
-  else if(kind==='pulse')adoptPulse();
+  if(kind==='pulse')adoptPulse();
   else if(kind==='lfo')adoptLfo();
  }
 
@@ -169,7 +148,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  $('drumLfoControls')?.addEventListener('drum-lfo-rendered',()=>{if(kind==='lfo')adopt()});
 
  const api={
-  /** kind: penv | pulse | lfo; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
+  /** kind: pulse | lfo; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
   open(nextKind,nextBus,from=null){
    if(!TITLES[nextKind]||!Number.isInteger(nextBus)||nextBus<0||nextBus>2)return;
    kind=nextKind;bus=nextBus;opener=from;
