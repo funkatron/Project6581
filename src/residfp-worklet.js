@@ -293,7 +293,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Release tracking wraps the active exports (threaded stand-in included),
       // so silencing writes reach whichever engine renders.
-      this.exports=this.scaleVolume(this.drumVolume(this.trackReleases(active)));
+      this.exports=this.scaleVolume(this.drumVolume(this.drumVoices(this.trackReleases(active))));
       this.drumPrimed.fill(false);this.drumPrimes=[];
       for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
       progress('SID chip initialized.');
@@ -739,6 +739,93 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(e.sid_reset)overrides.sid_reset={value:()=>{forget();for(let index=0;index<chips;index++)apply(index);return e.sid_reset()}};
     return Object.create(e,overrides);
   }
+  /**
+   * Drum SIDs (4–6): each hit plays on the next of the chip's three voices, so hits start on
+   * time. Everything above (page, drum player, pitch envelopes, LFOs) keeps writing voice 1.
+   *
+   * Why (measured 2026-12-11): the SID never resets an envelope's rate counter. A voice left at
+   * its drum's release rate waits for the counter to wrap before the next attack starts
+   * (32,767 cycles, 33 ms): 31 of 32 kicks were late. So:
+   * - A hit (voice 1's gate going 0 → 1) takes the next voice. The previous voice gets SR and
+   *   AD $00: it fades within 6 ms and its counter then loops at the attack rate's period,
+   *   ready for its next turn two hits later. One hit at a time per drum SID, as before.
+   * - For one cycle after the gate the SID compares the counter with the decay rate, and a
+   *   rested voice misses the attack's match one time in ten. So the gate is written with
+   *   decay = attack and sustain 15 (the level holds at the top), and the real AD and SR follow
+   *   at the start of the next block (runDrumVoiceDeferred), before the attack has ended.
+   * Writes while no hit is held are kept for the next hit's voice. Control without a waveform
+   * (Stop All, panic) goes to all three voices. Filter routing of voice 1 applies to all three.
+   * Hits less than about 20 ms apart on one SID can still be late (a restarted voice needs 40 ms).
+   */
+  drumVoices(e){
+    const chips=SID_CHIP_COUNT-DRUM_CHIP_START;
+    const state=Array.from({length:chips},()=>({voice:2,gate:false,shadow:new Uint8Array(7),known:0}));
+    const deferred=this.drumVoiceDeferred=[];
+    const forget=()=>{
+      for(const chip of state){chip.voice=2;chip.gate=false;chip.shadow.fill(0);chip.known=0}
+      deferred.length=0;
+    };
+    const write=(index,voice,offset,value)=>e.sid_write((DRUM_CHIP_START+index)*0x20+voice*7+offset,value);
+    // The real AD and SR of a chip's sounding voice; `all` also sends those not yet a block old.
+    this.flushDrumVoiceDeferred=(index=null,all=false)=>{
+      for(let i=deferred.length-1;i>=0;i--){
+        const entry=deferred[i];
+        if(index!==null&&entry.index!==index)continue;
+        if(!all&&entry.frame>=currentFrame)continue;
+        deferred.splice(i,1);
+        const chip=state[entry.index];
+        if(chip.voice!==entry.voice)continue;// that voice has been restarted since
+        write(entry.index,entry.voice,5,chip.shadow[5]);
+        write(entry.index,entry.voice,6,chip.shadow[6]);
+      }
+    };
+    const waiting=index=>deferred.some(entry=>entry.index===index);
+    const overrides={
+      sid_write:{value:(register,value)=>{
+        const index=(register>>5)-DRUM_CHIP_START,offset=register&0x1f;
+        if(!(index>=0&&index<chips)){e.sid_write(register,value);return}
+        if(offset===0x17){e.sid_write(register,value&1?value|7:value&~7);return}
+        if(offset>=0x15){e.sid_write(register,value);return}
+        if(offset>=7)return;// voices 2 and 3 belong to the rotation
+        const chip=state[index];
+        if(offset!==4){
+          chip.shadow[offset]=value;chip.known|=1<<offset;
+          // AD and SR of a hit whose real values are still to come: the deferred write sends them.
+          if(chip.gate&&!((offset===5||offset===6)&&waiting(index)))write(index,chip.voice,offset,value);
+          return;
+        }
+        if(value&1){
+          if(chip.gate){write(index,chip.voice,4,value);return}
+          this.flushDrumVoiceDeferred(index,true);
+          const previous=chip.voice;
+          write(index,previous,6,0);write(index,previous,5,0);
+          chip.voice=(previous+1)%3;
+          for(let o=0;o<4;o++)if(chip.known&1<<o)write(index,chip.voice,o,chip.shadow[o]);
+          const ad=chip.shadow[5],sr=chip.shadow[6],attack=ad>>4;
+          const gateAd=attack<<4|attack,gateSr=0xf0|sr&15;
+          write(index,chip.voice,5,gateAd);write(index,chip.voice,6,gateSr);
+          if(gateAd!==ad||gateSr!==sr)deferred.push({index,voice:chip.voice,frame:currentFrame});
+          write(index,chip.voice,4,value&~1);write(index,chip.voice,4,value);
+          chip.gate=true;
+          return;
+        }
+        if(chip.gate){
+          this.flushDrumVoiceDeferred(index,true);
+          write(index,chip.voice,4,value);chip.gate=false;
+        }else if(!(value&0xf0)){
+          for(let voice=0;voice<3;voice++)write(index,voice,4,value);
+        }
+        chip.shadow[4]=value;chip.known|=1<<4;
+      }},
+      sid_init:{value:(model,rate)=>{forget();return e.sid_init(model,rate)}}
+    };
+    if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
+    return Object.create(e,overrides);
+  }
+  /** Once per block: the real AD and SR of drum hits gated in an earlier block (drumVoices). */
+  runDrumVoiceDeferred(){
+    if(this.drumVoiceDeferred?.length)this.flushDrumVoiceDeferred();
+  }
   /** A melodic SID's velocity level (0..1), from a note-on; the written volume ramps to it. */
   setChipLevel(chip,level){
     if(!Number.isInteger(chip)||chip<0||chip>=DRUM_CHIP_START||!this.chipLevel)return;
@@ -789,6 +876,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     }
     this.rampChipLevels();
     this.runDrumPrimes();
+    this.runDrumVoiceDeferred();
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;
     for(const item of this.queue){

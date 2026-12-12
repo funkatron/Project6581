@@ -19,6 +19,9 @@ import {filterRegistersFromUi} from './sid-filter-ui.js?v=__BUILD_ID__';
 // Mute/solo and the hat choke are decided per step before hit() is called,
 // as the page does in triggerDrumStep(). Nothing calls this from the worklet
 // yet; playback is unchanged.
+//
+// These writes always name voice 1. The audio worklet sends each hit to the next of the
+// chip's three voices (drumVoices in residfp-worklet.js), so hits start on time.
 
 /** The drum chip (3–5) a lane plays on. */
 export const drumChipForLane=laneId=>drumChipForBus(drumBusIndexForLane(laneId));

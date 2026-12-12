@@ -25,6 +25,8 @@ There is **no** silent Web Audio oscillator fallback. If WASM download, compile,
 
 SID 1–3 provide nine keyboard oscillators. SID 4–6 handle kick, snare, and hats. The diagram shows the keyboard allocation.
 
+Each drum SID plays one hit at a time, and each hit uses the next of that SID's three voices. A SID voice that has just played starts its next note up to 33 ms late (the chip never resets its envelope's rate counter); a rested voice starts at once. The audio worklet does this at register level (`drumVoices` in `src/residfp-worklet.js`): the page and the drum player always write voice 1.
+
 ```text
 Chip 0 (SID 1)  voices 0,1,2  ─┐
 Chip 1 (SID 2)  voices 3,4,5  ├─ UnisonSidController slot map (up to 9 slots)
