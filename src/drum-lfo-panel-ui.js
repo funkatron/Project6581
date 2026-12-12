@@ -148,7 +148,7 @@ export function mountDrumLfoPanel({$, drumLfoStates, getActiveIndex = () => 0, l
     if (sliderGrid.childElementCount) group.append(sliderGrid);
     root.append(group);
     bindHelp?.(root);
-    // UI v2 (src/ui2/page-drums.js, drum-editor-modal.js) re-adopts on this event.
+    // UI v2 (src/ui2/page-drums.js, drum-sheet.js) re-adopts on this event.
     root.dispatchEvent?.(new Event('drum-lfo-rendered'));
   }
 

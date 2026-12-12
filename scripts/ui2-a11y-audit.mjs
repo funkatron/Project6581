@@ -58,10 +58,12 @@ for(const tab of ['tabVoice','tabPlay','tabDrum','tabFx']){
  report(tab,await page.evaluate(audit,'body'));
 }
 await page.evaluate(()=>document.getElementById('tabDrum').click());
-for(const index of [0,1,2]){
- await page.locator('.ss-drums-edit').nth(index).click();
+// The DRUMS SID columns, then each chip panel (P.Env per SID, the LFO once).
+report('drum SID columns',await page.evaluate(audit,'.ss-drums-sids'));
+for(const [kind,bus] of [['penv',0],['penv',1],['penv',2],['lfo',2]]){
+ await page.locator('.ss-dsid[data-drum-bus="'+bus+'"] .ss-dsid__chip--'+kind).click();
  await page.waitForTimeout(300);
- report('drum editor tab '+(index+1),await page.evaluate(audit,'.ss-dedit'));
+ report('drum '+kind+' panel SID '+(bus+4),await page.evaluate(audit,'.ss-dsheet'));
  await page.keyboard.press('Escape');
  await page.waitForTimeout(200);
 }
