@@ -140,3 +140,12 @@ test('sid-studio.js writes the master BPM readout only through paintMasterTempo'
  assert.doesNotMatch(source,/masterBpmValue'\)\.textContent\s*=/);
  assert.doesNotMatch(source,/\$\('masterBpm'\)\.disabled\s*=/);
 });
+
+test('Prefs → Audio engine links to the DAW routing guide (A4)',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(html,/<a id="routingHelp" href="https:\/\/github\.com\/funkatron\/Project6581\/blob\/main\/docs\/daw-routing\.md" target="_blank" rel="noopener">/);
+ const guide=readFileSync(new URL('../docs/daw-routing.md',import.meta.url),'utf8');
+ // Every shell command in the guide is one line (Raiden's terminal rejects multi-line pastes).
+ assert.doesNotMatch(guide,/```/);
+ for(const id of ['Linux','macOS','Windows'])assert.match(guide,new RegExp('^## '+id,'m'));
+});
