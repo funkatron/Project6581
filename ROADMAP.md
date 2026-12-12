@@ -453,10 +453,10 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [ ] **Kick is hard to hear** next to a loud PWM lead (owner, iPad, 2026-12-04); likely sound design or EQ more than level. Try: a short pitch drop for click and punch, triangle/pulse mix for body, the drum SID filter (low-pass cutoff and resonance around the fundamental), a little distortion only on drums, and the kick lane level. Keep the +18 dB boost default; check clipping with the limiter off.
 
 **More kits**
-- [ ] Define a factory kit list (name, four lanes, SID model per drum chip, boost, optional drum LFOs), validated like `validateDrumKit`.
-- [ ] Ship several kits with distinct characters, for example: classic 6581 game kit, 8580 clean kit, electro (pulse and sync), lo-fi noise kit, and a percussion kit (toms, rimshot, clap in place of hats).
-- [ ] Kit picker on the DRUMS page (design-system picker), applying the kit to the lanes and drum chips without changing the pattern.
-- [ ] Kits travel with grooves (`drumKit` is already in groove files) and presets; old grooves keep their saved kit.
+- [x] Define a factory kit list (name, four lanes, SID model per drum chip, boost, optional drum LFOs), validated like `validateDrumKit`. `src/drum-kits.js` (K1, #359).
+- [x] Ship several kits with distinct characters: Factory 6581, Clean 8580, Electro (pulse; sync and ring aren't available on drum lanes) and Percussion (toms, rimshot, clap in place of hats) (K2, #361). A lo-fi noise kit is not made yet. The sounds are drafts until the listening pass (K5).
+- [x] Kit picker on the DRUMS page (design-system picker), applying the kit to the lanes and drum chips without changing the pattern (K3, #362).
+- [ ] Kits travel with grooves (`drumKit` is already in groove files) and presets; old grooves keep their saved kit. Presets carry the whole kit today. Groove files carry the lanes, SID 4's engine and the drum LFOs, but not SID 5 and 6's model, boost and filter, so a groove can load as "<kit> *". Add those to the groove format (or save the kit id) before ticking.
 - [ ] Drum "wave steps": a per-hit table of up to 8 frames (waveform, pitch, pulse width), so drum sounds can switch waveform frame by frame like classic SID drums. See [drum reference notes](agents/drum-reference-notes.md).
 - [ ] User kits: save the current lanes as a named kit; import/export. Plan: [drum kits plan](agents/drum-kits-plan.md) K8–K11.
 - [ ] Synth presets leave out the drums unless saved with **Include drum kit and pattern** (remembered); factory sounds no longer change the drums. Plan: [drum kits plan](agents/drum-kits-plan.md) K6–K7.

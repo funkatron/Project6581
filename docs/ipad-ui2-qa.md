@@ -109,6 +109,9 @@ Open `?ui=2`, SEQ.
 Open DRUMS.
 
 - [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Groove import and export work.
+- [ ] Kit (right of Rate): the pop-up lists Factory 6581, Clean 8580, Electro and Percussion. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
+- [ ] Kit after an edit: move a lane level fader or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
+- [ ] Kit after a preset load: load a saved user preset → Kit shows its kit, or the kit name with * if the preset's drums were edited.
 - [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
 - [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
 - [ ] Lane levels: the horizontal fader under each lane name changes its lane; double-tap sets 100; the LED goes dark when the lane is muted or soloed out.
