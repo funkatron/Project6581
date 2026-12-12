@@ -43,6 +43,8 @@ export function mountStudioTestHooks({
  getMidiClock,
  getMasterTempo,
  panic,
+ applyDrumKit,
+ getDrumKitMatch,
 }){
  return {
   ready:()=>Boolean(getSidReady()),
@@ -80,5 +82,9 @@ export function mountStudioTestHooks({
   exportStudioTrace:()=>studioTrace.snapshot(),
   panic:()=>panic('test-hooks'),
   listDrumNoteOns:()=>countDrumSourcesInTrace(studioTrace.snapshot()),
+  /** Applies a factory drum kit by id (src/drum-kits.js); the pattern keeps playing. */
+  applyDrumKit:id=>applyDrumKit(id),
+  /** {id, edited} for the current drum kit, or null when its name is not a factory kit. */
+  drumKitMatch:()=>getDrumKitMatch?.()??null,
  };
 }
