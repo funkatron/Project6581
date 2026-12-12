@@ -74,3 +74,16 @@
 
 /* MIDI map mode overlay (midi-map-mode.js, styles in shell.css): distinct from --focus and --global. */
 :root[data-ui="2"]{--midi-map:#2f7bf5;--midi-map-ink:#ffffff}
+/* Horizontal fader (lane heads on DRUMS): --pos runs left (0) to right (1). */
+:root[data-ui="2"] .ss-fader--h{width:auto;flex-direction:row;align-items:center;gap:calc(6 * var(--u))}
+:root[data-ui="2"] .ss-fader--h .ss-fader__lab{min-height:0;align-items:center}
+:root[data-ui="2"] .ss-fader--h .ss-fader__val{min-width:calc(24 * var(--u));text-align:right}
+:root[data-ui="2"] .ss-fader--h .ss-fader__slot{width:var(--fader-track);height:calc(18 * var(--u));cursor:ew-resize}
+:root[data-ui="2"] .ss-fader--h .ss-fader__slot::before{left:calc(6 * var(--u));right:calc(6 * var(--u));top:50%;bottom:auto;width:auto;height:calc(3 * var(--u));margin:calc(-1.5 * var(--u)) 0 0}
+:root[data-ui="2"] .ss-fader--h .ss-fader__ticks{inset:calc(1 * var(--u)) calc(6 * var(--u));flex-direction:row}
+:root[data-ui="2"] .ss-fader--h .ss-fader__ticks i{flex-direction:column;width:max(1px, calc(1 * var(--u)))}
+:root[data-ui="2"] .ss-fader--h .ss-fader__ticks i::before,
+:root[data-ui="2"] .ss-fader--h .ss-fader__ticks i::after{width:max(1px, calc(1 * var(--u)));height:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-fader--h .ss-fader__cap{top:50%;width:calc(12 * var(--u));height:calc(16 * var(--u));margin:calc(-8 * var(--u)) 0 0 calc(-6 * var(--u));left:calc(6 * var(--u) + var(--pos, 0) * (100% - 12 * var(--u)))}
+:root[data-ui="2"] .ss-fader--h .ss-fader__cap::after{left:calc(5 * var(--u));right:auto;top:calc(3 * var(--u));bottom:calc(3 * var(--u));width:max(1px, calc(2 * var(--u)));height:auto}
+:root[data-ui="2"] .ss-fader--h .ss-fader__band{display:none}

@@ -96,6 +96,10 @@ export function mountUi2Gallery(doc=globalThis.document){
  mountFader(level,{label:'Level',curve:'db',defaultValue:0.7,format:db,doc});
  const stepFader=mountFader(note12,{label:'Step',defaultValue:0,format:signed,doc});
  mountFader(off,{label:'Soon',doc}).setDisabled(true);
+ // Horizontal (DRUMS lane heads): left to right, value text on the right.
+ const laneLevel=watch(range(doc,{id:'g2LaneLevel',min:0,max:100,step:1,value:70,name:'Snare lane level'}));
+ glob.body.append(laneLevel);
+ mountFader(laneLevel,{orientation:'horizontal',color:'snare',defaultValue:100,track:118,doc});
  faders.body.append(env.element,filt.element,mix.element,glob.element);
 
  // Switches and LEDs.
