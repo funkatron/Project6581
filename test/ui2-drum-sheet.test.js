@@ -37,3 +37,9 @@ test('the DRUMS page opens the panel from the column chips; a disabled chip does
  // Chips keep reading the shape and pulse after those nodes move into the panel.
  assert.match(col,/let card=null,hatLane='ch',templateSelect=null,pulseInput=null;/);
 });
+
+test('Pulse is a small pop-up above its chip; LFO stays the wide panel',()=>{
+ const src=read('src/ui2/drum-sheet.js');
+ assert.match(src,/const pop=kind==='pulse';\n   sheet\.classList\.toggle\('ss-dsheet--pop',pop\);/);
+ assert.match(src,/sheet\.style\.setProperty\('bottom',Math\.round\(box\.bottom-chipBox\.top\+6\)\+'px'\)/);
+});
