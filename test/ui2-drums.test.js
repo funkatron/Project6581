@@ -107,7 +107,7 @@ test('cell names and tempo note',()=>{
 test('DRUMS page adopts every #drumPanel transport control and re-adopts after v1 rebuilds',()=>{
  const page=read('src/ui2/page-drums.js');
  for(const id of ['drumPanel','drumGrid','drumGridScroller','drumSeqRun','drumSeqStop','drumSync','drumRate','drumBpm','drumBpmValue',
-  'drumStatus','drumGrooveImportBtn','drumGrooveExport','drumGrooveFile','drumLfoControls','masterBpm'])
+  'drumStatus','drumKit','drumGrooveImportBtn','drumGrooveExport','drumGrooveFile','drumLfoControls','masterBpm'])
   assert.ok(page.includes("'"+id+"'"),id);
  assert.match(page,/grid\.addEventListener\('drum-grid-rendered',adoptGrid\)/);
  assert.match(page,/panel\.addEventListener\('drum-sids-rendered',adoptPans\)/);
@@ -161,4 +161,23 @@ test('each SID LFO button proxies that SID\'s own drum LFO On switch (E1)',()=>{
  assert.match(page,/lfo\.addEventListener\('click',\(\)=>toggleLfo\(spec\.bus\)\);/);
  assert.match(page,/const lfoOn=bus=>\$\('drumLfoOn'\+bus\);/);
  assert.doesNotMatch(page,/LFO_LATER/);
+});
+
+test('Kit picker (K3): #drumKit sits after #drumRate in v1 and the Kit readout follows Rate in v2',()=>{
+ const html=read('index.html');
+ assert.ok(html.indexOf('id="drumRate"')<html.indexOf('id="drumKit"'),'v1 order');
+ assert.ok(html.indexOf('id="drumKit"')<html.indexOf('id="drumSync"'),'v1: before Sync');
+ const page=read('src/ui2/page-drums.js');
+ assert.match(page,/rate\?\.element,kit\?\.element,tempo/,'v2 transport order: Rate, Kit, tempo');
+ assert.match(page,/kitSelect\?\.addEventListener\('drum-kit-state',\(\)=>kit\?\.refresh\(\)\)/);
+});
+
+test('Kit picker (K3): the studio fills it from the factory kits, applies on change and re-syncs after edits and loads',()=>{
+ const studio=read('src/sid-studio.js');
+ assert.match(studio,/FACTORY_DRUM_KITS\.map\(kit=>/);
+ assert.match(studio,/drumKitSelect\?\.addEventListener\('change',/);
+ assert.match(studio,/applyFactoryDrumKit\(drumKitSelect\.value\)/);
+ assert.match(studio,/function refreshPresetDirty\(\)\{[^}]*syncDrumKitPicker\(\)\}/,'every drum edit re-checks the kit');
+ const apply=studio.slice(studio.indexOf('function applyPresetControls('),studio.indexOf('function formatMasterFxReadout('));
+ assert.match(apply,/syncDrumKitPicker\(\)/,'preset loads re-check the kit');
 });
