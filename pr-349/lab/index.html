@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SID Audio Lab | Project6581</title>
+  <link rel="stylesheet" href="./lab.css?v=0.105.1+20261212T123642685Z">
+  <script type="module" src="./lab.js?v=0.105.1+20261212T123642685Z"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../">Project6581</a>
+      <h1>SID Audio Lab</h1>
+    </header>
+    <section aria-label="Source">
+      <div class="controls">
+        <label>SID file <input id="file" type="file" accept=".sid"></label>
+        <label>Subtune <select id="song" disabled><option value="">—</option></select></label>
+        <label>SID model
+          <select id="model"><option value="6581">MOS 6581</option><option value="8580">CSG 8580</option></select>
+        </label>
+      </div>
+      <dl>
+        <div><dt>Title</dt><dd id="title">—</dd></div>
+        <div><dt>Author</dt><dd id="author">—</dd></div>
+        <div><dt>Released</dt><dd id="released">—</dd></div>
+      </dl>
+    </section>
+    <section class="transport" aria-label="Playback">
+      <div class="display">
+        <div id="status" role="status">Open a PAL PSID file to audition it.</div>
+        <output id="elapsed" aria-label="Playback position" aria-live="off">0.0 s</output>
+      </div>
+      <div class="transport-buttons">
+        <button id="play" disabled>Play</button>
+        <button id="stop" disabled>Stop</button>
+        <a id="save" class="button" aria-disabled="true" download>Save WAV</a>
+      </div>
+    </section>
+    <fieldset>
+      <legend>Audition</legend>
+      <div class="voices">
+        <label><input type="radio" name="voice" value="" checked><span>Full chip</span></label>
+        <label><input type="radio" name="voice" value="1"><span>Voice 1</span></label>
+        <label><input type="radio" name="voice" value="2"><span>Voice 2</span></label>
+        <label><input type="radio" name="voice" value="3"><span>Voice 3</span></label>
+      </div>
+      <p>Plays up to 20 seconds from the start. Shared SID circuitry can affect solo playback.</p>
+    </fieldset>
+    <section class="instruments" aria-labelledby="instruments-heading">
+      <h2 id="instruments-heading">Instruments</h2>
+      <div class="instrument-select">
+        <button id="discover" disabled>Find instruments</button>
+        <label>Recurring sounds
+          <select id="instrument" disabled><option value="">—</option></select>
+        </label>
+      </div>
+      <div class="instrument-actions">
+        <button id="audition-note" disabled>Audition note</button>
+        <button id="hear-source" disabled>Hear in tune</button>
+        <a id="save-registers" class="button" aria-disabled="true" download>Save registers</a>
+        <a id="save-preset" class="button" aria-disabled="true" download>Export preset</a>
+      </div>
+      <p>Groups share a starting waveform, ADSR, and pulse width. Preset export uses the starting waveform, envelope, pulse width and SID model. Save registers to keep the original register changes.</p>
+    </section>
+  </main>
+</body>
+</html>
