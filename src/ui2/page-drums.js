@@ -9,21 +9,18 @@
 // - Drum SID M/S drive the lane M/S buttons (SID 6 = both hats). Pan adopts the
 //   SID card's range (re-adopted on `drum-sids-rendered`). LFO mirrors that
 //   SID's drum LFO On switch (#drumLfoOn0–2, E1).
-// - Edit sound… and the SID name open the drum sound editor (drum-editor-modal.js, U6).
+// - Drum SIDs: one column per SID with every main control (drum-sid-column.js, S3).
 // Everything stays inside #drumPanel.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
-import {createMeter} from './meter.js?v=__BUILD_ID__';
-import {createDrumEditor} from './drum-editor-modal.js?v=__BUILD_ID__';
+import {createDrumSidColumn} from './drum-sid-column.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
-import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
+import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
 
 
@@ -38,17 +35,11 @@ function retire(node){
  node.classList.add('ss-retired');
  node.setAttribute('aria-hidden','true');
 }
-function button(doc,className,text,label){
- const b=el(doc,'button',className,text);
- b.type='button';
- if(label)b.setAttribute('aria-label',label);
- return b;
-}
 
 /** Lane level fader track in the Pattern lane heads (px at --u). */
 const LANE_LEVEL_TRACK=104;
 
-export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp}={}){
+export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp,onChip=null}={}){
  const $=id=>doc.getElementById(id);
  const panel=$('drumPanel'),grid=$('drumGrid');
  if(!panel||!grid||panel.querySelector('.ss-drums'))return null;
@@ -105,46 +96,16 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
 
  const sidsModule=createModule({title:'Drum SIDs',helpKey:'drum-sids',onHelp,doc});
  sidsModule.element.classList.add('ss-drums-sids');
+ // One column per drum SID, like the SYNTH page (drum-sid-column.js). Its chips open the
+ // P.Env, Pulse and LFO panels (S4); until then they do nothing.
  const sids=DRUM_SIDS.map(spec=>{
-  const column=el(doc,'div','ss-drums-sid ss-drums-sid--'+spec.tint);
-  // MIDI knob focus (Track ◀ ▶ on the DRUMS page) outlines this column: paintMidiFocus.
-  column.dataset.engine=String(spec.chip);
-  column.style.setProperty('background',tintBackground(spec.tint));
-  const title=button(doc,'ss-drums-sid__name','SID '+spec.sid+' · '+spec.name,'Edit SID '+spec.sid+' '+spec.name+' sound');
-  title.setAttribute('aria-haspopup','dialog');
-  const body=el(doc,'div','ss-drums-sid__body');
-  const keys=el(doc,'div','ss-drums-sid__keys');
-  const ms={};
-  for(const [text,what,kind] of [['M','Mute','mute'],['S','Solo','solo']]){
-   const b=button(doc,'ss-drums-ms ss-drums-ms--'+kind,text,what+' SID '+spec.sid+' '+spec.name);
-   b.setAttribute('aria-pressed','false');
-   b.addEventListener('click',()=>toggleSid(spec,kind));
-   keys.append(b);
-   ms[kind]=b;
-  }
-  const lfo=button(doc,'ss-led ss-drums-lfo','LFO');
-  lfo.setAttribute('aria-pressed','false');
-  lfo.setAttribute('aria-label','LFO, SID '+spec.sid+' '+spec.name);
-  lfo.addEventListener('click',()=>toggleLfo(spec.bus));
-  keys.append(lfo);
-  const pan=el(doc,'div','ss-drums-sid__pan');
-  const meterBox=el(doc,'div','ss-drums-sid__meter');
-  const meter=createMeter({cells:20,channels:2,label:'SID '+spec.sid+' level, left and right',doc});
-  const lr=el(doc,'div','ss-drums-sid__lr');
-  lr.setAttribute('aria-hidden','true');
-  lr.append(el(doc,'span','','L'),el(doc,'span','','R'));
-  meterBox.append(meter.element,lr);
-  body.append(keys,pan,meterBox);
-  const edit=button(doc,'ss-drums-btn ss-drums-edit','Edit sound…','Edit SID '+spec.sid+' '+spec.name+' sound');
-  edit.setAttribute('aria-haspopup','dialog');
-  for(const opener of [title,edit])opener.addEventListener('click',()=>editor?.open(spec.bus,opener));
-  column.append(title,body,edit);
-  sidsModule.body.append(column);
-  return {spec,column,ms,lfo,pan,meter,panInput:null,panFader:null};
+  const col=createDrumSidColumn({spec,onChip:(kind,bus,from)=>onChip?.(kind,bus,from),doc,win});
+  col.element.style.setProperty('background',tintBackground(spec.tint));
+  col.lfo.addEventListener('click',()=>toggleLfo(spec.bus));
+  sidsModule.body.append(col.element);
+  return {spec,col,lfo:col.lfo,pan:col.panHost,panInput:null};
  });
  row.append(sidsModule.element);
-
- let editor=null;
 
  // v1 containers whose controls moved (kept in the DOM, hidden).
  for(const node of [...panel.children])if(node!==page)retire(node);
@@ -164,10 +125,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
    return row;
   });
  }
- function toggleSid(spec,kind){
-  for(const lane of sidToggleLanes(readMix(),spec.lanes,kind))msButton(lane,kind)?.click();
-  refresh();
- }
+
  const lfoOn=bus=>$('drumLfoOn'+bus);
  function toggleLfo(bus){
   const box=lfoOn(bus);
@@ -184,7 +142,6 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   try{
    const mix=readMix();
    for(const lane of DRUM_LANE_IDS)laneLeds[lane].setLit(laneAudible(mix,lane));
-   for(const sid of sids)for(const kind of ['mute','solo'])sid.ms[kind].setAttribute('aria-pressed',String(sidFlag(mix,sid.spec.lanes,kind)));
    const silent=new Set(silentOpenHatSteps(readGrid(),mix));
    for(const cell of grid.querySelectorAll('.drum-cell')){
     const lane=cell.dataset.lane,step=Number(cell.dataset.step);
@@ -216,6 +173,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
    const box=lfoOn(sid.spec.bus);
    sid.lfo.disabled=!box;
    sid.lfo.setAttribute('aria-pressed',String(Boolean(box?.checked)));
+   sid.col.refresh();
   }
  }
 
@@ -253,6 +211,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   refresh();
  }
  function adoptPans(){
+  for(const sid of sids)sid.col.adopt($('drumBusPanel'+sid.spec.bus));
   for(const sid of sids){
    const input=panel.querySelector('.sid-engine-card[data-engine="'+sid.spec.chip+'"] input[data-prop="pan"]');
    if(!input||input===sid.panInput)continue;
@@ -279,21 +238,9 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  $('masterBpm')?.addEventListener('change',refreshTransport);
  $('masterBpm')?.addEventListener('tempo-display',refreshTransport);
 
- // Live level: L/R split of each drum SID's peak by its pan (as the v1 SID card meter).
- onChipLevels((levelsByChip,busLevels)=>{
-  for(const sid of sids){
-   const chipPeak=Number(levelsByChip?.[sid.spec.chip]);
-   const busPeak=Number(busLevels?.[sid.spec.bus]);
-   const peak=Number.isFinite(chipPeak)&&chipPeak>0?chipPeak:Number.isFinite(busPeak)?busPeak:0;
-   const {left,right}=chipPanStereoPeaks(peak,Number(sid.panInput?.value)||0);
-   sid.meter.set(meterDisplayFraction(left),meterDisplayFraction(right));
-  }
- });
+
 
  adoptPans();
  adoptGrid();
- // Drum sound editor (U6). Created after the page's listeners: on `drum-sids-rendered`
- // the page re-adopts the pans first, then the editor borrows the open SID's pan.
- editor=createDrumEditor({doc,win,$,onHelp,panel,panHost:bus=>sids[bus]?.pan??null,onClose:refresh});
- return {element:page,editor,refresh,sids};
+ return {element:page,refresh,sids};
 }

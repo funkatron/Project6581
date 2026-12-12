@@ -186,15 +186,17 @@ test('switching pages drops the knobs, so a knob turned on one page never jumps 
  assert.equal(inputs[0].volume.value,'30','SID 1 waits for the knob to come back');
 });
 
-test('drum SIDs: cutoff, resonance and volume by data-engine; envelope and pulse width on the bus card',()=>{
+test('drum SIDs: cutoff, resonance and volume by data-engine; envelope and pulse width by bus (card or page column)',()=>{
  const queries=[];
  const doc={querySelector:q=>{queries.push(q);return null}};
  findKnobSlider(doc,3,'cutoff');
  findKnobSlider(doc,5,'attack');
  findKnobSlider(doc,4,'pulse');
  assert.deepEqual(queries,['input[data-filter="cutoff"][data-engine="3"]',
-  '.drum-bus-card[data-drum-bus="2"] input[data-drum-prop="attack"]',
-  '.drum-bus-card[data-drum-bus="1"] input[data-drum-prop="pulse"]']);
+  '[data-drum-bus="2"] input[data-drum-prop="attack"]',
+  '[data-drum-bus="1"] input[data-drum-prop="pulse"]']);
+ // The DRUMS page column (drum-sid-column.js) carries data-drum-bus, so adopted faders are still found.
+ assert.match(readFileSync(new URL('../src/ui2/drum-sid-column.js',import.meta.url),'utf8'),/column\.dataset\.drumBus=String\(spec\.bus\)/);
 });
 
 test('pickup off (Prefs): a knob takes over a slider at once, still with the glide',()=>{

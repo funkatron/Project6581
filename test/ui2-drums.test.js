@@ -116,7 +116,9 @@ test('DRUMS page adopts every #drumPanel transport control and re-adopts after v
  assert.match(read('src/sid-engine-panels-ui.js'),/\$\('drumPanel'\)\?\.dispatchEvent\?\.\(new Event\('drum-sids-rendered'\)\)/);
  assert.match(read('src/drum-lfo-panel-ui.js'),/root\.dispatchEvent\?\.\(new Event\('drum-lfo-rendered'\)\)/);
  assert.match(page,/panel\.prepend\(page\)/,'everything stays inside #drumPanel');
- assert.match(page,/editor=createDrumEditor\(/,'Edit sound… opens the drum sound editor (U6)');
+ // S3: the drum SID columns replace Edit sound… and the drum sound editor.
+ assert.doesNotMatch(page,/createDrumEditor/);
+ assert.match(page,/for\(const sid of sids\)sid\.col\.adopt\(\$\('drumBusPanel'\+sid\.spec\.bus\)\)/);
  const boot=read('src/studio-bootstrap.js');
  assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-drums.js'));
 });
@@ -129,6 +131,23 @@ test('lane levels are horizontal faders in the Pattern lane heads; no Lane level
  assert.match(page,/if\(!laneRow\|\|laneRow\.querySelector\('\.ss-drums-lanename'\)\)return;/);
  // The lane LED sits before the M/S group, kept across grid rebuilds.
  assert.match(page,/laneRow\.insertBefore\(laneLeds\[lane\]\.element,ms\?\?null\)/);
+});
+
+test('drum SID columns adopt every main control from the v1 bus and SID cards (S3)',()=>{
+ const col=read('src/ui2/drum-sid-column.js');
+ for(const selector of ['select[aria-label$="sequence sound"]','select[aria-label$="pitch offset semitones"]','.drum-bus-waves','.drum-hat-edit',
+  'select[data-prop="model"]','select[data-prop="outputBoostDb"]','select[data-filter="mode"]','input[data-filter="volume"]'])
+  assert.ok(col.includes(selector),selector);
+ assert.match(col,/CHIP_FADERS=\[\['cutoff'/);
+ assert.match(col,/VOICE_FADERS=\['Attack','Decay','Sustain','Release'\]/);
+ // Pulse rows stay in the card for the Pulse panel; the chip is disabled in place, never hidden.
+ assert.match(col,/pulse\.button\.setAttribute\('aria-disabled',String\(!hasPulse\)\)/);
+ assert.doesNotMatch(col,/\.hidden=/,'stable layout: nothing in a column is hidden');
+ // Headers like SYNTH's (ss-group__h): no On, M, S or meter (Edward, 2026-12-12); SID 6 adds the pill.
+ assert.match(col,/el\(doc,'div','ss-group__h ss-dsid__head'\)/);
+ assert.match(col,/if\(hat\)head\.append\(hatSlot\);/);
+ assert.doesNotMatch(col,/createMeter|data-prop="enabled"|ss-drums-ms/);
+ assert.match(col,/buttons\.className='ss-pill'/);
 });
 
 test('pattern cells keep the grid value apart from the shown state (level 0 lanes still play)',()=>{

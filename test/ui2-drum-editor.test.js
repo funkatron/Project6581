@@ -70,7 +70,7 @@ test('pan is the DRUMS page fader, lent to the editor and returned on close',()=
  const src=read('src/ui2/drum-editor-modal.js');
  assert.match(src,/panSlot\.replaceChildren\(\.\.\.host\.childNodes\)/);
  assert.match(src,/close\(\)\{\n   if\(dialog\.hidden\)return;\n   returnPan\(\);/);
- assert.match(read('src/ui2/page-drums.js'),/panHost:bus=>sids\[bus\]\?\.pan\?\?null/);
+ // S3: the DRUMS page no longer opens the editor; the editor file goes in S5.
 });
 
 test('Play auditions through the studio; the LFO module follows the selected SID (E1)',()=>{

@@ -40,6 +40,34 @@ for (const engine of engines) {
     await page.locator('#keyboardToggle').click();
     await page.waitForFunction(()=>document.getElementById('keyboard')?.hidden===false,null,{timeout:10000});
     assert.equal(await page.locator('#keyboardToggle').getAttribute('aria-expanded'), 'true');
+    // DRUMS (S2, S3): lane levels in the lane heads; one column per drum SID with its controls.
+    await page.locator('#tabDrum').click();
+    assert.equal(await page.locator('#drumGrid .ss-drums-lanename .ss-fader--h').count(), 4, 'a level fader in each lane head');
+    const drumColumns = () => page.evaluate(() => [...document.querySelectorAll('.ss-dsid')].map(column => ({
+      bus: column.dataset.drumBus,
+      readouts: column.querySelectorAll('.ss-dsid__ros .ss-readout').length,
+      waves: column.querySelectorAll('.ss-dsid__wave').length,
+      faders: column.querySelectorAll('.ss-dsid__groups .ss-fader').length,
+      width: Math.round(column.getBoundingClientRect().width)
+    })));
+    const columnsBefore = await drumColumns();
+    assert.deepEqual(columnsBefore.map(c => [c.bus, c.readouts, c.waves, c.faders]),
+      [['0', 4, 4, 8], ['1', 4, 4, 8], ['2', 4, 4, 8]], 'readouts, waves and A D S R · Cut Res · Vol Pan per SID');
+    assert.equal(await page.locator('.ss-dsid .ss-meter, .ss-dsid .ss-drums-ms, .ss-dsid .ss-led').count(), 0, 'no meter, M/S or On in the drum SID columns');
+    const snareCutoff = page.locator('.ss-dsid[data-drum-bus="1"] input[data-filter="cutoff"]');
+    const cutoffBefore = Number(await snareCutoff.inputValue());
+    await snareCutoff.focus();
+    await page.keyboard.press('ArrowUp');
+    assert.ok(Number(await snareCutoff.inputValue()) > cutoffBefore, 'the SID 5 cutoff fader moves its v1 input');
+    const hatSound = () => page.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__field--sound .ss-readout').innerText();
+    const closedSound = await hatSound();
+    await page.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="oh"]').click();
+    await page.waitForFunction(() => document.querySelector('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="oh"]')?.getAttribute('aria-pressed') === 'true');
+    assert.notEqual(await hatSound(), closedSound, 'the SID 6 pill shows the open hat\'s sound');
+    const columnsAfter = await drumColumns();
+    assert.deepEqual(columnsAfter, columnsBefore.map(c => ({ ...c })), 'no duplicates and no width change after a rebuild');
+    await page.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="ch"]').click();
+    await page.locator('#tabVoice').click();
     // The engine must actually finish initialization, not merely display its UI.
     const waitReady = async (model, timeout = 25000) => {
       await page.waitForFunction(expected => {
