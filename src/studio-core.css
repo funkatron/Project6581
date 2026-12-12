@@ -225,6 +225,19 @@ button,select,.master-tempo input{font-family:inherit}
 .preset-actions button{min-height:40px;padding:7px 9px;font-size:12px}
 .preset-actions button:disabled{opacity:.48}
 #presetStatus{font-size:11px;color:#b6c2d2;display:block;line-height:1.4;margin:7px 0}
+/* Save preset (K7): stacked over the library. The error line keeps its height so nothing moves. */
+#presetSaveDialog{width:min(420px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto}
+#presetSaveDialog:not([open]){display:none}
+#presetSaveDialog::backdrop{background:#090f18c9}
+#presetSaveDialog h2{color:#f3f5fa}
+.preset-save-form{display:flex;flex-direction:column;gap:10px}
+.preset-save-name{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:13px;font-weight:700}
+#presetSaveName{box-sizing:border-box;width:100%;min-height:40px;padding:6px 10px;font-size:15px;-webkit-user-select:text;user-select:text}
+.preset-save-drums{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:44px;font-size:13px;cursor:pointer}
+#presetSaveDrums{width:22px;height:22px;margin:0;flex:none}
+#presetSaveError{display:block;min-height:1.4em;font-size:12px;line-height:1.4;color:#ffb4a8}
+#presetSaveDialog .preset-actions{margin:0;justify-content:flex-end}
+#presetSaveDialog .preset-actions button{min-height:44px;min-width:88px;font-size:13px}
 #presetExportLink:not([hidden]){display:inline-block;color:#b8edda;font-size:12px;margin:4px 0}
 @media(max-width:560px){.preset-columns{grid-template-columns:minmax(0,1fr)}.preset-list{max-height:26dvh}#presetOpen{max-width:130px}#presetCurrent{max-width:98px}}
 /* Active modulation is green, the editable base number stays neutral. */
