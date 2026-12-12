@@ -58,7 +58,42 @@ function deepFreeze(value){
  return value;
 }
 
-export const FACTORY_DRUM_KITS=deepFreeze([factory6581()].map(validateKitDefinition));
+const lane=(presetId,midiNote,level,pitchOffsetSemitones)=>({presetId,midiNote,level,pitchOffsetSemitones});
+const filter=(cutoff,resonance,volume,mode)=>({cutoff,resonance,volume,mode});
+/** SID 4–6 for a kit: all 8580 (Edward, 2026-11), drum LFOs off, per-SID boost and bus filter. */
+function kitSids(boosts,filters){
+ const lfos=validateDrumLfos(null);
+ return filters.map((busFilter,i)=>({model:8580,outputBoostDb:boosts[i],filter:busFilter,lfo:lfos[i]}));
+}
+
+/**
+ * K2 kits: drafts from agents/drum-reference-notes.md; Edward tunes them by ear (K5).
+ * Lane notes: midiNote + pitchOffsetSemitones is the note the drum SID plays.
+ */
+function clean8580(){
+ return {
+  id:'clean-8580',name:'Clean 8580',
+  lanes:{kick:lane('clean-kick',36,100,12),sn:lane('clean-snare',38,90,24),ch:lane('closed-noise-hat',42,30,36),oh:lane('open-noise-hat',46,28,36)},
+  sids:kitSids([18,24,24],[filter(4000,20,100,'lowpass'),filter(6000,10,85,'lowpass'),filter(4000,10,100,'highpass')])
+ };
+}
+function electro(){
+ return {
+  id:'electro',name:'Electro',
+  lanes:{kick:lane('pulse-kick',36,100,12),sn:lane('noise-clap',39,70,36),ch:lane('metal-hat-closed',42,22,48),oh:lane('metal-hat-open',46,20,48)},
+  sids:kitSids([12,24,24],[filter(1800,60,100,'lowpass'),filter(1500,60,80,'bandpass'),filter(6000,40,100,'highpass')])
+ };
+}
+/** Toms, rimshot and clap in place of kick, snare and hats; lane names stay Kick/Snare/CH/OH this round. */
+function percussion(){
+ return {
+  id:'percussion',name:'Percussion',
+  lanes:{kick:lane('low-tom',36,100,12),sn:lane('rimshot',37,70,36),ch:lane('mid-tom',45,45,12),oh:lane('noise-clap',39,60,36)},
+  sids:kitSids([18,24,24],[filter(3000,30,100,'lowpass'),filter(2500,30,80,'bandpass'),filter(3000,20,100,'lowpass')])
+ };
+}
+
+export const FACTORY_DRUM_KITS=deepFreeze([factory6581(),clean8580(),electro(),percussion()].map(validateKitDefinition));
 
 export function factoryDrumKit(id){
  return FACTORY_DRUM_KITS.find(kit=>kit.id===id)??null;

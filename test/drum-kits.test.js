@@ -139,3 +139,115 @@ test('the factory groove renders the same PCM with and without Factory 6581 appl
  const changed=await render(edited);
  assert.ok(!Buffer.from(before.wav).equals(Buffer.from(changed.wav)),'the render does follow the kit');
 });
+
+// ── K2: the four factory kits ───────────────────────────────────────────────
+import {existsSync,readFileSync} from 'node:fs';
+import {FACTORY_PRESETS} from '../src/preset-library.js';
+import {DRUM_LANE_IDS,defaultDrumSequence} from '../src/drum-step-sequencer.js';
+import {decodeWavMonoPcm} from '../src/drum-audio-analysis.js';
+import {stepMilliseconds} from '../src/arp-composition.js';
+import {SAMPLE_RATE} from '../scripts/drum-sequence-node-render.mjs';
+
+test('four factory kits: Factory 6581, Clean 8580, Electro, Percussion',()=>{
+ assert.deepEqual(FACTORY_DRUM_KITS.map(kit=>kit.id),['factory-6581','clean-8580','electro','percussion']);
+});
+
+test('every kit lane plays a factory Drums sound and every drum SID is an 8580',()=>{
+ for(const kit of FACTORY_DRUM_KITS){
+  for(const id of DRUM_LANE_IDS){
+   const preset=FACTORY_PRESETS.find(p=>p.id===kit.lanes[id].presetId);
+   assert.equal(preset?.category,'Drums',kit.id+' '+id);
+  }
+  assert.deepEqual(kit.sids.map(sid=>sid.model),[8580,8580,8580],kit.id);
+ }
+});
+
+test('each pair of kits differs in at least two lane sounds',()=>{
+ for(let a=0;a<FACTORY_DRUM_KITS.length;a++)for(let b=a+1;b<FACTORY_DRUM_KITS.length;b++){
+  const [x,y]=[FACTORY_DRUM_KITS[a],FACTORY_DRUM_KITS[b]];
+  const differing=DRUM_LANE_IDS.filter(id=>x.lanes[id].presetId!==y.lanes[id].presetId).length;
+  assert.ok(differing>=2,x.id+' vs '+y.id+': '+differing+' lanes differ');
+ }
+});
+
+// A gate-tracking stand-in for dist/residfp.wasm: records control-register writes with their frame.
+function gateTrackingWebAssembly(){
+ const memory={buffer:new ArrayBuffer(1<<20)};
+ let frame=0;
+ const writes=[];
+ const exports={
+  memory,_initialize(){},sid_init:()=>1,sid_reset(){},sid_set_chip_model:()=>1,sid_set_pan(){},sid_set_chip_gain(){},
+  sid_write(register,value){writes.push([register,value,frame])},
+  sid_pcm_ptr:()=>0,
+  sid_render(frames){new Int16Array(memory.buffer,0,frames*2).fill(0);frame+=frames;return frames}
+ };
+ return {writes,impl:{instantiate:async()=>({instance:{exports}})}};
+}
+
+test('every kit plays the factory groove with each lane gated on its steps',async()=>{
+ const {grid,rate}=defaultDrumSequence();
+ const stepFrames=stepMilliseconds(120,rate)*SAMPLE_RATE/1000;
+ // SID 4 = kick, SID 5 = snare, SID 6 = both hats; control registers of the three voices of each chip.
+ const controls=chip=>[0,1,2].map(voice=>chip*32+voice*7+4);
+ for(const kit of FACTORY_DRUM_KITS){
+  const {writes,impl}=gateTrackingWebAssembly();
+  const fixture={sequence:{grid,rate}};
+  const {errors}=await renderDrumFixture({wasmBytes:new Uint8Array(8),fixture,bpm:120,bars:1,WebAssemblyImpl:impl,kit});
+  assert.deepEqual(errors,[],kit.id);
+  const gateFrames=chip=>writes.filter(([register,value])=>controls(chip).includes(register)&&(value&1)).map(([,,at])=>at);
+  for(const [chip,lane] of [[3,0],[4,1]]){
+   const steps=grid[lane].map((on,i)=>on?i:-1).filter(i=>i>=0);
+   const gates=gateFrames(chip);
+   assert.ok(gates.length>=steps.length,kit.id+' SID '+(chip+1)+' gates every step');
+   const first=gates[0];
+   // Writes apply at 128-frame block boundaries.
+   steps.forEach((step,i)=>assert.ok(gates.some(at=>Math.abs(at-first-(step-steps[0])*stepFrames)<=128),kit.id+' SID '+(chip+1)+' hit '+(i+1)+' on time'));
+  }
+  assert.ok(gateFrames(5).length>0,kit.id+' SID 6 plays the hats');
+ }
+});
+
+// ── Rendered with the real engine (skipped without dist/residfp.wasm) ───────
+const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
+const noWasm=!existsSync(wasmPath)&&'needs dist/residfp.wasm';
+const rmsDb=samples=>{let sum=0;for(const s of samples)sum+=s*s;return 20*Math.log10(Math.sqrt(sum/samples.length)||1e-9)};
+const crossingsPerMs=samples=>{let n=0;for(let i=1;i<samples.length;i++)if((samples[i]>=0)!==(samples[i-1]>=0))n++;return n/(samples.length/(SAMPLE_RATE/1000))};
+
+test('rendered: every kit sounds, sits within 6 dB of Factory 6581, and kits differ in brightness',{skip:noWasm},async()=>{
+ const wasmBytes=readFileSync(wasmPath);
+ const {grid,rate}=defaultDrumSequence();
+ const profile={};
+ for(const kit of FACTORY_DRUM_KITS){
+  const lanes={};
+  for(const [i,id] of DRUM_LANE_IDS.entries()){
+   const solo=grid.map((row,j)=>j===i?row:row.map(()=>false));
+   const r=await renderDrumFixture({wasmBytes,fixture:{sequence:{grid:solo,rate}},bpm:120,bars:1,kit});
+   assert.deepEqual(r.errors,[],kit.id+' '+id);
+   const {samples}=decodeWavMonoPcm(Buffer.from(r.wav));
+   lanes[id]={rms:rmsDb(samples),zcr:crossingsPerMs(samples)};
+   assert.ok(lanes[id].rms>-45,kit.id+' '+id+' is audible ('+lanes[id].rms.toFixed(1)+' dB)');
+  }
+  profile[kit.id]=lanes;
+ }
+ const base=profile['factory-6581'];
+ for(const [id,lanes] of Object.entries(profile)){
+  for(const lane of DRUM_LANE_IDS)assert.ok(Math.abs(lanes[lane].rms-base[lane].rms)<=6,id+' '+lane+' level within 6 dB of Factory 6581');
+ }
+ // Brightness (zero crossings per ms): some lane differs by more than 25 % between any two kits.
+ const ids=Object.keys(profile);
+ for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++){
+  const spread=Math.max(...DRUM_LANE_IDS.map(lane=>{
+   const [x,y]=[profile[ids[a]][lane].zcr,profile[ids[b]][lane].zcr];
+   return Math.abs(x-y)/Math.max(x,y,1e-9);
+  }));
+  assert.ok(spread>0.25,ids[a]+' vs '+ids[b]+' differ in brightness ('+(spread*100).toFixed(0)+' %)');
+ }
+});
+
+test('after applying any kit, matchKit names that kit, not edited',()=>{
+ for(const kit of FACTORY_DRUM_KITS){
+  const patch=kitPatch(kit);
+  const engines=defaults().engines.map((engine,chip)=>chip>=3?{...engine,...patch.engines[chip-3]}:engine);
+  assert.deepEqual(matchKit(patch.drumKit,engines,patch.drumLfos),{id:kit.id,edited:false});
+ }
+});

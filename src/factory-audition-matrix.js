@@ -1,4 +1,4 @@
-/** Step D: consistent audition phrases for the 24 core C64-inspired factory presets. */
+/** Step D: consistent audition phrases for the core C64-inspired factory presets (24) and the drum kit sounds (K2). */
 export const SOUNDTRACK_TAGS=Object.freeze(['turrican','parallax','commando','original']);
 
 /** @type {Record<string,{low:string,mid:string,high:string,inspiredBy:(typeof SOUNDTRACK_TAGS)[number],designNote:string}>} */
@@ -26,7 +26,16 @@ export const FACTORY_AUDITION_PHRASES=Object.freeze({
  'closed-noise-hat':{low:'—',mid:'C4 rapid',high:'C5 rapid',inspiredBy:'commando',designNote:'Very short HP noise'},
  'open-noise-hat':{low:'—',mid:'C4 spaced',high:'C5',inspiredBy:'commando',designNote:'Longer HP noise decay'},
  'noise-clap':{low:'—',mid:'C4 repeats',high:'—',inspiredBy:'commando',designNote:'Band-pass noise + volume LFO'},
- 'low-tom':{low:'C2',mid:'G2',high:'—',inspiredBy:'commando',designNote:'Tom template downward sweep on trigger'}
+ 'low-tom':{low:'C2',mid:'G2',high:'—',inspiredBy:'commando',designNote:'Tom template downward sweep on trigger'},
+ // Drum kit sounds (drum kits plan K2; agents/drum-reference-notes.md).
+ 'pulse-kick':{low:'C2 repeat',mid:'C3',high:'—',inspiredBy:'turrican',designNote:'Tracker kick: chirp, then pulse falling ~30 Hz a frame'},
+ 'clean-kick':{low:'C2 repeat',mid:'C3',high:'—',inspiredBy:'original',designNote:'Soft triangle kick for the 8580 kit'},
+ 'clean-snare':{low:'—',mid:'D4 rapid',high:'—',inspiredBy:'commando',designNote:'Noise snare with an octave flip every frame'},
+ 'rimshot':{low:'—',mid:'C5 rapid',high:'—',inspiredBy:'original',designNote:'Very short narrow pulse with a pitch blip'},
+ 'metal-hat-closed':{low:'—',mid:'F#6 rapid',high:'—',inspiredBy:'commando',designNote:'Narrow high pulse, octave flip, short'},
+ 'metal-hat-open':{low:'—',mid:'A#6 spaced',high:'—',inspiredBy:'commando',designNote:'Narrow high pulse, octave flip, longer tail'},
+ 'mid-tom':{low:'—',mid:'A3',high:'—',inspiredBy:'original',designNote:'Tom template sweep, shorter than Low Tom'},
+ 'high-tom':{low:'—',mid:'—',high:'D4',inspiredBy:'original',designNote:'Tom template sweep, shortest decay'}
 });
 
 export const CORE_C64_INSPIRED_IDS=Object.freeze(Object.keys(FACTORY_AUDITION_PHRASES));
