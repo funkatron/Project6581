@@ -60,7 +60,7 @@ Saved in grooves, and in patches saved with **Include drum kit and pattern** (se
 
 ### K2. New factory drum sounds and three kits (`feat:`)
 
-- `FACTORY_PRESETS` (Drums category) gains the sounds the kits need, each a normal factory preset: **Clean Kick** and **Clean Snare** (8580), **Pulse Kick** (pulse + pitch drop), **Sync Hat Closed / Open** (ring and sync), **Rimshot**, **Mid Tom**, **High Tom**. Each with a `voice` and default `pitchEnvelope` as the existing drum presets.
+- `FACTORY_PRESETS` (Drums category) gains the sounds the kits need, each a normal factory preset: **Clean Kick** and **Clean Snare** (8580), **Pulse Kick** (pulse + pitch drop), **Metal Hat Closed / Open** (built as Metal Hat: drum lane waves are mixes of the four base waves, so sync and ring aren't available; narrow high pulse with an octave flip instead), **Rimshot**, **Mid Tom**, **High Tom**. Each with a `voice` and default `pitchEnvelope` as the existing drum presets.
 - `FACTORY_DRUM_KITS` adds **Clean 8580**, **Electro**, **Percussion** (lanes: Low Tom, Rimshot, Mid Tom in place of CH, Noise Clap in place of OH; lane names stay Kick/Snare/CH/OH in this round).
 - **Reference study first (Edward, 2026-12-12: "listen to some SID songs for inspiration").** Before drafting the sounds, capture how classic tunes build their drums. Claude can't listen, so it reads the register writes:
   - Run each tune with `libsidplayfp-wasm` (`npm install --no-save --package-lock=false libsidplayfp-wasm`; `scripts/sid-lab-playback-probe.mjs`), sampling the registers every frame.

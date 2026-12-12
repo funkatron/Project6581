@@ -3,6 +3,25 @@ import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=__BUI
 import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
 import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
 const FACTORY_PITCH=pitchEnvelopeTemplates();
+/** Octave up and back every 20 ms (one PAL frame) for 140 ms: Hubbard's drum trick (agents/drum-reference-notes.md). */
+function octaveFlipPoints(){
+ const points=[];
+ for(let frame=0;frame<7;frame++){
+  const semitones=frame%2?12:0;
+  points.push({ms:frame*20,semitones},{ms:frame*20+19,semitones});
+ }
+ return points.slice(0,14);
+}
+/** Kit drum pitch shapes (K2). Tracker kick: a click, then about 150 → 120 → 90 → 60 Hz from a C3 base. */
+const DRUM_PITCH=Object.freeze({
+ trackerKick:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',
+  points:[{ms:0,semitones:24},{ms:18,semitones:2.3},{ms:38,semitones:-1.5},{ms:58,semitones:-6.5},{ms:78,semitones:-13.5}]}),
+ cleanKick:validatePitchEnvelope({enabled:true,interpolation:'curve',end:'hold',
+  points:[{ms:0,semitones:12},{ms:25,semitones:0},{ms:90,semitones:-12}]}),
+ rimshot:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',
+  points:[{ms:0,semitones:12},{ms:12,semitones:0}]}),
+ octaveFlip:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',points:octaveFlipPoints()})
+});
 import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
 import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=__BUILD_ID__';
 import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
@@ -1063,7 +1082,17 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.36,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('noise-clap','Noise Clap','Drums',{voice:{wave:'noise',attack:0,decay:.14,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.clap},filter:{cutoff:3000,resonance:30,volume:68,mode:'bandpass'},lfos:[{enabled:true,wave:'square',rate:18,depth:.52,target:'volume'}],performance:{game:{enabled:false}}}),
- factory('low-tom','Low Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.26,sustain:0,release:.07,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1180,resonance:21,volume:84},performance:{game:{enabled:false}}})
+ factory('low-tom','Low Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.26,sustain:0,release:.07,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1180,resonance:21,volume:84},performance:{game:{enabled:false}}}),
+ // Kit sounds (drum kits plan K2). Drafts from agents/drum-reference-notes.md, tuned by ear in K5.
+ // Lanes can't switch waveform per frame, so the classic one-frame noise click is a high pitch chirp.
+ factory('pulse-kick','Pulse Kick','Drums',{voice:{wave:'square',pulse:50,attack:0,decay:.18,sustain:0,release:.04,pitchEnvelope:DRUM_PITCH.trackerKick},filter:{cutoff:1800,resonance:20,volume:92},performance:{game:{enabled:false}}}),
+ factory('clean-kick','Clean Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.25,sustain:0,release:.05,pitchEnvelope:DRUM_PITCH.cleanKick},filter:{cutoff:4000,resonance:10,volume:92},performance:{game:{enabled:false}}}),
+ factory('clean-snare','Clean Snare','Drums',{voice:{wave:'noise',attack:0,decay:.12,sustain:0,release:.05,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:6000,resonance:10,volume:72,mode:'lowpass'},performance:{game:{enabled:false}}}),
+ factory('rimshot','Rimshot','Drums',{voice:{wave:'square',pulse:12,attack:0,decay:.03,sustain:0,release:.02,pitchEnvelope:DRUM_PITCH.rimshot},filter:{cutoff:5000,resonance:20,volume:70,mode:'bandpass'},performance:{game:{enabled:false}}}),
+ factory('metal-hat-closed','Metal Hat Closed','Drums',{voice:{wave:'square',pulse:8,attack:0,decay:.03,sustain:0,release:.01,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:8000,resonance:10,volume:58,mode:'highpass'},performance:{game:{enabled:false}}}),
+ factory('metal-hat-open','Metal Hat Open','Drums',{voice:{wave:'square',pulse:8,attack:0,decay:.28,sustain:0,release:.08,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:8000,resonance:10,volume:56,mode:'highpass'},performance:{game:{enabled:false}}}),
+ factory('mid-tom','Mid Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.22,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1600,resonance:21,volume:84},performance:{game:{enabled:false}}}),
+ factory('high-tom','High Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.05,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:2200,resonance:21,volume:84},performance:{game:{enabled:false}}})
 ]);
 export const SHOWCASE_FACTORY_IDS=Object.freeze(
  FACTORY_PRESETS.filter(p=>p.category==='Showcase').map(p=>p.id)

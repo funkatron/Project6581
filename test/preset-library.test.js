@@ -269,11 +269,14 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
   Drums:['noise-snare','low-thud-kick','closed-noise-hat','open-noise-hat','noise-clap','low-tom']
  };
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
+ // Drum kit sounds (drum kits plan K2), in the Drums group after the six originals.
+ const kitDrums=['pulse-kick','clean-kick','clean-snare','rimshot','metal-hat-closed','metal-hat-open','mid-tom','high-tom'];
  const allNew=Object.values(newIds).flat();
  assert.equal(allNew.length,24);
- assert.equal(FACTORY_PRESETS.length,66+LAYER_FACTORY_IDS.length);
- assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...LAYER_FACTORY_IDS]));
- assert.equal(new Set(FACTORY_PRESETS.map(p=>p.name.toLowerCase())).size,66+LAYER_FACTORY_IDS.length);
+ assert.equal(FACTORY_PRESETS.length,66+kitDrums.length+LAYER_FACTORY_IDS.length);
+ assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...LAYER_FACTORY_IDS]));
+ assert.equal(new Set(FACTORY_PRESETS.map(p=>p.name.toLowerCase())).size,66+kitDrums.length+LAYER_FACTORY_IDS.length);
+ for(const id of kitDrums)assert.equal(FACTORY_PRESETS.find(p=>p.id===id)?.category,'Drums',id);
  assert.deepEqual(FACTORY_GROUPS,['Showcase','Bass','Keys','Leads','Drums','SFX','FX']);
  for(const [category,ids] of Object.entries(newIds)){
   assert.equal(ids.length,6);
