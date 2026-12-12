@@ -4,7 +4,7 @@
 // - voice controls from the bus card (drum-slot-voice-ui.js, `#drumBusPanel{bus}`):
 //   Sound, Pitch offset, waves, A D S R, the SID 6 Closed/Open hat buttons;
 // - chip controls from the SID card inside it (sid-engine-panels-ui.js): On, Model, Boost,
-//   filter type, Cut, Res, Vol.
+//   filter type, Cut, Res, Vol. (Its On switch stays in the card: not on the page.)
 // v1 rebuilds the cards on tab, hat, wave, sound and preset changes and fires
 // `drum-sids-rendered`; the page calls adopt() again. Only nodes still inside the cards are
 // taken (adopted ones were moved out), so a second call never duplicates.
@@ -12,8 +12,6 @@
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountSwitch} from './switch.js?v=__BUILD_ID__';
-import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
-import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {WAVE_ICONS,FILTER_LABELS,formatHz,formatPercent} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_VOICE_FADERS} from './drums-logic.js?v=__BUILD_ID__';
 
@@ -71,7 +69,7 @@ function chip(doc,kind,label,name){
 
 /**
  * @param {object} options spec (a DRUM_SIDS entry), onChip(kind, bus, button), doc, win
- * @returns {{element, head, ms, lfo, panHost, meter, adopt(voiceCard), refresh()}}
+ * @returns {{element, head, lfo, panHost, adopt(voiceCard), refresh()}}
  */
 export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,win=globalThis.window}={}){
  const sid=spec.sid,tint=spec.tint,hat=spec.bus===2;
@@ -80,17 +78,14 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  column.dataset.drumBus=String(spec.bus);
  column.dataset.engine=String(spec.chip);
 
- // ── Header: name · On · (SID 6: Closed hat | Open hat) · M S ──
- const head=el(doc,'div','ss-dsid__head');
+ // ── Header: the SYNTH column header (ss-group__h), same height; SID 6 adds the
+ // Closed hat | Open hat pill at its right end (Edward, 2026-12-12: no On, M or S here;
+ // lane M/S are in the Pattern lane heads).
+ const head=el(doc,'div','ss-group__h ss-dsid__head');
  const name=el(doc,'span','ss-dsid__name','SID '+sid+' · '+spec.name);
- const tools=el(doc,'div','ss-dsid__tools');
- const onSlot=el(doc,'div','ss-dsid__on');
  const hatSlot=el(doc,'div','ss-dsid__hat');
- const msSlot=el(doc,'div','ss-dsid__ms');
- tools.append(onSlot);
- if(hat)tools.append(hatSlot);
- tools.append(msSlot);
- head.append(name,tools);
+ head.append(name);
+ if(hat)head.append(hatSlot);
 
  // ── Readouts: Sound · Pitch · Model · Boost ──
  const ros=el(doc,'div','ss-dsid__ros');
@@ -113,13 +108,8 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  const output=group(doc,'Output','ss-dsid__grp--output');
  const vol=el(doc,'div','ss-dsid__faders');
  const panHost=el(doc,'div','ss-dsid__pan');
- const meterBox=el(doc,'div','ss-dsid__meter');
- const meter=createMeter({cells:20,channels:2,label:'SID '+sid+' level, left and right',doc});
- const lr=el(doc,'div','ss-dsid__lr');
- lr.setAttribute('aria-hidden','true');
- lr.append(el(doc,'span','','L'),el(doc,'span','','R'));
- meterBox.append(meter.element,lr);
- output.row.append(vol,panHost,meterBox);
+ // No level meter (Edward, 2026-12-12): the master meter in the top bar shows the output.
+ output.row.append(vol,panHost);
  if(hat)voice.head.classList.add('ss-dsid__grptitle--lane');
  groups.append(voice.element,filter.element,output.element);
 
@@ -209,8 +199,6 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
   if(modelSelect)model.slot.replaceChildren(mountReadout(modelSelect,{label:'',name:'SID '+sid+' model',display:option=>option.textContent.replace(/^MOS\s*/,''),doc,win}).element);
   const boostSelect=take(engine,'select[data-prop="outputBoostDb"]');
   if(boostSelect)boost.slot.replaceChildren(mountReadout(boostSelect,{label:'',name:'SID '+sid+' output boost',doc,win}).element);
-  const enabled=take(engine,'input[data-prop="enabled"]');
-  if(enabled)onSlot.replaceChildren(mountLedToggle(enabled,{label:'On',name:'SID '+sid+' output on',events:['input','change'],doc}).element);
   const modeSelect=take(engine,'select[data-filter="mode"]');
   if(modeSelect)mode.replaceChildren(mountSwitch(modeSelect,{label:'',labels:FILTER_LABELS,name:'SID '+sid+' bus filter type',doc}).element);
   const inputs=CHIP_FADERS.map(([key])=>take(engine,'input[data-filter="'+key+'"]'));
@@ -248,7 +236,7 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  }
 
  return {
-  element:column,spec,head,lfo,panHost,meter,msSlot,
+  element:column,spec,head,lfo,panHost,
   /** Adopts from the bus card `#drumBusPanel{bus}` and the SID card inside it. */
   adopt(voiceCard){
    card=voiceCard??card;

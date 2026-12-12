@@ -136,15 +136,17 @@ test('lane levels are horizontal faders in the Pattern lane heads; no Lane level
 test('drum SID columns adopt every main control from the v1 bus and SID cards (S3)',()=>{
  const col=read('src/ui2/drum-sid-column.js');
  for(const selector of ['select[aria-label$="sequence sound"]','select[aria-label$="pitch offset semitones"]','.drum-bus-waves','.drum-hat-edit',
-  'select[data-prop="model"]','select[data-prop="outputBoostDb"]','input[data-prop="enabled"]','select[data-filter="mode"]','input[data-filter="volume"]'])
+  'select[data-prop="model"]','select[data-prop="outputBoostDb"]','select[data-filter="mode"]','input[data-filter="volume"]'])
   assert.ok(col.includes(selector),selector);
  assert.match(col,/CHIP_FADERS=\[\['cutoff'/);
  assert.match(col,/VOICE_FADERS=\['Attack','Decay','Sustain','Release'\]/);
  // Pulse rows stay in the card for the Pulse panel; the chip is disabled in place, never hidden.
  assert.match(col,/pulse\.button\.setAttribute\('aria-disabled',String\(!hasPulse\)\)/);
  assert.doesNotMatch(col,/\.hidden=/,'stable layout: nothing in a column is hidden');
- // SID 6: the v1 Closed/Open hat buttons become the segmented pill, left of M and S.
- assert.match(col,/tools\.append\(onSlot\);\n if\(hat\)tools\.append\(hatSlot\);\n tools\.append\(msSlot\);/);
+ // Headers like SYNTH's (ss-group__h): no On, M, S or meter (Edward, 2026-12-12); SID 6 adds the pill.
+ assert.match(col,/el\(doc,'div','ss-group__h ss-dsid__head'\)/);
+ assert.match(col,/if\(hat\)head\.append\(hatSlot\);/);
+ assert.doesNotMatch(col,/createMeter|data-prop="enabled"|ss-drums-ms/);
  assert.match(col,/buttons\.className='ss-pill'/);
 });
 

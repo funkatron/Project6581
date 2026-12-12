@@ -13,8 +13,6 @@
 // Everything stays inside #drumPanel.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
-import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
@@ -22,7 +20,7 @@ import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=__BUILD_ID__'
 import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createDrumSidColumn} from './drum-sid-column.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
-import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,sidFlag,sidToggleLanes,
+import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
 
 
@@ -36,12 +34,6 @@ function retire(node){
  if(!node)return;
  node.classList.add('ss-retired');
  node.setAttribute('aria-hidden','true');
-}
-function button(doc,className,text,label){
- const b=el(doc,'button',className,text);
- b.type='button';
- if(label)b.setAttribute('aria-label',label);
- return b;
 }
 
 /** Lane level fader track in the Pattern lane heads (px at --u). */
@@ -109,17 +101,9 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  const sids=DRUM_SIDS.map(spec=>{
   const col=createDrumSidColumn({spec,onChip:(kind,bus,from)=>onChip?.(kind,bus,from),doc,win});
   col.element.style.setProperty('background',tintBackground(spec.tint));
-  const ms={};
-  for(const [text,what,kind] of [['M','Mute','mute'],['S','Solo','solo']]){
-   const b=button(doc,'ss-drums-ms ss-drums-ms--'+kind,text,what+' SID '+spec.sid+' '+spec.name);
-   b.setAttribute('aria-pressed','false');
-   b.addEventListener('click',()=>toggleSid(spec,kind));
-   col.msSlot.append(b);
-   ms[kind]=b;
-  }
   col.lfo.addEventListener('click',()=>toggleLfo(spec.bus));
   sidsModule.body.append(col.element);
-  return {spec,col,ms,lfo:col.lfo,pan:col.panHost,meter:col.meter,panInput:null};
+  return {spec,col,lfo:col.lfo,pan:col.panHost,panInput:null};
  });
  row.append(sidsModule.element);
 
@@ -141,10 +125,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
    return row;
   });
  }
- function toggleSid(spec,kind){
-  for(const lane of sidToggleLanes(readMix(),spec.lanes,kind))msButton(lane,kind)?.click();
-  refresh();
- }
+
  const lfoOn=bus=>$('drumLfoOn'+bus);
  function toggleLfo(bus){
   const box=lfoOn(bus);
@@ -161,7 +142,6 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   try{
    const mix=readMix();
    for(const lane of DRUM_LANE_IDS)laneLeds[lane].setLit(laneAudible(mix,lane));
-   for(const sid of sids)for(const kind of ['mute','solo'])sid.ms[kind].setAttribute('aria-pressed',String(sidFlag(mix,sid.spec.lanes,kind)));
    const silent=new Set(silentOpenHatSteps(readGrid(),mix));
    for(const cell of grid.querySelectorAll('.drum-cell')){
     const lane=cell.dataset.lane,step=Number(cell.dataset.step);
@@ -258,16 +238,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  $('masterBpm')?.addEventListener('change',refreshTransport);
  $('masterBpm')?.addEventListener('tempo-display',refreshTransport);
 
- // Live level: L/R split of each drum SID's peak by its pan (as the v1 SID card meter).
- onChipLevels((levelsByChip,busLevels)=>{
-  for(const sid of sids){
-   const chipPeak=Number(levelsByChip?.[sid.spec.chip]);
-   const busPeak=Number(busLevels?.[sid.spec.bus]);
-   const peak=Number.isFinite(chipPeak)&&chipPeak>0?chipPeak:Number.isFinite(busPeak)?busPeak:0;
-   const {left,right}=chipPanStereoPeaks(peak,Number(sid.panInput?.value)||0);
-   sid.meter.set(meterDisplayFraction(left),meterDisplayFraction(right));
-  }
- });
+
 
  adoptPans();
  adoptGrid();

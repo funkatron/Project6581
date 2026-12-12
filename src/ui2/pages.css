@@ -295,17 +295,16 @@
 /* Drum SID columns (S3, drum-sid-column.js): header · readouts · Voice | Filter | Output · chips */
 :root[data-ui="2"] .ss-drums-sids.ss-module{gap:calc(4 * var(--u));padding-bottom:calc(4 * var(--u))}
 :root[data-ui="2"] .ss-drums-sids .ss-module__body{gap:calc(6 * var(--u));padding:calc(4 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u))}
-:root[data-ui="2"] .ss-dsid{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:calc(4 * var(--u));padding:0 calc(8 * var(--u)) calc(5 * var(--u));border-radius:calc(4 * var(--u))}
-:root[data-ui="2"] .ss-dsid__head{display:flex;align-items:center;justify-content:space-between;gap:calc(6 * var(--u));min-height:calc(32 * var(--u));border-bottom:calc(2 * var(--u)) solid var(--drum-kick)}
+:root[data-ui="2"] .ss-dsid{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:calc(4 * var(--u));padding:calc(4 * var(--u)) calc(8 * var(--u)) calc(5 * var(--u));border-radius:calc(4 * var(--u))}
+:root[data-ui="2"] .ss-dsid__head{display:flex;align-items:center;justify-content:center;position:relative;border-bottom:calc(2 * var(--u)) solid var(--drum-kick);color:var(--ink-muted)}
 :root[data-ui="2"] .ss-drums-sid--snare .ss-dsid__head{border-bottom-color:var(--drum-snare)}
 :root[data-ui="2"] .ss-drums-sid--hat .ss-dsid__head{border-bottom-color:var(--drum-hat)}
-:root[data-ui="2"] .ss-dsid__name{font:700 calc(11 * var(--u))/1.2 var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
-:root[data-ui="2"] .ss-dsid__tools,:root[data-ui="2"] .ss-dsid__ms{display:flex;align-items:center;gap:calc(4 * var(--u))}
-:root[data-ui="2"] .ss-dsid__on .ss-led{width:calc(40 * var(--u));height:calc(30 * var(--u));min-height:0;flex-direction:row;gap:calc(4 * var(--u));font-size:calc(9 * var(--u))}
-:root[data-ui="2"] #drumPanel .ss-dsid__ms .ss-drums-ms{width:calc(30 * var(--u));height:calc(30 * var(--u));font-size:calc(11 * var(--u))}
+:root[data-ui="2"] .ss-dsid__name{white-space:nowrap}
+/* SID 6: the pill sits at the header's right end and keeps the header's height. */
+:root[data-ui="2"] .ss-dsid__hat{position:absolute;right:0;top:50%;transform:translateY(-60%)}
 /* Segmented pill (SID 6 Closed hat | Open hat): the v1 Edit CH/OH buttons, adopted. */
-:root[data-ui="2"] .ss-pill{display:flex;height:calc(30 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(15 * var(--u));overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.18)}
-:root[data-ui="2"] .ss-pill__opt{margin:0;min-height:0;height:100%;padding:0 calc(10 * var(--u));border:0;border-radius:0;background:var(--panel-raised);color:var(--ink);font:700 calc(9.5 * var(--u))/1 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;cursor:pointer;touch-action:manipulation;box-shadow:none}
+:root[data-ui="2"] .ss-pill{display:flex;height:calc(18 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(9 * var(--u));overflow:hidden}
+:root[data-ui="2"] .ss-pill__opt{margin:0;min-height:0;height:100%;padding:0 calc(8 * var(--u));border:0;border-radius:0;background:var(--panel-raised);color:var(--ink);font:700 calc(8.5 * var(--u))/1 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;cursor:pointer;touch-action:manipulation;box-shadow:none}
 :root[data-ui="2"] .ss-pill__opt+.ss-pill__opt{border-left:max(1px, calc(1 * var(--u))) solid var(--control-edge)}
 :root[data-ui="2"] .ss-pill__opt[aria-pressed=true]{background:var(--control);color:var(--control-ink)}
 :root[data-ui="2"] .ss-pill__opt:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -335,9 +334,6 @@
 :root[data-ui="2"] .ss-dsid__wave:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :root[data-ui="2"] .ss-dsid__mode .ss-switch{width:calc(34 * var(--u))}
 :root[data-ui="2"] .ss-dsid__mode .ss-switch__lab{min-height:calc(13 * var(--u))}
-:root[data-ui="2"] .ss-dsid__meter{display:flex;flex-direction:column;align-items:center;gap:calc(3 * var(--u));padding:calc(16 * var(--u)) 0 calc(4 * var(--u)) calc(4 * var(--u))}
-:root[data-ui="2"] .ss-dsid__meter .ss-meter{flex:1;min-height:0}
-:root[data-ui="2"] .ss-dsid__lr{display:flex;gap:calc(4 * var(--u));font:700 calc(8 * var(--u))/1 var(--font-sans);color:var(--ink-muted)}
 :root[data-ui="2"] .ss-dsid__chips{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:calc(6 * var(--u))}
 :root[data-ui="2"] .ss-dsid__lfo{display:flex;gap:max(1px, calc(2 * var(--u)))}
 :root[data-ui="2"] .ss-dsid__chip{flex:1;min-width:0;height:calc(30 * var(--u));min-height:0;margin:0;padding:0 calc(8 * var(--u));display:flex;align-items:center;gap:calc(6 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.12);font:600 calc(11 * var(--u))/1 var(--font-sans);cursor:pointer;touch-action:manipulation}

@@ -53,6 +53,7 @@ for (const engine of engines) {
     const columnsBefore = await drumColumns();
     assert.deepEqual(columnsBefore.map(c => [c.bus, c.readouts, c.waves, c.faders]),
       [['0', 4, 4, 8], ['1', 4, 4, 8], ['2', 4, 4, 8]], 'readouts, waves and A D S R · Cut Res · Vol Pan per SID');
+    assert.equal(await page.locator('.ss-dsid .ss-meter, .ss-dsid .ss-drums-ms, .ss-dsid .ss-led').count(), 0, 'no meter, M/S or On in the drum SID columns');
     const snareCutoff = page.locator('.ss-dsid[data-drum-bus="1"] input[data-filter="cutoff"]');
     const cutoffBefore = Number(await snareCutoff.inputValue());
     await snareCutoff.focus();
