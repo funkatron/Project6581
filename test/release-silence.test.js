@@ -58,6 +58,39 @@ test('a new note before the deadline cancels it; a release-rate change extends i
  node.releaseSilencer.due(deadline);assert.deepEqual(writes,[[0x0b,0x00]]);
 });
 
+// Drum clicks (2026-12-11): a noise drum's note-off only closes the gate; the worklet parks it
+// (test bit, no waveform) once the release has ended, with the setting on or off.
+// Release nibble 1 is 24 ms: (24 * 1.25 + 70) ms = 4,800 frames at 48 kHz on a drum SID.
+test('a noise drum on SID 4–6 is parked after its release, also with silencing off',()=>{
+ const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
+ const e=node.trackReleases(engine);
+ const SN=4*0x20;
+ e.sid_write(SN+6,0x01);e.sid_write(SN+4,0x80);e.sid_write(SN+4,0x81);
+ scope.currentFrame=2400;e.sid_write(SN+4,0x80);                          // note-off: gate only
+ writes.length=0;
+ node.releaseSilencer.due(2400+4799);assert.deepEqual(writes,[],'not while the release runs');
+ node.releaseSilencer.due(2400+4800);assert.deepEqual(writes,[[SN+4,0x08]],'parked: test bit, no waveform');
+ node.releaseSilencer.due(10*48000);assert.equal(writes.length,1,'once');
+ // A hit before the deadline cancels the park.
+ scope.currentFrame=20000;e.sid_write(SN+4,0x80);e.sid_write(SN+4,0x81);
+ scope.currentFrame=21000;e.sid_write(SN+4,0x80);
+ scope.currentFrame=22000;e.sid_write(SN+4,0x80);e.sid_write(SN+4,0x81);
+ writes.length=0;node.releaseSilencer.due(48000);assert.deepEqual(writes,[]);
+});
+
+test('with silencing off, a tonal drum and a melodic noise voice are left alone',()=>{
+ const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
+ const e=node.trackReleases(engine);
+ const KICK=3*0x20;
+ e.sid_write(KICK+6,0x01);e.sid_write(KICK+4,0x91);e.sid_write(KICK+4,0x90);   // triangle + noise
+ e.sid_write(0x06,0x01);e.sid_write(0x04,0x81);e.sid_write(0x04,0x80);         // SID 1 noise
+ writes.length=0;scope.currentFrame=10*48000;node.releaseSilencer.due(scope.currentFrame);
+ assert.deepEqual(writes,[]);
+ node.port.onmessage({data:{type:'release-silence',enabled:true}});
+ node.releaseSilencer.due(scope.currentFrame);
+ assert.deepEqual(writes,[[0x04,0x00],[KICK+4,0x00]],'on: both waveforms cleared, as before');
+});
+
 test('enabling later silences voices that are already droning; reset clears tracking',()=>{
  const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
  const e=node.trackReleases(engine);
@@ -73,7 +106,7 @@ test('enabling later silences voices that are already droning; reset clears trac
 test('process checks release deadlines before rendering each block',()=>{
  assert.match(source,/this\.releaseSilencer\?\.due\(currentFrame\);\n\s*if\(e\.sid_render\(frames\)!==frames\)return true;/);
  // Release tracking wraps the engine (inside the velocity volume scaler).
- assert.match(source,/this\.exports=this\.scaleVolume\(this\.trackReleases\((e|active)\)\);/);
+ assert.match(source,/this\.exports=this\.scaleVolume\(this\.drumVolume\(this\.trackReleases\((e|active)\)\)\);/);
 });
 
 test('pref is on by default, persists per device, and reports its state',()=>{

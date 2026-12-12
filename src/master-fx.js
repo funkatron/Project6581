@@ -383,6 +383,31 @@ export function limiterAudioParams(limiter){
  * flat beyond. Every point is within ±ceiling, so interpolation between
  * points can't exceed it either.
  */
+/** The output guard's input range: the shaper curve spans ±4× full scale (+12 dB). */
+export const OUTPUT_GUARD_RANGE=4;
+/** Where the output guard starts to bend: −1 dBFS, the safety limiter's threshold. */
+export const OUTPUT_GUARD_KNEE=10**(-1/20);
+/** One sample through the output guard: unchanged up to the knee, then the excess d is folded
+ *  into the room r left under full scale as r·d/(r+d) (slope 1 at the knee, always below 1). */
+export function outputGuard(x,knee=OUTPUT_GUARD_KNEE){
+ const magnitude=Math.abs(x);
+ if(!(magnitude>knee))return x;
+ const excess=magnitude-knee,room=1-knee;
+ return Math.sign(x)*(knee+room*excess/(room+excess));
+}
+/**
+ * WaveShaper curve for the output guard (create-residfp-audio.js). Input u in −1…1 stands
+ * for a signal of u × OUTPUT_GUARD_RANGE. The knee falls on a table point on each side,
+ * so the straight part is exact under the shaper's linear interpolation.
+ */
+export function outputGuardCurve(samples=8193,range=OUTPUT_GUARD_RANGE,knee=OUTPUT_GUARD_KNEE){
+ const curve=new Float32Array(samples),half=(samples-1)/2;
+ // Move the knee down to the nearest table point, so no segment straddles it.
+ const step=range/half,snapped=Math.floor(knee/step)*step;
+ for(let i=0;i<samples;i++)curve[i]=outputGuard((i-half)*step,snapped);
+ return curve;
+}
+
 export function limiterCeilingCurve(ceiling,samples=4097){
  const curve=new Float32Array(samples);
  // A hair under the ceiling, so float32 rounding can't land above it.
