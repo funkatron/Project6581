@@ -202,9 +202,9 @@ SID playback + highlighted keyboard keys
 
 **Goal:** Choose where the sound goes, control latency and sample rate, follow a DAW's tempo, and route audio and MIDI between Project6581 and a DAW. Planned before desktop packaging (Priority 4); everything here works in the browser and carries over to a desktop app.
 
-- [ ] **Output device picker** in **Prefs → Audio engine** (`AudioContext.setSinkId`), remembered per machine, with fallback to the system default when the device is missing. Chrome lists all outputs only after a one-time microphone permission; nothing is recorded.
-- [ ] **Latency setting** (low / balanced / safe `latencyHint`), showing the browser-reported base and output latency.
-- [ ] **Sample-rate setting** (device default, 44.1, 48, 96 kHz) after auditing every timing and DSP path for fixed 48 kHz assumptions; drum fixtures checked at all three rates.
+- [x] **Output device picker** (#330, v0.96.1; Raiden check open) in **Prefs → Audio engine** (`AudioContext.setSinkId`), remembered per machine, with fallback to the system default when the device is missing. Chrome lists all outputs only after a one-time microphone permission; nothing is recorded.
+- [x] **Latency setting** (#331; shipped as Buffer size: Auto, 128–1024 samples; Raiden check open) (low / balanced / safe `latencyHint`), showing the browser-reported base and output latency.
+- [x] **Sample-rate setting** (#334, v0.100.0; Raiden check open) (device default, 44.1, 48, 96 kHz) after auditing every timing and DSP path for fixed 48 kHz assumptions; drum fixtures checked at all three rates.
 - [x] **MIDI clock sync** (2026-12-11, hardware check open): follow external clock, start, stop, continue and song position from any MIDI input; tempo estimated from a rolling window; clock offset control; drums and arps stay locked to the DAW.
 - [x] **DAW routing guide** (2026-12-11; Linux section to be checked on hardware, macOS and Windows untested) (`docs/daw-routing.md`) for Linux (PipeWire), macOS (BlackHole, IAC Driver) and Windows 11 (virtual audio cable, Windows MIDI Services loopback), linked from Prefs.
 - [ ] **Later: separate outputs.** Send drums and synth (or each SID) to different channels of a multichannel interface: multichannel destination, a channel merger after the drum and synth buses, a routing UI, and checks for the FX and recording paths. Touches the engine; scheduled after the items above.
