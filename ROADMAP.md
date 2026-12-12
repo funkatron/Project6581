@@ -457,7 +457,9 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [ ] Ship several kits with distinct characters, for example: classic 6581 game kit, 8580 clean kit, electro (pulse and sync), lo-fi noise kit, and a percussion kit (toms, rimshot, clap in place of hats).
 - [ ] Kit picker on the DRUMS page (design-system picker), applying the kit to the lanes and drum chips without changing the pattern.
 - [ ] Kits travel with grooves (`drumKit` is already in groove files) and presets; old grooves keep their saved kit.
-- [ ] User kits: save the current lanes as a named kit; import/export.
+- [ ] Drum "wave steps": a per-hit table of up to 8 frames (waveform, pitch, pulse width), so drum sounds can switch waveform frame by frame like classic SID drums. See [drum reference notes](agents/drum-reference-notes.md).
+- [ ] User kits: save the current lanes as a named kit; import/export. Plan: [drum kits plan](agents/drum-kits-plan.md) K8–K11.
+- [ ] Synth presets leave out the drums unless saved with **Include drum kit and pattern** (remembered); factory sounds no longer change the drums. Plan: [drum kits plan](agents/drum-kits-plan.md) K6–K7.
 
 **Completion checks:** The owner signs off the reworked default kit on iPad; at least four factory kits are selectable and sound distinct; switching kits keeps the pattern playing in time; kits round-trip through presets and groove files; tests cover kit validation, kit switching and old grooves.
 
