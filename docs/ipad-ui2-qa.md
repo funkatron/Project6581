@@ -39,8 +39,10 @@ Open `?ui=2&gallery=1`. The gallery uses its own demo controls, not the studio's
 
 Open `?ui=2`. Pages are still the current panels inside the new frame.
 
-- [ ] Top bar: Prefs, Help (opens "SID Studio"), Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load), ▲ ▼ load the previous/next preset (asks first if unsaved).
+- [ ] Top bar: Prefs, Help (opens "SID Studio"), Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load), ▲ ▼ load the previous/next preset; unsaved changes go to Drafts instead of a question.
 - [ ] Preset library: the ? opens Presets help on top of it. Save as… opens the Save dialog over the library: the name field works with the on-screen keyboard, and **Include drum kit and pattern** is remembered for the next Save as….
+- [ ] Drafts (Preset library): change the sound, load another preset → no question, and the change is in Drafts (newest first, with the time). Load the draft → the sound is back with `*`. Save… prefills the draft's name and adds it to My presets. Clear drafts asks first. Reload the page: the drafts are still there.
+- [ ] Playback through loads: start Preview on DRUMS and a sequence on SEQ, then load presets (factory, with drums, one that switches the SID model). Listen: the drums and the phrase carry on with no gap, no doubled or skipped step, and no stuck note after Stop.
 - [ ] Save a preset with the box off, change the drums, then load it: the drums stay as they are. With the box on, loading brings back its kit and pattern. Loading a factory sound never changes the drums.
 - [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
 - [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
@@ -110,7 +112,7 @@ Open `?ui=2`, SEQ.
 
 Open DRUMS.
 
-- [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Groove import and export work.
+- [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Grooves… opens the Groove library.
 - [ ] Kit (right of Rate): the pop-up lists 12 factory kits (Factory 6581, Clean 8580, Electro, Percussion, Arcade Blaster, Boss Fight, Space March, Lo-Fi Noise, Factory Floor, Power Station, Scrapyard, Glitch Bot); the list scrolls. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
 - [ ] Kit after an edit: move a lane level fader or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
 - [ ] Kit after a preset load: load a saved user preset → Kit shows its kit, or the kit name with * if the preset's drums were edited.
@@ -119,6 +121,9 @@ Open DRUMS.
 - [ ] Edit a lane after choosing your kit → Kit shows it with *; Save in the Kit library clears the *. Rename changes the name everywhere; Delete asks first, and Kit then shows the old name with * while the sound stays.
 - [ ] Export and Export all: the file saves to the Files app (or tap Download JSON). Delete the kit, then Import… that file from Files: the kit comes back; importing it again asks before replacing.
 - [ ] Reload the page: My kits are still there. Escape (Raiden) or Close returns focus to Kits….
+- [ ] Groove library: Save as… adds the pattern and kit to My grooves; tapping a groove loads it while Preview keeps playing; Save, Rename, Delete, Export, Export all and Import… work as in the Kit library. Reload: My grooves are still there.
+- [ ] ▲ ▼ beside Kit step through the kits, and ▲ ▼ beside Grooves… through My grooves (the name shows in the status line; off with no grooves). Each step changes the sound in time while Preview plays.
+- [ ] Drafts: edit a lane, then choose another kit → the edit is in Drafts in the Kit library. Tap two cells, then load another groove → one draft in the Groove library and none in the Kit library. Load each draft back, then Save… it; Clear drafts asks first.
 - [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
 - [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
 - [ ] Lane levels: the horizontal fader under each lane name changes its lane; double-tap sets 100; the LED goes dark when the lane is muted or soloed out.
