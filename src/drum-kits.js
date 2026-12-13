@@ -98,6 +98,10 @@ export const FACTORY_DRUM_KITS=deepFreeze([factory6581(),clean8580(),electro(),p
 export function factoryDrumKit(id){
  return FACTORY_DRUM_KITS.find(kit=>kit.id===id)??null;
 }
+/** The kit with this id in `kits` (factory kits by default), or null. */
+export function findKit(id,kits=FACTORY_DRUM_KITS){
+ return kits.find(kit=>kit.id===id)??null;
+}
 
 /** What applying a kit writes: drumKit, SID 4–6 model/boost/filter, and the three drum LFOs. */
 export function kitPatch(kit){
