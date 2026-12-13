@@ -15,7 +15,7 @@ import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
 import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
-import {createDraftStore} from "./drafts.js?v=__BUILD_ID__";
+import {createDraftStore,draftsForLoad} from "./drafts.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
@@ -1034,6 +1034,7 @@ function saveCurrentKitAs(name){
  const kit=currentKitDefinition(newUserKitId(),name);
  saveUserKits([...userDrumKits,kit]);
  drumKit=validateDrumKit({...drumKit,name:kit.name});
+ markKitLoaded();
  refreshPresetDirty();
  return kit;
 }
@@ -1043,6 +1044,7 @@ function saveCurrentKitOver(id){
  const kit=currentKitDefinition(id,userDrumKits[index].name);
  saveUserKits(userDrumKits.map((old,i)=>i===index?kit:old));
  drumKit=validateDrumKit({...drumKit,name:kit.name});
+ markKitLoaded();
  refreshPresetDirty();
  return kit;
 }
@@ -1075,6 +1077,13 @@ function importUserKits(text){
 function applyKitById(id){
  const kit=findKit(id,allDrumKits());
  if(!kit)throw new RangeError('Unknown drum kit '+id);
+ if(!keepDraftsForLoad({replaces:['kit']})){syncDrumKitPicker();return false}
+ applyKitDefinition(kit);
+ markKitLoaded();
+ traceStudio('drum-kit',{id});
+ return true;
+}
+function applyKitDefinition(kit){
  const patch=kitPatch(kit);
  drumKit=validateDrumKit(patch.drumKit);
  applyDrumSidRows(patch.engines);
@@ -1085,11 +1094,59 @@ function applyKitById(id){
  drumPanelUi.render();
  updateModulation();
  refreshPresetDirty();
- traceStudio('drum-kit',{id});
 }
 /** {id, edited} for the current drum kit, or null when its name matches no factory or user kit. */
 function currentDrumKitMatch(){
  return matchKit(drumKit,engines,drumLfoStates,allDrumKits());
+}
+// Drafts (drafts plan D3, D4): one store for the Preset and Kit libraries.
+const draftStore=createDraftStore(()=>window.localStorage);
+const DRAFT_TEXT={
+ kitNotKept:'Your kit changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
+ draftGone:'That draft is no longer kept'
+};
+// The drums as last loaded or saved, to tell whether they changed since (drafts plan D4).
+// null after loading a kit draft: that kit counts as changed until it is saved or replaced.
+let kitBaseline=null;
+const kitContent=()=>JSON.stringify(currentKitDefinition('current','current'));
+function markKitLoaded(){kitBaseline=kitContent()}
+function kitChanged(){return kitBaseline===null||kitContent()!==kitBaseline}
+/**
+ * Before a load replaces `replaces` (kinds): keeps a kit draft when the drums changed and no
+ * wider draft from the same load holds them (decision 3). The Preset library keeps its own
+ * draft and passes whether it changed. False when a draft couldn't be kept and the person
+ * chose to keep what they have.
+ */
+function keepDraftsForLoad({replaces,presetChanged=false,presetHasDrums=false}){
+ const kinds=draftsForLoad({replaces,presetChanged,presetHasDrums,kitChanged:kitChanged()});
+ if(!kinds.includes('kit'))return true;
+ try{
+  draftStore.keep({kind:'kit',name:drumKit.name,data:{kit:currentKitDefinition(newUserKitId(),drumKit.name)}});
+  return true;
+ }catch{return window.confirm(DRAFT_TEXT.kitNotKept)}
+}
+function kitDraft(id){
+ const draft=draftStore.list('kit').find(row=>row.id===id);
+ if(!draft)throw new RangeError(DRAFT_TEXT.draftGone);
+ return draft;
+}
+/** Loads a kit draft as the current, unsaved drums; it leaves Drafts. False when canceled. */
+function applyKitDraft(id){
+ const draft=kitDraft(id);
+ if(!keepDraftsForLoad({replaces:['kit']}))return false;
+ applyKitDefinition(draft.data.kit);
+ kitBaseline=null;
+ try{draftStore.remove(id)}catch{/* stays in Drafts; loading it again does no harm */}
+ traceStudio('drum-kit-draft',{id});
+ return true;
+}
+/** Saves a kit draft as a user kit named `name`; the current drums stay as they are. */
+function saveKitDraft(id,name){
+ const draft=kitDraft(id);
+ const kit={...draft.data.kit,id:newUserKitId(),name:cleanPresetName(name)};
+ saveUserKits([...userDrumKits,kit]);
+ try{draftStore.remove(id)}catch{/* saved; the draft row stays until storage works */}
+ return userDrumKits.find(saved=>saved.id===kit.id)??kit;
 }
 // Kit picker (K3, K9): factory kits, then My kits. An edited or unknown kit shows as a
 // disabled "<name> *" option, so choosing any listed kit (even the same one) applies it.
@@ -1146,8 +1203,13 @@ mountDrumKitLibrary({
  saveOver:saveCurrentKitOver,
  rename:renameUserKit,
  remove:deleteUserKit,
- importText:importUserKits
+ importText:importUserKits,
+ getDrafts:()=>draftStore.list('kit'),
+ applyDraft:applyKitDraft,
+ saveDraft:saveKitDraft,
+ clearDrafts:()=>draftStore.clear('kit')
 });
+markKitLoaded();
 drumKitSelect?.addEventListener('change',()=>{
  if(drumKitSelect.value!==CURRENT_KIT_OPTION&&findKit(drumKitSelect.value,allDrumKits()))applyKitById(drumKitSelect.value);
 });
@@ -1335,7 +1397,12 @@ mountDrumGrooveIo({
   drumLfos:drumLfoRowsForSave(),
   drumSids:[3,4,5].map(chip=>({model:engines[chip].model,outputBoostDb:engines[chip].outputBoostDb,filter:{...engines[chip].filter}}))
  }),
- applyGroove:applyDrumGroove,
+ // A groove replaces the kit too (D6 adds groove drafts, which will hold it).
+ applyGroove:groove=>{
+  if(!keepDraftsForLoad({replaces:['kit','groove']}))return false;
+  applyDrumGroove(groove);
+  return true;
+ },
  onStatus:()=>{}
 });
 let renderKeyboard=()=>{};
@@ -2559,6 +2626,7 @@ function applyDrumGroove(groove){
  renderDrumLfo();
  drumPanelUi.render();
  if(drum.running&&drumTimingKey()!==timing)drumRestartIfRunning();
+ markKitLoaded();
  refreshPresetDirty();
 }
 /** keepPhrase: the synth phrase carries on after the load, so its latched notes, Seq preview and steps stay. */
@@ -2669,6 +2737,7 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  void syncEngineChipModels();
  if(!playback.phrase&&(performanceArp.gameOn||performanceArp.rootOn))restartGenerators();
  if(!deferPlayback)resumePlayback(playback);
+ if(!keepDrums)markKitLoaded();
  syncDrumKitPicker();
 $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
  return playback;
@@ -2863,7 +2932,10 @@ presetLibrary=mountPresetLibrary({
  applySettings:applyPresetSettings,
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading,
- drafts:createDraftStore(()=>window.localStorage)
+ drafts:draftStore,
+ // A preset with drums replaces the kit: kept as a kit draft unless the preset draft holds it.
+ keepOtherDrafts:({presetChanged,presetHasDrums,replacesDrums})=>
+  keepDraftsForLoad({replaces:replacesDrums?['preset','kit','groove']:['preset'],presetChanged,presetHasDrums})
 });
 // Lab "Audition on keyboard": a separate keyboard plays a rendering of the Lab's sound
 // (a recording, transposed per key). The main keyboard is hidden, and every other sound

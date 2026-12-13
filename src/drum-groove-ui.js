@@ -39,7 +39,11 @@ export function mountDrumGrooveIo({$, collectGroove, applyGroove, onStatus}) {
     try {
       const text = await selected.text();
       const groove = parseDrumGrooveText(text);
-      applyGroove(groove);
+      // false: a draft of the current drums couldn't be kept and the person chose to stay.
+      if (applyGroove(groove) === false) {
+        report('Import canceled.');
+        return;
+      }
       report('Imported groove "' + groove.name + '".');
     } catch (error) {
       report('Import failed: ' + (error?.message ?? error));

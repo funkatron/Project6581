@@ -68,7 +68,7 @@ test('preset loading restores performance settings without stored notes or autop
  assert.match(library,/\$\('presetDialog'\)\.close\(\)/);
  // Drafts plan D3: a load keeps unsaved changes as a draft instead of asking to discard them.
  const loadSelected=library.slice(library.indexOf('async function loadSelectedPreset'),library.indexOf('function stepPreset(delta)'));
- assert.match(loadSelected,/if\(!keepPresetDraftIfChanged\(\)\)return;/,'keeps changes as a draft before loading');
+ assert.match(loadSelected,/if\(!keepDraftsBeforeLoad\(preset\.settings\)\)return;/,'keeps changes as a draft before loading');
  assert.doesNotMatch(loadSelected,/window\.confirm/,'no discard question on load');
  assert.match(library,/presetDirty=Boolean\(selected\)&&differsFrom\(selected\)/);
 });

@@ -152,7 +152,7 @@ Order: D1 (playback) works without drafts and is the most audible gain, so it sh
 ### D4. Kit drafts (`feat:`)
 
 - **`src/sid-studio.js`:**
-  - `keepKitDraftIfChanged()`: when `currentDrumKitMatch()` is `null` or `edited`, `keepDraft({kind:'kit', name: drumKit.name, data:{kit: kitFromCurrent({id:newUserKitId(), name: drumKit.name, …})}})`.
+  - `keepKitDraftIfChanged()` (built as `keepDraftsForLoad`): when the drums changed since they were last loaded or saved (a baseline taken at each kit, preset-with-drums and groove load; as built, instead of `currentDrumKitMatch()` being `null` or `edited`, which would also keep unedited kits whose name isn't listed, such as a preset's own kit), `keepDraft({kind:'kit', name: drumKit.name, data:{kit: kitFromCurrent({id:newUserKitId(), name: drumKit.name, …})}})`.
   - Called at the start of `applyKitById` (readout and library), and from preset loads with drums and groove loads when no wider draft from the same load holds it (decision 3: the load passes `{coveredKinds}` down).
   - `applyKitDraft(id)`: keep the current kit if changed, apply `kitPatch(draft.data.kit)` through the same writes as `applyKitById`, `removeDraft`. The readout then shows "<name> *", because the name matches no listed kit, or matches one but differs.
   - `saveKitDraft(id, name)`: `saveUserKits([...userDrumKits, {...draft.data.kit, id:newUserKitId(), name}])`, `removeDraft`. Doesn't apply the kit.
