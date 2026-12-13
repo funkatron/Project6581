@@ -33,11 +33,15 @@ Edward (2026-12-13): audition patches, kits and grooves quickly while the drums 
 | 12 | Playback on load | The drum pattern keeps running **at its current step** through every load: presets with or without drums, kits (already the case), grooves and drafts. A running synth sequence (Seq preview, or Game Arp / Arpeggiator with latched notes) keeps running from its current step. When a load needs silence (`presetLoadRequiresSilence`: routing, voice count or SID model changes), Panic still runs first and playback then resumes at the same steps | This is the audition goal. Panic stays because it prevents stuck notes when voices move |
 | 13 | ROADMAP rule "loading never automatically plays a note" (Priority 1) | Reword it to "loading never **starts** playback that wasn't already running" | Item 12 changes that rule on purpose |
 
-### 2.2 Open question: needs Edward's answer before D1
+### 2.2 Settled (Edward, 2026-12-13)
+
+- **Q1 = A:** keep the playing phrase (below).
+- **Decision 9:** add the Groove library (D5) and groove drafts (D6).
+- The other proposals in 2.1 stand unless changed on the plan PR.
 
 **Q1. Which synth sequence plays after a preset load while it is running?** Presets carry the Game Arp sequence, style and rate (`performance.game`), and the handoff lists "the Game Arp is replaced on every preset load" as a known issue.
 
-- **A. Keep the playing sequence (recommended).** While the sequence plays, a preset load takes the sound but keeps the current Game Arp sequence, style and rate, so your phrase continues with the new sound. When nothing is playing, presets load exactly as today.
+- **A. Keep the playing sequence (chosen).** While the sequence plays, a preset load takes the sound but keeps the current Game Arp sequence, style and rate, so your phrase continues with the new sound. When nothing is playing, presets load exactly as today.
 - **B. The preset's own sequence (today's rule).** Playback continues at the same step, but with the new preset's sequence.
 
 A fits "switch sounds mid-phrase", but a load then depends on whether the sequence is playing. The rule is shown in help, and the sequence page shows the kept steps. Choosing B keeps loads predictable; a later "Include sequence" checkbox (like K6–K7 for drums) would then fix the Game Arp issue.
@@ -88,7 +92,7 @@ Order: D1 (playback) works without drafts and is the most audible gain, so it sh
   - `applyPresetControls(next,{silenceAudio})`:
     - Before anything else: `const resume={drumStep: drum.running?drum.step:null, seqPreview, playing: seqPreview||transport.latched.length>0}`.
     - `resetPerformanceGenerators({keepDrums:true, keepPlaying:resume.playing})` in all cases. With `keepPlaying` it calls `transport.clearHeld()` instead of `transport.clearNotes()` (latched notes stay; there is no public setter to restore them) and leaves `seqPreview`, `arp.step` and `game.step` alone. `applyDrumFromPreset` no longer calls `drumStop()`/`setRunning(false)`: it sets the grid, kit, rate and sync, then, if `resume.drumStep!==null`, calls `drumRestartIfRunning()` (rate or sync may have changed).
-    - **Q1 = A:** when `resume.playing`, skip `transport.setSequence`, `gameArpStyle`, `gameRate` and `loadBuiltInPhrase` (the playing phrase stays). **Q1 = B:** apply them as today.
+    - When `resume.playing`, skip `transport.setSequence`, `gameArpStyle`, `gameRate` and `loadBuiltInPhrase`, so the playing phrase stays (Q1 = A). When nothing plays, apply them as today.
     - At the end: `restartGenerators({keepStep:true})` if `resume.playing`; `if(resume.drumStep!==null&&!drum.running)drumStart({step:resume.drumStep})` (after a Panic).
   - `applyPresetSettings`: the model switch is `await`ed. Resume after `ensureSidModel` succeeds; on the error path, resume with the previous settings as today.
   - `applyDrumGroove`: remove `drumStop()`/`setRunning(false)`; after the writes, `drumRestartIfRunning()`.
@@ -98,7 +102,7 @@ Order: D1 (playback) works without drafts and is the most audible gain, so it sh
   - Browser smoke, new `scripts/drafts-smoke.mjs` (`?testHooks=1&ui=2`), hooks `drumStep()`, `seqPlaying()`, `gameStep()`:
     - Preview drums, wait for step ≥ 5, load a preset **with** drums (seeded in storage) → drums still running, step not reset to 0.
     - Same with a factory preset and with a groove import (`setInputFiles`).
-    - Start Seq preview, wait for game step ≥ 3, load another factory preset → still playing; Q1 = A: the sequence steps are unchanged.
+    - Start Seq preview, wait for game step ≥ 3, load another factory preset → still playing, and the sequence steps are unchanged (Q1 = A).
     - A load that needs silence (factory preset with another SID model) → drums and sequence still running afterwards.
 - **Done when:** the smoke passes, and in the browser smoke the drum step after each load is the step before it plus the steps that elapsed (no reset to 0, no skipped step).
 
@@ -191,4 +195,4 @@ Order: D1 (playback) works without drafts and is the most audible gain, so it sh
 | Storage full: user presets and kits fail to save because drafts use the space | Drafts are capped (decision 5); the quota confirm (decision 11) names the cause; test with a `setItem` that throws |
 | Two tabs both writing drafts | `keepDraft` reads storage fresh before writing; the last write wins only for the same moment |
 | Removing the groove Import/Export buttons breaks muscle memory or tests | D5 updates the source checks deliberately; help and the iPad checklist describe Grooves… |
-| Q1 = A surprises someone who loads a preset to get its sequence | Help says it; stopping the sequence and loading again gives the preset's sequence |
+| Keeping the phrase (Q1 = A) surprises someone who loads a preset to get its sequence | Help says it; stopping the sequence and loading again gives the preset's sequence |
