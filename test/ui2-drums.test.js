@@ -168,7 +168,7 @@ test('Kit picker (K3): #drumKit sits after #drumRate in v1 and the Kit readout f
  assert.ok(html.indexOf('id="drumRate"')<html.indexOf('id="drumKit"'),'v1 order');
  assert.ok(html.indexOf('id="drumKit"')<html.indexOf('id="drumSync"'),'v1: before Sync');
  const page=read('src/ui2/page-drums.js');
- assert.match(page,/rate\?\.element,kit\?\.element,stepPair\('drumKitPrev','drumKitNext'\),adoptButton\('drumKitsOpen'[^)]*\),\s*stepPair\('drumGroovePrev','drumGrooveNext'\),adoptButton\('drumGroovesOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, kit ▲ ▼, Kits…, groove ▲ ▼, Grooves…, tempo');
+ assert.match(page,/rate\?\.element,kit\?\.element,stepPair\('drumKitPrev','drumKitNext'[^)]*\),adoptButton\('drumKitsOpen'[^)]*\),\s*stepPair\('drumGroovePrev','drumGrooveNext'[^)]*\),adoptButton\('drumGroovesOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, kit ▲ ▼, Kits…, groove ▲ ▼, Grooves…, tempo');
  assert.match(page,/kitSelect\?\.addEventListener\('drum-kit-state',\(\)=>kit\?\.refresh\(\)\)/);
 });
 
