@@ -13,7 +13,7 @@ import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,A
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {FACTORY_PRESETS,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {cleanPresetName,FACTORY_PRESETS,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
@@ -31,7 +31,8 @@ import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
 import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
 import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
 import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
-import {FACTORY_DRUM_KITS,factoryDrumKit,kitPatch,matchKit} from "./drum-kits.js?v=__BUILD_ID__";
+import {FACTORY_DRUM_KITS,findKit,kitPatch,matchKit} from "./drum-kits.js?v=__BUILD_ID__";
+import {readUserKits,writeUserKits,kitFromCurrent,newUserKitId,parseKitFileText,mergeImportedKits} from "./drum-kit-library.js?v=__BUILD_ID__";
 import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
 import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
 import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=__BUILD_ID__";
@@ -979,11 +980,6 @@ function setDrumKitState(value){
  drumKit=validateDrumKit(value);
  refreshPresetDirty();
 }
-/**
- * Applies a factory drum kit (src/drum-kits.js): lanes, SID 4–6 model, boost and
- * bus filter, and the drum LFOs. Pan stays. Same fields a preset load writes;
- * no transport restart, so a running pattern keeps its place.
- */
 /** SID 4–6 model, boost and bus filter (kit or groove rows): engines and drum buses together, sent to the chips. */
 function applyDrumSidRows(rows){
  rows.forEach((sid,bus)=>{
@@ -998,8 +994,84 @@ function applyDrumSidRows(rows){
   applyDrumChipFilter(chip);
  });
 }
-function applyFactoryDrumKit(id){
- const kit=factoryDrumKit(id);
+// User kits (drum kits plan K9): kept in localStorage next to the factory kits. A read
+// error keeps an empty list and is remembered, so later saves fail loudly instead of
+// overwriting a bank that could not be read.
+let userDrumKits=[],userKitStorageError=null;
+try{userDrumKits=readUserKits(localStorage)}
+catch(error){userKitStorageError=error.message||String(error)}
+function allDrumKits(){
+ return [...FACTORY_DRUM_KITS,...userDrumKits];
+}
+/** Every user kit write goes here; throws (nothing changes) when storage can't be used. */
+function saveUserKits(next){
+ if(userKitStorageError)throw new Error('Drum kits can\'t be saved: local storage is unavailable ('+userKitStorageError+')');
+ let storage;
+ try{storage=localStorage}
+ catch{throw new Error('Drum kits can\'t be saved: local storage is unavailable')}
+ try{userDrumKits=writeUserKits(storage,next)}
+ catch(error){
+  // Name and count problems (RangeError, TypeError) speak for themselves; anything else is the browser refusing the write.
+  if(error instanceof RangeError||error instanceof TypeError)throw error;
+  throw new Error('Drum kits can\'t be saved: local storage is full or blocked ('+(error.message||String(error))+')');
+ }
+ fillDrumKitOptions();
+ syncDrumKitPicker();
+ return userDrumKits;
+}
+function userKitIndex(id){
+ const index=userDrumKits.findIndex(kit=>kit.id===id);
+ if(index<0)throw new RangeError('Unknown user drum kit '+id);
+ return index;
+}
+function currentKitDefinition(id,name){
+ return kitFromCurrent({id,name,drumKit,engines,drumLfos:drumLfoStates});
+}
+/** Saves the current lanes, SID 4–6 settings and drum LFOs as a new user kit; returns it. */
+function saveCurrentKitAs(name){
+ const kit=currentKitDefinition(newUserKitId(),name);
+ saveUserKits([...userDrumKits,kit]);
+ drumKit=validateDrumKit({...drumKit,name:kit.name});
+ refreshPresetDirty();
+ return kit;
+}
+/** Saves the current settings over a user kit, keeping its id and name. */
+function saveCurrentKitOver(id){
+ const index=userKitIndex(id);
+ const kit=currentKitDefinition(id,userDrumKits[index].name);
+ saveUserKits(userDrumKits.map((old,i)=>i===index?kit:old));
+ drumKit=validateDrumKit({...drumKit,name:kit.name});
+ refreshPresetDirty();
+ return kit;
+}
+function renameUserKit(id,name){
+ const index=userKitIndex(id);
+ const oldName=userDrumKits[index].name;
+ const next=saveUserKits(userDrumKits.map((old,i)=>i===index?{...old,name:cleanPresetName(name)}:old));
+ const kit=next[index];
+ if(drumKit.name===oldName){drumKit=validateDrumKit({...drumKit,name:kit.name});refreshPresetDirty()}
+ return kit;
+}
+/** Removes a user kit. The current drums stay as they are (the readout then shows "<name> *"). */
+function deleteUserKit(id){
+ const index=userKitIndex(id);
+ saveUserKits(userDrumKits.filter((_,i)=>i!==index));
+ refreshPresetDirty();
+}
+/** Adds the kits in a kit or bank file; applies none. Returns {added,replaced,renamed}. */
+function importUserKits(text){
+ const {kits:imported}=parseKitFileText(text);
+ const {kits,replaced,renamed}=mergeImportedKits(userDrumKits,imported);
+ saveUserKits(kits);
+ return {added:imported.length-replaced.length,replaced,renamed};
+}
+/**
+ * Applies a factory or user drum kit (src/drum-kits.js): lanes, SID 4–6 model, boost and
+ * bus filter, and the drum LFOs. Pan stays. Same fields a preset load writes;
+ * no transport restart, so a running pattern keeps its place.
+ */
+function applyKitById(id){
+ const kit=findKit(id,allDrumKits());
  if(!kit)throw new RangeError('Unknown drum kit '+id);
  const patch=kitPatch(kit);
  drumKit=validateDrumKit(patch.drumKit);
@@ -1013,21 +1085,32 @@ function applyFactoryDrumKit(id){
  refreshPresetDirty();
  traceStudio('drum-kit',{id});
 }
-/** {id, edited} for the current drum kit, or null when its name is not a factory kit. */
+/** {id, edited} for the current drum kit, or null when its name matches no factory or user kit. */
 function currentDrumKitMatch(){
- return matchKit(drumKit,engines,drumLfoStates);
+ return matchKit(drumKit,engines,drumLfoStates,allDrumKits());
 }
-// Kit picker (K3): one option per factory kit. An edited or unknown kit shows as a
+// Kit picker (K3, K9): factory kits, then My kits. An edited or unknown kit shows as a
 // disabled "<name> *" option, so choosing any listed kit (even the same one) applies it.
 const CURRENT_KIT_OPTION='__current';
 const drumKitSelect=$('drumKit');
-function fillDrumKitOptions(){
- if(!drumKitSelect)return;
- drumKitSelect.replaceChildren(...FACTORY_DRUM_KITS.map(kit=>{
+// Group labels: strings kept together for later localization.
+const KIT_GROUP_LABELS={factory:'Factory kits',user:'My kits'};
+function kitOptionGroup(label,kits){
+ const group=document.createElement('optgroup');
+ group.label=label;
+ group.append(...kits.map(kit=>{
   const option=document.createElement('option');
   option.value=kit.id;option.textContent=kit.name;
   return option;
  }));
+ return group;
+}
+/** Factory kits, then "My kits" when there are any. syncDrumKitPicker adds the "<name> *" option. */
+function fillDrumKitOptions(){
+ if(!drumKitSelect)return;
+ const groups=[kitOptionGroup(KIT_GROUP_LABELS.factory,FACTORY_DRUM_KITS)];
+ if(userDrumKits.length)groups.push(kitOptionGroup(KIT_GROUP_LABELS.user,userDrumKits));
+ drumKitSelect.replaceChildren(...groups);
 }
 function syncDrumKitPicker(){
  if(!drumKitSelect)return;
@@ -1049,7 +1132,7 @@ function syncDrumKitPicker(){
 }
 fillDrumKitOptions();
 drumKitSelect?.addEventListener('change',()=>{
- if(drumKitSelect.value!==CURRENT_KIT_OPTION&&factoryDrumKit(drumKitSelect.value))applyFactoryDrumKit(drumKitSelect.value);
+ if(drumKitSelect.value!==CURRENT_KIT_OPTION&&findKit(drumKitSelect.value,allDrumKits()))applyKitById(drumKitSelect.value);
 });
 drumSlotVoiceUi=mountDrumSlotVoicePanels({
  $,
@@ -2825,8 +2908,14 @@ if(testHooksEnabled()){
   getMidiClock:()=>({...clockFollow.snapshot(performance.now()),port:clockPorts.snapshot(performance.now()).source}),
   getMasterTempo:()=>({bpm:masterTempoBpm(),fxBpm:masterFxBpm(),slider:Number($('masterBpm').value)}),
   panic,
-  applyDrumKit:applyFactoryDrumKit,
+  applyDrumKit:applyKitById,
   getDrumKitMatch:currentDrumKitMatch,
+  saveKitAs:saveCurrentKitAs,
+  saveKitOver:saveCurrentKitOver,
+  renameUserKit,
+  deleteUserKit,
+  importUserKits,
+  getUserKits:()=>structuredClone(userDrumKits),
  });
 }
 startSid();

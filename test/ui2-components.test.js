@@ -238,6 +238,58 @@ test('readout: Esc and an outside tap close without choosing',()=>{
  assert.equal(field.isOpen,false);
 });
 
+function groupedSelect(doc){
+ const select=doc.createElement('select');
+ const current=doc.createElement('option');
+ current.value='__current';current.textContent='Mine *';current.disabled=true;
+ select.append(current);
+ for(const [label,values] of [['Factory kits',['f1','f2']],['My kits',['u1','u2']]]){
+  const group=doc.createElement('optgroup');
+  group.label=label;
+  for(const v of values){
+   const option=doc.createElement('option');
+   option.value=v;option.textContent=v.toUpperCase();
+   group.append(option);
+  }
+  select.append(group);
+ }
+ select.value='__current';
+ return select;
+}
+
+test('readout: optgroup labels show as headers that the keys skip; choosing a grouped option sets the select',()=>{
+ const doc=createFakeDocument();
+ const select=groupedSelect(doc);
+ doc.body.append(select);
+ const events=recordEvents(select,['change']);
+ const field=mountReadout(select,{label:'Kit',doc,win:{innerHeight:1024}});
+ field.open();
+ const list=doc.body.find(c=>c.getAttribute('role')==='listbox');
+ const options=list.children.filter(c=>c.getAttribute('role')==='option');
+ const headers=list.children.filter(c=>c.classList.contains('ss-popover__group'));
+ assert.equal(options.length,select.options.length);
+ assert.equal(headers.length,2);
+ assert.ok(headers.every(h=>h.getAttribute('role')==='presentation'));
+ assert.ok(list.children.indexOf(headers[1])<list.children.indexOf(options[3]),'My kits header before its first kit');
+ assert.equal(doc.activeElement,options[0]);
+ fire(options[2],'keydown',{key:'ArrowDown'});
+ assert.equal(doc.activeElement,options[3],'ArrowDown goes from the last factory kit to the first user kit');
+ fire(options[3],'keydown',{key:'Enter'});
+ assert.equal(select.value,'u1');
+ assert.equal(events.length,1);
+});
+
+test('readout: a select without optgroups has no group headers',()=>{
+ const doc=createFakeDocument();
+ const select=selectWith(doc,['a','b'],'a');
+ doc.body.append(select);
+ const field=mountReadout(select,{label:'X',doc,win:{innerHeight:1024}});
+ field.open();
+ const list=doc.body.find(c=>c.getAttribute('role')==='listbox');
+ assert.equal(list.children.length,2);
+ assert.ok(list.children.every(c=>c.getAttribute('role')==='option'));
+});
+
 test('popoverPlacement flips above when there is no room below; listTarget clamps',()=>{
  assert.deepEqual(popoverPlacement({left:10,top:100,bottom:144},{height:200,viewportHeight:1024}),{left:10,top:148,above:false});
  assert.deepEqual(popoverPlacement({left:10,top:900,bottom:944},{height:200,viewportHeight:1024}),{left:10,top:696,above:true});

@@ -45,6 +45,12 @@ export function mountStudioTestHooks({
  panic,
  applyDrumKit,
  getDrumKitMatch,
+ saveKitAs,
+ saveKitOver,
+ renameUserKit,
+ deleteUserKit,
+ importUserKits,
+ getUserKits,
 }){
  return {
   ready:()=>Boolean(getSidReady()),
@@ -82,9 +88,17 @@ export function mountStudioTestHooks({
   exportStudioTrace:()=>studioTrace.snapshot(),
   panic:()=>panic('test-hooks'),
   listDrumNoteOns:()=>countDrumSourcesInTrace(studioTrace.snapshot()),
-  /** Applies a factory drum kit by id (src/drum-kits.js); the pattern keeps playing. */
+  /** Applies a factory or user drum kit by id; the pattern keeps playing. */
   applyDrumKit:id=>applyDrumKit(id),
-  /** {id, edited} for the current drum kit, or null when its name is not a factory kit. */
+  /** {id, edited} for the current drum kit, or null when its name matches no factory or user kit. */
   drumKitMatch:()=>getDrumKitMatch?.()??null,
+  /** User kits (drum kits plan K9): save the current drums as a new kit, or over one; returns the kit. */
+  saveKitAs:name=>saveKitAs(name),
+  saveKitOver:id=>saveKitOver(id),
+  renameUserKit:(id,name)=>renameUserKit(id,name),
+  deleteUserKit:id=>deleteUserKit(id),
+  /** Adds the kits in a kit or bank file's text; returns {added,replaced,renamed}. */
+  importUserKits:text=>importUserKits(text),
+  userKits:()=>getUserKits?.()??[],
  };
 }
