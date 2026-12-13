@@ -292,7 +292,7 @@ Edward: "make 12 … creative and things you might hear in games or industrial m
 | Boss Fight | Long curved boom | Explosion: noise falling two octaves | Short noise | War drum (high tom, falling) | Boss battle |
 | Space March | Square thump | Triangle blip | Pulse tick | Wobbling saucer (triangle + pulse) | Alien invaders |
 | Lo-Fi Noise | Low noise through a resonant 300 Hz low-pass | Band-passed noise | High-passed noise | Longer noise | Noise only |
-| Factory Floor | Resonant low-pass boom | Anvil clang (saw + pulse, pitch blip) | Steam hiss | Long hiss, band-pass swept by a slow LFO | Industrial |
+| Factory Floor | Hammer: triangle + pulse, sharp pitch drop (2026-12-13: the first boom was mostly sub-bass and hard to hear) | Anvil clang (saw + pulse, pitch blip) | Steam hiss | Long hiss, band-pass swept by a slow LFO | Industrial |
 | Power Station | Squelchy PWM kick into a resonant 900 Hz low-pass | Ringing band-pass clap | Saw + pulse | Saw + pulse, long | EBM |
 | Scrapyard | Oil drum (triangle + saw) | Pipe hit (triangle + pulse) | Rattling chain (8 % pulse) | Wobbling sheet metal | Junk percussion |
 | Glitch Bot | Stepped arpeggio kick (+24, +12, 0, −12) | Noise stepping down two octaves | Short noise, sample-and-hold filter | Stepped triangle bleep | Table drums, glitch |

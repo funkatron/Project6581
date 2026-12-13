@@ -160,17 +160,17 @@ function lofiNoise(){
   sids:kitSids([24,24,24],[filter(300,70,100,'lowpass'),filter(1200,60,90,'bandpass'),filter(5000,40,100,'highpass')])
  };
 }
-/** Industrial: a resonant boom, an anvil clang (saw + pulse), steam hiss and a long hydraulic hiss. */
+/** Industrial: a hammer kick (triangle + pulse, sharp pitch drop), an anvil clang (saw + pulse), steam hiss and a long hydraulic hiss. */
 function factoryFloor(){
  return {
   id:'factory-floor',name:'Factory Floor',
   lanes:{
-   kick:shaped('low-thud-kick',36,100,12,{decay:.3,pitchEnvelope:env([[0,12],[15,0],[120,-10]])}),
+   kick:shaped('low-thud-kick',36,100,12,{wave:'triangle+square',pulse:35,decay:.24,sustain:.1,pitchEnvelope:env([[0,24],[6,12],[30,0],[150,-5]])}),
    sn:shaped('rimshot',40,90,24,{wave:'sawtooth+square',pulse:35,decay:.35,release:.15,pitchEnvelope:env([[0,0],[8,7],[20,0]])}),
    ch:shaped('closed-noise-hat',42,30,48,{decay:.05}),
    oh:shaped('open-noise-hat',46,28,48,{attack:.02,decay:.9,release:.4})
   },
-  sids:kitSidsWithLfo([24,24,24],[filter(1200,70,100,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
+  sids:kitSidsWithLfo([18,24,24],[filter(3000,35,100,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
    {2:{wave:'sine',rate:.5,depth:.5,target:'cutoff'}})
  };
 }
