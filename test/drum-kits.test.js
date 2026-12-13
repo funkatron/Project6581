@@ -148,8 +148,9 @@ import {decodeWavMonoPcm} from '../src/drum-audio-analysis.js';
 import {stepMilliseconds} from '../src/arp-composition.js';
 import {SAMPLE_RATE} from '../scripts/drum-sequence-node-render.mjs';
 
-test('four factory kits: Factory 6581, Clean 8580, Electro, Percussion',()=>{
- assert.deepEqual(FACTORY_DRUM_KITS.map(kit=>kit.id),['factory-6581','clean-8580','electro','percussion']);
+test('twelve factory kits: the four K2 kits, then eight game and industrial kits',()=>{
+ assert.deepEqual(FACTORY_DRUM_KITS.map(kit=>kit.id),['factory-6581','clean-8580','electro','percussion',
+  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot']);
 });
 
 test('every kit lane plays a factory Drums sound and every drum SID is an 8580',()=>{
@@ -162,10 +163,12 @@ test('every kit lane plays a factory Drums sound and every drum SID is an 8580',
  }
 });
 
+// A lane's sound is its factory sound plus any voice changes (wave, ADSR, pitch envelope…).
+const laneSound=lane=>JSON.stringify([lane.presetId,lane.voice??null]);
 test('each pair of kits differs in at least two lane sounds',()=>{
  for(let a=0;a<FACTORY_DRUM_KITS.length;a++)for(let b=a+1;b<FACTORY_DRUM_KITS.length;b++){
   const [x,y]=[FACTORY_DRUM_KITS[a],FACTORY_DRUM_KITS[b]];
-  const differing=DRUM_LANE_IDS.filter(id=>x.lanes[id].presetId!==y.lanes[id].presetId).length;
+  const differing=DRUM_LANE_IDS.filter(id=>laneSound(x.lanes[id])!==laneSound(y.lanes[id])).length;
   assert.ok(differing>=2,x.id+' vs '+y.id+': '+differing+' lanes differ');
  }
 });
@@ -229,6 +232,7 @@ test('rendered: every kit sounds, sits within 6 dB of Factory 6581, and kits dif
   }
   profile[kit.id]=lanes;
  }
+ if(process.env.KIT_PROFILE)console.log(JSON.stringify(Object.fromEntries(Object.entries(profile).map(([id,l])=>[id,Object.fromEntries(Object.entries(l).map(([k,v])=>[k,[+v.rms.toFixed(1),+v.zcr.toFixed(1)]]))]))));
  const base=profile['factory-6581'];
  for(const [id,lanes] of Object.entries(profile)){
   for(const lane of DRUM_LANE_IDS)assert.ok(Math.abs(lanes[lane].rms-base[lane].rms)<=6,id+' '+lane+' level within 6 dB of Factory 6581');

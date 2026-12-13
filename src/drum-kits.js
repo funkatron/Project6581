@@ -93,7 +93,132 @@ function percussion(){
  };
 }
 
-export const FACTORY_DRUM_KITS=deepFreeze([factory6581(),clean8580(),electro(),percussion()].map(validateKitDefinition));
+// ── Game and industrial kits (2026-12-13) ────────────────────────────────────
+// Each lane starts from a factory Drums sound and reshapes it: waveform (combined SID
+// waves for metal), ADSR, pulse width and a pitch envelope. Drafts until Edward
+// listens (agents/drum-kits-plan.md, section 8).
+/** Lane with voice overrides (wave, ADSR, pulse, PWM, pitch envelope). */
+const shaped=(presetId,midiNote,level,pitchOffsetSemitones,voice)=>({...lane(presetId,midiNote,level,pitchOffsetSemitones),voice});
+/** Pitch envelope from [ms, semitones] pairs. */
+const env=(points,interpolation='linear')=>({enabled:true,interpolation,end:'hold',points:points.map(([ms,semitones])=>({ms,semitones}))});
+/** kitSids plus a drum LFO on some SIDs: {index: overrides}. */
+function kitSidsWithLfo(boosts,filters,lfoRows){
+ const sids=kitSids(boosts,filters);
+ for(const [index,row] of Object.entries(lfoRows))sids[index].lfo={...sids[index].lfo,...row,enabled:true};
+ return sids;
+}
+
+/** Shoot-'em-up: a laser-dive kick, tight snare, thin pulse hats and a falling zap on OH. */
+function arcadeBlaster(){
+ return {
+  id:'arcade-blaster',name:'Arcade Blaster',
+  lanes:{
+   kick:shaped('pulse-kick',36,100,12,{pulse:30,decay:.16,pitchEnvelope:env([[0,36],[10,12],[40,-6],[90,-18]])}),
+   sn:shaped('noise-snare',38,85,24,{decay:.09}),
+   ch:shaped('metal-hat-closed',42,24,48,{pulse:12,decay:.02}),
+   oh:shaped('rimshot',60,45,12,{wave:'square',pulse:50,decay:.22,release:.05,pitchEnvelope:env([[0,24],[180,-24]])})
+  },
+  sids:kitSids([12,24,24],[filter(5000,10,100,'lowpass'),filter(3000,30,85,'bandpass'),filter(8000,10,100,'lowpass')])
+ };
+}
+/** End-of-level boss: a long booming kick, an explosion snare and a war drum on OH. */
+function bossFight(){
+ return {
+  id:'boss-fight',name:'Boss Fight',
+  lanes:{
+   kick:shaped('low-thud-kick',36,100,0,{decay:.45,sustain:.2,release:.1,pitchEnvelope:env([[0,24],[30,0],[200,-12]],'curve')}),
+   sn:shaped('noise-clap',38,90,12,{decay:.6,release:.3,pitchEnvelope:env([[0,12],[400,-24]])}),
+   ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
+   oh:shaped('high-tom',50,70,0,{decay:.3,pitchEnvelope:env([[0,12],[250,-12]])})
+  },
+  sids:kitSids([24,24,18],[filter(2500,40,100,'lowpass'),filter(3500,50,90,'lowpass'),filter(6000,10,100,'lowpass')])
+ };
+}
+/** Alien invaders: a square march thump, a blip, pulse ticks and a wobbling saucer on OH. */
+function spaceMarch(){
+ return {
+  id:'space-march',name:'Space March',
+  lanes:{
+   kick:shaped('low-tom',36,100,0,{wave:'square',pulse:50,decay:.12,pitchEnvelope:env([[0,0],[60,-3]])}),
+   sn:shaped('rimshot',37,70,24,{wave:'triangle',decay:.06,pitchEnvelope:env([[0,12],[30,0]])}),
+   ch:shaped('metal-hat-closed',42,22,36,{pulse:25}),
+   oh:shaped('mid-tom',64,50,12,{wave:'triangle+square',decay:.35,pitchEnvelope:env([[0,0],[40,2],[80,0],[120,2],[160,0],[200,2],[240,0]],'curve')})
+  },
+  sids:kitSids([18,24,24],[filter(3000,20,100,'lowpass'),filter(7000,10,85,'lowpass'),filter(9000,10,100,'lowpass')])
+ };
+}
+/** Only noise: the filters make the kick, snare and hats. */
+function lofiNoise(){
+ return {
+  id:'lofi-noise',name:'Lo-Fi Noise',
+  lanes:{
+   kick:shaped('noise-snare',24,100,0,{wave:'noise',decay:.14,pitchEnvelope:env([[0,12],[80,-12]])}),
+   sn:shaped('clean-snare',38,85,12,{wave:'noise',decay:.1}),
+   ch:shaped('closed-noise-hat',42,30,48,{decay:.025}),
+   oh:shaped('open-noise-hat',46,26,36,{decay:.25})
+  },
+  sids:kitSids([24,24,24],[filter(300,70,100,'lowpass'),filter(1200,60,90,'bandpass'),filter(5000,40,100,'highpass')])
+ };
+}
+/** Industrial: a resonant boom, an anvil clang (saw + pulse), steam hiss and a long hydraulic hiss. */
+function factoryFloor(){
+ return {
+  id:'factory-floor',name:'Factory Floor',
+  lanes:{
+   kick:shaped('low-thud-kick',36,100,12,{decay:.3,pitchEnvelope:env([[0,12],[15,0],[120,-10]])}),
+   sn:shaped('rimshot',40,90,24,{wave:'sawtooth+square',pulse:35,decay:.35,release:.15,pitchEnvelope:env([[0,0],[8,7],[20,0]])}),
+   ch:shaped('closed-noise-hat',42,30,48,{decay:.05}),
+   oh:shaped('open-noise-hat',46,28,48,{attack:.02,decay:.9,release:.4})
+  },
+  sids:kitSidsWithLfo([24,24,24],[filter(1200,70,100,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
+   {2:{wave:'sine',rate:.5,depth:.5,target:'cutoff'}})
+ };
+}
+/** EBM: a squelchy PWM kick, a ringing clap and saw + pulse hats. */
+function powerStation(){
+ return {
+  id:'power-station',name:'Power Station',
+  lanes:{
+   kick:shaped('pulse-kick',36,100,12,{pulse:15,pwmDepth:20,pwmRate:8,decay:.22,pitchEnvelope:env([[0,24],[20,0],[100,-12]])}),
+   sn:shaped('noise-clap',39,85,36,{decay:.2}),
+   ch:shaped('metal-hat-closed',42,22,48,{wave:'sawtooth+square',pulse:20,decay:.04}),
+   oh:shaped('metal-hat-open',46,20,48,{wave:'sawtooth+square',pulse:20,decay:.4})
+  },
+  sids:kitSids([18,24,24],[filter(900,80,100,'lowpass'),filter(1800,70,85,'bandpass'),filter(4000,50,100,'highpass')])
+ };
+}
+/** Junk percussion: an oil drum, a pipe hit, a rattling chain and a wobbling sheet of metal. */
+function scrapyard(){
+ return {
+  id:'scrapyard',name:'Scrapyard',
+  lanes:{
+   kick:shaped('mid-tom',40,100,0,{wave:'triangle+sawtooth',decay:.3,pitchEnvelope:env([[0,5],[40,0],[300,-2]])}),
+   sn:shaped('rimshot',52,80,12,{wave:'triangle+square',pulse:40,decay:.25,pitchEnvelope:env([[0,0],[5,12],[15,0]])}),
+   ch:shaped('metal-hat-closed',42,24,48,{wave:'square',pulse:8,decay:.06}),
+   oh:shaped('metal-hat-open',46,24,48,{wave:'sawtooth+square',pulse:60,decay:.7,release:.3,pitchEnvelope:env([[0,0],[200,-1],[400,1],[600,-1]],'curve')})
+  },
+  sids:kitSids([18,24,24],[filter(1500,60,100,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
+ };
+}
+/** Stepped pitch, like C64 table drums: an arpeggio kick, a stepping snare and a sample-and-hold hat filter. */
+function glitchBot(){
+ return {
+  id:'glitch-bot',name:'Glitch Bot',
+  lanes:{
+   kick:shaped('clean-kick',36,100,12,{wave:'square',pulse:50,decay:.1,pitchEnvelope:env([[0,24],[20,24],[21,12],[40,12],[41,0],[70,0],[71,-12]])}),
+   sn:shaped('noise-snare',38,85,24,{pitchEnvelope:env([[0,12],[15,12],[16,-12],[60,-12]])}),
+   ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
+   oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.08,pitchEnvelope:env([[0,0],[25,0],[26,7],[50,7],[51,12]])})
+  },
+  sids:kitSidsWithLfo([18,24,24],[filter(4000,20,100,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
+   {2:{wave:'sample-hold',sync:true,syncDivision:16,depth:.6,target:'cutoff'}})
+ };
+}
+
+export const FACTORY_DRUM_KITS=deepFreeze([
+ factory6581(),clean8580(),electro(),percussion(),
+ arcadeBlaster(),bossFight(),spaceMarch(),lofiNoise(),factoryFloor(),powerStation(),scrapyard(),glitchBot()
+].map(validateKitDefinition));
 
 export function factoryDrumKit(id){
  return FACTORY_DRUM_KITS.find(kit=>kit.id===id)??null;
