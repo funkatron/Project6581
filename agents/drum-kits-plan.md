@@ -281,3 +281,20 @@ Added 2026-12-12 at Edward's request ("write up a plan as part of the K series")
 | A user kit shares a name with a later factory kit (a K2-style addition) | `readUserKits` renames it "<name> (mine)" (K8) instead of refusing the whole bank; K8 tests this with a stored bank |
 | Kit lanes point at a factory sound that is later removed or renamed | `validateDrumKit` accepts any `presetId`; playback already falls back when the sound is missing (`drumTimbreForLane` returns null). Add a test that such a kit loads and the lane is silent rather than throwing |
 | Readout group headers break keyboard order in the pop-up | The readout test with optgroups covers arrow keys and Enter |
+
+## 8. Game and industrial kits (added 2026-12-13)
+
+Edward: "make 12 … creative and things you might hear in games or industrial music." Read as 12 factory kits in all: the four K2 kits plus eight new ones in `src/drum-kits.js`. Each lane starts from a factory Drums sound and reshapes it with lane `voice` overrides (wave, ADSR, pulse width, PWM, pitch envelope); all drum SIDs stay 8580 (Edward, 2026-11). These are drafts for the listening pass (K5).
+
+| Kit | Kick | Snare lane | CH | OH | Character |
+|---|---|---|---|---|---|
+| Arcade Blaster | Pulse kick diving from +36 | Short noise snare | Thin pulse tick | Falling laser zap | Shoot-'em-up |
+| Boss Fight | Long curved boom | Explosion: noise falling two octaves | Short noise | War drum (high tom, falling) | Boss battle |
+| Space March | Square thump | Triangle blip | Pulse tick | Wobbling saucer (triangle + pulse) | Alien invaders |
+| Lo-Fi Noise | Low noise through a resonant 300 Hz low-pass | Band-passed noise | High-passed noise | Longer noise | Noise only |
+| Factory Floor | Hammer: triangle + pulse, sharp pitch drop (2026-12-13: the first boom was mostly sub-bass and hard to hear) | Anvil clang (saw + pulse, pitch blip) | Steam hiss | Long hiss, band-pass swept by a slow LFO | Industrial |
+| Power Station | Squelchy PWM kick into a resonant 900 Hz low-pass | Ringing band-pass clap | Saw + pulse | Saw + pulse, long | EBM |
+| Scrapyard | Oil drum (triangle + saw) | Pipe hit (triangle + pulse) | Rattling chain (8 % pulse) | Wobbling sheet metal | Junk percussion |
+| Glitch Bot | Stepped arpeggio kick (+24, +12, 0, −12) | Noise stepping down two octaves | Short noise, sample-and-hold filter | Stepped triangle bleep | Table drums, glitch |
+
+Checks (`test/drum-kits.test.js`, rendered with `dist/residfp.wasm`): every lane audible, within 6 dB of Factory 6581, and every pair of kits differs in brightness by more than 25 %. The Node render does not run drum LFOs, so Factory Floor's hiss sweep and Glitch Bot's hat filter are heard only in the browser.

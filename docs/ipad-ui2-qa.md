@@ -111,7 +111,7 @@ Open `?ui=2`, SEQ.
 Open DRUMS.
 
 - [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Groove import and export work.
-- [ ] Kit (right of Rate): the pop-up lists Factory 6581, Clean 8580, Electro and Percussion. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
+- [ ] Kit (right of Rate): the pop-up lists 12 factory kits (Factory 6581, Clean 8580, Electro, Percussion, Arcade Blaster, Boss Fight, Space March, Lo-Fi Noise, Factory Floor, Power Station, Scrapyard, Glitch Bot); the list scrolls. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
 - [ ] Kit after an edit: move a lane level fader or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
 - [ ] Kit after a preset load: load a saved user preset → Kit shows its kit, or the kit name with * if the preset's drums were edited.
 - [ ] Kit library: Kits… (right of Kit) opens it; the ? opens Drum kits help on top of it. Factory kits and My kits list; tapping a kit uses it while Preview keeps playing.

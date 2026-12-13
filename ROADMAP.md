@@ -457,6 +457,7 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [x] Ship several kits with distinct characters: Factory 6581, Clean 8580, Electro (pulse; sync and ring aren't available on drum lanes) and Percussion (toms, rimshot, clap in place of hats) (K2, #361). A lo-fi noise kit is not made yet. The sounds are drafts until the listening pass (K5).
 - [x] Kit picker on the DRUMS page (design-system picker), applying the kit to the lanes and drum chips without changing the pattern (K3, #362).
 - [x] Kits travel with grooves, and with presets saved with **Include drum kit and pattern**; old grooves keep their saved kit. Groove files now carry SID 4–6 model, boost and filter (`drumSids`, K4b); grooves saved before that still load (SID 4 only, from `drumEngine`).
+- [x] Eight game and industrial kits (12 factory kits in all): Arcade Blaster, Boss Fight, Space March, Lo-Fi Noise, Factory Floor, Power Station, Scrapyard and Glitch Bot. Each lane reshapes a factory drum sound (combined SID waves, ADSR, pulse width, stepped or falling pitch envelopes); Factory Floor and Glitch Bot also move a drum filter with an LFO. Drafts until the listening pass (K5).
 - [ ] Drum "wave steps": a per-hit table of up to 8 frames (waveform, pitch, pulse width), so drum sounds can switch waveform frame by frame like classic SID drums. See [drum reference notes](agents/drum-reference-notes.md).
 - [x] User kits: save the current lanes as a named kit; import/export. My kits in the Kit picker and the **Kit library** (Kits…) with Save, Save as…, Rename, Delete, Export, Export all and Import… (K8 #367, K9 #368, K10 #369). iPad check open.
 - [x] Synth presets leave out the drums unless saved with **Include drum kit and pattern** (remembered); factory sounds no longer change the drums (K6 #365, K7 #366). iPad check open.
@@ -464,6 +465,15 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 **Completion checks:** The owner signs off the reworked default kit on iPad; at least four factory kits are selectable and sound distinct; switching kits keeps the pattern playing in time; kits round-trip through presets and groove files; tests cover kit validation, kit switching and old grooves.
 
 **Related:** [drum level boost](#drum-level-boost--shipped), [factory Drums bank](#priority-1-follow-up-c64-game-inspired-factory-sounds), closed #175 (drum architecture research, kept in the PR for reference).
+
+## Planned: drafts while auditioning sounds
+
+**Goal (owner, 2026-12-13):** Audition patches, kits and grooves quickly while the drums or a synth sequence keep playing, without losing changes.
+
+- [ ] When a preset, kit or groove with unsaved changes is replaced by loading another, keep the changed one as a **draft** automatically instead of asking or discarding.
+- [ ] A **Drafts** section in each load/save dialog (Preset library, Kit library, grooves), most recent first; keep up to **20** drafts, dropping the oldest.
+- [ ] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
+- [ ] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
 
 ## Planned investigation: audio-clock LFO scheduling
 
