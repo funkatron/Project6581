@@ -15,7 +15,7 @@ Edward (2026-12-13): audition patches, kits and grooves quickly while the drums 
 
 ## 2. Decisions
 
-### 2.1 Proposed by Claude: Edward confirms or changes them on the plan PR
+### 2.1 Proposed by Claude, confirmed by Edward (2026-12-13)
 
 | # | Question | Proposal | Why |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Edward (2026-12-13): audition patches, kits and grooves quickly while the drums 
 
 - **Q1 = A:** keep the playing phrase (below).
 - **Decision 9:** add the Groove library (D5) and groove drafts (D6).
-- The other proposals in 2.1 stand unless changed on the plan PR.
+- All proposals in 2.1 confirmed.
 
 **Q1. Which synth sequence plays after a preset load while it is running?** Presets carry the Game Arp sequence, style and rate (`performance.game`), and the handoff lists "the Game Arp is replaced on every preset load" as a known issue.
 
