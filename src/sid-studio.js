@@ -13,7 +13,7 @@ import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,A
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {cleanPresetName,FACTORY_PRESETS,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
@@ -933,7 +933,7 @@ const workletGenerators={
   const config=generatorConfig();
   generatorConfigStamp=JSON.stringify(config);
   sendGenerators({action:'run',run:++generatorRun,firstAt:sidAudio.context.currentTime+delayMs/1000,
-   rootOn,gameOn:true,...config,seqPreview:preview,
+   rootOn,gameOn:true,...config,seqPreview:preview,rootStep:arp.step,gameStep:game.step,
    // Step lengths at the MIDI clock's tempo; left out at the internal tempo.
    ...(rootStepMs>0&&gameStepLength>0?{rootStepMs,gameStepMs:gameStepLength}:{})});
   traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn});
@@ -2514,9 +2514,8 @@ function snapshotPresetSettings({includeDrums=true}={}){
   }
  }));
 }
+// Loading drums leaves a running pattern running; resumePlayback restarts its clock if the timing changed.
 function applyDrumFromPreset(perf){
- drumStop();
- performanceDrum.setRunning(false);
  const drumSequence=validateDrumSequence(perf.drumSequence);
  transport.setDrumGrid(drumSequence.grid);
  applyDrumKit(perf.drumKit);
@@ -2529,8 +2528,8 @@ function applyDrumFromPreset(perf){
  drumPanelUi.render();
 }
 function applyDrumGroove(groove){
- drumStop();
- performanceDrum.setRunning(false);
+ // A running pattern keeps its place (drafts plan D1); a new rate or tempo restarts its clock.
+ const timing=drumTimingKey();
  const drumSequence=validateDrumSequence(groove.drumSequence);
  transport.setDrumGrid(drumSequence.grid);
  applyDrumKit(groove.drumKit);
@@ -2558,9 +2557,11 @@ function applyDrumGroove(groove){
  if(groove.drumLfos)groove.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  renderDrumLfo();
  drumPanelUi.render();
+ if(drum.running&&drumTimingKey()!==timing)drumRestartIfRunning();
  refreshPresetDirty();
 }
-function resetPerformanceGenerators({keepDrums=false}={}){
+/** keepPhrase: the synth phrase carries on after the load, so its latched notes, Seq preview and steps stay. */
+function resetPerformanceGenerators({keepDrums=false,keepPhrase=false}={}){
  blockChord.clear();clearQueuedKeys();
  if(!keepDrums){
   drumStop();
@@ -2569,19 +2570,51 @@ function resetPerformanceGenerators({keepDrums=false}={}){
  gameStop();
  stopArpClock();
  arpStopVoice();
- transport.clearNotes();arp.step=0;
- game.step=0;arp.root=null;seqPreview=false;setSeqTransportLabel();
+ if(keepPhrase)transport.clearHeld();
+ else{transport.clearNotes();arp.step=0;game.step=0;seqPreview=false}
+ arp.root=null;setSeqTransportLabel();
  for(const key of keys.values())key.classList.remove('down');
 }
-function applyPresetControls(next,{silenceAudio=true}={}){
- // A preset without drums leaves the drum pattern, kit, SID 4–6 (except pan) and drum LFOs
- // alone, and a running drum pattern keeps running.
+/** The synth sequence is playing: Seq preview, or an arp running from latched notes. */
+function synthPhrasePlaying(){
+ return (gameEnabled()||arpEnabled())&&(seqPreview||transport.latched.length>0);
+}
+function drumTimingKey(){
+ const sequence=transport.drumSequence;
+ return [sequence.rate,sequence.sync,sequence.localBpm,transport.masterBpm].join('|');
+}
+/** Where the drums and the synth phrase are, so a load can carry on from there (drafts plan D1). */
+function capturePlayback(){
+ return {drumStep:drum.running?drum.step:null,drumTiming:drumTimingKey(),
+  phrase:synthPhrasePlaying(),gameStep:game.step,arpStep:arp.step};
+}
+/**
+ * Carries on from capturePlayback(): drums at their step (restarted if a Panic stopped them or the
+ * timing changed), the synth phrase from its steps. Loading never starts playback that wasn't running.
+ */
+function resumePlayback(playback){
+ if(playback.drumStep!==null){
+  if(!drum.running)drumStart({step:playback.drumStep});
+  else if(drumTimingKey()!==playback.drumTiming)drumRestartIfRunning();
+ }
+ if(playback.phrase&&(gameEnabled()||arpEnabled())){
+  game.step=playback.gameStep;arp.step=playback.arpStep;
+  restartGenerators({keepStep:true});
+ }
+}
+/**
+ * Applies validated preset settings. The drum pattern and a playing synth phrase carry on
+ * (drafts plan D1): resumed here, or by the caller with the returned playback when
+ * deferPlayback is set (a SID model switch after this Panics again).
+ */
+function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
+ // A preset without drums leaves the drum pattern, kit, SID 4–6 (except pan) and drum LFOs alone.
  const keepDrums=!next.includesDrums;
- const drumsRunningAt=keepDrums&&drum.running?drum.step:null;
+ const playback=capturePlayback();
  drumChipFilterStamp.fill('');
  // Full panic when routing/voices/models require silence; always reset arp/seq UI state.
  if(silenceAudio)panic();
- resetPerformanceGenerators({keepDrums});
+ resetPerformanceGenerators({keepDrums:true,keepPhrase:playback.phrase});
  next.sound.engines.forEach((engine,index)=>{
   engines[index].pan=engine.pan;
   if(keepDrums&&index>=PRESET_DRUM_ENGINE_START)return;
@@ -2628,15 +2661,16 @@ function applyPresetControls(next,{silenceAudio=true}={}){
    if(engines[chip])engines[chip].filter={...drumBuses[bus].filter};
   }
  }
- renderKeyboard();renderChord();
+ // A playing phrase is restarted from its step by resumePlayback, not from step 1 here.
+ renderKeyboard({restartPreview:!playback.phrase});renderChord();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
  applyMasterFxToDom(next.sound.fx);
  void syncEngineChipModels();
- if(performanceArp.gameOn||performanceArp.rootOn)restartGenerators();
- // A load that had to silence everything also stopped the drums: pick up where they were.
- if(drumsRunningAt!==null&&!drum.running)drumStart({step:drumsRunningAt});
+ if(!playback.phrase&&(performanceArp.gameOn||performanceArp.rootOn))restartGenerators();
+ if(!deferPlayback)resumePlayback(playback);
  syncDrumKitPicker();
 $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
+ return playback;
 }
 function formatMasterFxReadout(fx){
  $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
@@ -2770,15 +2804,17 @@ for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionPresence','
 }
 async function applyPresetSettings(value){
  if(sidRecorder?.recording||recordBusy)throw new Error('Finish recording before loading a preset');
- const next=validatePresetSettings(value);
  const previous=snapshotPresetSettings();
+ // While the synth phrase plays, the preset brings its sound and the phrase carries on (drafts plan Q1).
+ const loaded=validatePresetSettings(value);
+ const next=synthPhrasePlaying()?keepPlayingPhrase(loaded,previous):loaded;
  const silenceAudio=presetLoadRequiresSilence(previous,next);
  const presetModel=next.sound.engines[0].model;
  sidEventLog.add('preset-apply',{contextId:sidAudio?sidAttempt:null,activeModel:activeSidModel,requestedModel:presetModel,silenceAudio});
  traceStudio('preset-apply',{name:$('presetCurrent')?.textContent??'preset',model:presetModel,
   voices:next.sound.instrument.voiceCount,unison:next.sound.instrument.unisonCount,mode:next.sound.instrument.mode,
   keyboardRoute:performanceRouting.keyboard,silenceAudio});
- applyPresetControls(next,{silenceAudio});
+ const playback=applyPresetControls(next,{silenceAudio,deferPlayback:true});
  syncLegacyFilterInputs();syncEnginePans();syncEngineChipGains();
  try{
   await ensureSidModel(presetModel);
@@ -2788,15 +2824,18 @@ async function applyPresetSettings(value){
   if(activeSidModel!==presetModel)throw new Error('SID chip model does not match the selected preset');
  }catch(error){
   // Loading is transactional even if a device fails to initialize.
-  applyPresetControls(previous,{silenceAudio:true});
+  applyPresetControls(previous,{silenceAudio:true,deferPlayback:true});
   try{await ensureSidModel(previous.sound.engines[0].model)}
   catch(recoveryError){
     throw new Error('Could not load preset: '+error.message+
       '. Previous controls restored, but audio recovery failed: '+recoveryError.message);
   }
+  resumePlayback(playback);
   throw new Error('Could not load preset: '+error.message+'. Previous sound restored.');
  }
- return {silenced:silenceAudio};
+ // After the model switch: starting the new SID engine runs a Panic of its own.
+ resumePlayback(playback);
+ return {silenced:silenceAudio,phraseKept:next!==loaded};
 }
 let presetLoading=false;
 let presetLibrary;
@@ -2932,6 +2971,8 @@ if(testHooksEnabled()){
   deleteUserKit,
   importUserKits,
   getUserKits:()=>structuredClone(userDrumKits),
+  getPlayback:()=>({drumRunning:drum.running,drumStep:drum.step,seqPreview,phrase:synthPhrasePlaying(),
+   gameStep:game.step,gameOn:performanceArp.gameOn,worklet:Boolean(game.worklet),sequence:structuredClone(transport.sequence)}),
  });
 }
 startSid();

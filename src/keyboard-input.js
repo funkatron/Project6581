@@ -97,8 +97,9 @@ export function mountKeyboard(deps){
  const {keyDown,keyUp,flushQueuedKeys,clearQueuedKeys}=createKeyGesture(deps);
  const MIN_OCTAVE=0,MAX_OCTAVE=7;
  const compactKeyboard=()=>matchMedia('(max-width:900px), (max-height:620px)').matches;
- function renderKeyboard(){
-  const resumePreview=isSeqPreview()&&gameEnabled();
+ /** restartPreview:false when the caller restarts a running Seq preview itself (a preset load carries on from its step). */
+ function renderKeyboard({restartPreview=true}={}){
+  const resumePreview=restartPreview&&isSeqPreview()&&gameEnabled();
   clearQueuedKeys();panic();
   transport.clearHeld(); // Pointer capture cannot survive keyboard reconstruction.
   if(!latchOn())transport.clearLatched();

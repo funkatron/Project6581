@@ -1,5 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,presetComparableSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 /** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
 export const PRESET_SAVE_DRUMS_KEY='project6581.preset-save-include-drums';
@@ -49,6 +49,9 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  const applyPresetSettings=applySettings;
  const setPresetLoading=setLoading;
  let draftName=null;
+ // Loaded over a playing synth phrase (drafts plan D1): the phrase isn't part of this preset,
+ // as drums aren't part of a no-drums preset. Its own phrase counts for changes and Save.
+ let phraseKept=false;
  let userPresets=[],selectedPreset=null,presetDirty=false,presetStorageError=null,presetDownloadUrl=null;
  try{userPresets=readUserPresets(window.localStorage)}
  catch(error){presetStorageError=error.message||String(error)}
@@ -125,9 +128,14 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   presetMessage(message??(presetStorageError?'Local preset storage unavailable: '+presetStorageError:description),{announce:message!=null});
   for(const listener of presetStateListeners)listener({name,dirty:presetDirty,kind:selectedPreset?.kind??null});
  }
- /** True when the current sound differs from what loading `preset` would apply (drums only if it has them). */
- function differsFrom(preset){
+ /** The current sound as `preset` would store it: drums only if it has them, its own phrase if one was kept. */
+ function snapshotFor(preset){
   const current=snapshotPresetSettings({includeDrums:preset.settings.includesDrums});
+  return phraseKept?keepPlayingPhrase(current,preset.settings):current;
+ }
+ /** True when the current sound differs from what loading `preset` would apply. */
+ function differsFrom(preset){
+  const current=snapshotFor(preset);
   return JSON.stringify(presetComparableSettings(current))!==JSON.stringify(presetComparableSettings(preset.settings));
  }
  function refreshDirty(){
@@ -173,7 +181,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   setPresetLoading(true);
   try{
    const outcome=await applyPresetSettings(preset.settings);
-   selectedPreset={kind,id};draftName=null;presetDirty=false;renderPresetLibrary();
+   selectedPreset={kind,id};draftName=null;presetDirty=false;phraseKept=Boolean(outcome.phraseKept);renderPresetLibrary();
    presetMessage(outcome.silenced
     ?'Loaded '+preset.name+' · held notes stopped (routing or voices changed)'
     :'Loaded '+preset.name+' · held notes may continue');
@@ -202,8 +210,8 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const index=userPresets.findIndex(preset=>preset.id===selectedPreset.id);
   if(index<0)throw new Error('User preset not found');
   const next=userPresets.slice();
-  // Save keeps the preset's own choice of drums.
-  next[index]={...next[index],settings:snapshotPresetSettings({includeDrums:next[index].settings.includesDrums})};
+  // Save keeps the preset's own choice of drums, and its own phrase if a playing one was kept.
+  next[index]={...next[index],settings:snapshotFor(next[index])};
   savePresetList(next);presetDirty=false;renderPresetLibrary('Saved '+next[index].name);
  }));
  // Save as: a dialog over the library with the name and "Include drum kit and pattern".
@@ -236,7 +244,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    const preset={id:newPresetId(),name,settings:snapshotPresetSettings({includeDrums})};
    savePresetList([...userPresets,preset]);
    rememberIncludeDrums(browserStorage(),includeDrums);
-   selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;renderPresetLibrary('Saved '+name);
+   selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;phraseKept=false;renderPresetLibrary('Saved '+name);
    closeSaveDialog();
   }catch(error){
    showSaveError(error.message||String(error));
@@ -317,6 +325,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   selectedPreset={kind:'factory',id};
   draftName=null;
   presetDirty=false;
+  phraseKept=false;
   renderPresetLibrary();
   return true;
  }
@@ -328,7 +337,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    setPresetLoading(true);
    try{
     await applyPresetSettings(preset.settings);
-    selectedPreset=null;draftName=preset.name;presetDirty=true;
+    selectedPreset=null;draftName=preset.name;presetDirty=true;phraseKept=false;
    }finally{
     setPresetLoading(false);
     renderPresetLibrary();

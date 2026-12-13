@@ -315,6 +315,17 @@ export function presetComparableSettings(settings){
  const engines=stored.sound.engines.map((engine,i)=>i<PRESET_DRUM_ENGINE_START?engine:{pan:engine.pan});
  return {...stored,sound:{...stored.sound,engines}};
 }
+/** The parts of a preset's performance that make up the synth phrase: what plays and when. */
+export const PHRASE_PERFORMANCE_FIELDS=Object.freeze(['arp','game','scale']);
+/**
+ * A preset loaded while the synth phrase plays brings its sound, and the phrase carries on
+ * (drafts plan, Q1): `next` with the Arpeggiator, Game Arp and scale of `current`.
+ */
+export function keepPlayingPhrase(next,current){
+ const performance={...next.performance};
+ for(const field of PHRASE_PERFORMANCE_FIELDS)performance[field]=structuredClone(current.performance[field]);
+ return {...next,performance};
+}
 /** True when loading `next` over `previous` must silence active voices (routing, allocation, or chip model). */
 export function presetLoadRequiresSilence(previous,next){
  const a=validatePresetSettings(previous);

@@ -38,6 +38,7 @@ Edward (2026-12-13): audition patches, kits and grooves quickly while the drums 
 - **Q1 = A:** keep the playing phrase (below).
 - **Decision 9:** add the Groove library (D5) and groove drafts (D6).
 - All proposals in 2.1 confirmed.
+- **Kept phrase is not a change (found in D1):** a preset loaded while the phrase plays keeps your phrase, and that phrase isn't part of the preset, as drums aren't part of a no-drums preset. No unsaved marker for it and no draft in D3; **Save** keeps the preset's own phrase; **Save as…** and Export save what's playing.
 
 **Q1. Which synth sequence plays after a preset load while it is running?** Presets carry the Game Arp sequence, style and rate (`performance.game`), and the handoff lists "the Game Arp is replaced on every preset load" as a known issue.
 

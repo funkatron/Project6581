@@ -66,7 +66,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 
 - [x] Create a small **Factory Presets** browser (Bass, Lead, Pluck, Pad and FX) with six original settings. Display unsaved edits clearly.
 - [x] Add a separate **My Presets** collection with **Save**, **Save As**, **Rename**, and **Delete**. Factory presets remain read-only.
-- [x] Save and restore **all sound and performance settings**: SID model, waveform, ADSR, pulse/PWM, filter, level, unison/polyphony/detune, all three LFOs, master BPM, regular Arp and Game Arp settings. Presets never contain held notes or latches' active note contents, and loading never automatically plays a note.
+- [x] Save and restore **all sound and performance settings**: SID model, waveform, ADSR, pulse/PWM, filter, level, unison/polyphony/detune, all three LFOs, master BPM, regular Arp and Game Arp settings. Presets never contain held notes or latches' active note contents, and loading never starts playback that wasn't already running (a playing drum pattern or synth phrase carries on; [drafts plan](agents/drafts-plan.md) D1).
 - [x] Make loading predictable while a note is sounding: **panic only when** routing, voice budget, mode, per-engine enable, or chip model changes (`presetLoadRequiresSilence`); always reset arp/seq state; user message on load. Device pass closed with Step **B** (owner, 2026-11-29).
 - [x] Persist user presets locally in browser storage with error reporting. Presets are **not** synchronized across devices.
 - [x] **Export** individual presets or a user bank as readable versioned JSON; **import** either with schema/range validation, actionable errors, and confirmation before replacing duplicate names.
@@ -476,6 +476,14 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7). A preset 
 - [ ] A **Drafts** section in each load/save dialog (Preset library, Kit library, grooves), most recent first; keep up to **20** drafts, dropping the oldest.
 - [ ] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
 - [ ] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
+
+## Planned: load and save Game Arp sequences
+
+**Goal (owner, 2026-12-13):** Keep Game Arp sequences of your own and load them back, as kits and grooves are for the drums.
+
+- [ ] Save the current Game Arp sequence (steps, length, style and rate) as a named sequence, and load it back.
+- [ ] Import and export sequences as files.
+- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). This needs a plan before any code.
 
 ## Planned investigation: audio-clock LFO scheduling
 
