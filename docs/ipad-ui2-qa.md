@@ -40,6 +40,8 @@ Open `?ui=2&gallery=1`. The gallery uses its own demo controls, not the studio's
 Open `?ui=2`. Pages are still the current panels inside the new frame.
 
 - [ ] Top bar: Prefs, Help (opens "SID Studio"), Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load), ▲ ▼ load the previous/next preset (asks first if unsaved).
+- [ ] Preset library: the ? opens Presets help on top of it. Save as… opens the Save dialog over the library: the name field works with the on-screen keyboard, and **Include drum kit and pattern** is remembered for the next Save as….
+- [ ] Save a preset with the box off, change the drums, then load it: the drums stay as they are. With the box on, loading brings back its kit and pattern. Loading a factory sound never changes the drums.
 - [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
 - [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
 - [ ] Rec and Panic work; recording status and the download link appear under the bar.
@@ -112,6 +114,11 @@ Open DRUMS.
 - [ ] Kit (right of Rate): the pop-up lists Factory 6581, Clean 8580, Electro and Percussion. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
 - [ ] Kit after an edit: move a lane level fader or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
 - [ ] Kit after a preset load: load a saved user preset → Kit shows its kit, or the kit name with * if the preset's drums were edited.
+- [ ] Kit library: Kits… (right of Kit) opens it; the ? opens Drum kits help on top of it. Factory kits and My kits list; tapping a kit uses it while Preview keeps playing.
+- [ ] Save as…: the name prompt works with the on-screen keyboard; the new kit shows under My kits in the dialog and in the Kit pop-up (under a My kits header). A factory kit's name is refused with a message.
+- [ ] Edit a lane after choosing your kit → Kit shows it with *; Save in the Kit library clears the *. Rename changes the name everywhere; Delete asks first, and Kit then shows the old name with * while the sound stays.
+- [ ] Export and Export all: the file saves to the Files app (or tap Download JSON). Delete the kit, then Import… that file from Files: the kit comes back; importing it again asks before replacing.
+- [ ] Reload the page: My kits are still there. Escape (Raiden) or Close returns focus to Kits….
 - [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
 - [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
 - [ ] Lane levels: the horizontal fader under each lane name changes its lane; double-tap sets 100; the LED goes dark when the lane is muted or soloed out.
