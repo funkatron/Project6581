@@ -129,11 +129,11 @@ async function main(){
   check('drum pattern still running after reload and delete',await hooks(page,'drumRunning')===true);
 
   const failure=await page.evaluate(name=>{
-   const original=Storage.prototype.setItem;
-   Storage.prototype.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError')};
+   const original=globalThis.Storage.prototype.setItem;
+   globalThis.Storage.prototype.setItem=()=>{throw new globalThis.DOMException('Quota exceeded','QuotaExceededError')};
    try{globalThis.__project6581Test.saveKitAs(name);return null}
    catch(error){return {name:error.name,message:error.message}}
-   finally{Storage.prototype.setItem=original}
+   finally{globalThis.Storage.prototype.setItem=original}
   },'Blocked kit');
   // The studio's own Error, not the browser's QuotaExceededError (no wording checked).
   check('storage failure: Save as throws the studio error',failure?.name==='Error',JSON.stringify(failure));
