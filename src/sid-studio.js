@@ -15,6 +15,7 @@ import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
 import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
+import {createDraftStore} from "./drafts.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
@@ -2851,8 +2852,9 @@ function setPresetLoading(busy){
   ['presetDelete',editable],['presetExport',true],['presetExportBank',userCount>0],
   ['presetImport',true]
  ])$(id).disabled=busy||!available;
- for(const id of ['factoryPresetList','userPresetList'])
+ for(const id of ['factoryPresetList','userPresetList','presetDraftList'])
   $(id).querySelectorAll('button').forEach(button=>button.disabled=busy);
+ $('presetDraftsClear').disabled=busy||!$('presetDraftList').querySelector('button');
 }
 function refreshPresetDirty(){presetLibrary.refreshDirty();syncWorkletMirror();syncGeneratorConfig();syncDrumKitPicker()}
 presetLibrary=mountPresetLibrary({
@@ -2860,7 +2862,8 @@ presetLibrary=mountPresetLibrary({
  snapshotSettings:snapshotPresetSettings,
  applySettings:applyPresetSettings,
  setLoading:setPresetLoading,
- isLoading:()=>presetLoading
+ isLoading:()=>presetLoading,
+ drafts:createDraftStore(()=>window.localStorage)
 });
 // Lab "Audition on keyboard": a separate keyboard plays a rendering of the Lab's sound
 // (a recording, transposed per key). The main keyboard is hidden, and every other sound

@@ -52,6 +52,6 @@ test('the Save preset dialog has its controls', () => {
 });
 
 test('Save as opens the dialog instead of a prompt', () => {
-  assert.match(library, /\$\('presetSaveAs'\)\.addEventListener\('click',openSaveDialog\)/);
+  assert.match(library, /\$\('presetSaveAs'\)\.addEventListener\('click',\(\)=>openSaveDialog\(\)\)/);
   assert.match(library, /saveDialog\.showModal\(\)/);
 });

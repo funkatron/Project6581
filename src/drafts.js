@@ -107,3 +107,21 @@ export function keepDraft(storage,entry,now=Date.now()){
  const {drafts}=readDrafts(storage);
  return writeDrafts(storage,addDraft(drafts,entry,now));
 }
+
+/**
+ * The drafts as the library UIs use them, with storage at the edge. `getStorage` is called on
+ * every use (localStorage can throw when read in private mode). `list` reads as no drafts when
+ * storage can't be read; `keep`, `remove` and `clear` throw, so the caller can tell the person.
+ */
+export function createDraftStore(getStorage,clock=Date.now){
+ const stored=()=>readDrafts(getStorage()).drafts;
+ return {
+  keep:entry=>{keepDraft(getStorage(),entry,clock())},
+  list:kind=>{
+   try{return draftsOfKind(stored(),kind)}
+   catch{return []}
+  },
+  remove:id=>{writeDrafts(getStorage(),removeDraft(stored(),id))},
+  clear:kind=>{writeDrafts(getStorage(),clearDrafts(stored(),kind))}
+ };
+}

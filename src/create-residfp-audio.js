@@ -135,6 +135,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     };
     eventLog?.add('sid-worklet-connected',{contextId,model});
     let capture=null,stopResolve=null,stopReject=null,modelReady=null,chipModelReady=null,forceReady=null;
+    let chipModelQueue=Promise.resolve();
     let probeId=0,lastProbeAt=-Infinity,timingEnabled=false;
     const pendingProbes=new Map(),pendingEvents=new Map();
     let eventLogEnabled=false;
@@ -378,18 +379,27 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         });
       },
       getForceModel(){return forceModel},
+      // One switch in flight at a time: the reply doesn't say which request it answers, and
+      // callers don't always wait (a preset load sends SID 4–6 while it awaits SID 1–6).
       setChipModel(chip,nextModel){
-        if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
-        return new Promise((resolve,reject)=>{
-          const timer=setTimeout(()=>{
-            if(chipModelReady){chipModelReady=null;reject(new Error('SID chip model switch timed out'))}
-          },4000);
-          chipModelReady={
-            resolve:value=>{clearTimeout(timer);resolve(value)},
-            reject:error=>{clearTimeout(timer);reject(error)}
-          };
-          node.port.postMessage({type:'set-chip-model',chip,model:nextModel});
-        });
+        const run=()=>{
+          if(closed||!node)return Promise.reject(new Error('SID engine is closed'));
+          return new Promise((resolve,reject)=>{
+            const pending={
+              resolve:value=>{clearTimeout(timer);resolve(value)},
+              reject:error=>{clearTimeout(timer);reject(error)}
+            };
+            // A late timeout must not clear a newer request, or that one never settles.
+            const timer=setTimeout(()=>{
+              if(chipModelReady===pending){chipModelReady=null;reject(new Error('SID chip model switch timed out'))}
+            },4000);
+            chipModelReady=pending;
+            node.port.postMessage({type:'set-chip-model',chip,model:nextModel});
+          });
+        };
+        const request=chipModelQueue.then(run,run);
+        chipModelQueue=request.catch(()=>{});
+        return request;
       },
       setPan(chip,pan){if(!closed&&node)node.port.postMessage({type:'set-pan',chip,pan:Math.round(pan)});},
       setChipGain(chip,gainDb){if(!closed&&node)node.port.postMessage({type:'set-chip-gain',chip,gainDb:Math.round(gainDb)});},

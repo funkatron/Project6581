@@ -66,7 +66,10 @@ test('preset loading restores performance settings without stored notes or autop
  assert.match(script,/await ensureSidModel\(previous\.sound\.engines\[0\]\.model\)/);
  assert.match(script,/setPresetLoading\(true\)/);
  assert.match(library,/\$\('presetDialog'\)\.close\(\)/);
- assert.match(library,/if\(presetDirty&&!window\.confirm\(/,'asks before discarding unsaved changes');
+ // Drafts plan D3: a load keeps unsaved changes as a draft instead of asking to discard them.
+ const loadSelected=library.slice(library.indexOf('async function loadSelectedPreset'),library.indexOf('function stepPreset(delta)'));
+ assert.match(loadSelected,/if\(!keepPresetDraftIfChanged\(\)\)return;/,'keeps changes as a draft before loading');
+ assert.doesNotMatch(loadSelected,/window\.confirm/,'no discard question on load');
  assert.match(library,/presetDirty=Boolean\(selected\)&&differsFrom\(selected\)/);
 });
 
@@ -74,7 +77,7 @@ test('preset actions cannot mutate settings while loading a different sound or i
  assert.match(script,/function setPresetLoading\(busy\)\{/);
  assert.match(script,/presetLoading=busy/);
  assert.match(script,/for\(const \[id,available\] of \[/);
- assert.match(script,/for\(const id of \['factoryPresetList','userPresetList'\]\)/);
+ assert.match(script,/for\(const id of \['factoryPresetList','userPresetList','presetDraftList'\]\)/);
  assert.match(library,/if\(isLoading\(\)\)return null/);
  assert.match(library,/setPresetLoading\(true\);\s*try\{\s*const outcome=await applyPresetSettings\(preset\.settings\)/);
  assert.match(library,/finally\{\s*setPresetLoading\(false\)/);

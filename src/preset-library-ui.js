@@ -1,5 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,stripPresetDrums,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 /** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
 export const PRESET_SAVE_DRUMS_KEY='project6581.preset-save-include-drums';
@@ -16,6 +16,28 @@ export function rememberIncludeDrums(storage,on){
 function browserStorage(){
  try{return window.localStorage}
  catch{return null}
+}
+
+// Drafts strings (drafts plan D3), kept together for translation.
+const TEXT={
+ currentSound:'Current sound',
+ noDrafts:'No drafts. Changes you make are kept here when you load another sound.',
+ // Starts with the button's visible text, so speech input can say what it sees.
+ saveDraft:name=>`Save… ${name} as a preset`,
+ saveDraftButton:'Save…',
+ draftNotKept:'Your changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
+ confirmClear:count=>count===1?'Delete 1 draft? This cannot be undone.':`Delete ${count} drafts? This cannot be undone.`,
+ cleared:'Drafts cleared',
+ draftLoaded:name=>`Loaded draft ${name} · not saved yet`,
+ draftSaved:name=>`Saved ${name} from drafts`
+};
+
+/** {name, time} for a draft row: the time it was kept, with the date when not `now`'s day. */
+export function draftRowLabel(draft,now,locale){
+ const kept=new Date(draft.savedAt),today=new Date(now);
+ const sameDay=kept.getFullYear()===today.getFullYear()&&kept.getMonth()===today.getMonth()&&kept.getDate()===today.getDate();
+ const options=sameDay?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
+ return {name:draft.name,time:new Intl.DateTimeFormat(locale,options).format(kept)};
 }
 
 const presetStateListeners=new Set();
@@ -44,7 +66,7 @@ export function stepPresetKey(order,selected,delta){
 
 // Dialog, save, rename, import, and export. Applying a sound and switching
 // the SID model stay with the studio, which owns the keyboard and the engine.
-export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,isLoading}){
+export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,isLoading,drafts}){
  const snapshotPresetSettings=snapshotSettings;
  const applyPresetSettings=applySettings;
  const setPresetLoading=setLoading;
@@ -117,6 +139,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   $('presetDelete').disabled=loading||!editable;
   $('presetExportBank').disabled=loading||!userPresets.length;
   for(const id of ['presetSaveAs','presetExport','presetImport'])$(id).disabled=loading;
+  renderDrafts(loading);
   for(const id of ['factoryPresetList','userPresetList'])
    $(id).querySelectorAll('button').forEach(button=>button.disabled=loading);
   const p=currentPreset();
@@ -142,6 +165,60 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const preset=currentPreset();
   const changed=Boolean(!selectedPreset&&draftName)||(Boolean(preset)&&differsFrom(preset));
   if(changed!==presetDirty){presetDirty=changed;renderPresetLibrary();}
+ }
+ function renderDrafts(loading){
+  const rows=drafts.list('preset');
+  const now=Date.now();
+  const items=rows.map(draft=>{
+   const {name,time}=draftRowLabel(draft,now);
+   const row=document.createElement('div');row.className='draft-row';
+   const load=document.createElement('button');
+   load.type='button';load.className='preset-item';load.dataset.draftId=draft.id;
+   const when=document.createElement('span');when.className='preset-item-category';when.textContent=time;
+   load.append(document.createTextNode(name),when);
+   const save=document.createElement('button');
+   save.type='button';save.className='draft-save';save.dataset.saveDraftId=draft.id;
+   save.textContent=TEXT.saveDraftButton;save.setAttribute('aria-label',TEXT.saveDraft(name));
+   for(const button of [load,save])button.disabled=loading;
+   row.append(load,save);
+   return row;
+  });
+  if(!items.length){
+   const empty=document.createElement('div');empty.className='preset-empty';
+   empty.textContent=TEXT.noDrafts;
+   items.push(empty);
+  }
+  $('presetDraftList').replaceChildren(...items);
+  $('presetDraftsClear').disabled=loading||!rows.length;
+ }
+ /**
+  * Before a load replaces the current sound: keeps its unsaved changes as a draft. When they
+  * can't be kept, asks; false means the person chose to keep the current sound.
+  */
+ function keepPresetDraftIfChanged(){
+  if(!presetDirty)return true;
+  const preset=currentPreset();
+  try{
+   drafts.keep({kind:'preset',name:preset?.name??draftName??TEXT.currentSound,
+    data:{settings:snapshotPresetSettings({includeDrums:preset?.settings.includesDrums??true})}});
+   return true;
+  }catch{return window.confirm(TEXT.draftNotKept)}
+ }
+ function findDraft(id){return drafts.list('preset').find(draft=>draft.id===id)||null}
+ async function loadDraft(id){
+  if(isLoading())return;
+  const draft=findDraft(id);
+  if(!draft){renderPresetLibrary();return}
+  if(!keepPresetDraftIfChanged())return;
+  setPresetLoading(true);
+  try{
+   await applyPresetSettings(draft.data.settings);
+   selectedPreset=null;draftName=draft.name;presetDirty=true;phraseKept=false;
+   try{drafts.remove(draft.id)}catch{/* stays in Drafts; loading it again does no harm */}
+   renderPresetLibrary(TEXT.draftLoaded(draft.name));
+   $('presetDialog').close();
+  }catch(error){presetMessage('Could not load preset: '+(error.message||error))}
+  finally{setPresetLoading(false)}
  }
  function newPresetId(){
   return typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'
@@ -177,7 +254,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const source=kind==='factory'?FACTORY_PRESETS:kind==='user'?userPresets:null;
   const preset=source?.find(item=>item.id===id);
   if(!preset){presetMessage('Preset not found');return}
-  if(presetDirty&&!window.confirm('Discard unsaved changes to this preset?'))return;
+  if(!keepPresetDraftIfChanged())return;
   setPresetLoading(true);
   try{
    const outcome=await applyPresetSettings(preset.settings);
@@ -205,6 +282,21 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
     void loadSelectedPreset(button.dataset.kind,button.dataset.id);
   });
  }
+ $('presetDraftList').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||!$('presetDraftList').contains(button))return;
+  if(button.dataset.draftId)void loadDraft(button.dataset.draftId);
+  else if(button.dataset.saveDraftId){
+   const draft=findDraft(button.dataset.saveDraftId);
+   if(draft)openSaveDialog(draft);else renderPresetLibrary();
+  }
+ });
+ $('presetDraftsClear').addEventListener('click',()=>guardPresetAction(()=>{
+  const count=drafts.list('preset').length;
+  if(!count||!window.confirm(TEXT.confirmClear(count)))return;
+  drafts.clear('preset');
+  renderPresetLibrary(TEXT.cleared);
+ }));
  $('presetSave').addEventListener('click',()=>guardPresetAction(()=>{
   if(selectedPreset?.kind!=='user')return;
   const index=userPresets.findIndex(preset=>preset.id===selectedPreset.id);
@@ -220,19 +312,27 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   $('presetSaveError').textContent=message;
   $('presetSaveName').setAttribute('aria-invalid',String(Boolean(message)));
  }
- function openSaveDialog(){
+ // Save… on a draft row saves that draft's settings; the current sound is left as it is.
+ let savingDraft=null;
+ function openSaveDialog(draft=null){
   if(isLoading())return;
-  $('presetSaveName').value=currentPreset()?.name||draftName||'My SID Sound';
-  $('presetSaveDrums').checked=includeDrumsDefault(browserStorage());
+  savingDraft=draft;
+  const draftHasDrums=draft?.data.settings.includesDrums!==false;
+  $('presetSaveName').value=draft?.name||currentPreset()?.name||draftName||'My SID Sound';
+  $('presetSaveDrums').checked=draft?draftHasDrums:includeDrumsDefault(browserStorage());
+  $('presetSaveDrums').disabled=Boolean(draft)&&!draftHasDrums;
   showSaveError('');
   saveDialog.showModal();
   $('presetSaveName').select();
  }
  function closeSaveDialog(){if(saveDialog.open)saveDialog.close()}
- $('presetSaveAs').addEventListener('click',openSaveDialog);
+ $('presetSaveAs').addEventListener('click',()=>openSaveDialog());
  $('presetSaveCancel').addEventListener('click',closeSaveDialog);
  // Cancel, Escape and a finished save all close here: back to Save as.
- saveDialog.addEventListener('close',()=>$('presetSaveAs').focus());
+ saveDialog.addEventListener('close',()=>{
+  savingDraft=null;$('presetSaveDrums').disabled=false;
+  $('presetSaveAs').focus();
+ });
  $('presetSaveForm').addEventListener('submit',event=>{
   event.preventDefault();
   if(isLoading())return;
@@ -241,6 +341,15 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    if(userPresets.some(preset=>preset.name.toLowerCase()===name.toLowerCase()))
     throw new Error('That name already exists. Choose a different name or use Save.');
    const includeDrums=$('presetSaveDrums').checked;
+   if(savingDraft){
+    const draft=savingDraft;
+    const settings=stripPresetDrums({...draft.data.settings,includesDrums:includeDrums&&draft.data.settings.includesDrums!==false});
+    savePresetList([...userPresets,{id:newPresetId(),name,settings}]);
+    try{drafts.remove(draft.id)}catch{/* saved; the draft row stays until storage works */}
+    renderPresetLibrary(TEXT.draftSaved(name));
+    closeSaveDialog();
+    return;
+   }
    const preset={id:newPresetId(),name,settings:snapshotPresetSettings({includeDrums})};
    savePresetList([...userPresets,preset]);
    rememberIncludeDrums(browserStorage(),includeDrums);
@@ -333,7 +442,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   refreshDirty,
   async loadLabDraft(preset){
    if(isLoading())throw new Error('Wait for the current patch to finish loading.');
-   if(presetDirty&&!window.confirm('Discard unsaved changes to this preset?'))return false;
+   if(!keepPresetDraftIfChanged())return false;
    setPresetLoading(true);
    try{
     await applyPresetSettings(preset.settings);

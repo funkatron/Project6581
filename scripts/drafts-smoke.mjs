@@ -16,16 +16,21 @@
  *  3. Nothing running: a preset load starts nothing, and it brings its own sequence (Deep Bass,
  *     whose phrase differs from the one kept in 2).
  *  4. Section 2 again with Prefs → Worklet Game Arp timing on (the worklet plays the phrase).
- *  5. No page errors.
+ *  5. D3, preset drafts: a load after a change asks nothing and keeps a draft; loading the
+ *     draft brings the change back as unsaved; Save… on a draft saves it as a preset without
+ *     touching the current sound; at most 20 drafts; when a draft can't be stored, the load
+ *     asks first and Cancel keeps the sound; axe and keyboard checks on the library.
+ *  6. No page errors.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
- * playwright-core in node_modules (npm i --no-save playwright-core).
+ * playwright-core and axe-core in node_modules (npm i --no-save playwright-core axe-core).
  *   node scripts/drafts-smoke.mjs [--port 8781]
  */
 import {createServer} from 'node:http';
 import {createReadStream,existsSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
 import {chromium} from 'playwright-core';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -38,6 +43,12 @@ const WITH_DRUMS_ID='drafts-with-drums';
 const FACTORY_SILENCING='deep-bass';
 const FACTORY_QUIET='showcase-follin-ghouls';
 const WORKLET_GAME_ARP_KEY='project6581.worklet-game-arp-timing';
+const DRAFTS_KEY='project6581.drafts.v1';
+const MAX_DRAFTS=20;
+const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// window.confirm / prompt: every dialog is recorded, and accepted unless acceptDialogs is false.
+const dialogs=[];
+let acceptDialogs=true;
 const DRUM_STEPS=16;
 // A load may cost at most this many steps of jump (one sampling gap plus one restart).
 const MAX_STEP_JUMP=2;
@@ -75,7 +86,11 @@ const press=(page,id)=>page.evaluate(id=>document.getElementById(id).click(),id)
 async function loadPreset(page,kind,id){
  await page.locator('#presetOpen').click();
  await page.locator(`#${kind==='factory'?'factoryPresetList':'userPresetList'} button[data-id="${id}"]`).click();
- await page.waitForFunction(()=>document.getElementById('presetDialog')?.open===false,null,{timeout:25000});
+ try{await page.waitForFunction(()=>document.getElementById('presetDialog')?.open===false,null,{timeout:25000})}
+ catch(error){
+  console.log('loading '+id+': the library says '+await page.locator('#presetStatus').textContent());
+  throw error;
+ }
 }
 
 /** A stored user preset with drums (a changed pattern and the Electro kit), then a reload. */
@@ -170,6 +185,106 @@ async function grooveFile(page){
  });
 }
 
+
+/** A sound edit (Detune) that marks the preset changed. */
+async function setDetune(page,value){
+ await page.evaluate(value=>{
+  const detune=document.getElementById('detune');
+  detune.value=String(value);
+  detune.dispatchEvent(new Event('input',{bubbles:true}));
+ },value);
+}
+const detune=page=>page.evaluate(()=>Number(document.getElementById('detune').value));
+const draftRows=page=>page.locator('#presetDraftList button[data-draft-id]').count();
+const storedDrafts=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'{"drafts":[]}').drafts,DRAFTS_KEY);
+async function openLibrary(page){
+ await page.locator('#presetOpen').click();
+ await page.waitForFunction(()=>document.getElementById('presetDialog').open);
+}
+const libraryClosed=page=>page.waitForFunction(()=>!document.getElementById('presetDialog').open,null,{timeout:25000});
+
+async function presetDrafts(page){
+ await page.evaluate(key=>localStorage.removeItem(key),DRAFTS_KEY);
+ await loadPreset(page,'factory','init');
+ const original=await detune(page);
+ const edited=original===40?41:40;
+ await setDetune(page,edited);
+ dialogs.length=0;
+ await loadPreset(page,'factory',FACTORY_SILENCING);
+ check('drafts: a load after a change asks nothing',dialogs.length===0,dialogs.join(','));
+ await openLibrary(page);
+ check('drafts: the change is kept as one draft',await draftRows(page)===1);
+
+ await page.locator('#presetDraftList button[data-draft-id]').first().click();
+ await libraryClosed(page);
+ check('drafts: loading the draft brings the change back',await detune(page)===edited);
+ check('drafts: the loaded draft is marked unsaved',(await presetName(page)).includes(UNSAVED));
+ check('drafts: the loaded draft leaves the list',(await storedDrafts(page)).length===0);
+
+ await loadPreset(page,'factory','init');
+ const kept=await storedDrafts(page);
+ check('drafts: loading another sound keeps the draft again',kept.length===1);
+
+ const currentBefore=[await detune(page),await presetName(page)];
+ await openLibrary(page);
+ await page.locator('#presetDraftList button[data-save-draft-id]').first().click();
+ await page.waitForFunction(()=>document.getElementById('presetSaveDialog').open);
+ const prefilled=await page.locator('#presetSaveName').inputValue();
+ check('drafts: Save… prefills the draft\'s name',prefilled===kept[0].name);
+ check('drafts: Save… includes drums as the draft does',
+  await page.locator('#presetSaveDrums').isChecked()===(kept[0].data.settings.includesDrums!==false));
+ const savedName='Draft '+Date.now();
+ await page.locator('#presetSaveName').fill(savedName);
+ await page.locator('#presetSaveConfirm').click();
+ await page.waitForFunction(()=>!document.getElementById('presetSaveDialog').open);
+ check('drafts: the draft is saved in My presets',
+  await page.locator('#userPresetList button.preset-item',{hasText:savedName}).count()===1);
+ check('drafts: the saved draft leaves the list',await draftRows(page)===0);
+ check('drafts: saving a draft leaves the current sound as it was',
+  JSON.stringify([await detune(page),await presetName(page)])===JSON.stringify(currentBefore));
+ await page.locator('#presetClose').click();
+
+ for(let i=0;i<=MAX_DRAFTS;i++){
+  await setDetune(page,10+i);
+  await loadPreset(page,'factory',i%2?'init':FACTORY_SILENCING);
+ }
+ await openLibrary(page);
+ check(`drafts: at most ${MAX_DRAFTS} are kept`,await draftRows(page)===MAX_DRAFTS);
+
+ await page.addScriptTag({path:axePath});
+ const audit=await page.evaluate(async()=>(await globalThis.axe.run('#presetDialog')).violations
+  .filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id+' '+v.nodes.slice(0,3).map(n=>n.target.join(' ')+': '+n.failureSummary.replace(/\s+/g,' ').slice(0,160)).join(' ; ')));
+ check('drafts: axe has no serious or critical issues',audit.length===0,audit.join(', '));
+ await page.focus('#presetDraftsClear');
+ await page.keyboard.press('Tab');
+ check('drafts: Tab from Clear drafts reaches a draft row',await page.evaluate(()=>
+  Boolean(document.activeElement?.dataset.draftId)));
+ await page.keyboard.press('Tab');
+ check('drafts: the next Tab reaches its Save… button',await page.evaluate(()=>
+  Boolean(document.activeElement?.dataset.saveDraftId)));
+ await page.locator('#presetClose').click();
+
+ // Storage full: the load asks first, and Cancel keeps the changed sound.
+ await page.evaluate(key=>{
+  const storage=globalThis.Storage.prototype,setItem=storage.setItem;
+  globalThis.__restoreSetItem=()=>{storage.setItem=setItem};
+  storage.setItem=function(name,value){
+   if(name===key)throw new globalThis.DOMException('full','QuotaExceededError');
+   return setItem.call(this,name,value);
+  };
+ },DRAFTS_KEY);
+ await setDetune(page,7);
+ dialogs.length=0;acceptDialogs=false;
+ await openLibrary(page);
+ await page.locator('#factoryPresetList button[data-id="init"]').click();
+ for(let tries=0;tries<50&&!dialogs.length;tries++)await page.waitForTimeout(100);
+ acceptDialogs=true;
+ check('drafts: when a draft can\'t be stored, the load asks first',dialogs.length===1&&dialogs[0]==='confirm');
+ check('drafts: Cancel keeps the changed sound',await detune(page)===7&&(await presetName(page)).includes(UNSAVED));
+ await page.evaluate(()=>globalThis.__restoreSetItem());
+ await page.locator('#presetClose').click();
+}
+
 async function main(){
  const server=await serve();
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
@@ -178,7 +293,7 @@ async function main(){
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- page.on('dialog',dialog=>dialog.accept());
+ page.on('dialog',dialog=>{dialogs.push(dialog.type());void(acceptDialogs?dialog.accept():dialog.dismiss())});
  try{
   await page.goto(`http://localhost:${port}/?testHooks=1&ui=2`,{waitUntil:'domcontentloaded'});
   await ready(page);
@@ -241,6 +356,9 @@ async function main(){
   await phraseCarriesOn(page,'worklet timing, factory preset',()=>loadPreset(page,'factory',FACTORY_QUIET));
   await phraseCarriesOn(page,'worklet timing, preset that needs silence',()=>loadPreset(page,'factory',FACTORY_SILENCING));
   await press(page,'seqStop');
+
+  // 5. Preset drafts (D3).
+  await presetDrafts(page);
 
   check('no page errors',errors.length===0,errors.join(' | '));
  }finally{
