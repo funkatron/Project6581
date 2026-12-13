@@ -79,6 +79,7 @@ import {createDrumPadLights} from "./launchkey-drum-pad-lights.js?v=__BUILD_ID__
 import {clampVelocity,FULL_VELOCITY} from "./velocity-curve.js?v=__BUILD_ID__";
 import {lcdKnobLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
 import {announceStatus} from "./status-messages.js?v=__BUILD_ID__";
+import {stepLibraryId} from "./library-step.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
@@ -1215,6 +1216,14 @@ markKitLoaded();
 drumKitSelect?.addEventListener('change',()=>{
  if(drumKitSelect.value!==CURRENT_KIT_OPTION&&findKit(drumKitSelect.value,allDrumKits()))applyKitById(drumKitSelect.value);
 });
+// ▲ ▼ next to the Kit readout: step through factory then user kits to audition them; a
+// running pattern keeps its place. From an edited kit, the step starts at the kit it came from.
+function stepDrumKit(delta){
+ const id=stepLibraryId(allDrumKits().map(kit=>kit.id),currentDrumKitMatch()?.id,delta);
+ if(id)applyKitById(id);
+}
+$('drumKitPrev')?.addEventListener('click',()=>stepDrumKit(-1));
+$('drumKitNext')?.addEventListener('click',()=>stepDrumKit(1));
 drumSlotVoiceUi=mountDrumSlotVoicePanels({
  $,
  getDrumKit:()=>drumKit,
@@ -1424,6 +1433,7 @@ function saveUserGrooves(next){
   if(error instanceof RangeError||error instanceof TypeError)throw error;
   throw new Error('Grooves can\'t be saved: local storage is full or blocked ('+(error.message||String(error))+')');
  }
+ syncGrooveStepButtons();
  return userGrooves;
 }
 function userGrooveIndex(id){
@@ -1494,6 +1504,18 @@ mountDrumGrooveLibrary({
  importText:importUserGrooves
 });
 markGrooveLoaded();
+// ▲ ▼ next to Grooves…: step through My grooves; there is no groove readout, so the name goes to the status line.
+const GROOVE_STEP_TEXT={loaded:name=>'Groove: '+name};
+function syncGrooveStepButtons(){
+ for(const id of ['drumGroovePrev','drumGrooveNext']){const button=$(id);if(button)button.disabled=!userGrooves.length}
+}
+function stepGroove(delta){
+ const id=stepLibraryId(userGrooves.map(groove=>groove.id),currentGrooveId,delta);
+ if(id&&loadUserGroove(id))announceStatus(GROOVE_STEP_TEXT.loaded(currentGrooveName));
+}
+$('drumGroovePrev')?.addEventListener('click',()=>stepGroove(-1));
+$('drumGrooveNext')?.addEventListener('click',()=>stepGroove(1));
+syncGrooveStepButtons();
 let renderKeyboard=()=>{};
 ({flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard}=mountKeyboard({
  $,keys,names,keyboardState,audioTiming,sidEventLog,

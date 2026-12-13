@@ -245,6 +245,9 @@
 :root[data-ui="2"] #drumPanel .ss-drums-btn{height:calc(44 * var(--u));min-height:0;margin:0;padding:0 calc(12 * var(--u));border:1px solid var(--control-edge);background:var(--panel-raised);color:var(--ink);border-radius:calc(4 * var(--u));box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;cursor:pointer;touch-action:manipulation}
 :root[data-ui="2"] #drumPanel .ss-drums-btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 :root[data-ui="2"] #drumPanel .ss-drums-btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+:root[data-ui="2"] .ss-drums-step{flex:none;display:inline-flex;gap:calc(2 * var(--u))}
+:root[data-ui="2"] #drumPanel .ss-drums-btn--step{width:calc(32 * var(--u));padding:0;font-size:calc(11 * var(--u))}
+:root[data-ui="2"] #drumPanel .ss-drums-btn--step:disabled{opacity:.45;cursor:default}
 :root[data-ui="2"] .ss-drums-transport .ss-led{width:calc(44 * var(--u));flex:none}
 :root[data-ui="2"] .ss-drums-rate{flex:none;width:calc(124 * var(--u));height:calc(44 * var(--u))}
 :root[data-ui="2"] .ss-drums-rate .ss-readout__lcd{flex:1;min-width:0;white-space:nowrap}

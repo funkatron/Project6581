@@ -428,6 +428,35 @@ async function grooveLibraryChecks(page){
  await page.setViewportSize({width:1366,height:1024});
 }
 
+// ▲ ▼ for kits and grooves: step to audition while the pattern plays.
+async function stepChecks(page){
+ await page.getByRole('tab',{name:/drums/i}).click();
+ await chooseKit(page,'Factory 6581');
+ await press(page,'drumSeqRun');
+ await waitForSteps(page,'drumStep',3);
+ const first=(await hook(page,'drumKitMatch'))?.id;
+ await drumsCarryOn(page,'kit ▼',()=>page.click('#drumKitNext'));
+ const stepped=(await hook(page,'drumKitMatch'))?.id;
+ check('kit ▼ loads another kit',Boolean(stepped)&&stepped!==first,first+' → '+stepped);
+ await page.click('#drumKitPrev');
+ check('kit ▲ goes back',(await hook(page,'drumKitMatch'))?.id===first);
+
+ const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('project6581.user-grooves.v1')||'{}'));
+ const grids=(stored.grooves??[]).map(groove=>JSON.stringify(groove.drumSequence.grid));
+ check('groove ▲ ▼ are on with grooves saved',grids.length>1&&await page.locator('#drumGrooveNext').isEnabled());
+ await drumsCarryOn(page,'groove ▼',()=>page.click('#drumGrooveNext'));
+ const next=await drumGrid(page);
+ check('groove ▼ loads a saved groove',grids.includes(next),String(grids.length)+' grooves');
+ await page.click('#drumGrooveNext');
+ await page.click('#drumGroovePrev');
+ check('groove ▲ goes back',await drumGrid(page)===next);
+ check('the pattern kept running',(await playback(page)).drumRunning);
+ await press(page,'drumSeqStop');
+ const audit=await page.evaluate(async()=>(await globalThis.axe.run({include:[['.ss-drums-step']]})).violations
+  .filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id));
+ check('steps: axe on the ▲ ▼ buttons has no serious or critical issues',audit.length===0,audit.join(', '));
+}
+
 async function main(){
  const server=await serve();
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
@@ -512,6 +541,9 @@ async function main(){
 
   // 7. Groove library (D5).
   await grooveLibraryChecks(page);
+
+  // 8. Kit and groove ▲ ▼.
+  await stepChecks(page);
 
   check('no page errors',errors.length===0,errors.join(' | '));
  }finally{
