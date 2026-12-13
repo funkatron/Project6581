@@ -1,6 +1,23 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,presetComparableSettings,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
+/** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
+export const PRESET_SAVE_DRUMS_KEY='project6581.preset-save-include-drums';
+/** The remembered choice; off the first time and when storage can't be read (private mode). */
+export function includeDrumsDefault(storage){
+ try{return storage?.getItem(PRESET_SAVE_DRUMS_KEY)==='yes'}
+ catch{return false}
+}
+/** Remembers the choice; when storage can't be written it just isn't remembered. */
+export function rememberIncludeDrums(storage,on){
+ try{storage?.setItem(PRESET_SAVE_DRUMS_KEY,on?'yes':'no')}
+ catch{/* not remembered */}
+}
+function browserStorage(){
+ try{return window.localStorage}
+ catch{return null}
+}
+
 const presetStateListeners=new Set();
 /** UI v2 top bar: called after every render with {name, dirty, kind}. Returns an unsubscribe. */
 export function onPresetState(listener){
@@ -189,17 +206,43 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   next[index]={...next[index],settings:snapshotPresetSettings({includeDrums:next[index].settings.includesDrums})};
   savePresetList(next);presetDirty=false;renderPresetLibrary('Saved '+next[index].name);
  }));
- $('presetSaveAs').addEventListener('click',()=>guardPresetAction(()=>{
-  const suggested=currentPreset()?.name||draftName||'My SID Sound';
-  const answer=window.prompt('Name your preset',suggested);
-  if(answer===null)return;
-  const name=cleanPresetName(answer);
-  if(userPresets.some(preset=>preset.name.toLowerCase()===name.toLowerCase()))
-   throw new Error('That name already exists. Choose a different name or use Save.');
-  const preset={id:newPresetId(),name,settings:snapshotPresetSettings()};
-  savePresetList([...userPresets,preset]);
-  selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;renderPresetLibrary('Saved '+name);
- }));
+ // Save as: a dialog over the library with the name and "Include drum kit and pattern".
+ const saveDialog=$('presetSaveDialog');
+ function showSaveError(message){
+  $('presetSaveError').textContent=message;
+  $('presetSaveName').setAttribute('aria-invalid',String(Boolean(message)));
+ }
+ function openSaveDialog(){
+  if(isLoading())return;
+  $('presetSaveName').value=currentPreset()?.name||draftName||'My SID Sound';
+  $('presetSaveDrums').checked=includeDrumsDefault(browserStorage());
+  showSaveError('');
+  saveDialog.showModal();
+  $('presetSaveName').select();
+ }
+ function closeSaveDialog(){if(saveDialog.open)saveDialog.close()}
+ $('presetSaveAs').addEventListener('click',openSaveDialog);
+ $('presetSaveCancel').addEventListener('click',closeSaveDialog);
+ // Cancel, Escape and a finished save all close here: back to Save as.
+ saveDialog.addEventListener('close',()=>$('presetSaveAs').focus());
+ $('presetSaveForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(isLoading())return;
+  try{
+   const name=cleanPresetName($('presetSaveName').value);
+   if(userPresets.some(preset=>preset.name.toLowerCase()===name.toLowerCase()))
+    throw new Error('That name already exists. Choose a different name or use Save.');
+   const includeDrums=$('presetSaveDrums').checked;
+   const preset={id:newPresetId(),name,settings:snapshotPresetSettings({includeDrums})};
+   savePresetList([...userPresets,preset]);
+   rememberIncludeDrums(browserStorage(),includeDrums);
+   selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;renderPresetLibrary('Saved '+name);
+   closeSaveDialog();
+  }catch(error){
+   showSaveError(error.message||String(error));
+   $('presetSaveName').focus();
+  }
+ });
  $('presetRename').addEventListener('click',()=>guardPresetAction(()=>{
   if(selectedPreset?.kind!=='user')return;
   const preset=currentPreset();if(!preset)return;
@@ -218,8 +261,11 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   selectedPreset=null;presetDirty=false;renderPresetLibrary('Deleted preset; current sound remains loaded');
  }));
  $('presetExport').addEventListener('click',()=>guardPresetAction(()=>{
-  const name=currentPreset()?.name||draftName||'Current sound';
-  const data=exportPreset({name,settings:snapshotPresetSettings()});
+  const preset=currentPreset();
+  const name=preset?.name||draftName||'Current sound';
+  // A user preset exports with its own choice of drums; anything else with the remembered one.
+  const includeDrums=selectedPreset?.kind==='user'&&preset?preset.settings.includesDrums:includeDrumsDefault(browserStorage());
+  const data=exportPreset({name,settings:snapshotPresetSettings({includeDrums})});
   exportPresetFile(data,'project6581-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json');
  }));
  $('presetExportBank').addEventListener('click',()=>guardPresetAction(()=>{

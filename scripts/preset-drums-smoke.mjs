@@ -11,15 +11,23 @@
  *  3. A stored with-drums user preset (seeded before the page loads) loads its pattern and kit.
  *  4. After loading a stored no-drums user preset, a drum lane level edit doesn't mark it
  *     unsaved; a master BPM edit does.
+ *  K7, the Save preset dialog (Save as):
+ *  5. Box off: the stored preset has no drum kit; opening Save as again, the box is still off.
+ *  6. Box on: the stored preset has its kit and includesDrums:true; the box is then on.
+ *  7. A duplicate name shows an error and the dialog stays open.
+ *  8. Tab goes name, checkbox, Save, Cancel; Escape closes and returns focus to Save as.
+ *  9. Axe on the open dialog: no serious or critical issues. At 1024 × 768 it fits the
+ *     window and the checkbox row is at least 44 px high.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
- * playwright-core in node_modules (npm i --no-save playwright-core).
+ * playwright-core and axe-core in node_modules (npm i --no-save playwright-core axe-core).
  *   node scripts/preset-drums-smoke.mjs [--port 8779]
  */
 import {createServer} from 'node:http';
 import {createReadStream,existsSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
 import {chromium} from 'playwright-core';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -32,6 +40,7 @@ const FACTORY_SILENCING='deep-bass';
 const FACTORY_QUIET='showcase-follin-ghouls';
 const KICK=0,TEST_STEP=6;
 const SAVED_NAME='Smoke saved';
+const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 function serve(){
  return new Promise(resolve=>{
@@ -58,7 +67,7 @@ async function openPage(browser){
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- page.on('dialog',dialog=>dialog.type()==='prompt'?dialog.accept(SAVED_NAME):dialog.accept());
+ page.on('dialog',dialog=>dialog.accept());
  return {context,page,errors};
 }
 
@@ -84,8 +93,7 @@ async function loadPreset(page,kind,id){
  * built-in phrase, which defaultPresetSettings() doesn't have).
  */
 async function seedUserPresets(page){
- await page.locator('#presetOpen').click();
- await page.locator('#presetSaveAs').click();
+ await saveAs(page,SAVED_NAME,false);
  await page.locator('#presetClose').click();
  await page.evaluate(async ({key,lane,step,saved})=>{
   const {defaultPresetSettings,stripPresetDrums}=await import('./src/preset-library.js');
@@ -107,6 +115,65 @@ async function seedUserPresets(page){
  },{key:PRESET_KEY,lane:KICK,step:TEST_STEP,saved:SAVED_NAME});
  await page.reload({waitUntil:'domcontentloaded'});
  await ready(page);
+}
+
+/** Library open: Save as with this name and box, Save. Leaves the library open. */
+async function saveAs(page,name,includeDrums){
+ if(!await page.locator('#presetDialog').evaluate(dialog=>dialog.open))await page.locator('#presetOpen').click();
+ await page.locator('#presetSaveAs').click();
+ await page.locator('#presetSaveName').fill(name);
+ await page.locator('#presetSaveDrums').setChecked(includeDrums);
+ await page.locator('#presetSaveConfirm').click();
+}
+const storedPreset=(page,name)=>page.evaluate(({key,name})=>
+ JSON.parse(localStorage.getItem(key)).presets.find(preset=>preset.name===name)?.settings??null,{key:PRESET_KEY,name});
+const saveDialogOpen=page=>page.locator('#presetSaveDialog').evaluate(dialog=>dialog.open);
+
+async function saveDialogChecks(page){
+ await saveAs(page,'Smoke K7 no drums',false);
+ const noDrums=await storedPreset(page,'Smoke K7 no drums');
+ check('save, box off: closed, stored without drum kit',!await saveDialogOpen(page)&&noDrums&&!('drumKit' in noDrums.performance)&&noDrums.includesDrums===false);
+ await page.locator('#presetSaveAs').click();
+ check('save as again: box still off',!await page.locator('#presetSaveDrums').isChecked());
+ await page.locator('#presetSaveCancel').click();
+
+ await saveAs(page,'Smoke K7 with drums',true);
+ const withDrums=await storedPreset(page,'Smoke K7 with drums');
+ check('save, box on: stored with drum kit and includesDrums',Boolean(withDrums?.performance?.drumKit)&&withDrums.includesDrums===true);
+ await page.locator('#presetSaveAs').click();
+ check('save as again: box on',await page.locator('#presetSaveDrums').isChecked());
+
+ await page.locator('#presetSaveName').fill('smoke k7 WITH drums');
+ await page.locator('#presetSaveConfirm').click();
+ const error=(await page.locator('#presetSaveError').textContent()).trim();
+ check('duplicate name: error shown, dialog stays open',error.length>0&&await saveDialogOpen(page),error);
+
+ await page.locator('#presetSaveName').focus();
+ const order=[];
+ for(let i=0;i<3;i++){await page.keyboard.press('Tab');order.push(await page.evaluate(()=>document.activeElement?.id))}
+ check('tab order: checkbox, Save, Cancel',order.join()==='presetSaveDrums,presetSaveConfirm,presetSaveCancel',order.join());
+
+ await page.addScriptTag({path:axePath});
+ const axe=await page.evaluate(async()=>{
+  const result=await globalThis.axe.run('#presetSaveDialog',{resultTypes:['violations']});
+  return result.violations.filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id);
+ });
+ check('axe: no serious or critical issues',axe.length===0,axe.join());
+
+ await page.setViewportSize({width:1024,height:768});
+ const fit=await page.evaluate(()=>{
+  const box=document.getElementById('presetSaveDialog').getBoundingClientRect();
+  const row=document.querySelector('.preset-save-drums').getBoundingClientRect();
+  return {inside:box.left>=0&&box.top>=0&&box.right<=window.innerWidth&&box.bottom<=window.innerHeight,row:row.height};
+ });
+ check('1024 x 768: dialog fits, checkbox row >= 44 px',fit.inside&&fit.row>=44,JSON.stringify(fit));
+ await page.setViewportSize({width:1366,height:1024});
+
+ await page.keyboard.press('Escape');
+ const focus=await page.evaluate(()=>document.activeElement?.id);
+ check('Escape: closed, focus on Save as',!await saveDialogOpen(page)&&focus==='presetSaveAs',focus);
+ check('library still open under it',await page.locator('#presetDialog').evaluate(dialog=>dialog.open));
+ await page.locator('#presetClose').click();
 }
 
 async function main(){
@@ -158,6 +225,8 @@ async function main(){
   });
   const afterBpm=await presetName(page);
   check('no-drums preset: master BPM edit is an unsaved change',afterBpm.endsWith('•'),afterBpm);
+
+  await saveDialogChecks(page);
 
   check('no page errors',errors.length===0,errors.join('; '));
   await context.close();
