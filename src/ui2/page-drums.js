@@ -60,6 +60,17 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   if(label)b.setAttribute('aria-label',label);
   return b;
  };
+ // ▲ ▼ to step kits or grooves (sid-studio.js): one pill group, so the pair never wraps apart.
+ const stepPair=(prevId,nextId,label)=>{
+  const buttons=[adoptButton(prevId),adoptButton(nextId)].filter(Boolean);
+  if(!buttons.length)return null;
+  const pair=el(doc,'span','ss-drums-step');
+  pair.setAttribute('role','group');
+  pair.setAttribute('aria-label',label);
+  for(const b of buttons)b.classList.add('ss-drums-btn--step');
+  pair.append(...buttons);
+  return pair;
+ };
  const syncBox=$('drumSync');
  const sync=syncBox?mountLedToggle(syncBox,{label:'Sync',name:'Drum sync to master tempo',events:['input','change'],doc}):null;
  const rateSelect=$('drumRate');
@@ -87,8 +98,8 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  status?.classList.add('ss-drums-status');
  const spacer=el(doc,'span','ss-drums-spacer');
  transport.append(...[adoptButton('drumSeqRun','Preview drum pattern'),adoptButton('drumSeqStop','Stop drum pattern'),
-  sync?.element,sync?.checkbox,rate?.element,kit?.element,adoptButton('drumKitsOpen','Open the kit library'),
-  adoptButton('drumGroovesOpen','Open the groove library'),tempo,key,status,spacer].filter(Boolean));
+  sync?.element,sync?.checkbox,rate?.element,kit?.element,stepPair('drumKitPrev','drumKitNext','Step kits'),adoptButton('drumKitsOpen','Open the kit library'),
+  stepPair('drumGroovePrev','drumGrooveNext','Step grooves'),adoptButton('drumGroovesOpen','Open the groove library'),tempo,key,status,spacer].filter(Boolean));
  const scroller=$('drumGridScroller')??grid;
  pattern.body.append(transport,scroller);
  page.append(pattern.element);

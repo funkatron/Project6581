@@ -168,7 +168,7 @@ test('Kit picker (K3): #drumKit sits after #drumRate in v1 and the Kit readout f
  assert.ok(html.indexOf('id="drumRate"')<html.indexOf('id="drumKit"'),'v1 order');
  assert.ok(html.indexOf('id="drumKit"')<html.indexOf('id="drumSync"'),'v1: before Sync');
  const page=read('src/ui2/page-drums.js');
- assert.match(page,/rate\?\.element,kit\?\.element,adoptButton\('drumKitsOpen'[^)]*\),\s*adoptButton\('drumGroovesOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, Kits…, Grooves…, tempo');
+ assert.match(page,/rate\?\.element,kit\?\.element,stepPair\('drumKitPrev','drumKitNext'[^)]*\),adoptButton\('drumKitsOpen'[^)]*\),\s*stepPair\('drumGroovePrev','drumGrooveNext'[^)]*\),adoptButton\('drumGroovesOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, kit ▲ ▼, Kits…, groove ▲ ▼, Grooves…, tempo');
  assert.match(page,/kitSelect\?\.addEventListener\('drum-kit-state',\(\)=>kit\?\.refresh\(\)\)/);
 });
 
@@ -225,4 +225,18 @@ test('Groove library (D5): the dialog has its list, actions and status, and Groo
  for(const gone of ['drumGrooveImportBtn'])assert.ok(!html.includes('id="'+gone+'"'),gone+' is gone');
  const page=read('src/ui2/page-drums.js');
  assert.ok(page.indexOf("adoptButton('drumKitsOpen'")<page.indexOf("adoptButton('drumGroovesOpen'"),'v2: Grooves… after Kits…');
+});
+
+test('Kit and groove ▲ ▼: buttons with names in both layouts, stepping kits and My grooves',()=>{
+ const html=read('index.html');
+ for(const id of ['drumKitPrev','drumKitNext','drumGroovePrev','drumGrooveNext'])
+  assert.match(html,new RegExp('<button type="button" id="'+id+'" aria-label="[^"]+"><span aria-hidden="true">'),id);
+ assert.ok(html.indexOf('id="drumKitNext"')<html.indexOf('id="drumKitsOpen"'),'kit ▲ ▼ before Kits…');
+ assert.ok(html.indexOf('id="drumGrooveNext"')<html.indexOf('id="drumGroovesOpen"'),'groove ▲ ▼ before Grooves…');
+ const studio=read('src/sid-studio.js');
+ assert.match(studio,/stepLibraryId\(allDrumKits\(\)\.map\(kit=>kit\.id\),currentDrumKitMatch\(\)\?\.id,delta\)/);
+ assert.match(studio,/if\(id\)applyKitById\(id\)/,'kits load through the kit-draft rule');
+ assert.match(studio,/stepLibraryId\(userGrooves\.map\(groove=>groove\.id\),currentGrooveId,delta\)/);
+ assert.match(studio,/loadUserGroove\(id\)/);
+ assert.match(studio,/function saveUserGrooves[\s\S]*?syncGrooveStepButtons\(\);/,'groove buttons follow the list');
 });
