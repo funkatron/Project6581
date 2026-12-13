@@ -88,7 +88,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  const spacer=el(doc,'span','ss-drums-spacer');
  const grooveFile=$('drumGrooveFile');
  transport.append(...[adoptButton('drumSeqRun','Preview drum pattern'),adoptButton('drumSeqStop','Stop drum pattern'),
-  sync?.element,sync?.checkbox,rate?.element,kit?.element,tempo,key,status,spacer,
+  sync?.element,sync?.checkbox,rate?.element,kit?.element,adoptButton('drumKitsOpen','Open the kit library'),tempo,key,status,spacer,
   adoptButton('drumGrooveImportBtn'),adoptButton('drumGrooveExport'),grooveFile].filter(Boolean));
  const scroller=$('drumGridScroller')??grid;
  pattern.body.append(transport,scroller);

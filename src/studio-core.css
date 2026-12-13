@@ -194,23 +194,26 @@ button,select,.master-tempo input{font-family:inherit}
 /* Preset dialog reuses the existing Sound palette and controls. */
 #presetOpen{max-width:175px;min-height:38px;padding:6px 10px;display:inline-flex;align-items:center;gap:6px}
 #presetCurrent{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:140px}
-#presetDialog,#preferencesDialog{width:min(760px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto;overscroll-behavior:contain}
-#presetDialog:not([open]),#preferencesDialog:not([open]){display:none}
+#presetDialog,#drumKitDialog,#preferencesDialog{width:min(760px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto;overscroll-behavior:contain}
+#presetDialog:not([open]),#drumKitDialog:not([open]),#preferencesDialog:not([open]){display:none}
 #presetDialog .preset-item,#presetDialog input[type=search],#presetDialog input[type=text]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #presetDialog h2,#presetDialog h3{color:#f3f5fa}
+#drumKitDialog h2,#drumKitDialog h3{color:#f3f5fa}
 #preferencesDialog h2,#preferencesDialog h3{color:#f3f5fa}
 #presetDialog small,#presetDialog .preset-empty,#presetDialog .preset-item-category{color:#c8d6e5}
+#drumKitDialog small,#drumKitDialog .preset-empty{color:#c8d6e5}
 #preferencesDialog .preferences-hint{color:#c8d6e5}
 #presetDialog{background:#1b2736}
+#drumKitDialog{background:#1b2736}
 #preferencesDialog{background:#1b2736}
-#presetDialog::backdrop,#preferencesDialog::backdrop{background:#090f18c9}
+#presetDialog::backdrop,#drumKitDialog::backdrop,#preferencesDialog::backdrop{background:#090f18c9}
 .preferences-section{margin:0}
 .preferences-hint{margin:4px 0 12px;font-size:12px;line-height:1.35}
 .preferences-grid{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .preferences-grid label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
 .preset-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .preset-dialog-header h2{margin:0;font-size:16px}
-#presetClose{min-height:40px;padding:5px 12px;flex:none}
+#presetClose,#drumKitClose{min-height:40px;padding:5px 12px;flex:none}
 .preset-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:0}
 .preset-group{min-width:0;border:1px solid #34455a;background:#162232;border-radius:9px;padding:10px}
 .preset-group h3{font-size:13px;margin:0 0 4px}
@@ -225,6 +228,7 @@ button,select,.master-tempo input{font-family:inherit}
 .preset-actions button{min-height:40px;padding:7px 9px;font-size:12px}
 .preset-actions button:disabled{opacity:.48}
 #presetStatus{font-size:11px;color:#b6c2d2;display:block;line-height:1.4;margin:7px 0}
+#drumKitStatus{font-size:11px;color:#b6c2d2;display:block;line-height:1.4;margin:7px 0}
 /* Save preset (K7): stacked over the library. The error line keeps its height so nothing moves. */
 #presetSaveDialog{width:min(420px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto}
 #presetSaveDialog:not([open]){display:none}
@@ -239,6 +243,7 @@ button,select,.master-tempo input{font-family:inherit}
 #presetSaveDialog .preset-actions{margin:0;justify-content:flex-end}
 #presetSaveDialog .preset-actions button{min-height:44px;min-width:88px;font-size:13px}
 #presetExportLink:not([hidden]){display:inline-block;color:#b8edda;font-size:12px;margin:4px 0}
+#drumKitExportLink:not([hidden]){display:inline-block;color:#b8edda;font-size:12px;margin:4px 0}
 @media(max-width:560px){.preset-columns{grid-template-columns:minmax(0,1fr)}.preset-list{max-height:26dvh}#presetOpen{max-width:130px}#presetCurrent{max-width:98px}}
 /* Active modulation is green, the editable base number stays neutral. */
 label>.base-value{color:#424b43;font-size:10px;text-align:right}

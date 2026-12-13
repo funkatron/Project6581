@@ -33,6 +33,7 @@ import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from 
 import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
 import {FACTORY_DRUM_KITS,findKit,kitPatch,matchKit} from "./drum-kits.js?v=__BUILD_ID__";
 import {readUserKits,writeUserKits,kitFromCurrent,newUserKitId,parseKitFileText,mergeImportedKits} from "./drum-kit-library.js?v=__BUILD_ID__";
+import {mountDrumKitLibrary} from "./drum-kit-library-ui.js?v=__BUILD_ID__";
 import {resolveDrumHitsOnStep} from "./drum-voice-policy.js?v=__BUILD_ID__";
 import {drumBusVolumeForLane,drumLaneLevelGain,drumOwnerKey,drumLaneTimbre,drumReleaseMilliseconds,isDrumOwner} from "./drum-lane-trigger.js?v=__BUILD_ID__";
 import {drumBusIndexForLane,validateDrumBusEngines,defaultDrumBusEngines} from "./drum-bus-engines.js?v=__BUILD_ID__";
@@ -1131,6 +1132,21 @@ function syncDrumKitPicker(){
  drumKitSelect.dispatchEvent(new Event('drum-kit-state'));
 }
 fillDrumKitOptions();
+// Kit library dialog (K10): the Kits… button next to the Kit readout.
+mountDrumKitLibrary({
+ $,
+ getFactoryKits:()=>FACTORY_DRUM_KITS,
+ getUserKits:()=>userDrumKits,
+ getMatch:currentDrumKitMatch,
+ getCurrentName:()=>drumKit.name,
+ getStorageError:()=>userKitStorageError,
+ applyKit:applyKitById,
+ saveAs:saveCurrentKitAs,
+ saveOver:saveCurrentKitOver,
+ rename:renameUserKit,
+ remove:deleteUserKit,
+ importText:importUserKits
+});
 drumKitSelect?.addEventListener('change',()=>{
  if(drumKitSelect.value!==CURRENT_KIT_OPTION&&findKit(drumKitSelect.value,allDrumKits()))applyKitById(drumKitSelect.value);
 });
