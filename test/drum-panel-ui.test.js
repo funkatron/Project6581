@@ -24,8 +24,9 @@ test('drum panel module builds grid cells and lane levels', () => {
   assert.match(src, /DRUM_LANE_IDS/);
   assert.match(src, /DRUM_STEP_COUNT/);
   assert.match(readFileSync(new URL('../src/generator-led-ui.js', import.meta.url), 'utf8'), /genLedDrum/);
-  assert.match(html, /drumGrooveExport/);
-  assert.match(html, /drumGrooveImportBtn/);
+  // Drafts plan D5: one Grooves… button opens the Groove library (Export and Import moved there).
+  assert.match(html, /id="drumGroovesOpen"/);
+  assert.doesNotMatch(html, /drumGrooveImportBtn/);
   assert.match(html, /id="drumLfoControls"/);
   assert.match(html, /drum-bus-voice-shell/);
   assert.match(html, /id="drumBusTablist"/);

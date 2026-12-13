@@ -1,0 +1,193 @@
+import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {serializeGrooveBank,serializeGrooveFile} from './drum-groove-library.js?v=__BUILD_ID__';
+
+/**
+ * Groove library dialog (drafts plan D5): My grooves, with Save, Save as…, Rename, Delete,
+ * Export, Export all and Import…. Built like the Kit library (drum-kit-library-ui.js); names
+ * come from window.prompt and deletes from window.confirm. The studio owns the grooves and does
+ * every write and load; this module only shows them and asks.
+ */
+
+const MAX_GROOVE_FILE_BYTES=2*1024*1024;
+export const GROOVE_BANK_FILENAME='project6581-grooves.6581drum.json';
+
+// User-facing text, kept together for later localization.
+const TEXT={
+ emptyUserList:'No saved grooves yet. Use Save as… to keep the current pattern and kit.',
+ promptSaveAs:'Save the current pattern and kit as a new groove',
+ promptRename:'Rename groove',
+ confirmDelete:name=>'Delete '+name+'? This cannot be undone.',
+ saved:name=>'Saved '+name,
+ renamed:name=>'Renamed to '+name,
+ deleted:name=>'Deleted '+name+' · the pattern keeps playing as it is',
+ loaded:name=>'Groove: '+name,
+ imported:(count,replaced)=>'Imported '+count+' '+(count===1?'groove':'grooves')+(replaced?' ('+replaced+' replaced)':''),
+ importedAndLoaded:name=>'Imported and loaded '+name,
+ importedNotLoaded:name=>'Imported '+name+' · not loaded; the current pattern stays',
+ fileTooLarge:'Groove file is larger than 2 MB',
+ fileReady:'File ready · tap Download JSON if it did not download',
+ downloadLink:'Download JSON',
+ error:message=>'Groove error: '+message,
+ storage:message=>'Saved grooves are unavailable: '+message,
+ idle:'Choose a groove, or save the current pattern and kit as your own.'
+};
+
+/**
+ * Which actions are enabled. `currentId` is the user groove the current pattern came from (or
+ * null); `changed` says whether the pattern or kit differs from it since.
+ */
+export function grooveActionState({currentId,changed,userGrooves}){
+ const selected=currentId&&userGrooves.some(groove=>groove.id===currentId)?currentId:null;
+ return {
+  selectedId:selected,
+  save:Boolean(selected&&changed),
+  saveAs:true,
+  rename:Boolean(selected),
+  delete:Boolean(selected),
+  export:true,
+  exportAll:userGrooves.length>0,
+  import:true
+ };
+}
+
+/** "<name>.6581drum.json" with a file-safe name. */
+export function grooveFilename(name){
+ const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'groove';
+ return slug+'.6581drum.json';
+}
+
+/**
+ * @param {object} deps $ (id lookup); getUserGrooves, getCurrentId, isChanged, getCurrentGroove
+ *   (the current pattern and kit as a groove), getStorageError; loadGroove(id), saveAs(name),
+ *   saveOver(id), rename(id,name), remove(id), importText(text) → {imported, replaced, loaded}
+ *   (each may throw; the message is shown). loadGroove and importText's load return false when
+ *   the person chose to keep the current pattern.
+ */
+export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,getCurrentGroove,getStorageError=()=>null,
+ loadGroove,saveAs,saveOver,rename,remove,importText,doc=globalThis.document,win=globalThis.window}){
+ const dialog=$('drumGrooveDialog'),opener=$('drumGroovesOpen');
+ if(!dialog||!opener)return null;
+ let downloadUrl=null;
+
+ function message(text,{announce=true}={}){
+  $('drumGrooveStatus').textContent=text;
+  if(announce)announceStatus(text);
+ }
+ function state(){
+  return grooveActionState({currentId:getCurrentId(),changed:isChanged(),userGrooves:getUserGrooves()});
+ }
+ function render(text=null){
+  const grooves=getUserGrooves(),actions=state();
+  const items=grooves.map(groove=>{
+   const button=doc.createElement('button');
+   button.type='button';button.className='preset-item';
+   button.dataset.id=groove.id;
+   button.textContent=groove.name;
+   button.setAttribute('aria-current',String(groove.id===actions.selectedId));
+   return button;
+  });
+  if(!items.length){
+   const empty=doc.createElement('div');
+   empty.className='preset-empty';empty.textContent=TEXT.emptyUserList;
+   items.push(empty);
+  }
+  $('userGrooveList').replaceChildren(...items);
+  $('drumGrooveSave').disabled=!actions.save;
+  $('drumGrooveSaveAs').disabled=!actions.saveAs;
+  $('drumGrooveRename').disabled=!actions.rename;
+  $('drumGrooveDelete').disabled=!actions.delete;
+  $('drumGrooveExport').disabled=!actions.export;
+  $('drumGrooveExportAll').disabled=!actions.exportAll;
+  $('drumGrooveImport').disabled=!actions.import;
+  const storageError=getStorageError();
+  if(text!==null)message(text);
+  else message(storageError?TEXT.storage(storageError):TEXT.idle,{announce:false});
+ }
+ /** Runs an action; an error is shown in the status line instead of thrown. */
+ function guard(work){
+  try{work()}
+  catch(error){message(TEXT.error(error.message||String(error)))}
+ }
+ function selectedGroove(){
+  const id=state().selectedId;
+  return id?getUserGrooves().find(groove=>groove.id===id)??null:null;
+ }
+ function exportFile(json,filename){
+  if(downloadUrl)URL.revokeObjectURL(downloadUrl);
+  downloadUrl=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+  const anchor=$('drumGrooveExportLink');
+  anchor.href=downloadUrl;anchor.download=filename;anchor.hidden=false;
+  anchor.textContent=TEXT.downloadLink;
+  anchor.click();
+  message(TEXT.fileReady);
+ }
+
+ opener.addEventListener('click',()=>{
+  if(dialog.open)return;
+  $('drumGrooveExportLink').hidden=true;
+  render();
+  dialog.showModal();
+ });
+ $('drumGrooveClose').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+ dialog.addEventListener('close',()=>opener.focus());
+ $('userGrooveList').addEventListener('click',event=>{
+  const button=event.target.closest?.('button.preset-item');
+  if(!button||!$('userGrooveList').contains(button))return;
+  guard(()=>{
+   if(loadGroove(button.dataset.id)===false){render();return}
+   render(TEXT.loaded(button.textContent));
+  });
+ });
+ $('drumGrooveSave').addEventListener('click',()=>guard(()=>{
+  const groove=selectedGroove();
+  if(!groove)return;
+  saveOver(groove.id);
+  render(TEXT.saved(groove.name));
+ }));
+ $('drumGrooveSaveAs').addEventListener('click',()=>guard(()=>{
+  const answer=win.prompt(TEXT.promptSaveAs,getCurrentGroove().name);
+  if(answer===null)return;
+  const groove=saveAs(answer);
+  render(TEXT.saved(groove.name));
+ }));
+ $('drumGrooveRename').addEventListener('click',()=>guard(()=>{
+  const groove=selectedGroove();
+  if(!groove)return;
+  const answer=win.prompt(TEXT.promptRename,groove.name);
+  if(answer===null)return;
+  const renamed=rename(groove.id,answer);
+  render(TEXT.renamed(renamed.name));
+ }));
+ $('drumGrooveDelete').addEventListener('click',()=>guard(()=>{
+  const groove=selectedGroove();
+  if(!groove||!win.confirm(TEXT.confirmDelete(groove.name)))return;
+  remove(groove.id);
+  render(TEXT.deleted(groove.name));
+ }));
+ // Export: the pattern and kit playing now, as Export groove… always did.
+ $('drumGrooveExport').addEventListener('click',()=>guard(()=>{
+  const groove=getCurrentGroove();
+  exportFile(serializeGrooveFile(groove),grooveFilename(groove.name));
+ }));
+ $('drumGrooveExportAll').addEventListener('click',()=>guard(()=>{
+  const grooves=getUserGrooves();
+  if(!grooves.length)return;
+  exportFile(serializeGrooveBank(grooves),GROOVE_BANK_FILENAME);
+ }));
+ $('drumGrooveImport').addEventListener('click',()=>$('drumGrooveFile').click());
+ $('drumGrooveFile').addEventListener('change',async()=>{
+  const input=$('drumGrooveFile'),file=input.files?.[0];
+  if(!file)return;
+  try{
+   if(file.size>MAX_GROOVE_FILE_BYTES)throw new Error(TEXT.fileTooLarge);
+   const {imported,replaced,loaded}=importText(await file.text());
+   if(loaded===false)render(TEXT.importedNotLoaded(imported[0].name));
+   else if(loaded)render(TEXT.importedAndLoaded(imported[0].name));
+   else render(TEXT.imported(imported.length,replaced.length));
+  }
+  catch(error){message(TEXT.error(error.message||String(error)))}
+  finally{input.value=''}
+ });
+ return {render,open:()=>opener.click(),get isOpen(){return dialog.open}};
+}

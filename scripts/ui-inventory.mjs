@@ -26,7 +26,8 @@ const REGION_TITLE={
  fxPanel:'FX (#fxPanel)',keyboardPanel:'Keyboard drawer (#keyboardPanel)',presetDialog:'Preset library dialog',
  preferencesDialog:'Preferences dialog',studioHelp:'Help dialog',diagPanel:'Diagnostics',other:'Other'
 };
-const TABS=['tabPlay','tabDrum','tabLfos','tabFx','tabVoice'];
+// The tab buttons of v1 (LFOs moved into SYNTH, so there is no LFO tab).
+const TABS=['tabPlay','tabDrum','tabFx','tabVoice'];
 const GROUP_MIN=2;
 
 function listFiles(dir,exts){

@@ -23,7 +23,11 @@
  *  6. D4, kit drafts: a lane edit then another kit from the readout keeps one kit draft; loading
  *     it brings the edit back with the readout at "<name> *"; Save… makes it a user kit without
  *     changing the current drums; the pattern keeps running throughout.
- *  7. No page errors.
+ *  7. D5, Groove library: Save as… keeps the pattern and kit; after a reload, loading it brings
+ *     the grid back; Export writes a .6581drum.json that imports back; a pattern-and-kit-only
+ *     groove file (as older versions wrote) imports; Escape returns focus to Grooves…; axe; the
+ *     Kit readout and status keep their width in the Pattern row at 1024 and 1366 px.
+ *  8. No page errors.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
  * playwright-core and axe-core in node_modules (npm i --no-save playwright-core axe-core).
@@ -346,6 +350,84 @@ async function kitDraftChecks(page){
  await press(page,'drumSeqStop');
 }
 
+// Widths on main before the Groove library (v0.123.0, rounded): the row must not squeeze them.
+const KIT_READOUT_MIN_PX=102,DRUM_STATUS_MIN_PX=37;
+const drumGrid=page=>page.evaluate(()=>JSON.stringify(globalThis.__project6581Test.getDrumSequence().grid));
+const toggleCell=(page,step)=>page.locator(`#drumGrid [data-lane="kick"][data-step="${step}"]`).click();
+const grooveRow=(page,name)=>page.locator('#userGrooveList button.preset-item',{hasText:name});
+async function openGrooves(page){
+ await page.click('#drumGroovesOpen');
+ await page.waitForFunction(()=>document.getElementById('drumGrooveDialog').open);
+}
+async function rowWidths(page){
+ return page.evaluate(()=>({kit:document.querySelector('.ss-drums-kit').getBoundingClientRect().width,
+  status:document.getElementById('drumStatus').getBoundingClientRect().width}));
+}
+
+async function grooveLibraryChecks(page){
+ await page.getByRole('tab',{name:/drums/i}).click();
+ await toggleCell(page,5);
+ const savedGrid=await drumGrid(page);
+ const name='Smoke groove '+Date.now();
+ await openGrooves(page);
+ promptAnswers.push(name);
+ await page.click('#drumGrooveSaveAs');
+ await grooveRow(page,name).waitFor();
+ check('grooves: Save as… adds the groove to My grooves',await grooveRow(page,name).count()===1);
+ check('grooves: Save is off until the groove changes',await page.locator('#drumGrooveSave').isDisabled()
+  &&await page.locator('#drumGrooveRename').isEnabled());
+ await page.keyboard.press('Escape');
+ check('grooves: Escape returns focus to Grooves…',await page.evaluate(()=>document.activeElement?.id)==='drumGroovesOpen');
+ await toggleCell(page,6);
+ await openGrooves(page);
+ check('grooves: a change turns Save on',await page.locator('#drumGrooveSave').isEnabled());
+ await page.click('#drumGrooveClose');
+
+ await page.reload({waitUntil:'domcontentloaded'});
+ await ready(page);
+ await page.getByRole('tab',{name:/drums/i}).click();
+ await openGrooves(page);
+ await grooveRow(page,name).click();
+ check('grooves: after a reload, loading the groove brings its grid back',await drumGrid(page)===savedGrid);
+
+ const [download]=await Promise.all([page.waitForEvent('download'),page.click('#drumGrooveExport')]);
+ const exported=await (await download.createReadStream()).toArray().then(chunks=>Buffer.concat(chunks).toString());
+ check('grooves: Export writes a .6581drum.json file',/\.6581drum\.json$/.test(download.suggestedFilename())
+  &&JSON.parse(exported).format==='6581drum');
+ await page.click('#drumGrooveClose');
+ await toggleCell(page,7);
+ await page.setInputFiles('#drumGrooveFile',{name:'export.6581drum.json',mimeType:'application/json',buffer:Buffer.from(exported)});
+ await page.waitForFunction(grid=>JSON.stringify(globalThis.__project6581Test.getDrumSequence().grid)===grid,savedGrid,{timeout:5000})
+  .then(()=>true,()=>false).then(ok=>check('grooves: the exported file imports back (grid as exported)',ok));
+
+ // As older versions wrote it: the pattern and the four lanes, no SID 4–6 rows or drum LFOs.
+ const oldSequence=JSON.parse(savedGrid);
+ oldSequence[0][9]=!oldSequence[0][9];
+ const old=await page.evaluate(async grid=>{
+  const {defaultDrumKit,defaultDrumSequence}=await import('./src/drum-step-sequencer.js');
+  return JSON.stringify({format:'6581drum',version:1,name:'Older groove file',
+   drumSequence:{...defaultDrumSequence(),grid},drumKit:defaultDrumKit()});
+ },oldSequence);
+ await page.setInputFiles('#drumGrooveFile',{name:'old.6581drum.json',mimeType:'application/json',buffer:Buffer.from(old)});
+ await openGrooves(page);
+ check('grooves: a groove file with only a pattern and kit imports',await grooveRow(page,'Older groove file').count()===1
+  &&await drumGrid(page)===JSON.stringify(oldSequence));
+
+ await page.addScriptTag({path:axePath});
+ const audit=await page.evaluate(async()=>(await globalThis.axe.run('#drumGrooveDialog')).violations
+  .filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id));
+ check('grooves: axe has no serious or critical issues',audit.length===0,audit.join(', '));
+ await page.click('#drumGrooveClose');
+
+ for(const width of [1366,1024]){
+  await page.setViewportSize({width,height:1024});
+  const widths=await rowWidths(page);
+  check(`grooves: at ${width} px the Kit readout and status keep their width`,
+   Math.round(widths.kit)>=KIT_READOUT_MIN_PX&&Math.round(widths.status)>=DRUM_STATUS_MIN_PX,JSON.stringify(widths));
+ }
+ await page.setViewportSize({width:1366,height:1024});
+}
+
 async function main(){
  const server=await serve();
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
@@ -427,6 +509,9 @@ async function main(){
 
   // 6. Kit drafts (D4).
   await kitDraftChecks(page);
+
+  // 7. Groove library (D5).
+  await grooveLibraryChecks(page);
 
   check('no page errors',errors.length===0,errors.join(' | '));
  }finally{

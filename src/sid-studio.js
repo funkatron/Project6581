@@ -25,7 +25,9 @@ import {mountEditorTabs,activateEditorTab} from "./editor-tabs.js?v=__BUILD_ID__
 import {mountDrumPanel} from "./drum-panel-ui.js?v=__BUILD_ID__";
 import {createPerformanceDrumState} from "./performance-drum-state.js?v=__BUILD_ID__";
 import {mountDrumPerformance,WORKLET_DRUM_LEAD_MS} from "./drum-performance.js?v=__BUILD_ID__";
-import {mountDrumGrooveIo} from "./drum-groove-ui.js?v=__BUILD_ID__";
+import {buildDrumGroove} from "./drum-groove.js?v=__BUILD_ID__";
+import {readUserGrooves,writeUserGrooves,newUserGrooveId,parseGrooveFileText,mergeImportedGrooves} from "./drum-groove-library.js?v=__BUILD_ID__";
+import {mountDrumGrooveLibrary} from "./drum-groove-library-ui.js?v=__BUILD_ID__";
 import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=__BUILD_ID__";
 import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
@@ -1387,24 +1389,111 @@ function toggleDrumTransport(){
  refreshPresetDirty();
 }
 mountGeneratorLeds($,{performanceArp,performanceDrum,toggleDrumTransport,onGeneratorToggle:()=>refreshPresetDirty()});
-mountDrumGrooveIo({
- $,
- collectGroove:()=>({
-  name:drumKit.name,
+// Groove library (drafts plan D5): the user grooves, kept next to the user kits.
+let userGrooves=[],userGrooveStorageError=null;
+try{userGrooves=readUserGrooves(localStorage)}
+catch(error){userGrooveStorageError=error.message||String(error)}
+// The groove the pattern came from: its My grooves id (null after a file or preset load) and
+// name (null: the kit's name), and the pattern and kit as loaded or saved, to tell changes.
+let currentGrooveId=null,currentGrooveName=null,grooveBaseline='';
+/** The current pattern and kit as a groove (what Export and Save as… write). */
+function currentGroove(name=currentGrooveName??drumKit.name){
+ return buildDrumGroove({
+  name,
   drumSequence:validateDrumSequence(transport.drumSequence),
   drumKit:validateDrumKit(drumKit),
   drumEngine:engines[3],
   drumLfos:drumLfoRowsForSave(),
   drumSids:[3,4,5].map(chip=>({model:engines[chip].model,outputBoostDb:engines[chip].outputBoostDb,filter:{...engines[chip].filter}}))
- }),
- // A groove replaces the kit too (D6 adds groove drafts, which will hold it).
- applyGroove:groove=>{
-  if(!keepDraftsForLoad({replaces:['kit','groove']}))return false;
-  applyDrumGroove(groove);
-  return true;
- },
- onStatus:()=>{}
+ });
+}
+const grooveContent=()=>JSON.stringify(currentGroove('groove'));
+/** After a groove or a preset with drums is loaded, or a groove saved: the new starting point. */
+function markGrooveLoaded({id=null,name=null}={}){
+ currentGrooveId=id;currentGrooveName=name;
+ grooveBaseline=grooveContent();
+}
+function grooveChanged(){return grooveContent()!==grooveBaseline}
+function saveUserGrooves(next){
+ if(userGrooveStorageError)throw new Error('Grooves can\'t be saved: local storage is unavailable ('+userGrooveStorageError+')');
+ let storage;
+ try{storage=localStorage}
+ catch{throw new Error('Grooves can\'t be saved: local storage is unavailable')}
+ try{userGrooves=writeUserGrooves(storage,next)}
+ catch(error){
+  if(error instanceof RangeError||error instanceof TypeError)throw error;
+  throw new Error('Grooves can\'t be saved: local storage is full or blocked ('+(error.message||String(error))+')');
+ }
+ return userGrooves;
+}
+function userGrooveIndex(id){
+ const index=userGrooves.findIndex(groove=>groove.id===id);
+ if(index<0)throw new RangeError('Unknown groove '+id);
+ return index;
+}
+/** Loads a groove (from My grooves or a file); false when the person chose to keep the current one. */
+function loadGroove(groove,{id=null}={}){
+ if(!keepDraftsForLoad({replaces:['kit','groove']}))return false;
+ applyDrumGroove(groove);
+ markGrooveLoaded({id,name:groove.name});
+ traceStudio('drum-groove',{id});
+ return true;
+}
+function loadUserGroove(id){
+ return loadGroove(userGrooves[userGrooveIndex(id)],{id});
+}
+function saveGrooveAs(name){
+ const groove={...currentGroove(cleanPresetName(name)),id:newUserGrooveId()};
+ saveUserGrooves([...userGrooves,groove]);
+ markGrooveLoaded({id:groove.id,name:groove.name});
+ return groove;
+}
+function saveGrooveOver(id){
+ const index=userGrooveIndex(id);
+ const groove={...currentGroove(userGrooves[index].name),id};
+ saveUserGrooves(userGrooves.map((old,i)=>i===index?groove:old));
+ markGrooveLoaded({id,name:groove.name});
+ return groove;
+}
+function renameUserGroove(id,name){
+ const index=userGrooveIndex(id);
+ const next=saveUserGrooves(userGrooves.map((old,i)=>i===index?{...old,name:cleanPresetName(name)}:old));
+ if(currentGrooveId===id)currentGrooveName=next[index].name;
+ return next[index];
+}
+/** Removes a user groove; the pattern keeps playing as it is. */
+function deleteUserGroove(id){
+ const index=userGrooveIndex(id);
+ saveUserGrooves(userGrooves.filter((_,i)=>i!==index));
+ if(currentGrooveId===id)currentGrooveId=null;
+}
+/**
+ * Adds the grooves in a groove or bank file to My grooves; a file with one groove is also
+ * loaded, as Import groove… always did. Returns {imported, replaced, loaded} (loaded: null when
+ * nothing was to be loaded, false when the person chose to keep the current pattern).
+ */
+function importUserGrooves(text){
+ const parsed=parseGrooveFileText(text).grooves;
+ const {grooves,imported,replaced}=mergeImportedGrooves(userGrooves,parsed);
+ saveUserGrooves(grooves);
+ const loaded=imported.length===1?loadGroove(imported[0],{id:imported[0].id}):null;
+ return {imported,replaced,loaded};
+}
+mountDrumGrooveLibrary({
+ $,
+ getUserGrooves:()=>userGrooves,
+ getCurrentId:()=>currentGrooveId,
+ isChanged:grooveChanged,
+ getCurrentGroove:()=>currentGroove(),
+ getStorageError:()=>userGrooveStorageError,
+ loadGroove:loadUserGroove,
+ saveAs:saveGrooveAs,
+ saveOver:saveGrooveOver,
+ rename:renameUserGroove,
+ remove:deleteUserGroove,
+ importText:importUserGrooves
 });
+markGrooveLoaded();
 let renderKeyboard=()=>{};
 ({flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard}=mountKeyboard({
  $,keys,names,keyboardState,audioTiming,sidEventLog,
@@ -2737,7 +2826,7 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  void syncEngineChipModels();
  if(!playback.phrase&&(performanceArp.gameOn||performanceArp.rootOn))restartGenerators();
  if(!deferPlayback)resumePlayback(playback);
- if(!keepDrums)markKitLoaded();
+ if(!keepDrums){markKitLoaded();markGrooveLoaded()}
  syncDrumKitPicker();
 $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
  return playback;

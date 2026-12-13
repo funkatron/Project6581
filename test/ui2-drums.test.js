@@ -107,7 +107,7 @@ test('cell names and tempo note',()=>{
 test('DRUMS page adopts every #drumPanel transport control and re-adopts after v1 rebuilds',()=>{
  const page=read('src/ui2/page-drums.js');
  for(const id of ['drumPanel','drumGrid','drumGridScroller','drumSeqRun','drumSeqStop','drumSync','drumRate','drumBpm','drumBpmValue',
-  'drumStatus','drumKit','drumGrooveImportBtn','drumGrooveExport','drumGrooveFile','drumLfoControls','masterBpm'])
+  'drumStatus','drumKit','drumKitsOpen','drumGroovesOpen','drumLfoControls','masterBpm'])
   assert.ok(page.includes("'"+id+"'"),id);
  assert.match(page,/grid\.addEventListener\('drum-grid-rendered',adoptGrid\)/);
  assert.match(page,/panel\.addEventListener\('drum-sids-rendered',adoptPans\)/);
@@ -168,7 +168,7 @@ test('Kit picker (K3): #drumKit sits after #drumRate in v1 and the Kit readout f
  assert.ok(html.indexOf('id="drumRate"')<html.indexOf('id="drumKit"'),'v1 order');
  assert.ok(html.indexOf('id="drumKit"')<html.indexOf('id="drumSync"'),'v1: before Sync');
  const page=read('src/ui2/page-drums.js');
- assert.match(page,/rate\?\.element,kit\?\.element,adoptButton\('drumKitsOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, Kits…, tempo');
+ assert.match(page,/rate\?\.element,kit\?\.element,adoptButton\('drumKitsOpen'[^)]*\),\s*adoptButton\('drumGroovesOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, Kits…, Grooves…, tempo');
  assert.match(page,/kitSelect\?\.addEventListener\('drum-kit-state',\(\)=>kit\?\.refresh\(\)\)/);
 });
 
@@ -207,4 +207,22 @@ test('Kit library (K10): the dialog has its lists, actions and status, and Kits�
  assert.ok(kit<open&&open<html.indexOf('id="drumSync"'),'v1: Kits… right after the Kit picker');
  const studio=read('src/sid-studio.js');
  assert.match(studio,/mountDrumKitLibrary\(\{[\s\S]*?applyKit:applyKitById,[\s\S]*?importText:importUserKits,[\s\S]*?applyDraft:applyKitDraft,[\s\S]*?\}\)/);
+});
+
+test('Groove library (D5): the dialog has its list, actions and status, and Grooves… follows Kits…',()=>{
+ const html=read('index.html');
+ for(const id of ['drumGrooveDialog','drumGrooveDialogTitle','drumGrooveClose','userGrooveList','drumGrooveSave','drumGrooveSaveAs',
+  'drumGrooveRename','drumGrooveDelete','drumGrooveExport','drumGrooveExportAll','drumGrooveImport','drumGrooveFile',
+  'drumGrooveStatus','drumGrooveExportLink','drumGroovesOpen'])
+  assert.ok(html.includes('id="'+id+'"'),id);
+ assert.match(html,/<dialog id="drumGrooveDialog" aria-labelledby="drumGrooveDialogTitle">/);
+ assert.match(html,/<output id="drumGrooveStatus" role="status" aria-live="polite">/);
+ assert.match(html,/id="drumGroovesOpen" aria-haspopup="dialog"/);
+ const kits=html.indexOf('id="drumKitsOpen"'),grooves=html.indexOf('id="drumGroovesOpen"');
+ assert.ok(kits<grooves&&grooves<html.indexOf('id="drumSync"'),'v1: Grooves… right after Kits…');
+ const file=html.indexOf('id="drumGrooveFile"');
+ assert.ok(file>html.indexOf('id="drumGrooveDialog"')&&file<html.indexOf('</dialog>',html.indexOf('id="drumGrooveDialog"')),'the file input is in the dialog');
+ for(const gone of ['drumGrooveImportBtn'])assert.ok(!html.includes('id="'+gone+'"'),gone+' is gone');
+ const page=read('src/ui2/page-drums.js');
+ assert.ok(page.indexOf("adoptButton('drumKitsOpen'")<page.indexOf("adoptButton('drumGroovesOpen'"),'v2: Grooves… after Kits…');
 });
