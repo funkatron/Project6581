@@ -19,7 +19,7 @@ function memoryStorage(initial={}){
 }
 function failingStorage(stored){
  const storage=memoryStorage(stored===undefined?{}:{[DRAFTS_STORAGE_KEY]:stored});
- storage.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+ storage.setItem=()=>{throw Object.assign(new Error('full'),{name:'QuotaExceededError'})};
  return storage;
 }
 
