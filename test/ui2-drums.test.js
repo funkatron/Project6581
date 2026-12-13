@@ -168,7 +168,7 @@ test('Kit picker (K3): #drumKit sits after #drumRate in v1 and the Kit readout f
  assert.ok(html.indexOf('id="drumRate"')<html.indexOf('id="drumKit"'),'v1 order');
  assert.ok(html.indexOf('id="drumKit"')<html.indexOf('id="drumSync"'),'v1: before Sync');
  const page=read('src/ui2/page-drums.js');
- assert.match(page,/rate\?\.element,kit\?\.element,tempo/,'v2 transport order: Rate, Kit, tempo');
+ assert.match(page,/rate\?\.element,kit\?\.element,adoptButton\('drumKitsOpen'[^)]*\),tempo/,'v2 transport order: Rate, Kit, Kits…, tempo');
  assert.match(page,/kitSelect\?\.addEventListener\('drum-kit-state',\(\)=>kit\?\.refresh\(\)\)/);
 });
 
@@ -194,4 +194,17 @@ test('User kits (K9): apply and match use factory and user kits; every write goe
  const save=studio.slice(studio.indexOf('function saveUserKits('),studio.indexOf('function userKitIndex('));
  assert.match(save,/if\(userKitStorageError\)throw new Error\(/);
  assert.match(save,/fillDrumKitOptions\(\);\s*syncDrumKitPicker\(\);/);
+});
+
+test('Kit library (K10): the dialog has its lists, actions and status, and Kits… follows #drumKit',()=>{
+ const html=read('index.html');
+ for(const id of ['drumKitDialog','drumKitDialogTitle','drumKitClose','factoryKitList','userKitList','drumKitSave','drumKitSaveAs',
+  'drumKitRename','drumKitDelete','drumKitExport','drumKitExportAll','drumKitImport','drumKitFile','drumKitStatus','drumKitExportLink','drumKitsOpen'])
+  assert.ok(html.includes('id="'+id+'"'),id);
+ assert.match(html,/<dialog id="drumKitDialog" aria-labelledby="drumKitDialogTitle">/);
+ assert.match(html,/<output id="drumKitStatus" role="status" aria-live="polite">/);
+ const kit=html.indexOf('id="drumKit"'),open=html.indexOf('id="drumKitsOpen"');
+ assert.ok(kit<open&&open<html.indexOf('id="drumSync"'),'v1: Kits… right after the Kit picker');
+ const studio=read('src/sid-studio.js');
+ assert.match(studio,/mountDrumKitLibrary\(\{[\s\S]*?applyKit:applyKitById,[\s\S]*?importText:importUserKits\s*\}\)/);
 });
