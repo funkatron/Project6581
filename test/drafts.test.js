@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+ addDraft,clearDrafts,DRAFTS_STORAGE_KEY,draftsOfKind,keepDraft,MAX_DRAFTS_PER_KIND,
+ readDrafts,removeDraft,validateDraft,writeDrafts
+} from '../src/drafts.js';
+import {FACTORY_PRESETS} from '../src/preset-library.js';
+import {FACTORY_DRUM_KITS} from '../src/drum-kits.js';
+import {buildDrumGroove} from '../src/drum-groove.js';
+import {defaultDrumKit,defaultDrumSequence} from '../src/drum-step-sequencer.js';
+
+function memoryStorage(initial={}){
+ const items=new Map(Object.entries(initial));
+ return {
+  getItem:key=>items.has(key)?items.get(key):null,
+  setItem:(key,value)=>{items.set(key,String(value))},
+  items
+ };
+}
+function failingStorage(stored){
+ const storage=memoryStorage(stored===undefined?{}:{[DRAFTS_STORAGE_KEY]:stored});
+ storage.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+ return storage;
+}
+
+const presetData=(cutoff=1000)=>{
+ const settings=structuredClone(FACTORY_PRESETS[0].settings);
+ settings.sound.engines[0].filter.cutoff=100+cutoff;
+ return {settings};
+};
+const kitData=()=>({kit:FACTORY_DRUM_KITS[1]});
+const grooveData=(step=5)=>{
+ const drumSequence=defaultDrumSequence();
+ drumSequence.grid[0][step]=!drumSequence.grid[0][step];
+ return {groove:buildDrumGroove({name:'Groove',drumSequence,drumKit:defaultDrumKit()})};
+};
+const entry=(kind,name,data)=>({kind,name,data});
+
+test('each kind round-trips through storage, newest first',()=>{
+ const storage=memoryStorage();
+ let drafts=[];
+ drafts=addDraft(drafts,entry('preset','Bright Lead',presetData()),1000);
+ drafts=addDraft(drafts,entry('kit','Electro',kitData()),2000);
+ drafts=addDraft(drafts,entry('groove','Groove',grooveData()),3000);
+ writeDrafts(storage,drafts);
+ const {drafts:read,dropped}=readDrafts(storage);
+ assert.equal(dropped,0);
+ assert.deepEqual(read.map(draft=>draft.kind),['groove','kit','preset']);
+ assert.deepEqual(read,drafts);
+ assert.equal(draftsOfKind(read,'kit')[0].data.kit.id,FACTORY_DRUM_KITS[1].id);
+});
+
+test('a missing key reads as no drafts',()=>{
+ assert.deepEqual(readDrafts(memoryStorage()),{drafts:[],dropped:0});
+});
+
+test('past the limit the oldest draft of that kind goes, and other kinds stay',()=>{
+ let drafts=addDraft([],entry('kit','Kit',kitData()),0);
+ for(let i=1;i<=MAX_DRAFTS_PER_KIND+1;i++)drafts=addDraft(drafts,entry('preset','Sound '+i,presetData(i)),i);
+ const presets=draftsOfKind(drafts,'preset');
+ assert.equal(presets.length,MAX_DRAFTS_PER_KIND);
+ assert.equal(presets[0].name,'Sound '+(MAX_DRAFTS_PER_KIND+1));
+ assert.ok(!presets.some(draft=>draft.name==='Sound 1'),'the oldest preset draft went');
+ assert.equal(draftsOfKind(drafts,'kit').length,1);
+});
+
+test('the same changes kept again update the time instead of adding a row',()=>{
+ let drafts=addDraft([],entry('groove','Groove',grooveData()),100);
+ const first=drafts[0];
+ drafts=addDraft(drafts,entry('groove','Groove',grooveData()),200);
+ assert.equal(drafts.length,1);
+ assert.equal(drafts[0].id,first.id);
+ assert.equal(drafts[0].savedAt,200);
+ drafts=addDraft(drafts,entry('groove','Groove',grooveData(6)),300);
+ assert.equal(drafts.length,2,'different data adds a row');
+});
+
+test('only the newest draft of a kind is compared, so going back to older changes adds a row',()=>{
+ let drafts=addDraft([],entry('preset','A',presetData(1)),1);
+ drafts=addDraft(drafts,entry('preset','B',presetData(2)),2);
+ drafts=addDraft(drafts,entry('preset','A',presetData(1)),3);
+ assert.equal(drafts.length,3);
+});
+
+test('a stored list with one bad row reads the others and counts the bad one',()=>{
+ const good=addDraft([],entry('kit','Electro',kitData()),5)[0];
+ const bad={...good,id:'draft-bad',data:{kit:{...good.data.kit,sids:[]}}};
+ const storage=memoryStorage({[DRAFTS_STORAGE_KEY]:JSON.stringify({version:1,drafts:[bad,good]})});
+ const {drafts,dropped}=readDrafts(storage);
+ assert.equal(dropped,1);
+ assert.deepEqual(drafts.map(draft=>draft.id),[good.id]);
+});
+
+test('an unknown version, a non-list or bad JSON throws',()=>{
+ for(const stored of [JSON.stringify({version:2,drafts:[]}),JSON.stringify({version:1,drafts:{}}),'{nope'])
+  assert.throws(()=>readDrafts(memoryStorage({[DRAFTS_STORAGE_KEY]:stored})),RangeError,stored);
+});
+
+test('invalid drafts are refused',()=>{
+ const good=addDraft([],entry('preset','Sound',presetData()),1)[0];
+ assert.throws(()=>validateDraft({...good,kind:'song'}),RangeError);
+ assert.throws(()=>validateDraft({...good,name:''}),RangeError);
+ assert.throws(()=>validateDraft({...good,savedAt:Number.NaN}),RangeError);
+ assert.throws(()=>validateDraft({...good,id:''}),TypeError);
+ assert.throws(()=>validateDraft({...good,data:{}}));
+});
+
+test('a failed write leaves the stored drafts unchanged and rethrows the storage error',()=>{
+ const stored=JSON.stringify({version:1,drafts:addDraft([],entry('kit','Electro',kitData()),1)});
+ const storage=failingStorage(stored);
+ assert.throws(()=>keepDraft(storage,entry('preset','Sound',presetData()),2),{name:'QuotaExceededError'});
+ assert.equal(storage.items.get(DRAFTS_STORAGE_KEY),stored);
+});
+
+test('keepDraft reads storage fresh, so drafts written meanwhile by another tab stay',()=>{
+ const storage=memoryStorage();
+ keepDraft(storage,entry('preset','From this tab',presetData(1)),1);
+ const otherTab=addDraft(readDrafts(storage).drafts,entry('kit','From another tab',kitData()),2);
+ writeDrafts(storage,otherTab);
+ const drafts=keepDraft(storage,entry('preset','From this tab again',presetData(3)),3);
+ assert.deepEqual(drafts.map(draft=>draft.name),['From this tab again','From another tab','From this tab']);
+});
+
+test('remove and clear',()=>{
+ let drafts=addDraft([],entry('preset','A',presetData(1)),1);
+ drafts=addDraft(drafts,entry('kit','K',kitData()),2);
+ drafts=addDraft(drafts,entry('preset','B',presetData(2)),3);
+ assert.deepEqual(removeDraft(drafts,drafts[0].id).map(draft=>draft.name),['K','A']);
+ assert.deepEqual(clearDrafts(drafts,'preset').map(draft=>draft.name),['K']);
+});
