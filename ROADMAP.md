@@ -470,6 +470,8 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 
 **Goal (owner, 2026-12-13):** Audition patches, kits and grooves quickly while the drums or a synth sequence keep playing, without losing changes.
 
+Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7; decisions to confirm, and open question Q1 on which synth sequence plays after a preset load).
+
 - [ ] When a preset, kit or groove with unsaved changes is replaced by loading another, keep the changed one as a **draft** automatically instead of asking or discarding.
 - [ ] A **Drafts** section in each load/save dialog (Preset library, Kit library, grooves), most recent first; keep up to **20** drafts, dropping the oldest.
 - [ ] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
