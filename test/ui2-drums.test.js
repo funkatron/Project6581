@@ -206,5 +206,5 @@ test('Kit library (K10): the dialog has its lists, actions and status, and Kitsâ
  const kit=html.indexOf('id="drumKit"'),open=html.indexOf('id="drumKitsOpen"');
  assert.ok(kit<open&&open<html.indexOf('id="drumSync"'),'v1: Kitsâ€¦ right after the Kit picker');
  const studio=read('src/sid-studio.js');
- assert.match(studio,/mountDrumKitLibrary\(\{[\s\S]*?applyKit:applyKitById,[\s\S]*?importText:importUserKits\s*\}\)/);
+ assert.match(studio,/mountDrumKitLibrary\(\{[\s\S]*?applyKit:applyKitById,[\s\S]*?importText:importUserKits,[\s\S]*?applyDraft:applyKitDraft,[\s\S]*?\}\)/);
 });

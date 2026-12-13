@@ -1,4 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,stripPresetDrums,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 /** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
@@ -32,14 +33,6 @@ const TEXT={
  draftSaved:name=>`Saved ${name} from drafts`
 };
 
-/** {name, time} for a draft row: the time it was kept, with the date when not `now`'s day. */
-export function draftRowLabel(draft,now,locale){
- const kept=new Date(draft.savedAt),today=new Date(now);
- const sameDay=kept.getFullYear()===today.getFullYear()&&kept.getMonth()===today.getMonth()&&kept.getDate()===today.getDate();
- const options=sameDay?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
- return {name:draft.name,time:new Intl.DateTimeFormat(locale,options).format(kept)};
-}
-
 const presetStateListeners=new Set();
 /** UI v2 top bar: called after every render with {name, dirty, kind}. Returns an unsubscribe. */
 export function onPresetState(listener){
@@ -66,7 +59,7 @@ export function stepPresetKey(order,selected,delta){
 
 // Dialog, save, rename, import, and export. Applying a sound and switching
 // the SID model stay with the studio, which owns the keyboard and the engine.
-export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,isLoading,drafts}){
+export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,isLoading,drafts,keepOtherDrafts=()=>true}){
  const snapshotPresetSettings=snapshotSettings;
  const applyPresetSettings=applySettings;
  const setPresetLoading=setLoading;
@@ -204,12 +197,22 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    return true;
   }catch{return window.confirm(TEXT.draftNotKept)}
  }
+ /**
+  * Every draft a load of `incoming` settings keeps: the preset's own, then (from the studio)
+  * the kit when the preset draft doesn't hold it. False when the person chose to stay.
+  */
+ function keepDraftsBeforeLoad(incoming){
+  const presetChanged=presetDirty;
+  const presetHasDrums=currentPreset()?.settings.includesDrums??true;
+  if(!keepPresetDraftIfChanged())return false;
+  return keepOtherDrafts({presetChanged,presetHasDrums,replacesDrums:incoming.includesDrums!==false});
+ }
  function findDraft(id){return drafts.list('preset').find(draft=>draft.id===id)||null}
  async function loadDraft(id){
   if(isLoading())return;
   const draft=findDraft(id);
   if(!draft){renderPresetLibrary();return}
-  if(!keepPresetDraftIfChanged())return;
+  if(!keepDraftsBeforeLoad(draft.data.settings))return;
   setPresetLoading(true);
   try{
    await applyPresetSettings(draft.data.settings);
@@ -254,7 +257,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const source=kind==='factory'?FACTORY_PRESETS:kind==='user'?userPresets:null;
   const preset=source?.find(item=>item.id===id);
   if(!preset){presetMessage('Preset not found');return}
-  if(!keepPresetDraftIfChanged())return;
+  if(!keepDraftsBeforeLoad(preset.settings))return;
   setPresetLoading(true);
   try{
    const outcome=await applyPresetSettings(preset.settings);
@@ -442,7 +445,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   refreshDirty,
   async loadLabDraft(preset){
    if(isLoading())throw new Error('Wait for the current patch to finish loading.');
-   if(!keepPresetDraftIfChanged())return false;
+   if(!keepDraftsBeforeLoad(preset.settings))return false;
    setPresetLoading(true);
    try{
     await applyPresetSettings(preset.settings);

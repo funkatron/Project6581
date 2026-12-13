@@ -20,7 +20,10 @@
  *     draft brings the change back as unsaved; Save… on a draft saves it as a preset without
  *     touching the current sound; at most 20 drafts; when a draft can't be stored, the load
  *     asks first and Cancel keeps the sound; axe and keyboard checks on the library.
- *  6. No page errors.
+ *  6. D4, kit drafts: a lane edit then another kit from the readout keeps one kit draft; loading
+ *     it brings the edit back with the readout at "<name> *"; Save… makes it a user kit without
+ *     changing the current drums; the pattern keeps running throughout.
+ *  7. No page errors.
  *
  * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
  * playwright-core and axe-core in node_modules (npm i --no-save playwright-core axe-core).
@@ -47,7 +50,9 @@ const DRAFTS_KEY='project6581.drafts.v1';
 const MAX_DRAFTS=20;
 const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 // window.confirm / prompt: every dialog is recorded, and accepted unless acceptDialogs is false.
+// A prompt is answered with the next of promptAnswers, or its default.
 const dialogs=[];
+const promptAnswers=[];
 let acceptDialogs=true;
 const DRUM_STEPS=16;
 // A load may cost at most this many steps of jump (one sampling gap plus one restart).
@@ -285,6 +290,62 @@ async function presetDrafts(page){
  await page.locator('#presetClose').click();
 }
 
+const KIT_LEVEL='#drumGrid .ss-drums-lanename .ss-fader--h input[type="range"]';
+const kitDrafts=async page=>(await storedDrafts(page)).filter(draft=>draft.kind==='kit');
+const laneLevel=page=>page.locator(KIT_LEVEL).first().inputValue();
+const hook=(page,method)=>page.evaluate(method=>globalThis.__project6581Test[method](),method);
+async function chooseKit(page,name){
+ await page.locator('.ss-drums-kit').click();
+ await page.getByRole('listbox',{name:'Drum kit'}).getByRole('option',{name,exact:true}).click();
+}
+
+async function kitDraftChecks(page){
+ // The last section left a changed sound: loading Init keeps it as a preset draft. Start clean.
+ await loadPreset(page,'factory','init');
+ await page.evaluate(key=>localStorage.removeItem(key),DRAFTS_KEY);
+ await page.getByRole('tab',{name:/drums/i}).click();
+ await press(page,'drumSeqRun');
+ await waitForSteps(page,'drumStep',3);
+ await chooseKit(page,'Factory 6581');
+ const level=page.locator(KIT_LEVEL).first();
+ await level.focus();
+ await page.keyboard.press('ArrowDown');
+ await page.keyboard.press('ArrowDown');
+ const edited=await laneLevel(page);
+ dialogs.length=0;
+ await chooseKit(page,'Electro');
+ const kept=await kitDrafts(page);
+ check('kit drafts: another kit after a lane edit keeps one kit draft',kept.length===1&&dialogs.length===0);
+ check('kit drafts: a kit load keeps no preset draft',(await storedDrafts(page)).every(draft=>draft.kind==='kit'));
+
+ await page.click('#drumKitsOpen');
+ await page.locator('#kitDraftList button[data-draft-id]').first().click();
+ check('kit drafts: loading the draft brings the lane edit back',await laneLevel(page)===edited);
+ check('kit drafts: the readout shows the draft as changed',(await hook(page,'drumKitMatch'))?.edited!==false
+  &&await page.evaluate(()=>document.getElementById('drumKit').value)==='__current');
+ check('kit drafts: the loaded draft leaves the list',(await kitDrafts(page)).length===0);
+ await page.click('#drumKitClose');
+
+ await chooseKit(page,'Electro');
+ check('kit drafts: the loaded draft is kept again when replaced',(await kitDrafts(page)).length===1);
+ const before=await hook(page,'drumKitMatch');
+ await page.click('#drumKitsOpen');
+ const kitAudit=await page.evaluate(async()=>(await globalThis.axe.run('#drumKitDialog')).violations
+  .filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id));
+ check('kit drafts: axe has no serious or critical issues',kitAudit.length===0,kitAudit.join(', '));
+ const savedName='My draft kit '+Date.now();
+ promptAnswers.push(savedName);
+ await page.locator('#kitDraftList button[data-save-draft-id]').first().click();
+ await page.waitForFunction(()=>!document.querySelector('#kitDraftList button[data-draft-id]'));
+ check('kit drafts: Save… puts the draft in My kits',(await hook(page,'userKits')).some(kit=>kit.name===savedName));
+ check('kit drafts: Save… leaves the current drums as they were',JSON.stringify(await hook(page,'drumKitMatch'))===JSON.stringify(before));
+ await page.click('#drumKitClose');
+ const {drumStep}=await playback(page);
+ await page.waitForFunction(step=>globalThis.__project6581Test.playback().drumStep!==step,drumStep,{timeout:5000});
+ check('kit drafts: the pattern kept running',(await playback(page)).drumRunning);
+ await press(page,'drumSeqStop');
+}
+
 async function main(){
  const server=await serve();
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
@@ -293,7 +354,11 @@ async function main(){
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- page.on('dialog',dialog=>{dialogs.push(dialog.type());void(acceptDialogs?dialog.accept():dialog.dismiss())});
+ page.on('dialog',dialog=>{
+  dialogs.push(dialog.type());
+  const answer=dialog.type()==='prompt'?promptAnswers.shift():undefined;
+  void(acceptDialogs?dialog.accept(answer):dialog.dismiss());
+ });
  try{
   await page.goto(`http://localhost:${port}/?testHooks=1&ui=2`,{waitUntil:'domcontentloaded'});
   await ready(page);
@@ -359,6 +424,9 @@ async function main(){
 
   // 5. Preset drafts (D3).
   await presetDrafts(page);
+
+  // 6. Kit drafts (D4).
+  await kitDraftChecks(page);
 
   check('no page errors',errors.length===0,errors.join(' | '));
  }finally{

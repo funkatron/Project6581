@@ -125,3 +125,24 @@ export function createDraftStore(getStorage,clock=Date.now){
   clear:kind=>{writeDrafts(getStorage(),clearDrafts(stored(),kind))}
  };
 }
+
+/** {name, time} for a draft row: the time it was kept, with the date when not `now`'s day. */
+export function draftRowLabel(draft,now,locale){
+ const kept=new Date(draft.savedAt),today=new Date(now);
+ const sameDay=kept.getFullYear()===today.getFullYear()&&kept.getMonth()===today.getMonth()&&kept.getDate()===today.getDate();
+ const options=sameDay?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
+ return {name:draft.name,time:new Intl.DateTimeFormat(locale,options).format(kept)};
+}
+
+/**
+ * Which drafts a load keeps (decision 3): each changed item it replaces, unless a wider draft
+ * from the same load holds it. A preset draft with drums holds the kit and the pattern; a groove
+ * draft holds the kit. `replaces` lists the kinds the load replaces.
+ */
+export function draftsForLoad({presetChanged=false,presetHasDrums=false,kitChanged=false,grooveChanged=false,replaces=[]}){
+ const preset=replaces.includes('preset')&&presetChanged;
+ const presetHoldsDrums=preset&&presetHasDrums;
+ const groove=replaces.includes('groove')&&grooveChanged&&!presetHoldsDrums;
+ const kit=replaces.includes('kit')&&kitChanged&&!presetHoldsDrums&&!groove;
+ return DRAFT_KINDS.filter(kind=>({preset,kit,groove})[kind]);
+}

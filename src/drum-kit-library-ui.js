@@ -1,5 +1,6 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {parseKitFileText,serializeKitFile,serializeKitBank} from './drum-kit-library.js?v=__BUILD_ID__';
+import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 
 /**
  * Kit library dialog (drum kits plan, section 7, K10): Factory kits (read-only) and My kits,
@@ -30,7 +31,16 @@ const TEXT={
  downloadLink:'Download JSON',
  error:message=>'Kit error: '+message,
  storage:message=>'Saved kits are unavailable: '+message,
- idle:'Choose a kit, or save the current drums as your own.'
+ idle:'Choose a kit, or save the current drums as your own.',
+ noDrafts:'No drafts. Kit changes are kept here when you load another kit.',
+ saveDraftButton:'Save…',
+ // Starts with the button's visible text, so speech input can say what it sees.
+ saveDraft:name=>`Save… ${name} as a kit`,
+ promptSaveDraft:'Save this draft as a kit',
+ draftLoaded:name=>`Kit: ${name} · draft, not saved yet`,
+ draftSaved:name=>`Saved ${name} from drafts`,
+ confirmClear:count=>count===1?'Delete 1 kit draft? This cannot be undone.':`Delete ${count} kit drafts? This cannot be undone.`,
+ cleared:'Kit drafts cleared'
 };
 
 /**
@@ -68,9 +78,12 @@ export function kitFilename(name){
  * @param {object} deps $ (id lookup); getFactoryKits, getUserKits, getMatch, getCurrentName,
  *   getStorageError; applyKit(id), saveAs(name), saveOver(id), rename(id,name), remove(id),
  *   importText(text) → {added,replaced,renamed} (each may throw; the message is shown).
+ *   Drafts (drafts plan D4): getDrafts() → kit drafts, newest first; applyDraft(id), saveDraft(id,name),
+ *   clearDrafts(). applyKit and applyDraft return false when the person chose to keep the current drums.
  */
 export function mountDrumKitLibrary({$,getFactoryKits,getUserKits,getMatch,getCurrentName,getStorageError=()=>null,
- applyKit,saveAs,saveOver,rename,remove,importText,doc=globalThis.document,win=globalThis.window}){
+ applyKit,saveAs,saveOver,rename,remove,importText,getDrafts=()=>[],applyDraft,saveDraft,clearDrafts,
+ doc=globalThis.document,win=globalThis.window}){
  const dialog=$('drumKitDialog'),opener=$('drumKitsOpen');
  if(!dialog||!opener)return null;
  let downloadUrl=null;
@@ -99,6 +112,7 @@ export function mountDrumKitLibrary({$,getFactoryKits,getUserKits,getMatch,getCu
    userItems.push(empty);
   }
   $('userKitList').replaceChildren(...userItems);
+  renderDrafts();
   $('drumKitSave').disabled=!state.save;
   $('drumKitSaveAs').disabled=!state.saveAs;
   $('drumKitRename').disabled=!state.rename;
@@ -109,6 +123,30 @@ export function mountDrumKitLibrary({$,getFactoryKits,getUserKits,getMatch,getCu
   const storageError=getStorageError();
   if(text!==null)message(text);
   else message(storageError?TEXT.storage(storageError):TEXT.idle,{announce:false});
+ }
+ function renderDrafts(){
+  const list=$('kitDraftList');
+  if(!list)return;
+  const drafts=getDrafts(),now=Date.now();
+  const items=drafts.map(draft=>{
+   const {name,time}=draftRowLabel(draft,now);
+   const row=doc.createElement('div');row.className='draft-row';
+   const load=doc.createElement('button');
+   load.type='button';load.className='preset-item';load.dataset.draftId=draft.id;
+   const when=doc.createElement('span');when.className='preset-item-category';when.textContent=time;
+   load.append(doc.createTextNode(name),when);
+   const save=doc.createElement('button');
+   save.type='button';save.className='draft-save';save.dataset.saveDraftId=draft.id;
+   save.textContent=TEXT.saveDraftButton;save.setAttribute('aria-label',TEXT.saveDraft(name));
+   row.append(load,save);
+   return row;
+  });
+  if(!items.length){
+   const empty=doc.createElement('div');empty.className='preset-empty';empty.textContent=TEXT.noDrafts;
+   items.push(empty);
+  }
+  list.replaceChildren(...items);
+  $('kitDraftsClear').disabled=!drafts.length;
  }
  /** Runs an action; an error is shown in the status line instead of thrown. */
  function guard(work){
@@ -143,11 +181,34 @@ export function mountDrumKitLibrary({$,getFactoryKits,getUserKits,getMatch,getCu
    const button=event.target.closest?.('button.preset-item');
    if(!button||!$(listId).contains(button))return;
    guard(()=>{
-    applyKit(button.dataset.id);
+    if(applyKit(button.dataset.id)===false){render();return}
     render(TEXT.applied(button.textContent));
    });
   });
  }
+ $('kitDraftList')?.addEventListener('click',event=>{
+  const button=event.target.closest?.('button');
+  if(!button||!$('kitDraftList').contains(button))return;
+  const draft=getDrafts().find(row=>row.id===(button.dataset.draftId??button.dataset.saveDraftId));
+  guard(()=>{
+   if(!draft){render();return}
+   if(button.dataset.draftId){
+    if(applyDraft(draft.id)===false){render();return}
+    render(TEXT.draftLoaded(draft.name));
+    return;
+   }
+   const answer=win.prompt(TEXT.promptSaveDraft,suggestKitName(draft.name,[...getFactoryKits(),...getUserKits()]));
+   if(answer===null)return;
+   const kit=saveDraft(draft.id,answer);
+   render(TEXT.draftSaved(kit.name));
+  });
+ });
+ $('kitDraftsClear')?.addEventListener('click',()=>guard(()=>{
+  const count=getDrafts().length;
+  if(!count||!win.confirm(TEXT.confirmClear(count)))return;
+  clearDrafts();
+  render(TEXT.cleared);
+ }));
  $('drumKitSave').addEventListener('click',()=>guard(()=>{
   const kit=selectedUserKit();
   if(!kit)return;

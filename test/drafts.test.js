@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- addDraft,clearDrafts,createDraftStore,DRAFTS_STORAGE_KEY,draftsOfKind,keepDraft,MAX_DRAFTS_PER_KIND,
+ addDraft,clearDrafts,createDraftStore,draftRowLabel,DRAFTS_STORAGE_KEY,draftsForLoad,draftsOfKind,keepDraft,MAX_DRAFTS_PER_KIND,
  readDrafts,removeDraft,validateDraft,writeDrafts
 } from '../src/drafts.js';
 import {FACTORY_PRESETS} from '../src/preset-library.js';
-import {draftRowLabel} from '../src/preset-library-ui.js';
 import {FACTORY_DRUM_KITS} from '../src/drum-kits.js';
 import {buildDrumGroove} from '../src/drum-groove.js';
 import {defaultDrumKit,defaultDrumSequence} from '../src/drum-step-sequencer.js';
@@ -166,4 +165,23 @@ test('a draft row shows its name and the time it was kept, with the date on anot
  const yesterday=draftRowLabel({name:'Bass',savedAt:earlier.getTime()},now,'en-US');
  assert.equal(yesterday.time,new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',...time}).format(earlier));
  assert.notEqual(yesterday.time,today.time);
+});
+
+test('a load keeps one draft per changed item it replaces, unless a wider draft holds it',()=>{
+ const all=['preset','kit','groove'];
+ // A preset with drums replaces all three; the kept preset draft has drums.
+ for(const presetChanged of [false,true])for(const kitChanged of [false,true])for(const grooveChanged of [false,true]){
+  const kept=draftsForLoad({presetChanged,presetHasDrums:true,kitChanged,grooveChanged,replaces:all});
+  const expected=presetChanged?['preset']:grooveChanged?['groove']:kitChanged?['kit']:[];
+  assert.deepEqual(kept,expected,JSON.stringify({presetChanged,kitChanged,grooveChanged}));
+ }
+ // A preset draft without drums holds neither the kit nor the pattern.
+ assert.deepEqual(draftsForLoad({presetChanged:true,presetHasDrums:false,kitChanged:true,grooveChanged:true,replaces:all}),['preset','groove']);
+ assert.deepEqual(draftsForLoad({presetChanged:true,presetHasDrums:false,kitChanged:true,replaces:all}),['preset','kit']);
+ // A kit load replaces only the kit; a groove load replaces the kit and the pattern.
+ assert.deepEqual(draftsForLoad({presetChanged:true,presetHasDrums:true,kitChanged:true,replaces:['kit']}),['kit']);
+ assert.deepEqual(draftsForLoad({kitChanged:true,grooveChanged:true,replaces:['kit','groove']}),['groove']);
+ assert.deepEqual(draftsForLoad({kitChanged:true,replaces:['kit','groove']}),['kit']);
+ // A preset without drums replaces only the preset.
+ assert.deepEqual(draftsForLoad({kitChanged:true,grooveChanged:true,replaces:['preset']}),[]);
 });
