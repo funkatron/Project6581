@@ -457,6 +457,49 @@ async function stepChecks(page){
  check('steps: axe on the ▲ ▼ buttons has no serious or critical issues',audit.length===0,audit.join(', '));
 }
 
+// Groove drafts (D6): a changed pattern is kept when another groove loads.
+async function grooveDraftChecks(page){
+ await page.evaluate(key=>localStorage.removeItem(key),DRAFTS_KEY);
+ await page.getByRole('tab',{name:/drums/i}).click();
+ await press(page,'drumSeqRun');
+ await waitForSteps(page,'drumStep',3);
+ await openGrooves(page);
+ await page.locator('#userGrooveList button.preset-item').first().click();
+ await page.click('#drumGrooveClose');
+ await toggleCell(page,2);
+ await toggleCell(page,11);
+ const edited=await drumGrid(page);
+ dialogs.length=0;
+ await drumsCarryOn(page,'groove load after an edit',()=>page.click('#drumGrooveNext'));
+ const kept=await storedDrafts(page);
+ check('groove drafts: another groove after an edit keeps one groove draft',
+  kept.filter(draft=>draft.kind==='groove').length===1&&dialogs.length===0,JSON.stringify(kept.map(draft=>draft.kind)));
+ check('groove drafts: the groove draft holds the kit (no kit draft)',kept.every(draft=>draft.kind==='groove'));
+
+ await openGrooves(page);
+ await page.locator('#grooveDraftList button[data-draft-id]').first().click();
+ check('groove drafts: loading the draft brings the cells back',await drumGrid(page)===edited);
+ check('groove drafts: the loaded draft leaves the list',(await storedDrafts(page)).length===0);
+ await page.click('#drumGrooveClose');
+ await page.click('#drumGrooveNext');
+ check('groove drafts: the loaded draft is kept again when replaced',(await storedDrafts(page)).filter(draft=>draft.kind==='groove').length===1);
+
+ await openGrooves(page);
+ const audit=await page.evaluate(async()=>(await globalThis.axe.run('#drumGrooveDialog')).violations
+  .filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id));
+ check('groove drafts: axe has no serious or critical issues',audit.length===0,audit.join(', '));
+ const current=await drumGrid(page);
+ const savedName='Draft groove '+Date.now();
+ promptAnswers.push(savedName);
+ await page.locator('#grooveDraftList button[data-save-draft-id]').first().click();
+ await page.waitForFunction(()=>!document.querySelector('#grooveDraftList button[data-draft-id]'));
+ check('groove drafts: Save… puts the draft in My grooves',await grooveRow(page,savedName).count()===1);
+ check('groove drafts: Save… leaves the current pattern as it was',await drumGrid(page)===current);
+ await page.click('#drumGrooveClose');
+ check('groove drafts: the pattern kept running',(await playback(page)).drumRunning);
+ await press(page,'drumSeqStop');
+}
+
 async function main(){
  const server=await serve();
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
@@ -544,6 +587,9 @@ async function main(){
 
   // 8. Kit and groove ▲ ▼.
   await stepChecks(page);
+
+  // 9. Groove drafts (D6).
+  await grooveDraftChecks(page);
 
   check('no page errors',errors.length===0,errors.join(' | '));
  }finally{
