@@ -477,6 +477,14 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7). A preset 
 - [ ] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
 - [ ] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
 
+## Planned: load and save Game Arp sequences
+
+**Goal (owner, 2026-12-13):** Keep Game Arp sequences of your own and load them back, as kits and grooves are for the drums.
+
+- [ ] Save the current Game Arp sequence (steps, length, style and rate) as a named sequence, and load it back.
+- [ ] Import and export sequences as files.
+- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). This needs a plan before any code.
+
 ## Planned investigation: audio-clock LFO scheduling
 
 **Goal:** Replace main-thread timer-driven SID modulation with timing derived from the audio engine, without increasing audible latency or undermining future multi-SID operation.
