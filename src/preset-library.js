@@ -232,6 +232,8 @@ export function validatePresetSettings(value){
  const arp=object(perf.arp,'arpeggiator'),game=object(perf.game,'Game Arp');
  const routing=object(perf.routing??DEFAULT_ROUTING,'routing');
  return {
+  // Presets saved before K6 all hold their drums, so a missing flag means "with drums".
+  includesDrums:boolean(root.includesDrums??true,'includes drums'),
   sound:{
    engines,
    instrument:{
@@ -291,6 +293,28 @@ export function cleanPresetName(name){
   throw new RangeError('Preset name must be 1–64 characters without control characters');
  return trimmed;
 }
+/** SID 4–6 (engine indexes 3–5): the drum chips. */
+export const PRESET_DRUM_ENGINE_START=3;
+/**
+ * Settings as stored and exported: a preset without drums (`includesDrums:false`) drops the
+ * drum pattern, kit, drum buses and drum LFOs. With drums, the settings are returned as they are.
+ */
+export function stripPresetDrums(settings){
+ if(settings.includesDrums!==false)return settings;
+ const {drumBuses:_drumBuses,drumLfos:_drumLfos,...sound}=settings.sound;
+ const {drumSequence:_drumSequence,drumKit:_drumKit,...performance}=settings.performance;
+ return {...settings,includesDrums:false,sound,performance};
+}
+/**
+ * The part of the settings a preset load applies, for the unsaved-changes check. Without drums
+ * that leaves out the drum fields and, for SID 4–6, everything except pan.
+ */
+export function presetComparableSettings(settings){
+ const stored=stripPresetDrums(settings);
+ if(stored.includesDrums!==false)return stored;
+ const engines=stored.sound.engines.map((engine,i)=>i<PRESET_DRUM_ENGINE_START?engine:{pan:engine.pan});
+ return {...stored,sound:{...stored.sound,engines}};
+}
 /** True when loading `next` over `previous` must silence active voices (routing, allocation, or chip model). */
 export function presetLoadRequiresSilence(previous,next){
  const a=validatePresetSettings(previous);
@@ -299,7 +323,9 @@ export function presetLoadRequiresSilence(previous,next){
  if(pr.keyboard!==nr.keyboard||pr.arp!==nr.arp||pr.game!==nr.game)return true;
  const pi=a.sound.instrument, ni=b.sound.instrument;
  if(pi.voiceCount!==ni.voiceCount||pi.unisonCount!==ni.unisonCount||pi.mode!==ni.mode)return true;
- for(let i=0;i<a.sound.engines.length;i++){
+ // A preset without drums leaves SID 4–6 as they are, so their model and voice don't count.
+ const chips=b.includesDrums?a.sound.engines.length:PRESET_DRUM_ENGINE_START;
+ for(let i=0;i<chips;i++){
   const pe=a.sound.engines[i], ne=b.sound.engines[i];
   if(pe.model!==ne.model)return true;
   if(Boolean(pe.voice?.enabled)!==Boolean(ne.voice?.enabled))return true;
@@ -323,6 +349,8 @@ function applyEnginePatch(engine,patch={}){
 }
 function factory(id,name,category,patch={}){
  const settings=defaultPresetSettings();
+ // Factory sounds leave the drums alone (drum kits plan, K6).
+ settings.includesDrums=false;
  if(patch.voice)Object.assign(settings.sound.engines[0].voice,patch.voice);
  if(patch.instrument){
   Object.assign(settings.sound.instrument,patch.instrument);
@@ -1151,16 +1179,19 @@ export function writeUserPresets(storage,presets){
  const safe=presets.map(p=>validatePreset(p,{requireId:true}));
  unique(safe);
  // Validate and serialize before touching storage. One atomic storage update.
- storage.setItem(PRESET_STORAGE_KEY,JSON.stringify({version:PRESET_VERSION,presets:safe}));
+ storage.setItem(PRESET_STORAGE_KEY,JSON.stringify({version:PRESET_VERSION,presets:safe.map(storedPreset)}));
  return safe;
 }
+function storedPreset(preset){
+ return {...preset,settings:stripPresetDrums(preset.settings)};
+}
 export function exportPreset(preset){
- return JSON.stringify({type:'project6581-preset',version:PRESET_VERSION,preset:validatePreset(preset)},null,2);
+ return JSON.stringify({type:'project6581-preset',version:PRESET_VERSION,preset:storedPreset(validatePreset(preset))},null,2);
 }
 export function exportPresetBank(presets){
  const safe=presets.map(p=>validatePreset(p));
  if(safe.length>MAX_USER_PRESETS)throw new RangeError('Too many presets to export');
- return JSON.stringify({type:'project6581-preset-bank',version:PRESET_VERSION,presets:safe},null,2);
+ return JSON.stringify({type:'project6581-preset-bank',version:PRESET_VERSION,presets:safe.map(storedPreset)},null,2);
 }
 function normalizeImportedPreset(preset){
  const base=object(preset,'preset');

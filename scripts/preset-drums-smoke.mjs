@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+/**
+ * Browser smoke test for drums in synth presets (drum kits plan, K6): the real app in
+ * headless Chrome with ?testHooks=1&ui=2.
+ *
+ * Checks (each prints PASS/FAIL):
+ *  1. At load (the startup preset Init has no drums) the kit is Factory 6581, unedited, and the
+ *     drum controls are set up (local BPM inert while Sync is on).
+ *  2. A drum cell set by hand survives loading factory sounds (one load that needs silence,
+ *     one that doesn't, then Init), and a running drum pattern keeps running.
+ *  3. A stored with-drums user preset (seeded before the page loads) loads its pattern and kit.
+ *  4. After loading a stored no-drums user preset, a drum lane level edit doesn't mark it
+ *     unsaved; a master BPM edit does.
+ *
+ * Needs dist/residfp.wasm (npm run build:wasm, or copy the deployed one) and Chrome;
+ * playwright-core in node_modules (npm i --no-save playwright-core).
+ *   node scripts/preset-drums-smoke.mjs [--port 8779]
+ */
+import {createServer} from 'node:http';
+import {createReadStream,existsSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright-core';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const args=process.argv.slice(2);
+const port=Number(args[args.indexOf('--port')+1])||8779;
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
+const PRESET_KEY='project6581.user-presets.v6';
+// From Init: this load needs silence (more voices), this one doesn't.
+const FACTORY_SILENCING='deep-bass';
+const FACTORY_QUIET='showcase-follin-ghouls';
+const KICK=0,TEST_STEP=6;
+const SAVED_NAME='Smoke saved';
+
+function serve(){
+ return new Promise(resolve=>{
+  const server=createServer((req,res)=>{
+   const url=(req.url??'/').split('?')[0];
+   const file=path.join(root,decodeURIComponent(url==='/'?'/index.html':url));
+   if(!file.startsWith(root)||!existsSync(file)){res.writeHead(404);res.end();return}
+   res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream',
+    'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'});
+   createReadStream(file).pipe(res);
+  });
+  server.listen(port,()=>resolve(server));
+ });
+}
+
+const results=[];
+function check(name,ok,detail){
+ results.push({name,ok});
+ console.log((ok?'PASS':'FAIL')+'  '+name+(detail?'  ('+detail+')':''));
+}
+
+async function openPage(browser){
+ const context=await browser.newContext({viewport:{width:1366,height:1024}});
+ const page=await context.newPage();
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('dialog',dialog=>dialog.type()==='prompt'?dialog.accept(SAVED_NAME):dialog.accept());
+ return {context,page,errors};
+}
+
+async function ready(page){
+ await page.waitForFunction(()=>document.querySelectorAll('#keyboard .key').length>=12,null,{timeout:60000});
+ await page.click('#keyboard .key');
+ await page.waitForFunction(()=>globalThis.__project6581Test?.ready?.(),null,{timeout:120000});
+}
+
+const hooks=(page,method,...a)=>page.evaluate(({method,a})=>globalThis.__project6581Test[method](...a),{method,a});
+const kickCell=page=>page.evaluate(({lane,step})=>globalThis.__project6581Test.getDrumSequence().grid[lane][step],{lane:KICK,step:TEST_STEP});
+const presetName=page=>page.locator('#presetCurrent').textContent();
+
+async function loadPreset(page,kind,id){
+ await page.locator('#presetOpen').click();
+ await page.locator(`#${kind==='factory'?'factoryPresetList':'userPresetList'} button[data-id="${id}"]`).click();
+ await page.waitForFunction(()=>document.getElementById('presetDialog')?.open===false,null,{timeout:25000});
+}
+
+/**
+ * Seeds the user bank, then reloads. The no-drums preset starts from one saved by the app
+ * (Save as), so it holds what a load applies (a load replaces the Game Arp sequence with the
+ * built-in phrase, which defaultPresetSettings() doesn't have).
+ */
+async function seedUserPresets(page){
+ await page.locator('#presetOpen').click();
+ await page.locator('#presetSaveAs').click();
+ await page.locator('#presetClose').click();
+ await page.evaluate(async ({key,lane,step,saved})=>{
+  const {defaultPresetSettings,stripPresetDrums}=await import('./src/preset-library.js');
+  const {factoryDrumKit,kitPatch}=await import('./src/drum-kits.js');
+  const withDrums=defaultPresetSettings();
+  const patch=kitPatch(factoryDrumKit('electro'));
+  withDrums.performance.drumKit=patch.drumKit;
+  patch.engines.forEach((engine,i)=>Object.assign(withDrums.sound.engines[3+i],engine,{filter:{...engine.filter}}));
+  withDrums.sound.drumBuses=patch.engines.map(engine=>({filter:{...engine.filter}}));
+  withDrums.sound.drumLfos=patch.drumLfos;
+  withDrums.performance.drumSequence.grid[lane][step]=!withDrums.performance.drumSequence.grid[lane][step];
+  delete withDrums.includesDrums; // as saved before K6
+  const base=JSON.parse(localStorage.getItem(key)).presets.find(preset=>preset.name===saved).settings;
+  const noDrums=stripPresetDrums({...base,includesDrums:false});
+  localStorage.setItem(key,JSON.stringify({version:6,presets:[
+   {id:'smoke-with-drums',name:'Smoke with drums',settings:withDrums},
+   {id:'smoke-no-drums',name:'Smoke no drums',settings:noDrums}
+  ]}));
+ },{key:PRESET_KEY,lane:KICK,step:TEST_STEP,saved:SAVED_NAME});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await ready(page);
+}
+
+async function main(){
+ if(!existsSync(path.join(root,'dist/residfp.wasm')))throw new Error('Missing dist/residfp.wasm — npm run build:wasm');
+ const server=await serve();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
+  args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+ try{
+  const {context,page,errors}=await openPage(browser);
+  await page.goto(`http://127.0.0.1:${port}/index.html?testHooks=1&ui=2`,{waitUntil:'domcontentloaded'});
+  await ready(page);
+
+  const bootKit=await hooks(page,'drumKitMatch');
+  check('boot: kit is Factory 6581, unedited',bootKit?.id==='factory-6581'&&bootKit.edited===false,JSON.stringify(bootKit));
+  // Sync is on by default, so the drum local BPM is set aside as at every boot before K6.
+  check('boot: drum local BPM inert while Sync is on',await page.evaluate(()=>
+   document.getElementById('drumSync').checked&&document.querySelector('.drum-local-bpm').hasAttribute('inert')));
+
+  const before=await kickCell(page);
+  await hooks(page,'setDrumCell','kick',TEST_STEP,!before);
+  await hooks(page,'drumPreview',true);
+  for(const id of [FACTORY_SILENCING,FACTORY_QUIET,'init']){
+   await loadPreset(page,'factory',id);
+   check('factory '+id+': drum cell kept',await kickCell(page)===!before);
+   check('factory '+id+': drum pattern still running',await hooks(page,'drumRunning')===true);
+  }
+  await hooks(page,'drumPreview',false);
+
+  await seedUserPresets(page);
+  const seededBefore=await kickCell(page);
+  await loadPreset(page,'user','smoke-with-drums');
+  const withKit=await hooks(page,'drumKitMatch');
+  check('with-drums preset: its kit loads',withKit?.id==='electro'&&withKit.edited===false,JSON.stringify(withKit));
+  check('with-drums preset: its pattern loads',await kickCell(page)===!seededBefore);
+
+  await loadPreset(page,'user','smoke-no-drums');
+  check('no-drums preset: kit left as it was',(await hooks(page,'drumKitMatch'))?.id==='electro');
+  await page.getByRole('tab',{name:/drums/i}).click();
+  const level=page.locator('#drumGrid .ss-drums-lanename .ss-fader--h input[type="range"]').first();
+  await level.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  const afterLevel=await presetName(page);
+  check('no-drums preset: lane level edit is not an unsaved change',!afterLevel.endsWith('•'),afterLevel);
+  await page.evaluate(()=>{
+   const bpm=document.getElementById('masterBpm');
+   bpm.value=String(Number(bpm.value)===120?121:120);
+   bpm.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  const afterBpm=await presetName(page);
+  check('no-drums preset: master BPM edit is an unsaved change',afterBpm.endsWith('•'),afterBpm);
+
+  check('no page errors',errors.length===0,errors.join('; '));
+  await context.close();
+ }finally{
+  await browser.close();
+  server.close();
+ }
+ const failed=results.filter(result=>!result.ok);
+ console.log('\n'+(results.length-failed.length)+'/'+results.length+' checks passed');
+ if(failed.length)process.exitCode=1;
+}
+
+await main();
