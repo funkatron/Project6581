@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- addDraft,clearDrafts,DRAFTS_STORAGE_KEY,draftsOfKind,keepDraft,MAX_DRAFTS_PER_KIND,
+ addDraft,clearDrafts,createDraftStore,DRAFTS_STORAGE_KEY,draftsOfKind,keepDraft,MAX_DRAFTS_PER_KIND,
  readDrafts,removeDraft,validateDraft,writeDrafts
 } from '../src/drafts.js';
 import {FACTORY_PRESETS} from '../src/preset-library.js';
+import {draftRowLabel} from '../src/preset-library-ui.js';
 import {FACTORY_DRUM_KITS} from '../src/drum-kits.js';
 import {buildDrumGroove} from '../src/drum-groove.js';
 import {defaultDrumKit,defaultDrumSequence} from '../src/drum-step-sequencer.js';
@@ -127,4 +128,42 @@ test('remove and clear',()=>{
  drafts=addDraft(drafts,entry('preset','B',presetData(2)),3);
  assert.deepEqual(removeDraft(drafts,drafts[0].id).map(draft=>draft.name),['K','A']);
  assert.deepEqual(clearDrafts(drafts,'preset').map(draft=>draft.name),['K']);
+});
+
+test('the draft store keeps, lists, removes and clears one kind at a time',()=>{
+ const storage=memoryStorage();
+ let now=1000;
+ const store=createDraftStore(()=>storage,()=>now);
+ store.keep(entry('preset','Bass',presetData(1)));
+ now=2000;
+ store.keep(entry('preset','Lead',presetData(2)));
+ store.keep(entry('kit','Kit',kitData()));
+ const presets=store.list('preset');
+ assert.deepEqual(presets.map(draft=>draft.name),['Lead','Bass']);
+ assert.equal(presets[0].savedAt,2000);
+ store.remove(presets[0].id);
+ assert.deepEqual(store.list('preset').map(draft=>draft.name),['Bass']);
+ store.clear('preset');
+ assert.equal(store.list('preset').length,0);
+ assert.equal(store.list('kit').length,1,'clearing presets leaves kit drafts');
+});
+
+test('without storage the store lists no drafts and refuses to keep one',()=>{
+ const unavailable=createDraftStore(()=>{throw new Error('SecurityError')});
+ assert.deepEqual(unavailable.list('preset'),[]);
+ assert.throws(()=>unavailable.keep(entry('preset','Bass',presetData())));
+ const full=createDraftStore(()=>failingStorage());
+ assert.throws(()=>full.keep(entry('preset','Bass',presetData())),{name:'QuotaExceededError'});
+});
+
+test('a draft row shows its name and the time it was kept, with the date on another day',()=>{
+ const now=new Date(2026,11,13,15,30).getTime();
+ const time={hour:'numeric',minute:'2-digit'};
+ const today=draftRowLabel({name:'Bass',savedAt:new Date(2026,11,13,9,5).getTime()},now,'en-US');
+ assert.equal(today.name,'Bass');
+ assert.equal(today.time,new Intl.DateTimeFormat('en-US',time).format(new Date(2026,11,13,9,5)));
+ const earlier=new Date(2026,11,12,9,5);
+ const yesterday=draftRowLabel({name:'Bass',savedAt:earlier.getTime()},now,'en-US');
+ assert.equal(yesterday.time,new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',...time}).format(earlier));
+ assert.notEqual(yesterday.time,today.time);
 });

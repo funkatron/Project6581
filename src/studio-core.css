@@ -224,8 +224,17 @@ button,select,.master-tempo input{font-family:inherit}
 .preset-item{width:100%;min-height:40px;padding:8px 10px;text-align:left;border-radius:7px;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 .preset-item[aria-current="true"]{border-color:#f3bd78;background:#80522e}
 .preset-item-category{display:block;color:#b6c2d2;font-size:10px;margin-top:2px}
+#presetDialog .preset-item[aria-current="true"] .preset-item-category{color:#f1f5f9}
 .preset-category-heading{position:sticky;top:0;z-index:1;padding:7px 8px 5px;margin-top:6px;background:#162232;border-bottom:1px solid #34455a;color:#f3bd78;font-size:11px;font-weight:700;letter-spacing:.03em}
 .preset-empty{font-size:11px;padding:8px;color:#b6c2d2}
+/* Drafts (drafts plan D3): a full-width group under the library columns; each row loads or saves a draft. */
+.draft-group{margin-top:10px}
+.draft-group-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.draft-group-header h3{margin:0}
+.draft-list{max-height:min(24dvh,200px);min-height:48px}
+.draft-row{display:flex;gap:6px;align-items:stretch}
+.draft-row .preset-item{flex:1 1 auto;min-width:0}
+.draft-row .draft-save{flex:none;min-height:40px}
 .preset-actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
 .preset-actions button{min-height:40px;padding:7px 9px;font-size:12px}
 .preset-actions button:disabled{opacity:.48}
