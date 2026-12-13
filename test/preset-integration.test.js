@@ -52,9 +52,9 @@ test('preset loading restores performance settings without stored notes or autop
  assert.match(script,/routing:performanceRouting\.getState\(\)/);
  assert.match(script,/performanceRouting\.applyFromPreset/);
  assert.match(script,/presetLoadRequiresSilence/);
- assert.match(script,/if\(silenceAudio\)panic\(\);\s*resetPerformanceGenerators\(\{keepDrums\}\)/);
+ assert.match(script,/if\(silenceAudio\)panic\(\);\s*resetPerformanceGenerators\(\{keepDrums:true,keepPhrase:playback\.phrase\}\)/);
  assert.match(script,/await sidAudio\.setChipModel\(chip,engines\[chip\]\.model\)/);
- assert.match(script,/game\.step=0;arp\.root=null/);
+ assert.match(script,/else\{transport\.clearNotes\(\);arp\.step=0;game\.step=0;seqPreview=false\}/,'with nothing playing, a load clears notes and steps');
  assert.match(script,/instrument:performanceInstrument\.getState\(\)/);
  assert.match(script,/performanceInstrument\.applyFromPreset/);
  assert.match(script,/\$\('gameRate'\)\.value=String\(next\.performance\.game\.rate\)/);

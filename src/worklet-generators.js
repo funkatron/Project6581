@@ -15,7 +15,8 @@ import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=__BUILD_ID
 // The page still decides when the generators run: restartGenerators() sends
 //   {type:'sequencer-generators', action:'run', run, firstAt, rootOn, gameOn,
 //    seqPreview, previewRootMidi, route, voiceEnabled:[3 booleans]}
-// with firstAt 50 ms ahead (as Worklet drum timing). 'config' updates the same
+// with firstAt 50 ms ahead (as Worklet drum timing). Optional rootStep and gameStep start
+// the clocks mid-phrase; each step report carries `position`, the clock's next step. 'config' updates the same
 // fields (no restart), 'stop' ends the run with the page's gameStop() note-off,
 // 'release-root' {note} is the page's keyUp() re-pick of the Root Arp root.
 // Rates, phrase, pattern, held/latched notes and the scale come from the
@@ -36,6 +37,8 @@ import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=__BUILD_ID
 // for the studio trace.
 
 export const GENERATORS_MESSAGE='sequencer-generators';
+/** A run's first step: a whole number of steps from 0, else 0. */
+const startStep=value=>Number.isInteger(value)&&value>0?value:0;
 export const GENERATORS_STATUS='sequencer-generators-status';
 const MAX_STEPS_PER_BLOCK=8;
 const MAX_REPORTED=128;
@@ -199,6 +202,8 @@ export function createWorkletGenerators({sampleRate,notes}){
    if(!notes?.ready){error='note controller not ready';return}
    run={id:message.run,rootOn:false,gameOn:false,seqPreview:false,previewRootMidi:48,route:'all',voiceEnabled:[true,true,true]};
    configure(message);
+   // A load while the phrase plays carries on from the page's steps (drafts plan D1); else step 0.
+   arp.skip({root:startStep(message.rootStep),game:startStep(message.gameStep)});
    const anchor=Math.round(message.firstAt*sampleRate);
    lead=anchor-frame;error=null;
    // rootStepMs/gameStepMs: step lengths at an outside tempo (MIDI clock); else the mirrored transport's.
@@ -223,7 +228,7 @@ export function createWorkletGenerators({sampleRate,notes}){
      const result=arp.rootStep({notes:arpNotes(transport),pattern:transport.arp.pattern,
       phraseLength:transport.game.sequence.length,gameTrigger:transport.arp.gameTrigger,resolve});
      counts.steps++;
-     report(steps,{run:run.id,clock:'root',n:step.n,frame:step.frame,highlight:result.highlight,status:result.status});
+     report(steps,{run:run.id,clock:'root',n:step.n,frame:step.frame,position:arp.rootClock.step,highlight:result.highlight,status:result.status});
      continue;
     }
     if(!clocks.game.running)continue;
@@ -240,7 +245,7 @@ export function createWorkletGenerators({sampleRate,notes}){
     }
     apply(result.events);
     report(steps,{run:run.id,clock:'game',n:step.n,frame:step.frame,stepIndex:result.stepIndex,
-     highlight:result.highlight,status:result.status});
+     position:arp.gameClock.step,highlight:result.highlight,status:result.status});
    }
    if(run&&clocks.game.running)gateOffs(blockEnd-1);
   },

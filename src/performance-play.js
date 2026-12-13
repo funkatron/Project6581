@@ -214,10 +214,13 @@ export function mountPerformance({
  /**
   * delayMs (MIDI start): the first step is that far from now, with no worklet lead
   * and no drum phase lock (the MIDI clock decides where the step goes).
+  * keepStep: carry on from arp.step and game.step instead of the first step (a load
+  * while the phrase plays, drafts plan D1). Steps wrap on the phrase length.
   */
- function restartGenerators({delayMs:forcedDelayMs=null}={}){
+ function restartGenerators({delayMs:forcedDelayMs=null,keepStep=false}={}){
   const seqPreview=isSeqPreview();
-  stopGenerators();arp.step=0;game.step=0;
+  stopGenerators();
+  if(!keepStep){arp.step=0;game.step=0}
   if(!gameEnabled()&&!arpEnabled()){
    // Return physically held keys to direct sound; never retain stale latches.
    transport.clearLatched();
@@ -299,6 +302,8 @@ export function mountPerformance({
    if(!game.worklet||step.run!==game.workletRun)continue;
    if(step.clock==='gate'){getArpKeyVisual().clear('game');continue}
    if(step.clock==='root'){
+    // The worklet's next step, so a restart with keepStep carries on from it.
+    if(Number.isInteger(step.position))arp.step=step.position;
     applyStep({events:[],highlight:step.highlight??{}});
     $('arpStatus').textContent=step.status?.type==='idle'?'No notes held':
      'Root Arp · '+noteName(step.status.note)+' · '+step.status.count+' notes';
@@ -311,6 +316,7 @@ export function mountPerformance({
     $('arpStatus').textContent='No notes held';
     continue;
    }
+   if(Number.isInteger(step.position))game.step=step.position;
    highlightStep(step.stepIndex);
    applyStep({events:[],highlight:step.highlight??{}});
    const status=step.status;

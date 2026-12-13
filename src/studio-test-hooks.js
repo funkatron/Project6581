@@ -51,6 +51,7 @@ export function mountStudioTestHooks({
  deleteUserKit,
  importUserKits,
  getUserKits,
+ getPlayback,
 }){
  return {
   ready:()=>Boolean(getSidReady()),
@@ -100,5 +101,7 @@ export function mountStudioTestHooks({
   /** Adds the kits in a kit or bank file's text; returns {added,replaced,renamed}. */
   importUserKits:text=>importUserKits(text),
   userKits:()=>getUserKits?.()??[],
+  /** Drums and synth phrase: running flags, steps and the Game Arp sequence (drafts plan D1). */
+  playback:()=>getPlayback?.()??null,
  };
 }

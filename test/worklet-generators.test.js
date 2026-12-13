@@ -36,7 +36,7 @@ function recorder(now){
   off(note,token){calls.push(['off',note,byToken.get(token)??null,null,now()])}};
 }
 
-function runPage({transport,sequence,route,enabled=[true,true,true],root=false,preview=false,octave=3,ms,changes=[],arp={step:0,root:null,timer:null,last:null}}){
+function runPage({transport,sequence,route,enabled=[true,true,true],root=false,preview=false,octave=3,ms,changes=[],arp={step:0,root:null,timer:null,last:null},gameStep=0}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
  const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
@@ -58,7 +58,7 @@ function runPage({transport,sequence,route,enabled=[true,true,true],root=false,p
   let activeSeqStep=-1;
   const api=mountPerformance({
    $,names:NAMES,keyboardState:{octave},
-   arp,game:{step:0,timer:null,last:null,gateTimer:null},
+   arp,game:{step:gameStep,timer:null,last:null,gateTimer:null},
    directOwned:new Set(),performanceNote:note=>transport.resolveNote(note),
    play:(note,source)=>scope.play(note,source),stop:(note,source)=>scope.stop(note,source),
    silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
@@ -70,7 +70,7 @@ function runPage({transport,sequence,route,enabled=[true,true,true],root=false,p
    performanceArp:{set:()=>{}},transport,...clock
   });
   transport.setSequence(sequence);api.renderSequenceSteps();
-  api.restartGenerators();
+  api.restartGenerators({keepStep:gameStep>0});
   let at=0;
   for(const [time,change] of changes){clock.advance(time-at);at=time;change()}
   clock.advance(ms-at);
@@ -80,7 +80,7 @@ function runPage({transport,sequence,route,enabled=[true,true,true],root=false,p
  return rec.calls;
 }
 
-function runWorklet({transport,sequence,route,enabled=[true,true,true],root=false,preview=false,octave=3,ms,changes=[]}){
+function runWorklet({transport,sequence,route,enabled=[true,true,true],root=false,preview=false,octave=3,ms,changes=[],gameStep}){
  transport.setSequence(sequence);
  let frame=0,tokens=0;
  const rec=recorder(()=>frame*1000/RATE);
@@ -89,7 +89,7 @@ function runWorklet({transport,sequence,route,enabled=[true,true,true],root=fals
   release:(note,token)=>{rec.off(note,token);return 0}};
  const generators=createWorkletGenerators({sampleRate:RATE,notes});
  generators.control({type:GENERATORS_MESSAGE,action:'run',run:1,firstAt:0,rootOn:root,gameOn:true,seqPreview:preview,
-  previewRootMidi:(octave+1)*12,route,voiceEnabled:enabled},transport.getState(),0);
+  previewRootMidi:(octave+1)*12,route,voiceEnabled:enabled,gameStep},transport.getState(),0);
  const pending=[...changes];
  const end=Math.round(ms*RATE/1000);
  for(;frame<end;frame+=BLOCK){
@@ -151,6 +151,26 @@ test('held notes change mid-run and the last key is released: the Game Arp stops
  assert.ok(page.some(call=>call[1]===65),'the new root played');
  assert.ok(report.steps.some(step=>step.stop),'the worklet reported the stop');
  assert.equal(generators.owners.size,0,'nothing left sounding');
+});
+
+test('a restart that keeps the step carries on mid-phrase, on the page and in the worklet alike (drafts plan D1)',()=>{
+ const sequence=sequenceForStyle('action');
+ const fromStart=runPage({transport:transportWith({masterBpm:120,game:{rate:4}})(),sequence,route:'sid1',ms:2990});
+ const {page,report}=assertParity({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence,route:'sid1',ms:2990,gameStep:5});
+ assert.notDeepEqual(page.map(call=>call[1]),fromStart.map(call=>call[1]),'not the phrase from its first step');
+ const game=report.steps.filter(step=>step.clock==='game');
+ assert.equal(game[0].stepIndex,5,'the first step played is step 6 of the phrase');
+ assert.equal(game[0].position,6,'each report gives the next step, so a later restart can carry on');
+});
+
+test('a run starts at step 0 when its start step is missing or not a whole number',()=>{
+ const transport=transportWith({masterBpm:120,game:{rate:4}})();
+ for(const gameStep of [undefined,-3,2.5,'4']){
+  const generators=createWorkletGenerators({sampleRate:RATE,notes:{ready:true,play:()=>({token:1}),release:()=>{}}});
+  generators.control({action:'run',run:1,firstAt:0,gameOn:true,route:'sid1',gameStep},transport.getState(),0);
+  generators.block(BLOCK,transport.getState());
+  assert.equal(generators.takeReport().steps[0].stepIndex,0,String(gameStep));
+ }
 });
 
 test('preview with no held key plays from the keyboard octave',()=>{
