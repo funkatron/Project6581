@@ -1106,6 +1106,7 @@ function currentDrumKitMatch(){
 const draftStore=createDraftStore(()=>window.localStorage);
 const DRAFT_TEXT={
  kitNotKept:'Your kit changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
+ grooveNotKept:'Your pattern changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
  draftGone:'That draft is no longer kept'
 };
 // The drums as last loaded or saved, to tell whether they changed since (drafts plan D4).
@@ -1115,13 +1116,20 @@ const kitContent=()=>JSON.stringify(currentKitDefinition('current','current'));
 function markKitLoaded(){kitBaseline=kitContent()}
 function kitChanged(){return kitBaseline===null||kitContent()!==kitBaseline}
 /**
- * Before a load replaces `replaces` (kinds): keeps a kit draft when the drums changed and no
- * wider draft from the same load holds them (decision 3). The Preset library keeps its own
- * draft and passes whether it changed. False when a draft couldn't be kept and the person
- * chose to keep what they have.
+ * Before a load replaces `replaces` (kinds): keeps a groove draft when the pattern or kit
+ * changed, else a kit draft when the drums changed, unless a wider draft from the same load
+ * holds them (decision 3). The Preset library keeps its own draft and passes whether it
+ * changed. False when a draft couldn't be kept and the person chose to keep what they have.
  */
 function keepDraftsForLoad({replaces,presetChanged=false,presetHasDrums=false}){
- const kinds=draftsForLoad({replaces,presetChanged,presetHasDrums,kitChanged:kitChanged()});
+ const kinds=draftsForLoad({replaces,presetChanged,presetHasDrums,kitChanged:kitChanged(),grooveChanged:grooveChanged()});
+ if(kinds.includes('groove')){
+  try{
+   const groove=currentGroove();
+   draftStore.keep({kind:'groove',name:groove.name,data:{groove}});
+   return true;
+  }catch{return window.confirm(DRAFT_TEXT.grooveNotKept)}
+ }
  if(!kinds.includes('kit'))return true;
  try{
   draftStore.keep({kind:'kit',name:drumKit.name,data:{kit:currentKitDefinition(newUserKitId(),drumKit.name)}});
@@ -1404,6 +1412,7 @@ try{userGrooves=readUserGrooves(localStorage)}
 catch(error){userGrooveStorageError=error.message||String(error)}
 // The groove the pattern came from: its My grooves id (null after a file or preset load) and
 // name (null: the kit's name), and the pattern and kit as loaded or saved, to tell changes.
+// grooveBaseline null after loading a groove draft: it counts as changed until saved or replaced.
 let currentGrooveId=null,currentGrooveName=null,grooveBaseline='';
 /** The current pattern and kit as a groove (what Export and Save as… write). */
 function currentGroove(name=currentGrooveName??drumKit.name){
@@ -1422,7 +1431,7 @@ function markGrooveLoaded({id=null,name=null}={}){
  currentGrooveId=id;currentGrooveName=name;
  grooveBaseline=grooveContent();
 }
-function grooveChanged(){return grooveContent()!==grooveBaseline}
+function grooveChanged(){return grooveBaseline===null||grooveContent()!==grooveBaseline}
 function saveUserGrooves(next){
  if(userGrooveStorageError)throw new Error('Grooves can\'t be saved: local storage is unavailable ('+userGrooveStorageError+')');
  let storage;
@@ -1489,6 +1498,31 @@ function importUserGrooves(text){
  const loaded=imported.length===1?loadGroove(imported[0],{id:imported[0].id}):null;
  return {imported,replaced,loaded};
 }
+// Groove drafts (drafts plan D6): kept by keepDraftsForLoad, listed in the Groove library.
+function grooveDraft(id){
+ const draft=draftStore.list('groove').find(row=>row.id===id);
+ if(!draft)throw new RangeError(DRAFT_TEXT.draftGone);
+ return draft;
+}
+/** Loads a groove draft as the current, unsaved pattern and kit; it leaves Drafts. False when canceled. */
+function applyGrooveDraft(id){
+ const draft=grooveDraft(id);
+ if(!keepDraftsForLoad({replaces:['kit','groove']}))return false;
+ applyDrumGroove(draft.data.groove);
+ markGrooveLoaded({name:draft.name});
+ grooveBaseline=null;
+ try{draftStore.remove(id)}catch{/* stays in Drafts; loading it again does no harm */}
+ traceStudio('drum-groove-draft',{id});
+ return true;
+}
+/** Saves a groove draft in My grooves as `name`; the current pattern stays as it is. */
+function saveGrooveDraft(id,name){
+ const draft=grooveDraft(id);
+ const groove={...draft.data.groove,id:newUserGrooveId(),name:cleanPresetName(name)};
+ saveUserGrooves([...userGrooves,groove]);
+ try{draftStore.remove(id)}catch{/* saved; the draft row stays until storage works */}
+ return userGrooves.find(saved=>saved.id===groove.id)??groove;
+}
 mountDrumGrooveLibrary({
  $,
  getUserGrooves:()=>userGrooves,
@@ -1501,7 +1535,11 @@ mountDrumGrooveLibrary({
  saveOver:saveGrooveOver,
  rename:renameUserGroove,
  remove:deleteUserGroove,
- importText:importUserGrooves
+ importText:importUserGrooves,
+ getDrafts:()=>draftStore.list('groove'),
+ applyDraft:applyGrooveDraft,
+ saveDraft:saveGrooveDraft,
+ clearDrafts:()=>draftStore.clear('groove')
 });
 markGrooveLoaded();
 // ▲ ▼ next to Grooves…: step through My grooves; there is no groove readout, so the name goes to the status line.

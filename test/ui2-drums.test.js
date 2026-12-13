@@ -240,3 +240,17 @@ test('Kit and groove ▲ ▼: buttons with names in both layouts, stepping kits 
  assert.match(studio,/loadUserGroove\(id\)/);
  assert.match(studio,/function saveUserGrooves[\s\S]*?syncGrooveStepButtons\(\);/,'groove buttons follow the list');
 });
+
+test('Groove drafts (D6): Drafts in the Groove library, kept before groove and drum preset loads',()=>{
+ const html=read('index.html');
+ const dialog=html.slice(html.indexOf('<dialog id="drumGrooveDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="drumGrooveDialog"')));
+ for(const id of ['grooveDraftsTitle','grooveDraftsClear','grooveDraftList'])assert.ok(dialog.includes('id="'+id+'"'),id);
+ const studio=read('src/sid-studio.js');
+ const keep=studio.slice(studio.indexOf('function keepDraftsForLoad('),studio.indexOf('function kitDraft('));
+ assert.match(keep,/grooveChanged:grooveChanged\(\)/,'the cover rule hears about groove changes');
+ assert.match(keep,/draftStore\.keep\(\{kind:'groove',name:groove\.name,data:\{groove\}\}\)/);
+ assert.match(studio,/function loadGroove\([\s\S]*?keepDraftsForLoad\(\{replaces:\['kit','groove'\]\}\)/,'groove loads keep a draft');
+ assert.match(studio,/keepDraftsForLoad\(\{replaces:replacesDrums\?\['preset','kit','groove'\]/,'drum preset loads keep a draft');
+ assert.match(studio,/function applyGrooveDraft\([\s\S]*?applyDrumGroove\(draft\.data\.groove\);[\s\S]*?grooveBaseline=null;[\s\S]*?draftStore\.remove\(id\)/);
+ assert.match(studio,/mountDrumGrooveLibrary\(\{[\s\S]*?applyDraft:applyGrooveDraft,[\s\S]*?saveDraft:saveGrooveDraft,[\s\S]*?\}\)/);
+});

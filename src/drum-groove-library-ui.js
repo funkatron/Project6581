@@ -1,9 +1,10 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 import {serializeGrooveBank,serializeGrooveFile} from './drum-groove-library.js?v=__BUILD_ID__';
 
 /**
  * Groove library dialog (drafts plan D5): My grooves, with Save, Save as…, Rename, Delete,
- * Export, Export all and Import…. Built like the Kit library (drum-kit-library-ui.js); names
+ * Export, Export all and Import…, and Drafts (D6). Built like the Kit library (drum-kit-library-ui.js); names
  * come from window.prompt and deletes from window.confirm. The studio owns the grooves and does
  * every write and load; this module only shows them and asks.
  */
@@ -29,7 +30,15 @@ const TEXT={
  downloadLink:'Download JSON',
  error:message=>'Groove error: '+message,
  storage:message=>'Saved grooves are unavailable: '+message,
- idle:'Choose a groove, or save the current pattern and kit as your own.'
+ idle:'Choose a groove, or save the current pattern and kit as your own.',
+ noDrafts:'No drafts. Pattern changes are kept here when you load another groove.',
+ saveDraftButton:'Save…',
+ saveDraft:name=>`Save… ${name} as a groove`,
+ promptSaveDraft:'Save this draft as a groove',
+ draftLoaded:name=>`Groove: ${name} · draft, not saved yet`,
+ draftSaved:name=>`Saved ${name} from drafts`,
+ confirmClear:count=>count===1?'Delete 1 groove draft? This cannot be undone.':`Delete ${count} groove drafts? This cannot be undone.`,
+ cleared:'Groove drafts cleared'
 };
 
 /**
@@ -62,9 +71,12 @@ export function grooveFilename(name){
  *   saveOver(id), rename(id,name), remove(id), importText(text) → {imported, replaced, loaded}
  *   (each may throw; the message is shown). loadGroove and importText's load return false when
  *   the person chose to keep the current pattern.
+ *   Drafts (drafts plan D6): getDrafts() → groove drafts, newest first; applyDraft(id) (false when
+ *   canceled), saveDraft(id,name) → the saved groove, clearDrafts().
  */
 export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,getCurrentGroove,getStorageError=()=>null,
- loadGroove,saveAs,saveOver,rename,remove,importText,doc=globalThis.document,win=globalThis.window}){
+ loadGroove,saveAs,saveOver,rename,remove,importText,
+ getDrafts=()=>[],applyDraft,saveDraft,clearDrafts,doc=globalThis.document,win=globalThis.window}){
  const dialog=$('drumGrooveDialog'),opener=$('drumGroovesOpen');
  if(!dialog||!opener)return null;
  let downloadUrl=null;
@@ -99,9 +111,34 @@ export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,
   $('drumGrooveExport').disabled=!actions.export;
   $('drumGrooveExportAll').disabled=!actions.exportAll;
   $('drumGrooveImport').disabled=!actions.import;
+  renderDrafts();
   const storageError=getStorageError();
   if(text!==null)message(text);
   else message(storageError?TEXT.storage(storageError):TEXT.idle,{announce:false});
+ }
+ function renderDrafts(){
+  const list=$('grooveDraftList');
+  if(!list)return;
+  const drafts=getDrafts(),now=Date.now();
+  const items=drafts.map(draft=>{
+   const {name,time}=draftRowLabel(draft,now);
+   const row=doc.createElement('div');row.className='draft-row';
+   const load=doc.createElement('button');
+   load.type='button';load.className='preset-item';load.dataset.draftId=draft.id;
+   const when=doc.createElement('span');when.className='preset-item-category';when.textContent=time;
+   load.append(doc.createTextNode(name),when);
+   const save=doc.createElement('button');
+   save.type='button';save.className='draft-save';save.dataset.saveDraftId=draft.id;
+   save.textContent=TEXT.saveDraftButton;save.setAttribute('aria-label',TEXT.saveDraft(name));
+   row.append(load,save);
+   return row;
+  });
+  if(!items.length){
+   const empty=doc.createElement('div');empty.className='preset-empty';empty.textContent=TEXT.noDrafts;
+   items.push(empty);
+  }
+  list.replaceChildren(...items);
+  $('grooveDraftsClear').disabled=!drafts.length;
  }
  /** Runs an action; an error is shown in the status line instead of thrown. */
  function guard(work){
@@ -139,6 +176,29 @@ export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,
    render(TEXT.loaded(button.textContent));
   });
  });
+ $('grooveDraftList')?.addEventListener('click',event=>{
+  const button=event.target.closest?.('button');
+  if(!button||!$('grooveDraftList').contains(button))return;
+  const draft=getDrafts().find(row=>row.id===(button.dataset.draftId??button.dataset.saveDraftId));
+  guard(()=>{
+   if(!draft){render();return}
+   if(button.dataset.draftId){
+    if(applyDraft(draft.id)===false){render();return}
+    render(TEXT.draftLoaded(draft.name));
+    return;
+   }
+   const answer=win.prompt(TEXT.promptSaveDraft,draft.name);
+   if(answer===null)return;
+   const groove=saveDraft(draft.id,answer);
+   render(TEXT.draftSaved(groove.name));
+  });
+ });
+ $('grooveDraftsClear')?.addEventListener('click',()=>guard(()=>{
+  const count=getDrafts().length;
+  if(!count||!win.confirm(TEXT.confirmClear(count)))return;
+  clearDrafts();
+  render(TEXT.cleared);
+ }));
  $('drumGrooveSave').addEventListener('click',()=>guard(()=>{
   const groove=selectedGroove();
   if(!groove)return;

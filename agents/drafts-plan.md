@@ -173,7 +173,7 @@ Order: D1 (playback) works without drafts and is the most audible gain, so it sh
 
 ### D6. Groove drafts (`feat:`)
 
-- `keepGrooveDraftIfChanged()` in `sid-studio.js`: when `grooveChanged()`, `keepDraft({kind:'groove', name: grooveName(), data:{groove: buildDrumGroove(collectGroove())}})`. Called before a groove load (file, library, draft) and before a preset load with drums (decision 3).
+- `keepDraftsForLoad` in `sid-studio.js` passes `grooveChanged()` to `draftsForLoad`; when a groove draft is due it keeps `{kind:'groove', name, data:{groove: currentGroove()}}` (it holds the kit, so no kit draft). It already runs before a groove load (file, library, ▲ ▼, draft) and before a preset load with drums (decision 3). A loaded groove draft sets `grooveBaseline=null`, so it counts as changed until saved or replaced, like a kit draft.
 - Drafts list `#grooveDraftList` and `#grooveDraftsClear` in `#drumGrooveDialog`; loading a draft applies it with `applyDrumGroove` (the drums keep running, D1) and removes it; Save… prompts for a name and adds the groove to My grooves.
 - **Tests:** browser: tap two cells, load a saved groove → one groove draft and no kit draft (the groove draft holds the kit); load the draft → the cells are back; Save… → in My grooves.
 - **Done when:** the smoke passes.
