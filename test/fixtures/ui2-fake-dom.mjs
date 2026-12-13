@@ -59,7 +59,8 @@ export class FakeElement extends globalThis.EventTarget{
 
 export class FakeSelect extends FakeElement{
  constructor(doc){super('select',doc);this._value=''}
- get options(){return this.children.filter(child=>child.tagName==='OPTION')}
+ /** Options in document order, including those inside <optgroup> (as in a browser). */
+ get options(){return this.children.flatMap(child=>child.tagName==='OPTGROUP'?child.children.filter(o=>o.tagName==='OPTION'):child.tagName==='OPTION'?[child]:[])}
  get value(){return this._value}
  set value(v){this._value=String(v)}
  get selectedIndex(){return this.options.findIndex(o=>o.value===this._value)}

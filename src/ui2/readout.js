@@ -89,7 +89,22 @@ export function mountReadout(select,{label='',name=label,vertical=false,host=nul
    });
    return item;
   });
-  list.append(...items);
+  // An <optgroup>'s label shows as a header before its first option; headers are not
+  // options, so the keys above (which step through `items`) never land on them.
+  let group=null;
+  [...select.options].forEach((option,index)=>{
+   const parent=option.parentNode;
+   const inGroup=parent?.tagName==='OPTGROUP'?parent:null;
+   if(inGroup&&inGroup!==group){
+    const header=doc.createElement('div');
+    header.className='ss-popover__group';
+    header.setAttribute('role','presentation');
+    header.textContent=inGroup.label??inGroup.getAttribute?.('label')??'';
+    list.append(header);
+   }
+   group=inGroup;
+   list.append(items[index]);
+  });
   doc.body.append(list);
   // Layout reads happen on open only, never while audio-critical gestures run.
   const field=button.getBoundingClientRect();

@@ -172,12 +172,26 @@ test('Kit picker (K3): #drumKit sits after #drumRate in v1 and the Kit readout f
  assert.match(page,/kitSelect\?\.addEventListener\('drum-kit-state',\(\)=>kit\?\.refresh\(\)\)/);
 });
 
-test('Kit picker (K3): the studio fills it from the factory kits, applies on change and re-syncs after edits and loads',()=>{
+test('Kit picker (K3, K9): the studio fills it with factory and user kits, applies on change and re-syncs after edits and loads',()=>{
  const studio=read('src/sid-studio.js');
- assert.match(studio,/FACTORY_DRUM_KITS\.map\(kit=>/);
+ assert.match(studio,/kitOptionGroup\(KIT_GROUP_LABELS\.factory,FACTORY_DRUM_KITS\)/);
+ assert.match(studio,/if\(userDrumKits\.length\)groups\.push\(kitOptionGroup\(KIT_GROUP_LABELS\.user,userDrumKits\)\)/);
  assert.match(studio,/drumKitSelect\?\.addEventListener\('change',/);
- assert.match(studio,/applyFactoryDrumKit\(drumKitSelect\.value\)/);
+ assert.match(studio,/applyKitById\(drumKitSelect\.value\)/);
  assert.match(studio,/function refreshPresetDirty\(\)\{[^}]*syncDrumKitPicker\(\)\}/,'every drum edit re-checks the kit');
  const apply=studio.slice(studio.indexOf('function applyPresetControls('),studio.indexOf('function formatMasterFxReadout('));
  assert.match(apply,/syncDrumKitPicker\(\)/,'preset loads re-check the kit');
+});
+
+test('User kits (K9): apply and match use factory and user kits; every write goes through saveUserKits',()=>{
+ const studio=read('src/sid-studio.js');
+ assert.match(studio,/function allDrumKits\(\)\{\s*return \[\.\.\.FACTORY_DRUM_KITS,\.\.\.userDrumKits\];/);
+ const apply=studio.slice(studio.indexOf('function applyKitById('),studio.indexOf('function currentDrumKitMatch('));
+ assert.match(apply,/findKit\(id,allDrumKits\(\)\)/);
+ assert.match(studio,/matchKit\(drumKit,engines,drumLfoStates,allDrumKits\(\)\)/);
+ assert.match(studio,/try\{userDrumKits=readUserKits\(localStorage\)\}/);
+ assert.equal((studio.match(/writeUserKits\(/g)||[]).length,1,'one write path');
+ const save=studio.slice(studio.indexOf('function saveUserKits('),studio.indexOf('function userKitIndex('));
+ assert.match(save,/if\(userKitStorageError\)throw new Error\(/);
+ assert.match(save,/fillDrumKitOptions\(\);\s*syncDrumKitPicker\(\);/);
 });
