@@ -456,10 +456,10 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [x] Define a factory kit list (name, four lanes, SID model per drum chip, boost, optional drum LFOs), validated like `validateDrumKit`. `src/drum-kits.js` (K1, #359).
 - [x] Ship several kits with distinct characters: Factory 6581, Clean 8580, Electro (pulse; sync and ring aren't available on drum lanes) and Percussion (toms, rimshot, clap in place of hats) (K2, #361). A lo-fi noise kit is not made yet. The sounds are drafts until the listening pass (K5).
 - [x] Kit picker on the DRUMS page (design-system picker), applying the kit to the lanes and drum chips without changing the pattern (K3, #362).
-- [x] Kits travel with grooves and presets; old grooves keep their saved kit. Groove files now carry SID 4–6 model, boost and filter (`drumSids`, K4b); grooves saved before that still load (SID 4 only, from `drumEngine`).
+- [x] Kits travel with grooves, and with presets saved with **Include drum kit and pattern**; old grooves keep their saved kit. Groove files now carry SID 4–6 model, boost and filter (`drumSids`, K4b); grooves saved before that still load (SID 4 only, from `drumEngine`).
 - [ ] Drum "wave steps": a per-hit table of up to 8 frames (waveform, pitch, pulse width), so drum sounds can switch waveform frame by frame like classic SID drums. See [drum reference notes](agents/drum-reference-notes.md).
-- [ ] User kits: save the current lanes as a named kit; import/export. Plan: [drum kits plan](agents/drum-kits-plan.md) K8–K11.
-- [ ] Synth presets leave out the drums unless saved with **Include drum kit and pattern** (remembered); factory sounds no longer change the drums. Plan: [drum kits plan](agents/drum-kits-plan.md) K6–K7.
+- [x] User kits: save the current lanes as a named kit; import/export. My kits in the Kit picker and the **Kit library** (Kits…) with Save, Save as…, Rename, Delete, Export, Export all and Import… (K8 #367, K9 #368, K10 #369). iPad check open.
+- [x] Synth presets leave out the drums unless saved with **Include drum kit and pattern** (remembered); factory sounds no longer change the drums (K6 #365, K7 #366). iPad check open.
 
 **Completion checks:** The owner signs off the reworked default kit on iPad; at least four factory kits are selectable and sound distinct; switching kits keeps the pattern playing in time; kits round-trip through presets and groove files; tests cover kit validation, kit switching and old grooves.
 

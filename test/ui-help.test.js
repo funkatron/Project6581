@@ -23,3 +23,12 @@ test('help popover styles are present',()=>{
  assert.match(css,/\.help-popover\{/);
  assert.match(css,/\.help-trigger\{/);
 });
+test('the Kit library and Preset library headers each have a ? with its own help entry (K11)',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ for(const [dialog,key] of [['drumKitDialog','drum-kits'],['presetDialog','presets']]){
+  const start=html.indexOf('<dialog id="'+dialog+'"');
+  const header=html.slice(start,html.indexOf('</div>',start));
+  assert.match(header,new RegExp('class="help-trigger" data-help="'+key+'"'),dialog);
+  assert.ok(HELP_CONTENT[key]?.bullets.length>0,key);
+ }
+});
