@@ -265,6 +265,8 @@ SID playback + highlighted keyboard keys
 
 ## Current regression hardening
 
+- [x] Startup survives a bad control value: reset controls to markup before startup (#383, Safari restored form state onto the wrong control and stopped the studio on iPad), and read the studio's own controls leniently, falling back to defaults and noting it in the studio trace (#384).
+- [ ] **Review startup errors.** `startSidStudio()` wraps nearly all of `src/sid-studio.js`, so any throw during startup still stops the whole studio with "SID failed to start". Audit what startup runs and what can throw (checks on stored or page state, DOM lookups, audio and MIDI setup, the module mounts in `studio-bootstrap.js`). Propose a safety net so a failure in one part falls back or disables only that part, logged in the studio trace. Plan first for the owner, then slices with tests and an iPad check.
 - [x] Add register-level tests for independent note allocation across three SID chips, deterministic oldest-voice stealing, Unison transitions, and panic/release.
 - [x] Correct whole-note synchronized LFO rate conversion; 4/1, 2/1, and 1/1 correspond to 16, 8, and 4 beats per cycle.
 - [x] Improve iPad panel-width-responsive LFO controls and suppress duplicate key release after pointer capture ends.
