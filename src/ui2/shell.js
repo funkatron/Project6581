@@ -319,13 +319,13 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
 
  const renderAlert=()=>{
   const alert=engineAlert({ledState:$('sidLed')?.dataset.state,retryVisible:$('sidStart')?.hidden===false,
-   statusText:$('sidEngineStatus')?.textContent??''});
+   statusText:$('sidEngineStatus')?.textContent??'',partsFailed:$('startupPartsStatus')?.hidden===false});
   prefs.classList.toggle('is-alert',alert);
-  prefs.setAttribute('aria-label',alert?'System preferences, engine needs attention':'System preferences');
+  prefs.setAttribute('aria-label',alert?'System preferences, needs attention':'System preferences');
  };
  if(typeof MutationObserver==='function'){
   const observer=new MutationObserver(renderAlert);
-  for(const node of [$('sidLed'),$('sidStart'),$('sidEngineStatus')].filter(Boolean))
+  for(const node of [$('sidLed'),$('sidStart'),$('sidEngineStatus'),$('startupPartsStatus')].filter(Boolean))
    observer.observe(node,{attributes:true,childList:true,characterData:true,subtree:true});
   cleanups.push(()=>observer.disconnect());
  }

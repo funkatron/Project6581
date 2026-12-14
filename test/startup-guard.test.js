@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStartupGuard,mountInOrder,watchUncaughtErrors} from '../src/startup-guard.js';
+import {createStartupGuard,mountInOrder,partSlug,reportStartupFailures,watchUncaughtErrors} from '../src/startup-guard.js';
 
 const traced=()=>{const lines=[];return {lines,trace:(type,details)=>lines.push({type,...details})}};
 
@@ -60,4 +60,23 @@ test('uncaught errors and rejections are traced',()=>{
  assert.equal(lines.length,2);
  assert.ok(lines.every(line=>line.message));
  assert.notEqual(lines[0].message,lines[1].message);
+});
+
+test('failPart makes only the named part fail, matched by its slug',()=>{
+ const guard=createStartupGuard({failPart:'drum-kit-library'});
+ assert.equal(guard.part('Drum kit library',()=>'real','stub'),'stub');
+ assert.equal(guard.part('Help',()=>'real','stub'),'real');
+ assert.deepEqual(guard.failed().map(f=>f.part),['Drum kit library']);
+ assert.equal(partSlug('UI v2 shell'),'ui-v2-shell');
+});
+
+test('reportStartupFailures shows the failed parts once each, and hides when none failed',()=>{
+ const element={hidden:true,textContent:''};
+ reportStartupFailures(element,[{part:'Help',message:'a'},{part:'MIDI',message:'b'},{part:'Help',message:'c'}]);
+ assert.equal(element.hidden,false);
+ assert.equal(element.textContent.split('Help').length-1,1);
+ assert.ok(element.textContent.includes('MIDI'));
+ reportStartupFailures(element,[]);
+ assert.equal(element.hidden,true);
+ reportStartupFailures(null,[{part:'Help'}]);
 });

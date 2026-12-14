@@ -127,7 +127,7 @@ Open DRUMS.
 - [ ] Drafts: edit a lane, then choose another kit → the edit is in Drafts in the Kit library. Tap two cells, then load another groove → one draft in the Groove library and none in the Kit library. Load each draft back, then Save… it; Clear drafts asks first.
 - [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
 - [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
-- [ ] Lane levels: the level bar behind each lane name changes its lane when dragged sideways from anywhere on it, the name included; a plain tap changes nothing; double-tap sets 100; a long press opens that lane's help; the LED goes dark when the lane is muted or soloed out.
+- [x] Lane levels (owner, iPad, 2026-12-14): the level bar behind each lane name changes its lane when dragged sideways from anywhere on it, the name included; a plain tap changes nothing; double-tap sets 100; a long press opens that lane's help; the LED goes dark when the lane is muted or soloed out.
 - [ ] The whole page fits without scrolling; the three SID columns line up.
 - [ ] Each column: Sound, Pitch, Model, Boost readouts; wave buttons (more than one may be lit); A D S R; LP/BP/HP, Cut, Res; Vol, Pan. Each moves the sound while Preview plays.
 - [ ] SID 6: Closed hat | Open hat in the header switches Sound, waves and A D S R (and the P.Env and Pulse panels), not the filter or output. Nothing on screen moves.
@@ -193,3 +193,8 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 - [ ] Fresh load in iPad Safari: hatched cover and centred Enable audio over the keys; one tap removes it and the next key sounds.
 - [ ] Pads mode and hidden keyboard (monitor view) are covered the same way.
 - [ ] Background the app, return: if audio was interrupted the cover returns and one tap restores sound.
+
+## Startup safety net (startup errors S2)
+
+- [ ] Normal start: the studio plays, the Prefs button is not lit, and Prefs → Audio engine shows no "Some parts didn't start" line.
+- [ ] With `?testHooks=1&failStartupPart=help` added to the address: the studio still plays, Help does nothing, the Prefs button is lit, and Prefs names Help.

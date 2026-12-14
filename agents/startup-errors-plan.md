@@ -46,10 +46,10 @@ Each slice is its own PR, with tests, lint, the smokes and an iPad check. All ar
 - Add `error` and `unhandledrejection` listeners that trace `uncaught-error` with the message and source. They only log.
 - Tests: guard returns the stub and records the part; a failing page module doesn't stop later pages.
 
-**S2. Optional parts in `startSidStudio`**
+**S2. Optional parts in `startSidStudio`** (done; the audio prefs, MIDI clock prefs and SID engine panels stay unguarded because they are on the audio start path, so a stub could change how the engine starts)
 - Wrap each mount in the table above in `part(...)` with its stub.
 - When any part failed, light the Prefs button the way an engine problem does and show one line in Prefs → Engine status: "Some parts didn't start: Help, MIDI. Copy diagnostics and send them to Edward." The studio keeps playing.
-- Fault injection for tests only: with test hooks on, `?failStartupPart=help` makes that part throw. A browser smoke (new `scripts/startup-guard-smoke.mjs`, added to CI) breaks each optional part in turn and checks that audio starts, a key plays and the Prefs alert is lit.
+- Fault injection for tests only: with test hooks on, `?failStartupPart=help` makes that part throw. A browser smoke (new `scripts/startup-guard-smoke.mjs`, in the optional browser smoke workflow) breaks each optional part in turn and checks that audio starts, a key plays and the Prefs alert is lit.
 
 **S3. Clearer fatal failure**
 - If a core part still throws, keep "SID failed to start", but add a **Copy diagnostics** button (the existing diagnostics bundle, including the trace) so the report can be sent from the iPad.

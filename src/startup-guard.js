@@ -8,13 +8,22 @@ function errorMessage(error){
  return 'unknown error';
 }
 
+/** "Drum kit library" → "drum-kit-library": the form ?failStartupPart= takes. */
+export function partSlug(name){
+ return String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+}
+
 /**
  * part(name, fn, stub) runs fn and returns its result; if fn throws it returns stub instead.
  * partAsync(name, fn) does the same for a promise and resolves to undefined on failure.
  * failed() lists the parts that failed, oldest first.
+ * failPart (a partSlug, for tests only) makes that part fail on purpose.
  */
-export function createStartupGuard({trace=()=>{}}={}){
+export function createStartupGuard({trace=()=>{},failPart=null}={}){
  const failures=[];
+ const breakOnPurpose=name=>{
+  if(failPart&&partSlug(name)===failPart)throw new Error('failed on purpose (failStartupPart)');
+ };
  const record=(name,error)=>{
   const message=errorMessage(error);
   failures.push({part:name,message});
@@ -23,11 +32,11 @@ export function createStartupGuard({trace=()=>{}}={}){
  };
  return {
   part(name,fn,stub){
-   try{return fn()}
+   try{breakOnPurpose(name);return fn()}
    catch(error){record(name,error);return stub}
   },
   async partAsync(name,fn){
-   try{return await fn()}
+   try{breakOnPurpose(name);return await fn()}
    catch(error){record(name,error);return undefined}
   },
   failed:()=>failures.map(failure=>({...failure})),
@@ -52,4 +61,17 @@ export function watchUncaughtErrors(target,trace){
  target.addEventListener('unhandledrejection',event=>{
   add('uncaught-error',{message:errorMessage(event.reason),source:'promise'});
  });
+}
+
+/**
+ * Shows which parts failed in the status line under the engine status (Prefs), or hides it when
+ * none did. The UI v2 shell lights the Prefs button while it shows.
+ */
+export function reportStartupFailures(element,failures){
+ if(!element)return;
+ const names=[...new Set(failures.map(failure=>failure.part))];
+ element.hidden=names.length===0;
+ element.textContent=names.length
+  ?'Some parts didn\'t start: '+names.join(', ')+'. The rest of the studio works; Diagnostics has the details.'
+  :'';
 }

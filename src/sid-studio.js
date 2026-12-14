@@ -60,6 +60,7 @@ import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPaus
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {defaultMasterFx,validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
+import {createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
@@ -90,7 +91,8 @@ import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
 import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
-export function startSidStudio({studioTrace=createStudioTraceLog()}={}){
+export function startSidStudio({studioTrace=createStudioTraceLog(),
+ guard=createStartupGuard({trace:(type,details)=>studioTrace.add(type,details)})}={}){
 const $=id=>document.getElementById(id);
 const sidStartupLog=[];
 const liveOutputHistory=[];
@@ -222,7 +224,7 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
   timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog]
  })
 });
-const diagnosticsUi=mountDiagnosticsPanel({
+const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
  $,studioTrace,sidEventLog,getReportContext:()=>({
   build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
   selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),audioBuffer:audioBuffer.snapshot(),audioSampleRate:audioSampleRate.snapshot(),
@@ -232,7 +234,7 @@ const diagnosticsUi=mountDiagnosticsPanel({
   outputLatencyMs:Number.isFinite(sidContext?.outputLatency)?sidContext.outputLatency*1000:null,
   timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog]
  }),updateAudioTimingReport
-});
+}),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 function traceStudio(type,details={}){
  studioTrace.add(type,details);
  if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
@@ -310,7 +312,7 @@ function publishDrumBusMeters(){
  drumBusMetersUi?.update(drumBusPeakLevels);
  enginePanelsUi?.updateMeters(chipPeakLevels,drumBusPeakLevels);
 }
-const masterLoudnessMeter=mountMasterLoudnessMeter($);
+const masterLoudnessMeter=guard.part('Master meter',()=>mountMasterLoudnessMeter($),{update(){}});
 function updateMasterLoudnessFromLevels(masterPeak,chipPeaks){
  if(Number.isFinite(masterPeak))masterLoudnessMeter.update(masterPeak);
  else if(Array.isArray(chipPeaks)&&chipPeaks.length){
@@ -454,9 +456,9 @@ function drumSidWaveforms(index){
  return lanes.map(laneId=>effectiveLaneTimbre(FACTORY_PRESETS,drumKit.lanes[laneId]).voice.wave);
 }
 const {renderLfos}=mountLfoPanel({$,lfoState,lfoTargets:LFO_TARGET_ORDER,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,onChange:()=>{updateModulation();syncModulationUiLoop()}});
-mountEditorTabs({$});
-const helpUi=mountHelpDialog($);
-mountHelpTriggers($,{openHelp:helpUi.openHelp});
+guard.part('Editor tabs',()=>mountEditorTabs({$}));
+const helpUi=guard.part('Help',()=>mountHelpDialog($),{openHelp(){}});
+guard.part('Help buttons',()=>mountHelpTriggers($,{openHelp:helpUi.openHelp}));
 let renderDrumLfo=()=>{};
 let drumSlotVoiceUi={render:()=>{}};
 const performanceArp=createPerformanceArpState($);
@@ -874,14 +876,14 @@ function renderChord(){
   chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scaleHasSeven:supportsInKey(transport.scale)});
  renderChordUi(chordSettings,{status:chordSettings.enabled?status:'',detail,gameOn:paused,checklist});
 }
-const renderChordUi=mountKeyboardChordUi($,{
+const renderChordUi=guard.part('Chord panel',()=>mountKeyboardChordUi($,{
  onChange(patch){
   chordSettings=normalizeChordSettings({...chordSettings,...patch});
   if(!gameEnabled()&&(chordSettings.enabled||patch.enabled!==undefined))restartGenerators();
   renderChord();refreshPresetDirty();
  },
  turnOffGame:()=>performanceArp.set({gameOn:false})
-});
+}),()=>{});
 // Chord mode plays every chord note at the velocity of the key that set the chord
 // (the last key down; found by the Launchkey mock test, 2026-12-11).
 let chordVelocity=FULL_VELOCITY;
@@ -1212,7 +1214,7 @@ function syncDrumKitPicker(){
 }
 fillDrumKitOptions();
 // Kit library dialog (K10): the Kits… button next to the Kit readout.
-mountDrumKitLibrary({
+guard.part('Drum kit library',()=>mountDrumKitLibrary({
  $,
  getFactoryKits:()=>FACTORY_DRUM_KITS,
  getUserKits:()=>userDrumKits,
@@ -1229,7 +1231,7 @@ mountDrumKitLibrary({
  applyDraft:applyKitDraft,
  saveDraft:saveKitDraft,
  clearDrafts:()=>draftStore.clear('kit')
-});
+}));
 markKitLoaded();
 drumKitSelect?.addEventListener('change',()=>{
  if(drumKitSelect.value!==CURRENT_KIT_OPTION&&findKit(drumKitSelect.value,allDrumKits()))applyKitById(drumKitSelect.value);
@@ -1242,7 +1244,7 @@ function stepDrumKit(delta){
 }
 $('drumKitPrev')?.addEventListener('click',()=>stepDrumKit(-1));
 $('drumKitNext')?.addEventListener('click',()=>stepDrumKit(1));
-drumSlotVoiceUi=mountDrumSlotVoicePanels({
+drumSlotVoiceUi=guard.part('Drum sound panels',()=>mountDrumSlotVoicePanels({
  $,
  getDrumKit:()=>drumKit,
  setDrumKit:setDrumKitState,
@@ -1257,14 +1259,14 @@ drumSlotVoiceUi=mountDrumSlotVoicePanels({
  },
  onAfterRender:()=>enginePanelsUi?.renderDrumBusPanels?.(),
  bindHelp:root=>mountHelpTriggers($,{openHelp:helpUi.openHelp,root}),
-});
+}),{render(){},syncFromKit(){},selectBus(){},getActiveBusIndex:()=>0,getHatEditLane:()=>'ch',setHatEditLane(){}});
 ({renderDrumLfo}=mountDrumLfoPanel({
  $,drumLfoStates,getActiveIndex:()=>activeDrumBusIndex,lfoTargetNames:LFO_TARGET_LABELS,syncedRates,
  getLfoTargets:index=>drumLfoTargetsForKit(drumSidWaveforms(index)),
  onChange:()=>{updateModulation();syncModulationUiLoop();refreshPresetDirty()},
  bindHelp:root=>mountHelpTriggers($,{openHelp:helpUi.openHelp,root})
 }));
-drumPanelUi=mountDrumPanel({
+drumPanelUi=guard.part('Drum pattern',()=>mountDrumPanel({
  $,
  help$: $,
  getDrumSequence:()=>transport.drumSequence,
@@ -1277,8 +1279,8 @@ drumPanelUi=mountDrumPanel({
  setDrumMute:(lane,on)=>transport.setDrumMute(lane,on),
  setDrumSolo:(lane,on)=>transport.setDrumSolo(lane,on),
  onPatternChange:()=>refreshPresetDirty()
-});
-const drumBusMetersUi=mountDrumBusMeters({$,getLevels:()=>drumBusPeakLevels});
+}),{render(){},setActiveStep(){},syncMix(){}});
+const drumBusMetersUi=guard.part('Drum meters',()=>mountDrumBusMeters({$,getLevels:()=>drumBusPeakLevels}),{update(){}});
 // UI v2 drum pads in the keyboard drawer (src/ui2/drum-pads.js).
 $('drumPanel')?.addEventListener('drum-audition',event=>{
  const lane=event.detail?.lane;
@@ -1419,7 +1421,7 @@ function toggleDrumTransport(){
  else drumStart();
  refreshPresetDirty();
 }
-mountGeneratorLeds($,{performanceArp,performanceDrum,toggleDrumTransport,onGeneratorToggle:()=>refreshPresetDirty()});
+guard.part('Generator buttons',()=>mountGeneratorLeds($,{performanceArp,performanceDrum,toggleDrumTransport,onGeneratorToggle:()=>refreshPresetDirty()}));
 // Groove library (drafts plan D5): the user grooves, kept next to the user kits.
 let userGrooves=[],userGrooveStorageError=null;
 try{userGrooves=readUserGrooves(localStorage)}
@@ -1544,7 +1546,7 @@ function saveGrooveDraft(id,name){
  try{draftStore.remove(id)}catch{/* saved; the draft row stays until storage works */}
  return userGrooves.find(saved=>saved.id===groove.id)??groove;
 }
-mountDrumGrooveLibrary({
+guard.part('Groove library',()=>mountDrumGrooveLibrary({
  $,
  getFactoryGrooves:()=>FACTORY_GROOVES,
  getUserGrooves:()=>userGrooves,
@@ -1562,7 +1564,7 @@ mountDrumGrooveLibrary({
  applyDraft:applyGrooveDraft,
  saveDraft:saveGrooveDraft,
  clearDrafts:()=>draftStore.clear('groove')
-});
+}));
 markGrooveLoaded();
 // ▲ ▼ next to Grooves…: step through factory grooves, then My grooves; there is no groove readout,
 // so the name goes to the status line.
@@ -1604,7 +1606,7 @@ for(const id of ['scaleKey','scaleId','scaleLock']){
   refreshPresetDirty();
  });
 }
-mountPreferencesDialog($);
+guard.part('Prefs dialog',()=>mountPreferencesDialog($));
 // MIDI pitch bend (semitones) bends the melodic SIDs the keyboard plays; drum SIDs never bend.
 let midiPitchBend=0;
 function applyPitchBend(){sidController?.setPitchBend?.(midiPitchBend,routeMask(performanceRouting.keyboard))}
@@ -1738,7 +1740,7 @@ function handleMappedNote(msg,profile){
  applyMapping(mapping,pressed?msg.velocity:0,{doc:document,knobs:midiKnobs,last:midiMapLast});
  return true;
 }
-const midiInput=mountMidiInput({
+const midiInput=guard.part('MIDI',()=>mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked:sidMusicalInputBlocked,
  pitchPhysicallyHeld:note=>transport.isHeld(note)||directOwned.has(note),
  onPitchBend:semitones=>{midiPitchBend=semitones;applyPitchBend()},
@@ -1776,7 +1778,7 @@ const midiInput=mountMidiInput({
   midiDrumPadLights?.setActive(state.active&&state.padMode==='drum');
   paintMidiDawStatus();
  }
-});
+}),{profile:null,daw:null,lcd:null,releaseAll(){},syncClockListeners(){},settings:{profileSettings:()=>({mappings:[]}),setProfileSettings(){}}});
 // Session-layout pads edit the drum grid through the cells' own tap path.
 let midiDawState={active:false,padMode:'unknown',message:''};
 // Status footer: DAW mode on/off, the pad layout, and connection problems (not every status refresh).
@@ -3096,7 +3098,7 @@ function setPresetLoading(busy){
  $('presetDraftsClear').disabled=busy||!$('presetDraftList').querySelector('button');
 }
 function refreshPresetDirty(){presetLibrary.refreshDirty();syncWorkletMirror();syncGeneratorConfig();syncDrumKitPicker()}
-presetLibrary=mountPresetLibrary({
+presetLibrary=guard.part('Preset library',()=>mountPresetLibrary({
  $,
  snapshotSettings:snapshotPresetSettings,
  applySettings:applyPresetSettings,
@@ -3106,7 +3108,7 @@ presetLibrary=mountPresetLibrary({
  // A preset with drums replaces the kit: kept as a kit draft unless the preset draft holds it.
  keepOtherDrafts:({presetChanged,presetHasDrums,replacesDrums})=>
   keepDraftsForLoad({replaces:replacesDrums?['preset','kit','groove']:['preset'],presetChanged,presetHasDrums})
-});
+}),{refreshDirty(){},loadLabDraft:async()=>false,selectFactoryPreset(){},selectedKind:()=>null,userCount:()=>0});
 // Lab "Audition on keyboard": a separate keyboard plays a rendering of the Lab's sound
 // (a recording, transposed per key). The main keyboard is hidden, and every other sound
 // source, including all SID chips, is stopped and muted.
@@ -3216,9 +3218,11 @@ if(testHooksEnabled()){
   deleteUserKit,
   importUserKits,
   getUserKits:()=>structuredClone(userDrumKits),
+  getStartupFailures:()=>guard.failed(),
   getPlayback:()=>({drumRunning:drum.running,drumStep:drum.step,seqPreview,phrase:synthPhrasePlaying(),
    gameStep:game.step,gameOn:performanceArp.gameOn,worklet:Boolean(game.worklet),sequence:structuredClone(transport.sequence)}),
  });
 }
+reportStartupFailures($('startupPartsStatus'),guard.failed());
 startSid();
 }

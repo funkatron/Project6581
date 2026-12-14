@@ -52,9 +52,11 @@ export function mountStudioTestHooks({
  importUserKits,
  getUserKits,
  getPlayback,
+ getStartupFailures,
 }){
  return {
   ready:()=>Boolean(getSidReady()),
+  startupFailures:()=>getStartupFailures?.()??[],
   getDrumSequence:()=>{
    const seq=getDrumSequence?.();
    return seq?structuredClone(seq):null;

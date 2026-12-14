@@ -2,7 +2,8 @@ import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
 import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
 import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
-import {createStartupGuard,mountInOrder,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
+import {createStartupGuard,mountInOrder,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
+import {testHooksEnabled} from './studio-test-hooks.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
  // The trace exists before anything starts, so a failure anywhere (startup, a page module,
@@ -10,7 +11,9 @@ export function bootSidStudio(){
  const studioTrace=createStudioTraceLog();
  const trace=(type,details)=>studioTrace.add(type,details);
  watchUncaughtErrors(window,trace);
- const guard=createStartupGuard({trace});
+ // Tests only: ?testHooks=1&failStartupPart=help makes that part fail on purpose.
+ const failPart=testHooksEnabled()?new URLSearchParams(location.search).get('failStartupPart'):null;
+ const guard=createStartupGuard({trace,failPart});
  try{
   resetControlsToMarkup(document);
   startSidStudio({studioTrace,guard});
@@ -35,5 +38,6 @@ export function bootSidStudio(){
  ];
  if(ui2GalleryRequested())
   parts.push(['UI v2 gallery',()=>import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document))]);
- mountInOrder(guard,parts);
+ mountInOrder(guard,parts)
+  .then(()=>reportStartupFailures(document.getElementById('startupPartsStatus'),guard.failed()));
 }

@@ -46,8 +46,8 @@ export function portraitNote({width,height,dismissed=false}){
 }
 
 /** Whether the Prefs button should show an engine problem. */
-export function engineAlert({ledState,retryVisible,statusText=''}){
- if(retryVisible)return true;
+export function engineAlert({ledState,retryVisible,statusText='',partsFailed=false}){
+ if(retryVisible||partsFailed)return true;
  return ledState==='off'&&/fail|error|unavailable/i.test(statusText);
 }
 
