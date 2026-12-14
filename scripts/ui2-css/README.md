@@ -3,7 +3,7 @@
 Find and remove classic-layout CSS that no longer affects anything, and prove it with screenshots.
 All need the repo served on :8765 (or `UI2_URL=...`) and Playwright (`npx playwright install chromium`).
 
-1. `node scripts/ui2-css/shots.mjs /tmp/before` — one screenshot per app state (`states.mjs`: 4 pages, drum editor tabs, Prefs, help, presets, pads, hidden keyboard, a picker, portrait).
+1. `node scripts/ui2-css/shots.mjs /tmp/before` — one screenshot per app state (`states.mjs`: 4 pages, each drum SID's P.Env, Pulse and LFO panels and the open hat, the Studio menu, Prefs, help, presets, pads, hidden keyboard, a picker, the KEY and BPM popovers, portrait).
 2. `node scripts/ui2-css/deadcss.mjs /tmp/rules.json` — classifies every rule in `src/studio-core.css` and `src/seq-ui.css` and writes `/tmp/rules-remove.json`: rules that only match retired elements, or match nothing and name a class/id gone from the code. Rules for states the walk does not reach (held keys, focus, recording) stay.
 3. `node scripts/ui2-css/prune.mjs /tmp/rules-remove.json` — deletes those rules.
 4. `node scripts/ui2-css/shots.mjs /tmp/after` then `node scripts/ui2-css/diff.mjs /tmp/before /tmp/after` — must report identical. Known run-to-run noise: the diagnostics timing text in `prefs-details`, and the top bar engine status if the first screenshot races the engine start; re-run before suspecting a CSS change.

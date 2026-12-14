@@ -167,7 +167,6 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
 
  const assign=mountSwitch($('voiceAssign'),{label:'Assign',name:'Voice assignment',labels:ASSIGN_LABELS,doc});
  const detuneInput=$('detune');
- const detuneRow=detuneInput.closest?.('.voice-allocation-param-grid');
  const detune=mountFader(detuneInput,{label:'Detune',color:'global',format:formatCents,defaultValue:DETUNE_DEFAULT,doc});
  const readouts=el(doc,'div','ss-synth-voices__ro');
  const voiceCount=mountReadout($('voiceCount'),{label:'Voices',name:'Voices, total SID oscillators',vertical:true,host:readouts,doc,win});
@@ -336,13 +335,6 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  const stopMuteSolo=synthSidMute.subscribe(renderMuteSolo);
  renderMuteSolo(synthSidMute.get());
 
- // v1 containers whose controls now live in the row (kept in the DOM, hidden).
- retire(panel.querySelector(':scope>h2'));
- retire(panel.querySelector('.voice-allocation'));
- retire(detuneRow);
- // Play target and key/scale are on the drawer bar and the top bar (U2).
- retire(panel.querySelector('.play-target'));
- retire(panel.querySelector('.scale-controls'));
  panel.insertBefore(page,enginesHost);
 
  /** Moves one SID card's oscillator and envelope controls into its columns. */

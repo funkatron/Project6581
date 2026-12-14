@@ -1,6 +1,6 @@
 # UI cleanup: retired v1 containers out, `:root[data-ui="2"]` scope dropped
 
-Status: planned (2026-12-14). ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
+Status: C1 done (2026-12-14); C2–C6 to do. ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
 
 Goal: no visible or audible change. The app looks and plays exactly as before; the markup and CSS get smaller and simpler, so later UI work doesn't have to step around v1 leftovers.
 
@@ -28,7 +28,7 @@ Each slice is checked the same way:
 - `npm test`, `npm run lint`, and the smokes (drafts, drum kits, preset drums, startup guard, Launchkey mock).
 - Presets and drafts load and save the same values (the native ids don't change).
 
-1. **C1 SYNTH, drawer and KEY.** Move the hidden native inputs into the v2 module, drawer or KEY popover that already drives them (still hidden, same ids). Delete the empty v1 wrappers from `index.html`.
+1. **C1 SYNTH, drawer and KEY.** Done: the v1 Voice allocation, Play target and Key & scale blocks are gone; their native controls (same ids) sit in one hidden `#synthNatives` holder, and the v2 readouts, fader, switch and KEY popover drive them as before. The hidden v1 detune row's modulation display (never visible in v2) went with it. Pattern for C2–C4: one hidden `.ss-natives` holder per page, controls only, no labels or headings.
 2. **C2 SEQ.** Same for the arp and Game Arp inputs and the step value spans.
 3. **C3 DRUMS.** Same for the drum pattern, bus tabs and LFO switches, and the pitch-sheet leftovers.
 4. **C4 FX.** Same for the FX input, limiter switch and the five effects' selects and outputs.

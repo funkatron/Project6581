@@ -71,26 +71,19 @@
 <div class="tabbar" role="tablist" aria-label="Editor sections"><button id="tabVoice" type="button" role="tab" aria-selected="true" aria-controls="voicePanel">SYNTH</button><button id="tabPlay" type="button" role="tab" aria-selected="false" aria-controls="playPanel">ARP / SEQ</button><button id="tabDrum" type="button" role="tab" aria-selected="false" aria-controls="drumPanel">DRUM SEQ</button><button id="tabFx" type="button" role="tab" aria-selected="false" aria-controls="fxPanel">FX</button></div>
 <div class="workspace" id="workspace" data-tab="voice">
 <section class="panel voice-panel" id="voicePanel" role="tabpanel" aria-labelledby="tabVoice" aria-label="Sound controls">
-<h2>Sound</h2>
-<div class="voice-allocation" aria-label="Voice allocation">
- <h3>Voice allocation</h3>
- <div class="allocation-selectors">
-  <label>Assign <select id="voiceAssign" aria-label="Voice assignment"><option value="mono" selected>Mono</option><option value="legato">Legato</option><option value="duo">Duo</option><option value="poly">Poly</option></select></label>
-  <label>Voices <select id="voiceCount" aria-label="Total SID oscillators"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></label>
-  <label>Unison <select id="unisonCount" aria-label="Oscillators per note"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></label>
- </div>
- <div class="voice-allocation-param-grid"><div class="param-row allocation-detune"><span class="param-label">Detune</span><div class="param-track"><input id="detune" type="range" min="0" max="100" value="12" step="1" aria-label="Unison pitch detune"></div><div class="param-values"><output id="detuneValue" class="base-value">12¢</output></div></div><div class="param-row allocation-velocity"><span class="param-label">Velocity</span><div class="param-track"><select id="velocityAmount" aria-label="Velocity sensitivity: how much playing strength sets the volume"><option value="0">Off</option><option value="25">25%</option><option value="50">50%</option><option value="75">75%</option><option value="100" selected>100%</option></select></div></div></div>
+<!-- Native controls the v2 SYNTH page, keyboard drawer and top bar KEY drive (presets and the engine read them by id). -->
+<div class="ss-natives" id="synthNatives" hidden>
+ <select id="voiceAssign" aria-label="Voice assignment"><option value="mono" selected>Mono</option><option value="legato">Legato</option><option value="duo">Duo</option><option value="poly">Poly</option></select>
+ <select id="voiceCount" aria-label="Total SID oscillators"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
+ <select id="unisonCount" aria-label="Oscillators per note"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
+ <input id="detune" type="range" min="0" max="100" value="12" step="1" aria-label="Unison pitch detune">
+ <output id="detuneValue" class="base-value">12¢</output>
+ <select id="velocityAmount" aria-label="Velocity sensitivity: how much playing strength sets the volume"><option value="0">Off</option><option value="25">25%</option><option value="50">50%</option><option value="75">75%</option><option value="100" selected>100%</option></select>
  <small id="voiceCapacity" class="voice-capacity" role="status" aria-live="polite">Up to 1 note · 1 oscillator</small>
-</div>
-<div class="play-target controls" aria-label="Keyboard play target">
- <h3 class="play-target-heading">Play target <button type="button" class="help-trigger" data-help="play-target-keyboard" aria-label="Help: keyboard play target">?</button></h3>
- <label>Keyboard <select id="keyboardRoute"><option value="sid1" selected>SID 1</option><option value="sid2">SID 2</option><option value="sid3">SID 3</option><option value="all">All (shared voices)</option><option value="layer">Layer (per SID)</option></select></label>
-</div>
-<div class="scale-controls controls" aria-label="Key and scale">
- <h3 class="scale-heading">Key &amp; scale</h3>
- <label>Key <select id="scaleKey" aria-label="Scale key"><option value="0" selected>C</option><option value="1">C♯</option><option value="2">D</option><option value="3">D♯</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option><option value="9">A</option><option value="10">A♯</option><option value="11">B</option></select></label>
- <label>Scale <select id="scaleId" aria-label="Scale type"><option value="chromatic" selected>Chromatic</option><option value="major">Major</option><option value="natural-minor">Natural minor</option><option value="harmonic-minor">Harmonic minor</option><option value="melodic-minor">Melodic minor</option><option value="dorian">Dorian</option><option value="phrygian">Phrygian</option><option value="lydian">Lydian</option><option value="mixolydian">Mixolydian</option><option value="locrian">Locrian</option><option value="major-pentatonic">Major pentatonic</option><option value="minor-pentatonic">Minor pentatonic</option><option value="blues">Blues</option></select></label>
- <label>Scale lock <input id="scaleLock" type="checkbox" aria-describedby="scaleLockHelpSr"></label>
+ <select id="keyboardRoute" aria-label="Keyboard play target"><option value="sid1" selected>SID 1</option><option value="sid2">SID 2</option><option value="sid3">SID 3</option><option value="all">All (shared voices)</option><option value="layer">Layer (per SID)</option></select>
+ <select id="scaleKey" aria-label="Scale key"><option value="0" selected>C</option><option value="1">C♯</option><option value="2">D</option><option value="3">D♯</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option><option value="9">A</option><option value="10">A♯</option><option value="11">B</option></select>
+ <select id="scaleId" aria-label="Scale type"><option value="chromatic" selected>Chromatic</option><option value="major">Major</option><option value="natural-minor">Natural minor</option><option value="harmonic-minor">Harmonic minor</option><option value="melodic-minor">Melodic minor</option><option value="dorian">Dorian</option><option value="phrygian">Phrygian</option><option value="lydian">Lydian</option><option value="mixolydian">Mixolydian</option><option value="locrian">Locrian</option><option value="major-pentatonic">Major pentatonic</option><option value="minor-pentatonic">Minor pentatonic</option><option value="blues">Blues</option></select>
+ <input id="scaleLock" type="checkbox" aria-label="Scale lock" aria-describedby="scaleLockHelpSr">
  <span id="scaleLockHelpSr" class="sr-only">When on, notes snap to the selected scale. Off-scale keys stay playable in chromatic mode.</span>
 </div>
 <div id="sidEngines" class="sid-engines" aria-label="SID engine panels"></div>
