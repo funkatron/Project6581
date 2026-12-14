@@ -39,7 +39,7 @@ Already safe (no change needed): stored drum kits, grooves, presets, drafts and 
 
 Each slice is its own PR, with tests, lint, the smokes and an iPad check. All are `fix:` (patch).
 
-**S1. Safety net and UI v2 pages**
+**S1. Safety net and UI v2 pages** (done)
 - New `src/startup-guard.js`: `createStartupGuard({trace})` returns `part(name, fn, stub)`. `part` runs `fn`; on a throw it records `{part,message}`, traces `startup-part-failed`, and returns `stub`. It also returns `failed()`, the list of failed parts.
 - `bootSidStudio` creates the guard and the studio trace before `startSidStudio`, and passes both in.
 - Mount each UI v2 page on its own (`Promise.allSettled`, in the same order) through the guard, so one page failing leaves the others.

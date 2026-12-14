@@ -31,6 +31,4 @@ test('Pads hide the keyboard, play target and octave in place; the monitor view 
  assert.match(css,/\.ss-shell-drawer\.is-pads :is\(\.ss-shell-play,\.ss-shell-octave\)\{visibility:hidden\}/);
  assert.match(read('src/ui2/drum-pads.js'),/const showPads=mode==='pads'&&!collapsed;/);
  assert.ok(!read('src/ui2/drum-pads.js').includes('keyboard.hidden'),'never sets #keyboard hidden (that is the monitor switch)');
- const boot=read('src/studio-bootstrap.js');
- assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('drum-pads.js'));
 });

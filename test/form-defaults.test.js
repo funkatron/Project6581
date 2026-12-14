@@ -36,6 +36,6 @@ test('inputs and text areas go back to their markup values',()=>{
 
 test('boot resets controls before the studio reads them',()=>{
  const boot=readFileSync(new URL('../src/studio-bootstrap.js',import.meta.url),'utf8');
- assert.ok(boot.indexOf('resetControlsToMarkup(document)')<boot.indexOf('startSidStudio();'));
+ assert.ok(boot.indexOf('resetControlsToMarkup(document)')<boot.indexOf('startSidStudio({'));
  assert.ok(boot.indexOf('resetControlsToMarkup(document)')>boot.indexOf('try{'));
 });

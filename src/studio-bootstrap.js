@@ -1,32 +1,39 @@
 import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
 import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
+import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
+import {createStartupGuard,mountInOrder,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
+ // The trace exists before anything starts, so a failure anywhere (startup, a page module,
+ // a later uncaught error) shows in Prefs → Diagnostics.
+ const studioTrace=createStudioTraceLog();
+ const trace=(type,details)=>studioTrace.add(type,details);
+ watchUncaughtErrors(window,trace);
+ const guard=createStartupGuard({trace});
  try{
   resetControlsToMarkup(document);
-  startSidStudio();
+  startSidStudio({studioTrace,guard});
  }
  catch(error){
   document.getElementById('sidSpinner').hidden=true;
   let detail='unknown error';
   if(error&&error.message)detail=error.message;
   else if(error)detail=String(error);
+  trace('startup-failed',{message:detail});
   document.getElementById('sidEngineStatus').textContent='SID failed to start: '+detail;
  }
- import('./ui2/shell.js?v=__BUILD_ID__')
-  .then(module=>module.mountUi2Shell(document))
-  .then(()=>import('./ui2/page-synth.js?v=__BUILD_ID__'))
-  .then(module=>module.mountSynthPage(document))
-  .then(()=>import('./ui2/page-seq.js?v=__BUILD_ID__'))
-  .then(module=>module.mountSeqPage(document))
-  .then(()=>import('./ui2/page-drums.js?v=__BUILD_ID__'))
-  .then(module=>module.mountDrumsPage(document))
-  .then(()=>import('./ui2/drum-pads.js?v=__BUILD_ID__'))
-  .then(module=>module.mountDrumPads({doc:document,win:window}))
-  .then(()=>import('./ui2/page-fx.js?v=__BUILD_ID__'))
-  .then(module=>module.mountFxPage(document));
- if(ui2GalleryRequested()){
-  import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document));
- }
+ // Each UI v2 module mounts on its own: one that fails leaves the others (and the v1 controls
+ // underneath it) working.
+ const parts=[
+  ['UI v2 shell',()=>import('./ui2/shell.js?v=__BUILD_ID__').then(module=>module.mountUi2Shell(document))],
+  ['SYNTH page',()=>import('./ui2/page-synth.js?v=__BUILD_ID__').then(module=>module.mountSynthPage(document))],
+  ['SEQ page',()=>import('./ui2/page-seq.js?v=__BUILD_ID__').then(module=>module.mountSeqPage(document))],
+  ['DRUMS page',()=>import('./ui2/page-drums.js?v=__BUILD_ID__').then(module=>module.mountDrumsPage(document))],
+  ['Drum pads',()=>import('./ui2/drum-pads.js?v=__BUILD_ID__').then(module=>module.mountDrumPads({doc:document,win:window}))],
+  ['FX page',()=>import('./ui2/page-fx.js?v=__BUILD_ID__').then(module=>module.mountFxPage(document))],
+ ];
+ if(ui2GalleryRequested())
+  parts.push(['UI v2 gallery',()=>import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document))]);
+ mountInOrder(guard,parts);
 }

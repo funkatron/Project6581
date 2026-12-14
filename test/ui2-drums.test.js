@@ -119,8 +119,6 @@ test('DRUMS page adopts every #drumPanel transport control and re-adopts after v
  // S3: the drum SID columns replace Edit sound… and the drum sound editor.
  assert.doesNotMatch(page,/createDrumEditor/);
  assert.match(page,/for\(const sid of sids\)sid\.col\.adopt\(\$\('drumBusPanel'\+sid\.spec\.bus\)\)/);
- const boot=read('src/studio-bootstrap.js');
- assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-drums.js'));
 });
 
 test('lane levels are level bars in the Pattern lane heads; no Lane levels module (S2)',()=>{
