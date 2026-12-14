@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {readStudioCss} from './studio-css.mjs';
+import {repairWithDefaults} from '../src/repair-with-defaults.js';
+import {defaultPresetSettings,validatePresetSettings} from '../src/preset-library.js';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const studioCss=readStudioCss();
@@ -138,7 +140,7 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
  const drumKit={name:'Factory 6581',lanes:{}};
  const app={
   $:id=>({value:['arpPattern','gameArpStyle','drumRate'].includes(id)?(id==='drumRate'?'4':''):'1',checked:id!=='drumSync'}),
-  validatePresetSettings:value=>value,
+  readPageState:(kind,raw)=>repairWithDefaults(raw,defaultPresetSettings(),validatePresetSettings).value,
   stripPresetDrums:value=>value,
   validateDrumSequence:value=>value,
   validateDrumKit:value=>value,
