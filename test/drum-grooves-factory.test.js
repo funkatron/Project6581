@@ -71,3 +71,18 @@ test('a factory groove is current but read-only: no Save, Rename or Delete',()=>
  assert.equal(state.save||state.rename||state.delete,false);
  assert.equal(state.saveAs,true);
 });
+
+test('a factory groove can change its kit for that groove only, by lane, SID and LFO',()=>{
+ const base=FACTORY_GROOVE_DEFS.find(row=>row.kit==='percussion');
+ const kit=kitPatch(findKit('percussion'));
+ const groove=factoryGroove({...base,lanes:{sn:{level:41}},sids:[undefined,{filter:{cutoff:1234}}],lfos:[{depth:0.25}]});
+ assert.equal(groove.drumKit.lanes.sn.level,41);
+ assert.deepEqual(groove.drumKit.lanes.kick,kit.drumKit.lanes.kick);
+ assert.equal(groove.drumSids[1].filter.cutoff,1234);
+ assert.equal(groove.drumSids[1].filter.mode,kit.engines[1].filter.mode);
+ assert.deepEqual(groove.drumSids[0].filter,kit.engines[0].filter);
+ assert.equal(groove.drumLfos[0].depth,0.25);
+ assert.equal(groove.drumLfos[0].wave,kit.drumLfos[0].wave);
+ assert.deepEqual(kitPatch(findKit('percussion')),kit,'the kit itself is unchanged');
+ assert.throws(()=>factoryGroove({...base,lanes:{cowbell:{level:50}}}),RangeError);
+});

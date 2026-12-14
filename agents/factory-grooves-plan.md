@@ -128,6 +128,8 @@ The default pattern stays the drum page's starting pattern; **Default Beat** is 
 
 Tune grids and kit pairings by ear; changes go in as `fix:` commits to `src/drum-grooves-factory.js`.
 
+First pass (2026-12-14): Edward exported his versions of eight grooves (Backbeat, Breakbeat, Half-Time, Space March, Chip Gallop, Factory Stomp, Hand Drums, Glitch), and the factory definitions now match them. Most add hat or kick steps. Hand Drums lowers the snare and open-hat levels, and Glitch lowers the SID 4 filter cutoff and sets up LFO 1 (still off). Those kit changes apply to that groove only (`lanes`, `sids`, `lfos` in the definition); the kits themselves are unchanged. Default Beat, Four on the Floor and Electro Funk are as before.
+
 ## 6. If F1 is "pattern only"
 
 Factory grooves would hold no kit: loading keeps your kit and sets only the grid, rate and sync. That needs a `kit:false` groove kind (user grooves always have a kit), and the ▲ ▼ step would treat factory and user grooves differently. It is a bigger change, so the proposal keeps the kit.
