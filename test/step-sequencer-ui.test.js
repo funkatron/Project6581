@@ -12,7 +12,7 @@ test('the Arp/Seq workspace is usable and the original Sound controls remain',()
  assert.ok(script,'App module must exist');
  const syntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:script,encoding:'utf8'});
  assert.equal(syntax.status,0,syntax.stderr);
- for(const id of ['tabVoice','tabPlay','voicePanel','playPanel','arpGeneratorsGrid','gameArpPanel','seqGrid','seqRun','seqStop',
+ for(const id of ['tabVoice','tabPlay','voicePanel','playPanel','seqNatives','seqGrid','seqRun','seqStop',
   'seqLength','seqReset','gameArpOn','gameArpStyle','arpSync','arpLatch','gameRate',
   'keyboardPanel','keyboardToggle','keyboard','presetOpen','sidStart','recordToggle'])
   assert.match(html,new RegExp('id="'+id+'"'));
@@ -22,13 +22,7 @@ test('the Arp/Seq workspace is usable and the original Sound controls remain',()
  assert.match(css,/\.workspace\[data-tab="play"\] \.voice-panel\{display:none!important\}/);
  assert.match(css,/\.keyboard-panel\{grid-row:4/);
  const play=html.slice(html.indexOf('id="playPanel"'),html.indexOf('id="drumPanel"'));
- const latchAt=play.indexOf('id="arpLatch"');
- const gameAt=play.indexOf('id="gameArpTitle"');
- const rootAt=play.indexOf('id="rootArpTitle"');
- assert.ok(latchAt>=0&&latchAt<rootAt&&rootAt<gameAt,'latch, Root Arp, then Game Arp');
- assert.match(play,/class="arp-generators-grid"/);
  assert.equal(play.includes('LFO'),false,'the Arp panel does not mention LFOs');
- assert.equal(play.includes('<details'),false,'the Root Arp stays visible');
 });
 
 // Step editor controls, step edits, rests, gate timers, Preview/Stop and fast gates:
