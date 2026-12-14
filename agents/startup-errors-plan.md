@@ -1,6 +1,6 @@
 # Startup errors: one broken part must not stop the studio
 
-Status: plan, awaiting Edward's OK (2026-12-14). ROADMAP item "Review startup errors".
+Status: done (S1–S4, 2026-12-14). ROADMAP item "Review startup errors".
 
 ## What happens today
 
@@ -55,7 +55,7 @@ Each slice is its own PR, with tests, lint, the smokes and an iPad check. All ar
 - If a core part still throws, keep "SID failed to start", but add a **Copy diagnostics** button (the existing diagnostics bundle, including the trace) so the report can be sent from the iPad.
 - No automatic reset of saved settings: that would delete user data.
 
-**S4 (later, only if S1–S3 leave gaps). Missing elements**
+**S4. Missing elements** (done; `createElementLookup` remembers the last id it did not find, and a fatal null read names it, for example "(last missing element: #masterBpm)". A normal start misses only #tabLab and #labPanel, both on purpose)
 - Replace `$('id').x` in core code with a lookup that names the missing id in the error, so a fatal message says which element is missing. No behaviour change otherwise.
 
 ## Out of scope

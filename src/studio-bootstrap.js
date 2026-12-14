@@ -2,7 +2,7 @@ import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
 import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
 import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
-import {createStartupGuard,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
+import {createElementLookup,createStartupGuard,describeStartupError,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
 import {testHooksEnabled} from './studio-test-hooks.js?v=__BUILD_ID__';
 import {mountPreferencesDialog} from './studio-preferences-ui.js?v=__BUILD_ID__';
 
@@ -15,15 +15,14 @@ export function bootSidStudio(){
  // Tests only: ?testHooks=1&failStartupPart=help makes that part fail on purpose.
  const failPart=testHooksEnabled()?new URLSearchParams(location.search).get('failStartupPart'):null;
  const guard=createStartupGuard({trace,failPart});
+ const $=createElementLookup(document);
  try{
   resetControlsToMarkup(document);
-  startSidStudio({studioTrace,guard});
+  startSidStudio({studioTrace,guard,$});
  }
  catch(error){
   document.getElementById('sidSpinner').hidden=true;
-  let detail='unknown error';
-  if(error&&error.message)detail=error.message;
-  else if(error)detail=String(error);
+  const detail=describeStartupError(error,$.lastMissing());
   trace('startup-failed',{message:detail,stack:error?.stack});
   document.getElementById('sidEngineStatus').textContent='SID failed to start: '+detail;
   // The status line is in Prefs (UI v2), so Prefs must open even though the studio did not start.

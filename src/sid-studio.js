@@ -60,7 +60,7 @@ import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPaus
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {defaultMasterFx,validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
-import {createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
+import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
@@ -92,8 +92,8 @@ import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUS
 import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
 export function startSidStudio({studioTrace=createStudioTraceLog(),
- guard=createStartupGuard({trace:(type,details)=>studioTrace.add(type,details)})}={}){
-const $=id=>document.getElementById(id);
+ guard=createStartupGuard({trace:(type,details)=>studioTrace.add(type,details)}),
+ $=createElementLookup(document)}={}){
 const sidStartupLog=[];
 const liveOutputHistory=[];
 function rememberOutputDiagnostic(entry){

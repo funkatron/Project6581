@@ -73,10 +73,13 @@ async function load(context,part){
  let plays=false;
  if(ready){
   const before=JSON.stringify(await hooks(page,'listDrumNoteOns'));
-  await hooks(page,'auditionDrumLane','kick');
-  // Wait for the hit to show in the trace rather than a fixed time.
-  plays=await page.waitForFunction(before=>JSON.stringify(globalThis.__project6581Test.listDrumNoteOns())!==before,
-   before,{timeout:3000}).then(()=>true,()=>false);
+  // Input is blocked while the startup preset loads, so audition again until a hit shows in
+  // the trace (at most 5 s).
+  for(let tries=0;tries<10&&!plays;tries++){
+   await hooks(page,'auditionDrumLane','kick');
+   await page.waitForTimeout(500);
+   plays=JSON.stringify(await hooks(page,'listDrumNoteOns'))!==before;
+  }
  }
  return {page,errors,ready,plays,...state};
 }
