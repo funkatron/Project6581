@@ -441,12 +441,15 @@ async function stepChecks(page){
  await page.click('#drumKitPrev');
  check('kit ▲ goes back',(await hook(page,'drumKitMatch'))?.id===first);
 
- const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('project6581.user-grooves.v1')||'{}'));
- const grids=(stored.grooves??[]).map(groove=>JSON.stringify(groove.drumSequence.grid));
- check('groove ▲ ▼ are on with grooves saved',grids.length>1&&await page.locator('#drumGrooveNext').isEnabled());
+ const grids=await page.evaluate(async()=>{
+  const {FACTORY_GROOVES}=await import('./src/drum-grooves-factory.js');
+  const stored=JSON.parse(localStorage.getItem('project6581.user-grooves.v1')||'{}');
+  return [...FACTORY_GROOVES,...(stored.grooves??[])].map(groove=>JSON.stringify(groove.drumSequence.grid));
+ });
+ check('groove ▲ ▼ are on',grids.length>1&&await page.locator('#drumGrooveNext').isEnabled());
  await drumsCarryOn(page,'groove ▼',()=>page.click('#drumGrooveNext'));
  const next=await drumGrid(page);
- check('groove ▼ loads a saved groove',grids.includes(next),String(grids.length)+' grooves');
+ check('groove ▼ loads a factory or saved groove',grids.includes(next),String(grids.length)+' grooves');
  await page.click('#drumGrooveNext');
  await page.click('#drumGroovePrev');
  check('groove ▲ goes back',await drumGrid(page)===next);
@@ -500,6 +503,42 @@ async function grooveDraftChecks(page){
  await press(page,'drumSeqStop');
 }
 
+// Factory grooves (G1): read-only, each with its kit; ▲ ▼ step through them on a first visit.
+async function factoryGrooveChecks(page){
+ await page.evaluate(()=>localStorage.removeItem('project6581.user-grooves.v1'));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await ready(page);
+ await page.addScriptTag({path:axePath});
+ await page.getByRole('tab',{name:/drums/i}).click();
+ check('factory grooves: ▲ ▼ are on with no grooves of your own',await page.locator('#drumGrooveNext').isEnabled());
+ await press(page,'drumSeqRun');
+ await waitForSteps(page,'drumStep',3);
+ await openGrooves(page);
+ const rows=await page.locator('#factoryGrooveList button.preset-item').count();
+ check('factory grooves: the library lists them',rows>=8,rows+' rows');
+ const want=await page.evaluate(async()=>{
+  const {FACTORY_GROOVES,FACTORY_GROOVE_DEFS}=await import('./src/drum-grooves-factory.js');
+  const def=FACTORY_GROOVE_DEFS.find(row=>row.kit==='electro');
+  return {name:def.name,kit:def.kit,grid:JSON.stringify(FACTORY_GROOVES.find(row=>row.id===def.id).drumSequence.grid)};
+ });
+ await drumsCarryOn(page,'factory groove',()=>page.locator('#factoryGrooveList button.preset-item',{hasText:want.name}).first().click());
+ check('factory grooves: loading one sets its pattern',await drumGrid(page)===want.grid);
+ const match=await hook(page,'drumKitMatch');
+ check('factory grooves: loading one sets its kit',match?.id===want.kit&&match?.edited===false,JSON.stringify(match));
+ check('factory grooves: Save, Rename and Delete stay off',await page.locator('#drumGrooveSave').isDisabled()
+  &&await page.locator('#drumGrooveRename').isDisabled()&&await page.locator('#drumGrooveDelete').isDisabled());
+ promptAnswers.push(undefined);
+ await page.click('#drumGrooveSaveAs');
+ await page.locator('#userGrooveList button.preset-item').first().waitFor();
+ const saved=await page.locator('#userGrooveList button.preset-item').allTextContents();
+ check('factory grooves: Save as… keeps your copy under a free name',saved.length===1&&saved[0]!==want.name&&saved[0].startsWith(want.name),saved.join(','));
+ const audit=await page.evaluate(async()=>(await globalThis.axe.run('#drumGrooveDialog')).violations
+  .filter(v=>v.impact==='serious'||v.impact==='critical').map(v=>v.id));
+ check('factory grooves: axe has no serious or critical issues',audit.length===0,audit.join(', '));
+ await page.click('#drumGrooveClose');
+ await press(page,'drumSeqStop');
+}
+
 async function main(){
  const server=await serve();
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
@@ -510,7 +549,7 @@ async function main(){
  page.on('pageerror',error=>errors.push(error.message));
  page.on('dialog',dialog=>{
   dialogs.push(dialog.type());
-  const answer=dialog.type()==='prompt'?promptAnswers.shift():undefined;
+  const answer=dialog.type()==='prompt'?promptAnswers.shift()??dialog.defaultValue():undefined;
   void(acceptDialogs?dialog.accept(answer):dialog.dismiss());
  });
  try{
@@ -590,6 +629,9 @@ async function main(){
 
   // 9. Groove drafts (D6).
   await grooveDraftChecks(page);
+
+  // 10. Factory grooves (G1).
+  await factoryGrooveChecks(page);
 
   check('no page errors',errors.length===0,errors.join(' | '));
  }finally{

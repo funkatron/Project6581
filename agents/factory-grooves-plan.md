@@ -6,13 +6,13 @@ Written 2026-12-14 · starts from `main` v0.126.0 · asked by Edward ("Do we hav
 
 Ship a read-only set of **factory grooves**, as there are factory kits and factory presets, so the Groove library and groove ▲ ▼ have something to audition from the first visit.
 
-## 2. Decisions to make (Edward)
+## 2. Decisions (Edward, 2026-12-14: all as proposed)
 
 | # | Question | Proposal |
 |---|---|---|
 | F1 | What a factory groove holds | The pattern **and a factory kit**, like a saved groove. Loading one changes the kit, so each groove is heard as it was meant. (The other option: pattern only, keeping your kit, so you can try beats with the kit you have. See section 6.) |
 | F2 | Tempo | Factory grooves set **Sync on** (follow the master tempo) and Rate 1/16. Loading one never changes the master BPM |
-| F3 | Where they appear | A **Factory grooves** list above My grooves in the Groove library, as the Kit library shows Factory kits above My kits. Groove ▲ ▼ step through the factory grooves, then yours, so they are never greyed out |
+| F3 | Where they appear | A **Factory grooves** list beside My grooves in the Groove library, as the Kit library shows Factory kits beside My kits. Groove ▲ ▼ step through the factory grooves, then yours, so they are never greyed out |
 | F4 | Editing | Factory grooves can't be changed. Save as… keeps your version under My grooves; Save, Rename and Delete stay off. A factory groove's name can't be used for one of yours, as with kits |
 | F5 | The set | The 11 grooves in section 3, original patterns, each paired with a factory kit. Edward tunes them by ear after F1–F4 ship, as with the kits (K5) |
 
@@ -115,7 +115,7 @@ The default pattern stays the drum page's starting pattern; **Default Beat** is 
 
 - **New `src/drum-grooves-factory.js`:** `FACTORY_GROOVES` (id `factory-groove-…`, name, kit id, step lists per lane) and `factoryGroove(def, kits)` → a validated groove (`kitPatch` + `buildDrumGroove`, Sync on, Rate 1/16).
 - **Studio:** `allGrooves()` = factory, then My grooves. `loadGroove` takes a factory id. `currentGrooveId` can name a factory groove. Groove ▲ ▼ step over `allGrooves()` and are always on.
-- **Library UI:** `#factoryGrooveList` above `#userGrooveList`. `grooveActionState` gets the factory list: Save, Rename and Delete stay off for a factory groove. Save as… and Import refuse a factory name. Export works (it exports the current pattern).
+- **Library UI:** `#factoryGrooveList` beside `#userGrooveList` (`.preset-columns`, as in the Kit library). `grooveActionState` gets the factory list: Save, Rename and Delete stay off for a factory groove. Save as… refuses a factory name and suggests "<name> (mine)"; Import renames one "<name> (imported)"; a stored groove with a factory name is renamed "<name> (mine)" once. Export works (it exports the current pattern).
 - **Drafts:** no change. A changed pattern is kept before a factory groove loads (D6 rule).
 - **Tests:**
   - Unit: every factory groove validates, ids and names are unique, every kit id exists, no step has CH and OH, a factory name is refused for a user groove.

@@ -80,6 +80,7 @@ import {clampVelocity,FULL_VELOCITY} from "./velocity-curve.js?v=__BUILD_ID__";
 import {lcdKnobLabel} from "./launchkey-lcd.js?v=__BUILD_ID__";
 import {announceStatus} from "./status-messages.js?v=__BUILD_ID__";
 import {stepLibraryId} from "./library-step.js?v=__BUILD_ID__";
+import {FACTORY_GROOVES} from "./drum-grooves-factory.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
 import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
@@ -1458,8 +1459,15 @@ function loadGroove(groove,{id=null}={}){
  traceStudio('drum-groove',{id});
  return true;
 }
-function loadUserGroove(id){
- return loadGroove(userGrooves[userGrooveIndex(id)],{id});
+/** Factory grooves, then My grooves: the Groove library's order, and groove ▲ ▼'s. */
+function allGrooves(){
+ return [...FACTORY_GROOVES,...userGrooves];
+}
+/** Loads a factory groove or one of My grooves by id. */
+function loadGrooveById(id){
+ const groove=allGrooves().find(row=>row.id===id);
+ if(!groove)throw new RangeError('Unknown groove '+id);
+ return loadGroove(groove,{id});
 }
 function saveGrooveAs(name){
  const groove={...currentGroove(cleanPresetName(name)),id:newUserGrooveId()};
@@ -1525,12 +1533,13 @@ function saveGrooveDraft(id,name){
 }
 mountDrumGrooveLibrary({
  $,
+ getFactoryGrooves:()=>FACTORY_GROOVES,
  getUserGrooves:()=>userGrooves,
  getCurrentId:()=>currentGrooveId,
  isChanged:grooveChanged,
  getCurrentGroove:()=>currentGroove(),
  getStorageError:()=>userGrooveStorageError,
- loadGroove:loadUserGroove,
+ loadGroove:loadGrooveById,
  saveAs:saveGrooveAs,
  saveOver:saveGrooveOver,
  rename:renameUserGroove,
@@ -1542,14 +1551,15 @@ mountDrumGrooveLibrary({
  clearDrafts:()=>draftStore.clear('groove')
 });
 markGrooveLoaded();
-// ▲ ▼ next to Grooves…: step through My grooves; there is no groove readout, so the name goes to the status line.
+// ▲ ▼ next to Grooves…: step through factory grooves, then My grooves; there is no groove readout,
+// so the name goes to the status line.
 const GROOVE_STEP_TEXT={loaded:name=>'Groove: '+name};
 function syncGrooveStepButtons(){
- for(const id of ['drumGroovePrev','drumGrooveNext']){const button=$(id);if(button)button.disabled=!userGrooves.length}
+ for(const id of ['drumGroovePrev','drumGrooveNext']){const button=$(id);if(button)button.disabled=!allGrooves().length}
 }
 function stepGroove(delta){
- const id=stepLibraryId(userGrooves.map(groove=>groove.id),currentGrooveId,delta);
- if(id&&loadUserGroove(id))announceStatus(GROOVE_STEP_TEXT.loaded(currentGrooveName));
+ const id=stepLibraryId(allGrooves().map(groove=>groove.id),currentGrooveId,delta);
+ if(id&&loadGrooveById(id))announceStatus(GROOVE_STEP_TEXT.loaded(currentGrooveName));
 }
 $('drumGroovePrev')?.addEventListener('click',()=>stepGroove(-1));
 $('drumGrooveNext')?.addEventListener('click',()=>stepGroove(1));
