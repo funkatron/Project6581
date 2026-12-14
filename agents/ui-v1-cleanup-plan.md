@@ -1,0 +1,44 @@
+# UI cleanup: retired v1 containers out, `:root[data-ui="2"]` scope dropped
+
+Status: planned (2026-12-14). ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
+
+Goal: no visible or audible change. The app looks and plays exactly as before; the markup and CSS get smaller and simpler, so later UI work doesn't have to step around v1 leftovers.
+
+## What is left today (measured in the running app)
+
+The v2 pages show their own controls (faders, readouts, LEDs) and write to the original native inputs, which keep their ids because `sid-studio.js` and the presets read them. Some of those native inputs still sit inside v1 containers that v2 hides with `.ss-retired`:
+
+| Page | Retired container | Native controls still inside |
+| --- | --- | --- |
+| SYNTH / drawer | `.voice-allocation` | `voiceCount`, `unisonCount`, `detuneValue`, `velocityAmount` |
+| SYNTH / drawer | `.play-target` | `keyboardRoute` |
+| Top bar KEY | `.scale-controls` | `scaleKey`, `scaleId`, `scaleLock` |
+| SEQ | `.note-routing`, `.arp-global`, `#arpGeneratorsGrid` | `arpRoute`, `gameRoute`, `arpLatch`, `arpPattern`, `arpGameTrigger`, `arpRate`, `arpBpm`, `bpmValue`, `seqLength`, `gameRate`, `gameArpStyle` |
+| DRUMS | `.drum-pattern-card`, `.drum-edit-row`, `.drum-lane-mixer` | `drumRate`, `drumKit`, `drumBusTab0–2`, `drumLfoOn0–2` |
+| FX | `.fx-input`, `.fx-enable`, `#fx…Controls` (5 effects) | `fxInputKeys`, `fxInputDrums`, `fxLimiterEnabled`, the effects' mode/sync selects and ~20 value `<output>`s |
+
+Plus about 20 retired wrappers with no controls left (help triggers, headings, the v1 meter, pitch-sheet rows, SEQ step value spans).
+
+CSS: `src/studio-core.css` (320 lines) and `src/seq-ui.css` (177) are v1 stylesheets still loaded. Every v2 rule (about 790) is prefixed `:root[data-ui="2"]` so it beats them. While both v1 files load, the prefix can't go: v1 rules would win (as `#presetOpen{max-width:175px}` did in #395).
+
+## Slices (one PR each, patch versions)
+
+Each slice is checked the same way:
+- `scripts/ui2-css/shots.mjs` before and after, then `diff.mjs` must report identical (every page, drum editor tabs, Prefs, help, presets, pads, hidden keyboard, a picker, portrait, the Studio menu).
+- `npm test`, `npm run lint`, and the smokes (drafts, drum kits, preset drums, startup guard, Launchkey mock).
+- Presets and drafts load and save the same values (the native ids don't change).
+
+1. **C1 SYNTH, drawer and KEY.** Move the hidden native inputs into the v2 module, drawer or KEY popover that already drives them (still hidden, same ids). Delete the empty v1 wrappers from `index.html`.
+2. **C2 SEQ.** Same for the arp and Game Arp inputs and the step value spans.
+3. **C3 DRUMS.** Same for the drum pattern, bus tabs and LFO switches, and the pitch-sheet leftovers.
+4. **C4 FX.** Same for the FX input, limiter switch and the five effects' selects and outputs.
+5. **C5 v1 CSS.** `deadcss.mjs` + `prune.mjs` remove what now matches nothing. What still matters moves into `src/ui2/` files; `studio-core.css` and `seq-ui.css` are deleted.
+6. **C6 Drop the scope.** Remove the `:root[data-ui="2"]` prefix from every v2 rule and `data-ui="2"` from `index.html`; tests that match selectors are updated to the new form. Screenshots must still be identical.
+
+Out of scope: rewriting `sid-engines` (it still renders the v1 engine cards into a hidden `#sidEngines` and v2 adopts their controls). That is engine-facing code and can be its own item.
+
+## Risks
+
+- A selector-matching test, or code that finds a control by its v1 parent (`closest('.voice-allocation')`), breaks silently. Each slice greps for every class it deletes.
+- C6 lowers every v2 rule's specificity by two; only safe once C5 has removed the v1 files.
+- States the screenshot walk doesn't reach (held keys, focus rings, recording, map mode) are checked by hand on iPad at the end.
