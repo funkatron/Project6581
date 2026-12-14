@@ -1,9 +1,9 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
-import {serializeGrooveBank,serializeGrooveFile} from './drum-groove-library.js?v=__BUILD_ID__';
+import {serializeGrooveBank,serializeGrooveFile,suggestGrooveName} from './drum-groove-library.js?v=__BUILD_ID__';
 
 /**
- * Groove library dialog (drafts plan D5): My grooves, with Save, Save as…, Rename, Delete,
+ * Groove library dialog (drafts plan D5): Factory grooves (read-only) and My grooves, with Save, Save as…, Rename, Delete,
  * Export, Export all and Import…, and Drafts (D6). Built like the Kit library (drum-kit-library-ui.js); names
  * come from window.prompt and deletes from window.confirm. The studio owns the grooves and does
  * every write and load; this module only shows them and asks.
@@ -42,13 +42,16 @@ const TEXT={
 };
 
 /**
- * Which actions are enabled. `currentId` is the user groove the current pattern came from (or
- * null); `changed` says whether the pattern or kit differs from it since.
+ * Which actions are enabled. `currentId` is the groove the current pattern came from (factory,
+ * yours, or null); `changed` says whether the pattern or kit differs from it since. Only your own
+ * grooves can be saved over, renamed or deleted; factory grooves are read-only.
  */
-export function grooveActionState({currentId,changed,userGrooves}){
+export function grooveActionState({currentId,changed,userGrooves,factoryGrooves=[]}){
  const selected=currentId&&userGrooves.some(groove=>groove.id===currentId)?currentId:null;
+ const factory=currentId&&factoryGrooves.some(groove=>groove.id===currentId)?currentId:null;
  return {
   selectedId:selected,
+  factoryId:factory,
   save:Boolean(selected&&changed),
   saveAs:true,
   rename:Boolean(selected),
@@ -66,7 +69,7 @@ export function grooveFilename(name){
 }
 
 /**
- * @param {object} deps $ (id lookup); getUserGrooves, getCurrentId, isChanged, getCurrentGroove
+ * @param {object} deps $ (id lookup); getFactoryGrooves, getUserGrooves, getCurrentId, isChanged, getCurrentGroove
  *   (the current pattern and kit as a groove), getStorageError; loadGroove(id), saveAs(name),
  *   saveOver(id), rename(id,name), remove(id), importText(text) → {imported, replaced, loaded}
  *   (each may throw; the message is shown). loadGroove and importText's load return false when
@@ -74,7 +77,7 @@ export function grooveFilename(name){
  *   Drafts (drafts plan D6): getDrafts() → groove drafts, newest first; applyDraft(id) (false when
  *   canceled), saveDraft(id,name) → the saved groove, clearDrafts().
  */
-export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,getCurrentGroove,getStorageError=()=>null,
+export function mountDrumGrooveLibrary({$,getFactoryGrooves=()=>[],getUserGrooves,getCurrentId,isChanged,getCurrentGroove,getStorageError=()=>null,
  loadGroove,saveAs,saveOver,rename,remove,importText,
  getDrafts=()=>[],applyDraft,saveDraft,clearDrafts,doc=globalThis.document,win=globalThis.window}){
  const dialog=$('drumGrooveDialog'),opener=$('drumGroovesOpen');
@@ -86,18 +89,20 @@ export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,
   if(announce)announceStatus(text);
  }
  function state(){
-  return grooveActionState({currentId:getCurrentId(),changed:isChanged(),userGrooves:getUserGrooves()});
+  return grooveActionState({currentId:getCurrentId(),changed:isChanged(),userGrooves:getUserGrooves(),factoryGrooves:getFactoryGrooves()});
+ }
+ function grooveButton(groove,current){
+  const button=doc.createElement('button');
+  button.type='button';button.className='preset-item';
+  button.dataset.id=groove.id;
+  button.textContent=groove.name;
+  button.setAttribute('aria-current',String(current));
+  return button;
  }
  function render(text=null){
   const grooves=getUserGrooves(),actions=state();
-  const items=grooves.map(groove=>{
-   const button=doc.createElement('button');
-   button.type='button';button.className='preset-item';
-   button.dataset.id=groove.id;
-   button.textContent=groove.name;
-   button.setAttribute('aria-current',String(groove.id===actions.selectedId));
-   return button;
-  });
+  $('factoryGrooveList')?.replaceChildren(...getFactoryGrooves().map(groove=>grooveButton(groove,groove.id===actions.factoryId)));
+  const items=grooves.map(groove=>grooveButton(groove,groove.id===actions.selectedId));
   if(!items.length){
    const empty=doc.createElement('div');
    empty.className='preset-empty';empty.textContent=TEXT.emptyUserList;
@@ -168,14 +173,17 @@ export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,
  $('drumGrooveClose').addEventListener('click',()=>dialog.close());
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
  dialog.addEventListener('close',()=>opener.focus());
- $('userGrooveList').addEventListener('click',event=>{
-  const button=event.target.closest?.('button.preset-item');
-  if(!button||!$('userGrooveList').contains(button))return;
-  guard(()=>{
-   if(loadGroove(button.dataset.id)===false){render();return}
-   render(TEXT.loaded(button.textContent));
+ for(const listId of ['factoryGrooveList','userGrooveList']){
+  $(listId)?.addEventListener('click',event=>{
+   const button=event.target.closest?.('button.preset-item');
+   if(!button||!$(listId).contains(button))return;
+   guard(()=>{
+    if(loadGroove(button.dataset.id)===false){render();return}
+    render(TEXT.loaded(button.textContent));
+   });
   });
- });
+ }
+ const allGrooves=()=>[...getFactoryGrooves(),...getUserGrooves()];
  $('grooveDraftList')?.addEventListener('click',event=>{
   const button=event.target.closest?.('button');
   if(!button||!$('grooveDraftList').contains(button))return;
@@ -187,7 +195,7 @@ export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,
     render(TEXT.draftLoaded(draft.name));
     return;
    }
-   const answer=win.prompt(TEXT.promptSaveDraft,draft.name);
+   const answer=win.prompt(TEXT.promptSaveDraft,suggestGrooveName(draft.name,allGrooves()));
    if(answer===null)return;
    const groove=saveDraft(draft.id,answer);
    render(TEXT.draftSaved(groove.name));
@@ -206,7 +214,7 @@ export function mountDrumGrooveLibrary({$,getUserGrooves,getCurrentId,isChanged,
   render(TEXT.saved(groove.name));
  }));
  $('drumGrooveSaveAs').addEventListener('click',()=>guard(()=>{
-  const answer=win.prompt(TEXT.promptSaveAs,getCurrentGroove().name);
+  const answer=win.prompt(TEXT.promptSaveAs,suggestGrooveName(getCurrentGroove().name,allGrooves()));
   if(answer===null)return;
   const groove=saveAs(answer);
   render(TEXT.saved(groove.name));

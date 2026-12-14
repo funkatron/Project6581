@@ -236,8 +236,8 @@ test('Kit and groove ▲ ▼: buttons with names in both layouts, stepping kits 
  const studio=read('src/sid-studio.js');
  assert.match(studio,/stepLibraryId\(allDrumKits\(\)\.map\(kit=>kit\.id\),currentDrumKitMatch\(\)\?\.id,delta\)/);
  assert.match(studio,/if\(id\)applyKitById\(id\)/,'kits load through the kit-draft rule');
- assert.match(studio,/stepLibraryId\(userGrooves\.map\(groove=>groove\.id\),currentGrooveId,delta\)/);
- assert.match(studio,/loadUserGroove\(id\)/);
+ assert.match(studio,/stepLibraryId\(allGrooves\(\)\.map\(groove=>groove\.id\),currentGrooveId,delta\)/);
+ assert.match(studio,/loadGrooveById\(id\)/);
  assert.match(studio,/function saveUserGrooves[\s\S]*?syncGrooveStepButtons\(\);/,'groove buttons follow the list');
 });
 
@@ -253,4 +253,13 @@ test('Groove drafts (D6): Drafts in the Groove library, kept before groove and d
  assert.match(studio,/keepDraftsForLoad\(\{replaces:replacesDrums\?\['preset','kit','groove'\]/,'drum preset loads keep a draft');
  assert.match(studio,/function applyGrooveDraft\([\s\S]*?applyDrumGroove\(draft\.data\.groove\);[\s\S]*?grooveBaseline=null;[\s\S]*?draftStore\.remove\(id\)/);
  assert.match(studio,/mountDrumGrooveLibrary\(\{[\s\S]*?applyDraft:applyGrooveDraft,[\s\S]*?saveDraft:saveGrooveDraft,[\s\S]*?\}\)/);
+});
+
+test('Factory grooves (G1): a read-only list beside My grooves; ▲ ▼ and the library load factory grooves first',()=>{
+ const html=read('index.html');
+ const dialog=html.slice(html.indexOf('<dialog id="drumGrooveDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="drumGrooveDialog"')));
+ assert.ok(dialog.indexOf('id="factoryGrooveList"')>0&&dialog.indexOf('id="factoryGrooveList"')<dialog.indexOf('id="userGrooveList"'),'Factory grooves before My grooves');
+ const studio=read('src/sid-studio.js');
+ assert.match(studio,/function allGrooves\(\)\{\s*return \[\.\.\.FACTORY_GROOVES,\.\.\.userGrooves\];/);
+ assert.match(studio,/mountDrumGrooveLibrary\(\{[\s\S]*?getFactoryGrooves:\(\)=>FACTORY_GROOVES,[\s\S]*?loadGroove:loadGrooveById,/);
 });

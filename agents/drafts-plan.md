@@ -163,7 +163,7 @@ Order: D1 (playback) works without drafts and is the most audible gain, so it sh
 
 ### D5. Groove library (`feat:`)
 
-- **New `src/drum-groove-library.js`** (no DOM), modeled on `drum-kit-library.js`: `USER_GROOVE_STORAGE_KEY`, `MAX_USER_GROOVES=50`, `readUserGrooves`, `writeUserGrooves`, `checkGrooveNames`, `serializeGrooveBank`, `parseGrooveFileText` (a single `.6581drum.json` or a bank), `mergeImportedGrooves` (same rules as kits; no factory grooves, so no "(imported)" renames).
+- **New `src/drum-groove-library.js`** (no DOM), modeled on `drum-kit-library.js`: `USER_GROOVE_STORAGE_KEY`, `MAX_USER_GROOVES=50`, `readUserGrooves`, `writeUserGrooves`, `checkGrooveNames`, `serializeGrooveBank`, `parseGrooveFileText` (a single `.6581drum.json` or a bank), `mergeImportedGrooves` (same rules as kits; factory grooves came later, see factory-grooves-plan.md).
 - **New `src/drum-groove-library-ui.js`:** `mountDrumGrooveLibrary(…)`, modeled on `mountDrumKitLibrary`: My grooves (clicking one loads it), Save (enabled when the current groove came from My grooves and changed), Save as…, Rename, Delete, Export, Export all, Import…, and the status output. A pure `grooveActionState` for the enable rules.
 - **`index.html`:** `<dialog id="drumGrooveDialog" aria-labelledby="drumGrooveDialogTitle">`; `#drumGroovesOpen` ("Grooves…", `aria-haspopup="dialog"`) replaces `#drumGrooveExport` and `#drumGrooveImportBtn` in `.drum-transport`; `#drumGrooveFile` moves into the dialog.
 - **`src/drum-groove-ui.js`:** removed; its export and import code moves into the library UI. `src/ui2/page-drums.js` adopts `#drumGroovesOpen` instead of the two buttons.
