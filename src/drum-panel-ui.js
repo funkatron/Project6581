@@ -80,6 +80,7 @@ function buildLaneMixerRow(laneId, ctx) {
   title.className = 'drum-lane-label';
   title.textContent = LANE_LABEL[laneId] ?? laneId;
   title.tabIndex = 0;
+  title.dataset.helpId = LANE_HELP[laneId] ?? 'drum-voice-allocation';
   title.setAttribute('role', 'button');
   title.setAttribute(
     'aria-label',

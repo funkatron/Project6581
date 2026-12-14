@@ -123,9 +123,16 @@ test('DRUMS page adopts every #drumPanel transport control and re-adopts after v
  assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-drums.js'));
 });
 
-test('lane levels are horizontal faders in the Pattern lane heads; no Lane levels module (S2)',()=>{
+test('lane levels are level bars in the Pattern lane heads; no Lane levels module (S2)',()=>{
  const page=read('src/ui2/page-drums.js');
- assert.match(page,/mountFader\(input,\{orientation:'horizontal',color:LANE_TINT\[lane\],defaultValue:100/);
+ assert.match(page,/mountFader\(input,\{orientation:'bar',label:LANE_NAMES\[lane\],color:LANE_TINT\[lane\],defaultValue:100/);
+ // The v1 lane label is hidden; its long-press voice help moves to the bar's touch area.
+ assert.match(page,/if\(label\)\{label\.hidden=true;name\.append\(label\)\}/);
+ assert.match(page,/bindHelpGesture\(fader\.slot,\{helpId:label\.dataset\.helpId,label:LANE_NAMES\[lane\]/);
+ // The bar fills the name column at full lane height (the touch area).
+ const css=read('src/ui2/pages.css');
+ assert.match(css,/#drumPanel \.ss-drums-lanename\{[^}]*align-self:stretch/);
+ assert.match(css,/#drumPanel \.ss-drums-lanename \.ss-fader--bar\{flex:1\}/);
  assert.doesNotMatch(page,/title:'Lane levels'/);
  // Adoption is idempotent: a lane row already holding its name block is skipped.
  assert.match(page,/if\(!laneRow\|\|laneRow\.querySelector\('\.ss-drums-lanename'\)\)return;/);

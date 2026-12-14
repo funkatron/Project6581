@@ -1,6 +1,6 @@
 import {openHelp} from './ui-help-dialog.js?v=__BUILD_ID__';
 
-export function bindHelpGesture(element,{helpId,onTap=null,longMs=550,moveTolerance=10,$=id=>document.getElementById(id)}={}){
+export function bindHelpGesture(element,{helpId,label=null,onTap=null,longMs=550,moveTolerance=10,$=id=>document.getElementById(id)}={}){
  if(!element||!helpId)return;
  let timer=null;
  let startX=0;
@@ -15,8 +15,8 @@ export function bindHelpGesture(element,{helpId,onTap=null,longMs=550,moveTolera
   clear();
   timer=setTimeout(()=>{
    longFired=true;
-   const label=element.getAttribute('aria-label')||element.textContent?.trim()||'control';
-   openHelp(helpId,{leadIn:'You long-pressed '+label+'.',$});
+   const name=label||element.getAttribute('aria-label')||element.textContent?.trim()||'control';
+   openHelp(helpId,{leadIn:'You long-pressed '+name+'.',$});
   },longMs);
  });
  element.addEventListener('pointermove',event=>{

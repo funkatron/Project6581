@@ -114,7 +114,7 @@ Open DRUMS.
 
 - [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Grooves… opens the Groove library.
 - [ ] Kit (right of Rate): the pop-up lists 12 factory kits (Factory 6581, Clean 8580, Electro, Percussion, Arcade Blaster, Boss Fight, Space March, Lo-Fi Noise, Factory Floor, Power Station, Scrapyard, Glitch Bot); the list scrolls. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
-- [ ] Kit after an edit: move a lane level fader or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
+- [ ] Kit after an edit: drag a lane level bar or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
 - [ ] Kit after a preset load: load a saved user preset → Kit shows its kit, or the kit name with * if the preset's drums were edited.
 - [ ] Kit library: Kits… (right of Kit) opens it; the ? opens Drum kits help on top of it. Factory kits and My kits list; tapping a kit uses it while Preview keeps playing.
 - [ ] Save as…: the name prompt works with the on-screen keyboard; the new kit shows under My kits in the dialog and in the Kit pop-up (under a My kits header). A factory kit's name is refused with a message.
@@ -127,7 +127,7 @@ Open DRUMS.
 - [ ] Drafts: edit a lane, then choose another kit → the edit is in Drafts in the Kit library. Tap two cells, then load another groove → one draft in the Groove library and none in the Kit library. Load each draft back, then Save… it; Clear drafts asks first.
 - [ ] Lanes show SID 4 (Kick), SID 5 (Snare) and one tall SID 6 tab for Closed hat and Open hat, each tinted.
 - [ ] Program Closed hat and Open hat on the same step: the open hat step is hatched and "Silent: closed hat wins" shows. You hear only the closed hat there. Mute Closed hat: the hatch goes and the open hat plays.
-- [ ] Lane levels: the horizontal fader under each lane name changes its lane; double-tap sets 100; the LED goes dark when the lane is muted or soloed out.
+- [ ] Lane levels: the level bar behind each lane name changes its lane when dragged sideways from anywhere on it, the name included; a plain tap changes nothing; double-tap sets 100; a long press opens that lane's help; the LED goes dark when the lane is muted or soloed out.
 - [ ] The whole page fits without scrolling; the three SID columns line up.
 - [ ] Each column: Sound, Pitch, Model, Boost readouts; wave buttons (more than one may be lit); A D S R; LP/BP/HP, Cut, Res; Vol, Pan. Each moves the sound while Preview plays.
 - [ ] SID 6: Closed hat | Open hat in the header switches Sound, waves and A D S R (and the P.Env and Pulse panels), not the filter or output. Nothing on screen moves.

@@ -4,6 +4,8 @@
 // `input` (while dragging) and `change` (on release) events as a v1 slider.
 // Touch is relative drag; a second finger or Shift gives fine adjust (¼);
 // double-tap resets to `defaultValue` when the consumer provides one.
+// orientation 'bar' is the design system's level bar (drum lane levels): a horizontal
+// fader drawn as a fill behind its label and value, the whole bar being the touch area.
 import {setControlValue} from '../ui-control.js?v=__BUILD_ID__';
 import {valueToPos,snapValue,createRelativeDrag} from './fader-math.js?v=__BUILD_ID__';
 
@@ -29,14 +31,16 @@ export function rangeOf(input,{curve='linear',step}={}){
  * @param {HTMLInputElement} input existing range input (moved into the skin)
  * @param {object} options label, color (sid1|sid2|sid3|global|kick|snare|hat),
  *   curve (linear|log|db), step (override), defaultValue, format(value) → text,
- *   track (px, lengthens the slot), orientation (vertical|horizontal: a horizontal
- *   fader drags left-right and reads its travel from the ticks' width), now() for tests
+ *   track (px, lengthens the slot), orientation (vertical|horizontal|bar: a horizontal
+ *   fader drags left-right and reads its travel from the ticks' width; a bar is a
+ *   horizontal fader whose whole box is the touch area), now() for tests
  */
 export function mountFader(input,{label='',color='global',curve='linear',step,defaultValue=null,
  format=value=>String(value),track=null,orientation='vertical',doc=globalThis.document,now=()=>performance.now()}={}){
- const horizontal=orientation==='horizontal';
+ const bar=orientation==='bar';
+ const horizontal=bar||orientation==='horizontal';
  const range=rangeOf(input,{curve,step});
- const root=make(doc,'div','ss-fader ss-fader--'+color+(horizontal?' ss-fader--h':''));
+ const root=make(doc,'div','ss-fader ss-fader--'+color+(horizontal?' ss-fader--h':'')+(bar?' ss-fader--bar':''));
  const lab=make(doc,'span','ss-fader__lab');
  lab.textContent=label;
  lab.setAttribute('aria-hidden','true');
@@ -140,7 +144,7 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
  render();
 
  return {
-  element:root,input,range,reset,
+  element:root,input,range,reset,slot,
   /** Redraw after a write that fired no event. */
   refresh:render,
   /** LFO modulation range in value units; null hides the band. */

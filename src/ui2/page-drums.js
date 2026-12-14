@@ -12,6 +12,7 @@
 // - Drum SIDs: one column per SID with every main control (drum-sid-column.js, S3).
 // Everything stays inside #drumPanel.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
+import {bindHelpGesture} from '../ui-help-gesture.js?v=__BUILD_ID__';
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
 import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -37,9 +38,6 @@ function retire(node){
  node.classList.add('ss-retired');
  node.setAttribute('aria-hidden','true');
 }
-
-/** Lane level fader track in the Pattern lane heads (px at --u). */
-const LANE_LEVEL_TRACK=104;
 
 export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp,onChip=null}={}){
  const $=id=>doc.getElementById(id);
@@ -211,21 +209,23 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
    }
    head.style.setProperty('background',tintBackground(hat?'hat':head.querySelector('.drum-lane-rail--v2')?'snare':'kick',{lane:true}));
   }
-  // Lane level: a horizontal fader under the lane name, then the lane LED, then M and S.
+  // Lane level: a level bar holding the lane name (design system: Touch targets), the whole
+  // name column at full lane height being the touch area; then the lane LED, then M and S.
+  // The v1 label is hidden, and its long-press voice help moves to the bar.
   const inputs=[...grid.querySelectorAll('input.drum-lane-level')];
   inputs.forEach((input,index)=>{
    const lane=DRUM_LANE_IDS[index];
    const laneRow=input.closest('.drum-lane-mixer-row');
    if(!laneRow||laneRow.querySelector('.ss-drums-lanename'))return;
    const label=laneRow.querySelector('.drum-lane-label');
-   if(label)label.textContent=LANE_NAMES[lane];
    const mixer=input.closest('.drum-lane-mixer');
    const name=el(doc,'div','ss-drums-lanename');
    laneRow.insertBefore(name,laneRow.firstChild);
-   if(label)name.append(label);
+   if(label){label.hidden=true;name.append(label)}
    name.append(input);
-   mountFader(input,{orientation:'horizontal',color:LANE_TINT[lane],defaultValue:100,track:LANE_LEVEL_TRACK,
+   const fader=mountFader(input,{orientation:'bar',label:LANE_NAMES[lane],color:LANE_TINT[lane],defaultValue:100,
     format:v=>String(Math.round(v)),doc});
+   if(label?.dataset.helpId)bindHelpGesture(fader.slot,{helpId:label.dataset.helpId,label:LANE_NAMES[lane],$:id=>doc.getElementById(id)});
    retire(mixer);
    const ms=laneRow.querySelector('.drum-lane-ms');
    laneRow.insertBefore(laneLeds[lane].element,ms??null);
