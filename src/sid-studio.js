@@ -13,7 +13,7 @@ import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,A
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {createDraftStore,draftsForLoad} from "./drafts.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
@@ -58,7 +58,8 @@ import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
-import {validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
+import {defaultMasterFx,validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
+import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
@@ -236,6 +237,15 @@ const diagnosticsUi=mountDiagnosticsPanel({
 function traceStudio(type,details={}){
  studioTrace.add(type,details);
  if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
+}
+// The studio reads its own controls leniently (repair-with-defaults.js): a bad value falls back
+// to its default, noted in the trace, instead of stopping the studio. Imports stay strict.
+const PAGE_STATE={'master-fx':[defaultMasterFx,validateMasterFx],preset:[defaultPresetSettings,validatePresetSettings]};
+function readPageState(kind,raw){
+ const [defaults,validate]=PAGE_STATE[kind];
+ const {value,repaired}=repairWithDefaults(raw,defaults(),validate);
+ if(repaired.length)traceStudio('page-state-repaired',{kind,fields:repaired});
+ return value;
 }
 function traceInput(note,source,action,run){
  traceStudio('input',{note,source,action});
@@ -2717,9 +2727,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 // Sound + performance presets. Held/latching notes are intentionally not serialized.
 function snapshotPresetSettings({includeDrums=true}={}){
- // A browser-restored select can have no selected option. Playback defaults to Up.
- const arpPattern=$('arpPattern').value||'up';
- return stripPresetDrums(validatePresetSettings({
+ return stripPresetDrums(readPageState('preset',{
  includesDrums:includeDrums,
   sound:{
    engines:engines.map(engine=>({model:engine.model,pan:engine.pan,outputBoostDb:engine.outputBoostDb,
@@ -2734,10 +2742,10 @@ function snapshotPresetSettings({includeDrums=true}={}){
   performance:{
    masterBpm:Number($('masterBpm').value),
    routing:performanceRouting.getState(),
-   arp:{enabled:performanceArp.rootOn,latch:performanceArp.latchOn,pattern:arpPattern,
+   arp:{enabled:performanceArp.rootOn,latch:performanceArp.latchOn,pattern:$('arpPattern').value,
     rate:Number($('arpRate').value),sync:$('arpSync').checked,localBpm:Number($('arpBpm').value),
     gameTrigger:transport.arp.gameTrigger},
-   game:{enabled:performanceArp.gameOn,style:$('gameArpStyle').value||'action',
+   game:{enabled:performanceArp.gameOn,style:$('gameArpStyle').value,
     rate:Number($('gameRate').value),sequence:transport.sequence},
    drumSequence:validateDrumSequence(transport.drumSequence),
    drumKit:validateDrumKit(drumKit),
@@ -2964,7 +2972,7 @@ function readInsertFromDom(){
  };
 }
 function readMasterFxFromDom(){
- return validateMasterFx({
+ return readPageState('master-fx',{
   ...readInsertFromDom(),
   input:{keys:$('fxInputKeys').checked,drums:$('fxInputDrums').checked},
   compressor:{
