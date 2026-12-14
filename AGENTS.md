@@ -186,6 +186,7 @@ Review your own diff before presenting it, as if someone else wrote it.
 ### 12. Coordination
 
 - Make reasonable decisions and keep moving. Ask a question only when the answer changes what you build and cannot be found in the code or this document. State the assumptions you made so they can be corrected.
+- Every time you ask Edward to review something, give him a link to it: the pull request URL, the artifact URL, or the frame or section link. Never ask for a review of something he would have to go and find.
 - Stop and ask before anything destructive or hard to reverse: deleting data, force-pushing, rewriting history, changing shared infrastructure, publishing, or spending money.
 - Version control:
   - Work on a branch, never directly on the default branch. Merge only on Edward's explicit OK.
