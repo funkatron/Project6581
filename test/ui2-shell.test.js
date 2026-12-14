@@ -45,6 +45,7 @@ test('portrait note: none in landscape; dismissible at scale ≥ 0.75, persisten
 test('Prefs alert: retry needed or a failed engine',()=>{
  assert.equal(engineAlert({ledState:'on',retryVisible:false}),false);
  assert.equal(engineAlert({ledState:'loading',retryVisible:false,statusText:'Loading…'}),false);
+ assert.equal(engineAlert({ledState:'on',retryVisible:false,partsFailed:true}),true,'a part that did not start lights Prefs');
  assert.equal(engineAlert({ledState:'off',retryVisible:true}),true);
  assert.equal(engineAlert({ledState:'off',retryVisible:false,statusText:'SID failed to start: x'}),true);
 });

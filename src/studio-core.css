@@ -10,6 +10,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 button.primary{background:#ac682e;border-color:#d08c48}.panel{background:#1b2736;border:1px solid #34455a;border-radius:13px;padding:clamp(7px,1vw,12px);min-height:0}
 .statusbar{display:flex;align-items:center;gap:9px;min-height:30px;font-size:12px;overflow:hidden}
 .statusbar p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.statusbar:has(.startup-parts-status:not([hidden])){flex-wrap:wrap}
+.statusbar .startup-parts-status{flex:1 1 100%;white-space:normal}
 .sid-spinner:not([hidden]){display:inline-block;width:17px;height:17px;flex:none;border:3px solid #53657a;border-top-color:#f4b465;border-radius:50%;animation:sid-spin .8s linear infinite}@keyframes sid-spin{to{transform:rotate(360deg)}}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-height:0;overflow:hidden}
 .workspace .panel{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
