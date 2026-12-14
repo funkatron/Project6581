@@ -1,9 +1,10 @@
 import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
 import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
-import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
-import {createStartupGuard,mountInOrder,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
+import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
+import {createStartupGuard,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
 import {testHooksEnabled} from './studio-test-hooks.js?v=__BUILD_ID__';
+import {mountPreferencesDialog} from './studio-preferences-ui.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
  // The trace exists before anything starts, so a failure anywhere (startup, a page module,
@@ -23,8 +24,19 @@ export function bootSidStudio(){
   let detail='unknown error';
   if(error&&error.message)detail=error.message;
   else if(error)detail=String(error);
-  trace('startup-failed',{message:detail});
+  trace('startup-failed',{message:detail,stack:error?.stack});
   document.getElementById('sidEngineStatus').textContent='SID failed to start: '+detail;
+  // The status line is in Prefs (UI v2), so Prefs must open even though the studio did not start.
+  mountPreferencesDialog(id=>document.getElementById(id));
+  // Diagnostics never mounted, so offer the trace here, to send from the iPad.
+  offerStartupDiagnostics({
+   button:document.getElementById('startupCopyDiagnostics'),
+   field:document.getElementById('startupDiagnosticsReport'),
+   clipboard:navigator.clipboard,
+   getReport:()=>formatStudioTraceReport(studioTrace.snapshot(),{
+    build:document.getElementById('buildInfo')?.textContent,browser:navigator.userAgent,route:location.pathname,
+   }),
+  });
  }
  // Each UI v2 module mounts on its own: one that fails leaves the others (and the v1 controls
  // underneath it) working.

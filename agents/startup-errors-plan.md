@@ -51,7 +51,7 @@ Each slice is its own PR, with tests, lint, the smokes and an iPad check. All ar
 - When any part failed, light the Prefs button the way an engine problem does and show one line in Prefs → Engine status: "Some parts didn't start: Help, MIDI. Copy diagnostics and send them to Edward." The studio keeps playing.
 - Fault injection for tests only: with test hooks on, `?failStartupPart=help` makes that part throw. A browser smoke (new `scripts/startup-guard-smoke.mjs`, in the optional browser smoke workflow) breaks each optional part in turn and checks that audio starts, a key plays and the Prefs alert is lit.
 
-**S3. Clearer fatal failure**
+**S3. Clearer fatal failure** (done; the boot also wires the Prefs dialog on a fatal failure, because in UI v2 the status line lives in Prefs and Prefs could not open)
 - If a core part still throws, keep "SID failed to start", but add a **Copy diagnostics** button (the existing diagnostics bundle, including the trace) so the report can be sent from the iPad.
 - No automatic reset of saved settings: that would delete user data.
 

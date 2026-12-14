@@ -198,3 +198,4 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 
 - [ ] Normal start: the studio plays, the Prefs button is not lit, and Prefs → Audio engine shows no "Some parts didn't start" line.
 - [ ] With `?testHooks=1&failStartupPart=help` added to the address: the studio still plays, Help does nothing, the Prefs button is lit, and Prefs names Help.
+- [ ] If the studio ever shows "SID failed to start": Prefs opens, the message is under Audio engine, and Copy diagnostics copies the report (or shows it selected, to copy by hand).
