@@ -1370,11 +1370,15 @@ function selectNoteController(){
  if(!sidController||!noteControllers)return;
  const worklet=(workletNotesRequested()||workletGameArpTiming.enabled)&&noteControllers.supported(audioTiming.sequencerModules);
  if(Boolean(sidController.worklet)!==worklet){
-  // Release every note through the old controller first: one writer at a time.
+  // Release every note through the old controller first: one writer at a time. What was
+  // playing carries on through the new one (the switch can land just after Seq or Preview
+  // starts, when the worklet reports in after page load).
+  const playback=capturePlayback();
   panic('note-controller-switch');
   sidController=noteControllers[worklet?'worklet':'direct'](noteControllerOptions());
   traceStudio('note-controller',{worklet});
   updateModulation();
+  resumePlayback(playback);
  }
  syncNoteControllerReport();
 }
