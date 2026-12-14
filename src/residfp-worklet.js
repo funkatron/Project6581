@@ -293,7 +293,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Release tracking wraps the active exports (threaded stand-in included),
       // so silencing writes reach whichever engine renders.
-      this.exports=this.scaleVolume(this.drumVolume(this.drumVoices(this.trackReleases(active))));
+      this.exports=this.scaleVolume(this.drumVolume(this.drumIdleGate(this.drumVoices(this.trackReleases(active)))));
       this.drumPrimed.fill(false);this.drumPrimes=[];
       for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
       progress('SID chip initialized.');
@@ -740,6 +740,59 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     return Object.create(e,overrides);
   }
   /**
+   * Drum SIDs (4–6): output level 0 while no hit sounds. With a band-pass or high-pass bus
+   * filter routed, the emulated 8580 filter keeps a faint residue of tones with no voice
+   * playing (measured 2026-12-14: 3.7, 7.7 and 15.4 kHz on the snare and hat SIDs). On its own
+   * it is below one bit, but the drum boost (24 dB) made it a steady −64 dBFS whine from start.
+   * Gate on (voice 1, before the voice rotation) opens the level at once; it closes once the
+   * gate is off and the release in SR has run out (with the same margin as the noise parking).
+   * Other level calls (volume nibble × velocity, priming) are kept and applied while open.
+   * Without sid_set_chip_level (an older WASM), writes pass through unchanged.
+   */
+  drumIdleGate(e){
+    if(typeof e.sid_set_chip_level!=='function'){this.runDrumIdleGate=null;return e}
+    const chips=SID_CHIP_COUNT-DRUM_CHIP_START;
+    const level=new Array(chips).fill(1000),open=new Array(chips).fill(false);
+    const gated=new Array(chips).fill(false),sr=new Uint8Array(chips),closeAt=new Array(chips).fill(-1);
+    const apply=index=>e.sid_set_chip_level(DRUM_CHIP_START+index,open[index]?level[index]:0);
+    const forget=()=>{level.fill(1000);open.fill(false);gated.fill(false);sr.fill(0);closeAt.fill(-1)};
+    const closeAll=()=>{for(let index=0;index<chips;index++)apply(index)};
+    this.runDrumIdleGate=()=>{
+      for(let index=0;index<chips;index++){
+        if(!open[index]||gated[index]||closeAt[index]<0||currentFrame<closeAt[index])continue;
+        open[index]=false;closeAt[index]=-1;apply(index);
+      }
+    };
+    const releaseFrames=value=>Math.ceil((RELEASE_MS[value&15]*RELEASE_SILENCE_MARGIN+DRUM_PARK_PAD_MS)*sampleRate/1000);
+    const overrides={
+      sid_write:{value:(register,value)=>{
+        const index=(register>>5)-DRUM_CHIP_START,offset=register&0x1f;
+        if(index>=0&&index<chips){
+          if(offset===6){sr[index]=value;if(closeAt[index]>=0)closeAt[index]=currentFrame+releaseFrames(value)}
+          else if(offset===4){
+            if(value&1){
+              gated[index]=true;closeAt[index]=-1;
+              if(!open[index]){open[index]=true;apply(index)}
+            }else if(gated[index]||open[index]&&closeAt[index]<0){
+              gated[index]=false;closeAt[index]=currentFrame+releaseFrames(sr[index]);
+            }
+          }
+        }
+        e.sid_write(register,value);
+      }},
+      sid_set_chip_level:{value:(chip,permille)=>{
+        const index=chip-DRUM_CHIP_START;
+        if(!(index>=0&&index<chips)){e.sid_set_chip_level(chip,permille);return}
+        level[index]=permille;
+        if(open[index])apply(index);
+      }},
+      sid_init:{value:(model,rate)=>{forget();const result=e.sid_init(model,rate);closeAll();return result}}
+    };
+    if(e.sid_reset)overrides.sid_reset={value:()=>{forget();const result=e.sid_reset();closeAll();return result}};
+    closeAll();// the engine was initialized before this layer wraps it
+    return Object.create(e,overrides);
+  }
+  /**
    * Drum SIDs (4–6): each hit plays on the next of the chip's three voices, so hits start on
    * time. Everything above (page, drum player, pitch envelopes, LFOs) keeps writing voice 1.
    *
@@ -877,6 +930,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.rampChipLevels();
     this.runDrumPrimes();
     this.runDrumVoiceDeferred();
+    this.runDrumIdleGate?.();
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;
     for(const item of this.queue){
