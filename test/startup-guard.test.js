@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStartupGuard,mountInOrder,offerStartupDiagnostics,partSlug,reportStartupFailures,watchUncaughtErrors} from '../src/startup-guard.js';
+import {createElementLookup,createStartupGuard,describeStartupError,mountInOrder,offerStartupDiagnostics,partSlug,reportStartupFailures,watchUncaughtErrors} from '../src/startup-guard.js';
 
 const traced=()=>{const lines=[];return {lines,trace:(type,details)=>lines.push({type,...details})}};
 
@@ -107,4 +107,23 @@ test('Copy diagnostics: where the clipboard is refused, the report is shown sele
  assert.equal(field.hidden,false);
  assert.equal(field.value,'report');
  assert.ok(selected);
+});
+
+test('the element lookup remembers the last id it did not find',()=>{
+ const doc={getElementById:id=>id==='here'?{id}:null};
+ const $=createElementLookup(doc);
+ assert.equal($.lastMissing(),null);
+ assert.equal($('here').id,'here');
+ assert.equal($('gone'),null);
+ assert.equal($('here').id,'here');
+ assert.equal($.lastMissing(),'gone');
+});
+
+test('a fatal null read names the last missing element; other errors are left as they are',()=>{
+ let nullRead;
+ try{null.value}catch(error){nullRead=error}
+ assert.ok(describeStartupError(nullRead,'masterBpm').includes('#masterBpm'));
+ assert.ok(!describeStartupError(nullRead,null).includes('#'));
+ assert.ok(!describeStartupError(new RangeError('bad value'),'masterBpm').includes('#masterBpm'));
+ assert.equal(describeStartupError(undefined),'unknown error');
 });

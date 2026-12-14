@@ -97,3 +97,29 @@ export function offerStartupDiagnostics({button,field,getReport,clipboard}){
   }
  });
 }
+
+/**
+ * getElementById that remembers the last id it did not find. Startup reads about 175 elements
+ * with no check, so a missing one throws "Cannot read properties of null"; the fatal message then
+ * names the element (describeStartupError). lastMissing() is null while every lookup succeeded.
+ */
+export function createElementLookup(doc){
+ let lastMissing=null;
+ const $=id=>{
+  const element=doc.getElementById(id);
+  if(!element)lastMissing=id;
+  return element;
+ };
+ $.lastMissing=()=>lastMissing;
+ return $;
+}
+
+/** The fatal startup message: the error, plus the last missing element when null was read. */
+export function describeStartupError(error,lastMissing=null){
+ let detail='unknown error';
+ if(error&&error.message)detail=String(error.message);
+ else if(error!=null)detail=String(error);
+ if(lastMissing&&error instanceof TypeError&&/null|undefined/.test(detail))
+  detail+=' (last missing element: #'+lastMissing+')';
+ return detail;
+}
