@@ -75,3 +75,25 @@ export function reportStartupFailures(element,failures){
   ?'Some parts didn\'t start: '+names.join(', ')+'. The rest of the studio works; Diagnostics has the details.'
   :'';
 }
+
+/**
+ * When the studio cannot start: shows the Copy diagnostics button, which copies getReport() to
+ * the clipboard, or shows it in field, selected, where the clipboard is refused (iPad, file URL).
+ */
+export function offerStartupDiagnostics({button,field,getReport,clipboard}){
+ if(!button)return;
+ button.hidden=false;
+ button.addEventListener('click',async()=>{
+  const report=getReport();
+  try{
+   await clipboard.writeText(report);
+   button.textContent='Diagnostics copied';
+  }catch{
+   if(!field)return;
+   field.value=report;
+   field.hidden=false;
+   field.focus();
+   field.select();
+  }
+ });
+}

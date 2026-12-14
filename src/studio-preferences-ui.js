@@ -1,6 +1,8 @@
 export function mountPreferencesDialog($){
  const dialog=$('preferencesDialog');
- if(!dialog)return;
+ // The boot mounts it too when the studio fails to start, so Prefs still opens; once only.
+ if(!dialog||dialog.dataset.mounted)return;
+ dialog.dataset.mounted='1';
  $('preferencesOpen')?.addEventListener('click',()=>dialog.showModal());
  $('preferencesClose')?.addEventListener('click',()=>dialog.close());
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});

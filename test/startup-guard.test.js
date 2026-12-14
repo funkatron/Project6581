@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStartupGuard,mountInOrder,partSlug,reportStartupFailures,watchUncaughtErrors} from '../src/startup-guard.js';
+import {createStartupGuard,mountInOrder,offerStartupDiagnostics,partSlug,reportStartupFailures,watchUncaughtErrors} from '../src/startup-guard.js';
 
 const traced=()=>{const lines=[];return {lines,trace:(type,details)=>lines.push({type,...details})}};
 
@@ -79,4 +79,32 @@ test('reportStartupFailures shows the failed parts once each, and hides when non
  reportStartupFailures(element,[]);
  assert.equal(element.hidden,true);
  reportStartupFailures(null,[{part:'Help'}]);
+});
+
+function fakeButton(){
+ const target=new globalThis.EventTarget();
+ return Object.assign(target,{hidden:true,textContent:'Copy diagnostics',click(){
+  return new Promise(resolve=>{this.addEventListener('click',()=>setTimeout(resolve),{once:true});this.dispatchEvent(new globalThis.Event('click'))});
+ }});
+}
+
+test('Copy diagnostics: shown, and copies the report to the clipboard',async()=>{
+ const button=fakeButton(),copied=[];
+ const field={hidden:true,value:''};
+ offerStartupDiagnostics({button,field,getReport:()=>'{"trace":1}',clipboard:{writeText:async text=>{copied.push(text)}}});
+ assert.equal(button.hidden,false);
+ await button.click();
+ assert.deepEqual(copied,['{"trace":1}']);
+ assert.equal(field.hidden,true);
+});
+
+test('Copy diagnostics: where the clipboard is refused, the report is shown selected instead',async()=>{
+ const button=fakeButton();
+ let selected=false;
+ const field={hidden:true,value:'',focus(){},select(){selected=true}};
+ offerStartupDiagnostics({button,field,getReport:()=>'report',clipboard:{writeText:async()=>{throw new Error('denied')}}});
+ await button.click();
+ assert.equal(field.hidden,false);
+ assert.equal(field.value,'report');
+ assert.ok(selected);
 });

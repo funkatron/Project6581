@@ -8,6 +8,8 @@
  *  2. For each optional part broken on purpose: the engine still gets ready, a drum audition
  *     still plays, only that part is listed as failed, the status line in Prefs names it and
  *     the Prefs button is lit (except with the UI v2 shell broken, since the shell lights it).
+ *  3. With the studio itself broken (S3): the status says it failed, Prefs is lit, and Copy
+ *     diagnostics in Prefs copies a studio trace report that holds the failure.
  *
  * Needs dist/residfp.wasm and Chrome (CHROME_PATH), with playwright-core in node_modules.
  *   node scripts/startup-guard-smoke.mjs [--port 8793]
@@ -72,10 +74,34 @@ async function load(context,part){
  if(ready){
   const before=JSON.stringify(await hooks(page,'listDrumNoteOns'));
   await hooks(page,'auditionDrumLane','kick');
-  await page.waitForTimeout(300);
-  plays=JSON.stringify(await hooks(page,'listDrumNoteOns'))!==before;
+  // Wait for the hit to show in the trace rather than a fixed time.
+  plays=await page.waitForFunction(before=>JSON.stringify(globalThis.__project6581Test.listDrumNoteOns())!==before,
+   before,{timeout:3000}).then(()=>true,()=>false);
  }
  return {page,errors,ready,plays,...state};
+}
+
+async function coreBrokenChecks(context){
+ await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:`http://127.0.0.1:${port}`});
+ const page=await context.newPage();
+ await page.route(/src\/sid-studio\.js/,route=>route.fulfill({contentType:'text/javascript',
+  body:"export function startSidStudio(){throw new Error('core broken on purpose')}"}));
+ await page.goto(`http://127.0.0.1:${port}/index.html?testHooks=1`,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>document.getElementById('preferencesOpen')?.classList.contains('is-alert'),null,{timeout:30000})
+  .catch(()=>{});
+ const status=await page.textContent('#sidEngineStatus');
+ const lit=await page.evaluate(()=>document.getElementById('preferencesOpen')?.classList.contains('is-alert'));
+ check('studio broken: status names the failure and Prefs is lit',status.includes('core broken on purpose')&&lit,status);
+ await page.click('#preferencesOpen');
+ await page.click('#startupCopyDiagnostics');
+ await page.waitForTimeout(300);
+ const copied=await page.evaluate(()=>navigator.clipboard.readText());
+ let report=null;
+ try{report=JSON.parse(copied)}catch{/* checked below */}
+ const entries=report?.trace?.entries??[];
+ check('studio broken: Copy diagnostics copies a trace report with the failure',
+  entries.some(entry=>String(entry.message).includes('core broken on purpose')),copied.slice(0,80));
+ await page.close();
 }
 
 async function main(){
@@ -91,6 +117,7 @@ async function main(){
    JSON.stringify(normal.failed)==='[]'&&!normal.lit&&!normal.statusShown,JSON.stringify(normal.failed));
   check('nothing broken: no page errors',normal.errors.length===0,normal.errors.join(' | '));
   await normal.page.close();
+  await coreBrokenChecks(context);
   for(const part of PARTS){
    const run=await load(context,part);
    check(part+' broken: engine ready and a drum plays',run.ready&&run.plays,`ready=${run.ready} plays=${run.plays}`);
