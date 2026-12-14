@@ -226,3 +226,38 @@ test('rendered: hats of different level on one SID alternate without a DC step',
   assert.ok(moved<150,'step '+step+': level moved by '+moved.toFixed(0));
  }
 });
+
+// Idle drum SIDs (2026-12-14): the 8580 filter's residue, boosted 24 dB, was a steady whine.
+test('drum SIDs: output level 0 while no hit sounds, open from gate on until the release ends',()=>{
+ const {node,scope}=loadProcessor();const {writes,levels,engine}=fakeEngine();
+ const e=node.drumIdleGate(engine);
+ assert.deepEqual(levels,[[3,0],[4,0],[5,0]],'closed from the start');
+ levels.length=0;
+ e.sid_set_chip_level(4,600);
+ assert.deepEqual(levels,[],'a level while closed is kept, not applied');
+ e.sid_write(4*0x20+6,0x02);                       // SR: release 48 ms
+ e.sid_write(4*0x20+4,0x41);                       // gate on
+ assert.deepEqual(levels,[[4,600]],'gate on opens at the kept level');
+ assert.deepEqual(writes.at(-1),[4*0x20+4,0x41],'writes pass through');
+ scope.currentFrame=48000;e.sid_write(4*0x20+4,0x40);// gate off
+ node.runDrumIdleGate();
+ assert.deepEqual(levels.length,1,'open during the release');
+ scope.currentFrame=48000+Math.ceil((48*1.25+70)*48);
+ node.runDrumIdleGate();
+ assert.deepEqual(levels.at(-1),[4,0],'closed once the release has run out');
+ e.sid_write(0*0x20+4,0x41);e.sid_set_chip_level(1,300);
+ assert.deepEqual(levels.at(-1),[1,300],'melodic SIDs pass through');
+});
+
+test('drum idle gate: a held hit stays open; init closes again; no output level, no gate',()=>{
+ const {node,scope}=loadProcessor();const {levels,engine}=fakeEngine();
+ const e=node.drumIdleGate(engine);
+ e.sid_write(5*0x20+4,0x81);
+ scope.currentFrame=10*48000;node.runDrumIdleGate();
+ assert.deepEqual(levels.at(-1),[5,1000],'gate held: open');
+ e.sid_init(8580,48000);
+ assert.deepEqual(levels.slice(-3),[[3,0],[4,0],[5,0]],'init closes every drum SID');
+ const old=fakeEngine({level:false});
+ assert.equal(node.drumIdleGate(old.engine),old.engine,'older WASM: unchanged');
+ assert.equal(node.runDrumIdleGate,null);
+});
