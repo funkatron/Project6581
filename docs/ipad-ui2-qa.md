@@ -39,7 +39,7 @@ Open `?ui=2&gallery=1`. The gallery uses its own demo controls, not the studio's
 
 Open `?ui=2`. Pages are still the current panels inside the new frame.
 
-- [ ] Top bar: Prefs, Help (opens "SID Studio"), Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load), ▲ ▼ load the previous/next preset; unsaved changes go to Drafts instead of a question.
+- [ ] Top bar: ☰ Studio opens a menu with Preferences, Help (opens "SID Studio"), MIDI map (Mac only) and Full screen, and the version; choosing one closes the menu. Save (user preset saves; factory asks for a name), PATCH name with orange `*` after any edit (clears on save or load; the `*` shows even when a long name is cut short), ▲ ▼ load the previous/next preset; unsaved changes go to Drafts instead of a question. Load a patch with a long name: ▲ ▼ stay clear of the SYNTH tab in portrait and landscape.
 - [ ] Preset library: the ? opens Presets help on top of it. Save as… opens the Save dialog over the library: the name field works with the on-screen keyboard, and **Include drum kit and pattern** is remembered for the next Save as….
 - [ ] Drafts (Preset library): change the sound, load another preset → no question, and the change is in Drafts (newest first, with the time). Load the draft → the sound is back with `*`. Save… prefills the draft's name and adds it to My presets. Clear drafts asks first. Reload the page: the drafts are still there.
 - [ ] Playback through loads: start Preview on DRUMS and a sequence on SEQ, then load presets (factory, with drums, one that switches the SID model). Listen: the drums and the phrase carry on with no gap, no doubled or skipped step, and no stuck note after Stop.
@@ -47,8 +47,8 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] Page switch SYNTH · SEQ · DRUMS · FX is centred; LFOs appear at the bottom of SYNTH.
 - [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
 - [ ] Rec and Panic work; recording status and the download link appear under the bar.
-- [ ] Full Screen enters and exits on tap. Exit using Safari’s gesture and confirm the button resets. Check Enable Audio, the keyboard and Prefs in landscape before and after entering full screen.
-- [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Prefs lights red when the engine needs a retry.
+- [ ] ☰ → Full screen enters and exits. Exit using Safari’s gesture and confirm the menu item resets. Check Enable Audio, the keyboard and Prefs in landscape before and after entering full screen.
+- [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Preferences and the ☰ Studio button light red when the engine needs a retry.
 - [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
 - [ ] Master meter moves with the sound.
@@ -196,6 +196,6 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 
 ## Startup safety net (startup errors S2)
 
-- [ ] Normal start: the studio plays, the Prefs button is not lit, and Prefs → Audio engine shows no "Some parts didn't start" line.
-- [ ] With `?testHooks=1&failStartupPart=help` added to the address: the studio still plays, Help does nothing, the Prefs button is lit, and Prefs names Help.
+- [ ] Normal start: the studio plays, the ☰ Studio button is not lit, and Prefs → Audio engine shows no "Some parts didn't start" line.
+- [ ] With `?testHooks=1&failStartupPart=help` added to the address: the studio still plays, Help does nothing, the ☰ Studio button and Preferences in its menu are lit, and Prefs names Help.
 - [ ] If the studio ever shows "SID failed to start": Prefs opens, the message is under Audio engine, and Copy diagnostics copies the report (or shows it selected, to copy by hand).

@@ -7,6 +7,7 @@ export async function eachState(p,fn){
   if(i===2){await p.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat=oh]').click().catch(()=>{});await p.waitForTimeout(200);await fn('dedit2oh')}
   await p.keyboard.press('Escape');await p.waitForTimeout(200)}
  await tab('tabVoice');
+ await p.click('#ui2StudioMenu');await p.waitForTimeout(150);await fn('studio-menu');
  await p.click('#preferencesOpen');await p.waitForTimeout(250);await fn('prefs');
  await p.evaluate(()=>{const d=document.getElementById('preferencesDialog');d.scrollTop=d.scrollHeight});await p.waitForTimeout(150);await fn('prefs-bottom');
  await p.evaluate(()=>{const d=document.querySelector('#preferencesDialog details');if(d)d.open=true});await p.waitForTimeout(150);await fn('prefs-details');
