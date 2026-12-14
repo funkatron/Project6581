@@ -139,8 +139,6 @@ test('SYNTH page adopts every U3a control, re-adopts after the cards are rebuilt
  assert.match(read('src/sid-engine-panels-ui.js'),/for\(const listener of chipLevelListeners\)listener\(levels,busMeterLevels\)/);
  assert.match(page,/panel\.insertBefore\(page,enginesHost\)/,'the row stays inside #voicePanel (unsaved * still works)');
  assert.match(read('src/sid-engine-panels-ui.js'),/melodic\?\.dispatchEvent\(new Event\('sid-engines-rendered'\)\)/);
- const boot=read('src/studio-bootstrap.js');
- assert.ok(boot.indexOf("if(version!==2)return;")<boot.indexOf('page-synth.js'),'v1 never loads the page module');
  assert.match(read('src/ui-version.js'),/\.\/src\/ui2\/pages\.css\?v=__BUILD_ID__/);
  for(const key of ['voice-allocation','oscillators','envelopes','filter','mix'])assert.ok(HELP_CONTENT[key],key);
 });

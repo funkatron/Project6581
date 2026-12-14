@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStartupGuard,mountInOrder,watchUncaughtErrors} from '../src/startup-guard.js';
+
+const traced=()=>{const lines=[];return {lines,trace:(type,details)=>lines.push({type,...details})}};
+
+test('a part that works returns its own result and records nothing',()=>{
+ const {lines,trace}=traced();
+ const guard=createStartupGuard({trace});
+ const ui={render(){}};
+ assert.equal(guard.part('Help',()=>ui,{stub:true}),ui);
+ assert.deepEqual(guard.failed(),[]);
+ assert.equal(lines.length,0);
+});
+
+test('a part that throws returns its stub, and the failure is listed and traced',()=>{
+ const {lines,trace}=traced();
+ const guard=createStartupGuard({trace});
+ const stub={openHelp(){}};
+ assert.equal(guard.part('Help',()=>{throw new Error('no #helpDialog')},stub),stub);
+ assert.equal(guard.part('MIDI',()=>{throw 'plain string'},null),null);
+ assert.deepEqual(guard.failed().map(f=>f.part),['Help','MIDI']);
+ assert.deepEqual(lines.map(line=>line.part),['Help','MIDI']);
+ assert.ok(lines.every(line=>line.type===lines[0].type&&line.message));
+});
+
+test('a broken trace never turns a contained failure into a thrown one',()=>{
+ const guard=createStartupGuard({trace:()=>{throw new Error('trace broke')}});
+ assert.equal(guard.part('Help',()=>{throw new Error('x')},'stub'),'stub');
+ assert.equal(guard.failed().length,1);
+});
+
+test('failed() returns a copy',()=>{
+ const guard=createStartupGuard();
+ guard.part('Help',()=>{throw new Error('x')});
+ guard.failed()[0].part='changed';
+ assert.equal(guard.failed()[0].part,'Help');
+});
+
+test('mountInOrder: a failing module does not stop the ones after it, and order is kept',async()=>{
+ const guard=createStartupGuard();
+ const ran=[];
+ await mountInOrder(guard,[
+  ['shell',async()=>{ran.push('shell')}],
+  ['synth',async()=>{ran.push('synth');throw new Error('bad import')}],
+  ['seq',()=>{ran.push('seq');throw new Error('sync throw')}],
+  ['drums',async()=>{ran.push('drums')}],
+ ]);
+ assert.deepEqual(ran,['shell','synth','seq','drums']);
+ assert.deepEqual(guard.failed().map(f=>f.part),['synth','seq']);
+});
+
+test('uncaught errors and rejections are traced',()=>{
+ const {lines,trace}=traced();
+ const target=new globalThis.EventTarget();
+ watchUncaughtErrors(target,trace);
+ const error=Object.assign(new globalThis.Event('error'),{error:new Error('boom'),filename:'x.js',lineno:3});
+ target.dispatchEvent(error);
+ target.dispatchEvent(Object.assign(new globalThis.Event('unhandledrejection'),{reason:new Error('lost')}));
+ assert.equal(lines.length,2);
+ assert.ok(lines.every(line=>line.message));
+ assert.notEqual(lines[0].message,lines[1].message);
+});

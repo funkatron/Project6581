@@ -90,7 +90,7 @@ import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
 import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
-export function startSidStudio(){
+export function startSidStudio({studioTrace=createStudioTraceLog()}={}){
 const $=id=>document.getElementById(id);
 const sidStartupLog=[];
 const liveOutputHistory=[];
@@ -99,7 +99,6 @@ function rememberOutputDiagnostic(entry){
  if(liveOutputHistory.length>64)liveOutputHistory.shift();
 }
 const sidEventLog=createSidEventLog();
-const studioTrace=createStudioTraceLog();
 let sidInputEvent=null;
 const audioTiming={source:null,roundTripMs:null,renderAvgMs:null,renderMaxMs:null,renderBudgetMs:null,baseMs:null,outputMs:null,
  keyAt:null,keyEnergyMs:null,keyBufferRemainderMs:null,keyToOutputEstimateMs:null,keyEnergyMissed:false,probeSkipped:false,

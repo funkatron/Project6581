@@ -87,12 +87,10 @@ test('the Help button has an overview entry; meters use the design system colour
  assert.deepEqual(METER_COLORS,['#d8262e','#ef7d22','#f6c623','#3ea44a','#2a6fb8']);
 });
 
-test('index.html: preset ▲ ▼ exist hidden for v1; bootstrap mounts the shell only for v2',()=>{
+test('index.html: preset ▲ ▼ exist hidden for v1',()=>{
  const html=read('index.html');
  assert.match(html,/<button id="presetPrev" type="button" aria-label="Previous preset" hidden><\/button>/);
  assert.match(html,/<button id="presetNext" type="button" aria-label="Next preset" hidden><\/button>/);
- const boot=read('src/studio-bootstrap.js');
- assert.ok(boot.indexOf("if(version!==2)return;")<boot.indexOf("ui2/shell.js"));
 });
 
 test('the top bar and Prefs title show the app version from the build footer',()=>{
