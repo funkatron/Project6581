@@ -20,7 +20,6 @@ test('the module script remains valid JavaScript with the track presentation hel
 });
 
 test('twelve continuous sound controls have numeric base values that remain visible',()=>{
- assert.match(html,/class="param-row allocation-detune"[\s\S]*?id="detune"[\s\S]*?id="detuneValue" class="base-value"/);
  assert.match(html,/param-values/);
  assert.match(enginePanels,/for\(const \[prop,name,min,max,step\] of ranges\)/);
  assert.match(enginePanels,/appendParamRow\(controlGrid,name/);

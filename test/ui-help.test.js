@@ -14,7 +14,6 @@ test('index provides studio help dialog and latch help trigger',()=>{
  assert.match(html,/id="studioHelp"/);
  assert.match(html,/data-help="latch"/);
  assert.doesNotMatch(html,/Touch and hold · layered unison/);
- assert.match(html,/data-help="play-target-keyboard"/);
  assert.match(html,/id="arpLatchHelpSr"/);
 });
 

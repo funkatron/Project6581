@@ -1943,15 +1943,13 @@ function modulationTargetEnabled(chipLfos,values,target,pulseActive,unisonActive
   &&(target!=='detune'||unisonActive);
 }
 function modulationPresentationRoot(input,target){
- if(!input&&target==='detune')return document.querySelector('.allocation-detune');
  if(!input)return null;
  return input.closest('label')??input.closest('.param-row')??null;
 }
 function presentModulatedSlider(root,target,baseValue,effectiveValue,enabled){
- if(!root&&target!=='detune')return;
+ if(!root)return;
  let input=null;
  if(root)input=root.querySelector('[data-prop="'+target+'"],input[data-filter="'+target+'"],select[data-filter="'+target+'"]');
- if(!input&&target==='detune')input=$('detune');
  const container=modulationPresentationRoot(input,target);
  if(!container)return;
  const valueHost=container.querySelector('.param-values')??container;
@@ -2074,14 +2072,12 @@ function updateModulation({uiOnly=false}={}){
    presentModulatedSlider(card,target,base[target],effective,enabled);
   }
  }
- const detuneRoot=document.querySelector('.allocation-detune');
  const globalDetuneLfos=effectiveLfos.filter(lfo=>lfo.enabled&&lfo.depth>0&&lfo.target==='detune'&&(lfo.engines??'all')==='all');
  const detuneEnabled=unisonActive&&globalDetuneLfos.length>0&&modulation;
  const globalDetune=detuneEnabled
   ?modulation.modulate({...detuneBase,cutoff:0,volume:0,resonance:0,pulse:50,attack:0,decay:0,sustain:0,release:.01,pwmDepth:0,pwmRate:1},
    globalDetuneLfos,time,{pulseActive:false,unisonActive}).detune
   :detuneBase.detune;
- presentModulatedSlider(detuneRoot,'detune',detuneBase.detune,globalDetune,detuneEnabled);
  // Drum LFOs on cutoff/resonance/volume: the worklet skips drum chips, so write them here
  // (applyDrumChipFilter only writes when the registers change).
  for(let chip=0;chip<engines.length;chip++){
