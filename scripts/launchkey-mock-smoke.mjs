@@ -218,6 +218,8 @@ async function main(){
   await page.evaluate(()=>{const box=document.getElementById('midiDawMode');if(box?.checked){box.checked=false;box.dispatchEvent(new Event('change'))}});
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().toLowerCase()==='pads')?.click());
   await delay(200);
+  // MIDI map is in the Studio menu (☰) under UI v2.
+  if(await page.$('#ui2StudioMenu')){await page.click('#ui2StudioMenu');await delay(150)}
   await page.click('#midiMapToggle');await delay(400);
   const padTags=await page.evaluate(()=>{
    const pads=[...document.querySelectorAll('.ss-pad[data-lane]')].map(p=>p.getBoundingClientRect());
@@ -229,7 +231,8 @@ async function main(){
   check('MAP: tapping the KICK pad selects it without playing',rms(tapSilent.samples,tapSilent.sampleRate,0,500)<0.002,
    'RMS '+rms(tapSilent.samples,tapSilent.sampleRate,0,500).toFixed(4));
   await lk('padDown',5,100);await delay(50);await lk('padUp',5);await delay(100);
-  await page.click('#midiMapToggle');await delay(200);
+  // Leave map mode with the banner's Done (the toggle sits in the closed Studio menu).
+  await page.click('.ss-map-banner__btn:last-child');await delay(200);
   const learned=await capture(700,async()=>{await lk('padDown',5,127);await delay(100);await lk('padUp',5)});
   check('a Launchkey pad learned onto KICK plays the kick',rms(learned.samples,learned.sampleRate,0,600)>0.005,
    'RMS '+rms(learned.samples,learned.sampleRate,0,600).toFixed(4));

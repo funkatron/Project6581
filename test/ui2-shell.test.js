@@ -111,3 +111,13 @@ test('Prefs follows the design system under ?ui=2: panel sheet, module headers, 
  assert.match(css,/:root\[data-ui="2"\] #preferencesDialog h3\{[^}]*background:var\(--block\);color:var\(--block-ink\)/);
  assert.match(css,/#preferencesDialog input\[type=checkbox\]:checked::before\{background:var\(--led-on\)/);
 });
+
+test('top bar: rare buttons live in the Studio menu; the patch name never reaches the page tabs',()=>{
+ const shell=read('src/ui2/shell.js'),css=read('src/ui2/shell.css');
+ assert.match(shell,/left\.append\(menuBtn,save,patch,prev,next\);/,'bar: menu, Save, patch, ▲ ▼');
+ assert.match(shell,/menu\.append\(prefs,help,\.\.\.\(mapToggle\?\[mapToggle\]:\[\]\)\);/,'menu: Preferences, Help, MIDI map');
+ assert.match(shell,/menu\.append\(fullscreen\);/);
+ assert.match(shell,/menuBtn\.classList\.toggle\('is-alert',alert\);/,'the menu button carries the Prefs alert');
+ assert.match(css,/\.ss-shell-left\{max-width:calc\(50% - 179 \* var\(--u\)\)\}/,'left group stops before the centred tabs');
+ assert.match(css,/\.ss-shell-bar #presetOpen\.ss-shell-patch\{max-width:calc\(292 \* var\(--u\)\)\}/,'beats v1 #presetOpen cap');
+});

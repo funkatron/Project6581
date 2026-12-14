@@ -66,7 +66,9 @@ async function load(context,part){
  const state=await page.evaluate(()=>({
   failed:globalThis.__project6581Test?.startupFailures?.().map(f=>f.part)??null,
   status:document.getElementById('startupPartsStatus'),
-  lit:document.getElementById('preferencesOpen')?.classList.contains('is-alert')??false,
+  // Preferences and, under UI v2, the Studio menu (☰) that holds it.
+  lit:(document.getElementById('preferencesOpen')?.classList.contains('is-alert')??false)&&
+   (document.getElementById('ui2StudioMenu')?.classList.contains('is-alert')??true),
  }));
  state.statusShown=await page.evaluate(()=>document.getElementById('startupPartsStatus')?.hidden===false);
  state.statusText=await page.evaluate(()=>document.getElementById('startupPartsStatus')?.textContent??'');
@@ -95,6 +97,8 @@ async function coreBrokenChecks(context){
  const status=await page.textContent('#sidEngineStatus');
  const lit=await page.evaluate(()=>document.getElementById('preferencesOpen')?.classList.contains('is-alert'));
  check('studio broken: status names the failure and Prefs is lit',status.includes('core broken on purpose')&&lit,status);
+ // Under UI v2 Preferences is in the Studio menu (☰).
+ if(await page.isVisible('#ui2StudioMenu'))await page.click('#ui2StudioMenu');
  await page.click('#preferencesOpen');
  await page.click('#startupCopyDiagnostics');
  await page.waitForTimeout(300);

@@ -39,6 +39,17 @@ function skinBarButton(doc,button,{glyph,label}){
  return button;
 }
 
+/** Studio menu row for an adopted or new button: glyph, then its name. */
+function skinMenuItem(doc,button,{glyph,label}){
+ button.classList.add('ss-shell-menuitem');
+ const g=el(doc,'span','ss-shell-menuitem__glyph',glyph);
+ g.setAttribute('aria-hidden','true');
+ const l=el(doc,'span','ss-shell-menuitem__label',label);
+ l.setAttribute('aria-hidden','true');
+ button.append(g,l);
+ return button;
+}
+
 function separator(doc,className='ss-shell-sep'){
  const sep=el(doc,'span',className);
  sep.setAttribute('role','separator');
@@ -122,8 +133,16 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const right=el(doc,'div','ss-shell-group ss-shell-right');
  const center=el(doc,'div','ss-shell-center');
 
- const prefs=skinBarButton(doc,$('preferencesOpen'),{glyph:'⚙',label:'Prefs'});
- const help=skinBarButton(doc,el(doc,'button'),{glyph:'?',label:'Help'});
+ // Studio menu: the buttons that aren't used while playing (Prefs, Help, MIDI map, Full screen,
+ // the version), so the patch name has room and nothing reaches the page tabs.
+ const menuBtn=skinBarButton(doc,el(doc,'button'),{glyph:'☰',label:'Studio'});
+ menuBtn.type='button';menuBtn.id='ui2StudioMenu';menuBtn.setAttribute('aria-label','Studio menu');
+ const menu=el(doc,'div','ss-popover ss-shell-pop ss-shell-menu');
+ menu.id='ui2StudioMenuPanel';
+ menu.setAttribute('role','dialog');
+ menu.setAttribute('aria-label','Studio');
+ const prefs=skinMenuItem(doc,$('preferencesOpen'),{glyph:'⚙',label:'Preferences'});
+ const help=skinMenuItem(doc,el(doc,'button'),{glyph:'?',label:'Help'});
  help.type='button';help.id='ui2HelpOpen';help.setAttribute('aria-label','Help');
  help.addEventListener('click',()=>openHelp('studio'));
  const save=skinBarButton(doc,el(doc,'button'),{glyph:'⤓',label:'Save'});
@@ -155,10 +174,14 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  // MIDI map mode (midi-map-mode.js): only where the browser has Web MIDI, so never on iPad Safari.
  const mapToggle=$('midiMapToggle');
  if(mapToggle){
-  skinBarButton(doc,mapToggle,{glyph:'⇄',label:'Map'});
+  skinMenuItem(doc,mapToggle,{glyph:'⇄',label:'MIDI map'});
   mapToggle.hidden=!win?.navigator?.requestMIDIAccess;
  }
- left.append(prefs,...(mapToggle?[mapToggle]:[]),help,save,patch,prev,next);
+ menu.append(prefs,help,...(mapToggle?[mapToggle]:[]));
+ const studioMenu=bindPopover(doc,win,menuBtn,menu);
+ // A choice closes the menu; Prefs, Help and the map then take over.
+ menu.addEventListener('click',event=>{if(event.target.closest('button'))studioMenu.close({focus:false})});
+ left.append(menuBtn,save,patch,prev,next);
 
  // Centred page switch: the existing tablist and tab buttons.
  const tabbar=doc.querySelector('.tabbar');
@@ -231,19 +254,18 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  panic.append(panicLabel);
  $('sidStart')?.classList.add('ss-shell-textbtn');
  // Full screen uses the build version's slot. The version stays visible in Prefs.
- const fullscreen=skinBarButton(doc,el(doc,'button','ss-shell-fullscreen'),{label:'Full Screen'});
+ const fullscreen=skinMenuItem(doc,el(doc,'button','ss-shell-fullscreen'),{glyph:'',label:'Full screen'});
  fullscreen.type='button';
  fullscreen.id='ui2Fullscreen';
- const icon=el(doc,'span','ss-shell-btn__glyph ss-shell-fullscreen__icon');
- icon.setAttribute('aria-hidden','true');
+ const icon=fullscreen.querySelector('.ss-shell-menuitem__glyph');
+ icon.classList.add('ss-shell-fullscreen__icon');
  for(let corner=0;corner<4;corner++)icon.append(el(doc,'span'));
- fullscreen.prepend(icon);
  const fullscreenStatus=el(doc,'span');
  fullscreenStatus.id='ui2FullscreenStatus';
  fullscreenStatus.setAttribute('role','status');
  const unbindFullscreen=bindFullscreen(doc,fullscreen,fullscreenStatus);
  if(unbindFullscreen){
-  right.append(fullscreen);
+  menu.append(fullscreen);
   cleanups.push(unbindFullscreen);
  }
  // Version: from the build footer (#buildInfo, which moves into Prefs below).
@@ -254,7 +276,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   tag.id='ui2Version';
   tag.title=$('buildInfo').textContent;
   tag.setAttribute('aria-label','Version '+version);
-  if(!unbindFullscreen)right.append(tag);
+  menu.append(tag);
   const title=$('preferencesDialogTitle');
   if(title)title.append(el(doc,'span','ss-shell-version ss-shell-version--title',' · '+label));
  }
@@ -268,7 +290,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  cleanups.push(onMasterLevel(peak=>master.set(meterDisplayMasterFraction(peak))));
 
  main.prepend(bar,meterStrip);
- doc.body.append(keyPop,bpmPop);
+ doc.body.append(menu,keyPop,bpmPop);
  const v1Header=main.querySelector(':scope > header');
  if(v1Header)v1Header.hidden=true;
 
@@ -322,6 +344,8 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
    statusText:$('sidEngineStatus')?.textContent??'',partsFailed:$('startupPartsStatus')?.hidden===false});
   prefs.classList.toggle('is-alert',alert);
   prefs.setAttribute('aria-label',alert?'System preferences, needs attention':'System preferences');
+  menuBtn.classList.toggle('is-alert',alert);
+  menuBtn.setAttribute('aria-label',alert?'Studio menu, Preferences needs attention':'Studio menu');
  };
  if(typeof MutationObserver==='function'){
   const observer=new MutationObserver(renderAlert);
