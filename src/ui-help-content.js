@@ -4,8 +4,8 @@ export const HELP_CONTENT={
  'play-target-arp-root':{title:'Root Arp target',relatedTab:'play',focusId:'arpRoute',bullets:['Root Arp notes route here or to a layer preset.']},
  'play-target-arp-game':{title:'Game Arp target',relatedTab:'play',focusId:'gameRoute',bullets:['Game Arp melody uses this routing.']},
  latch:{title:'Latch',relatedTab:'play',focusId:'arpLatch',bullets:['Held notes stay for Root and Game arpeggiators.', 'Clear latch removes latched notes.']},
- 'root-arp':{title:'Root arpeggiator',relatedTab:'play',focusId:'rootArpTitle',bullets:['Cycles held notes in pattern order.','Picks the root for Game Arp.','Game trigger: every root step restarts the Game Arp phrase on its root; New root only restarts when the note changes; Phrase start transposes when the phrase comes round.','Teal keys show root steps.']},
- 'game-arp':{title:'Game Arp step sequencer',relatedTab:'play',focusId:'gameArpTitle',bullets:['Built-in phrases or custom steps.','Preview at the current octave.']},
+ 'root-arp':{title:'Root arpeggiator',relatedTab:'play',focusId:'arpOn',bullets:['Cycles held notes in pattern order.','Picks the root for Game Arp.','Game trigger: every root step restarts the Game Arp phrase on its root; New root only restarts when the note changes; Phrase start transposes when the phrase comes round.','Teal keys show root steps.']},
+ 'game-arp':{title:'Game Arp step sequencer',relatedTab:'play',focusId:'gameArpOn',bullets:['Built-in phrases or custom steps.','Preview at the current octave.']},
  'game-arp-steps':{title:'Step lanes',relatedTab:'play',focusId:'seqGrid',bullets:['NOTE: pitch offset.','GATE: rest or play.','LENGTH: step duration %.']},
  'voice-allocation':{title:'Voice allocation',relatedTab:'voice',focusId:'voiceAssign',bullets:['Assign mode, voice count, unison, detune.','Up to nine oscillators across three chips.']},
  'lab-source':{title:'Lab source',bullets:['Open a single-chip PAL PSID file, or the demo.','Subtune and Chip model choose what to capture; Playback voice solos one voice.','Find instruments lists sounds that recur in the first 20 seconds.']},
@@ -48,7 +48,7 @@ export const HELP_CONTENT={
  'fx-delay':{title:'Delay',relatedTab:'fx',bullets:['Sync follows the master tempo and picks a note value; with Sync off, Time is in milliseconds.','Fdbk sets how many repeats. Each repeat gets a little darker.','Mix is the echo level; the dry sound stays full.']},
  'fx-compressor':{title:'Compressor',relatedTab:'fx',bullets:['Thresh is where it starts to turn the sound down; Ratio is how hard.','Makeup brings the level back up.','Reduction shows how much it is turning the sound down right now.']},
  'fx-limiter':{title:'Limiter',relatedTab:'fx',bullets:['Last in the chain. Ceiling is the loudest the output can get.','Input pushes the level into it; Release sets how fast it lets go.','Off by default, so older patches sound the same. Reduction shows how much it is holding back.']},
- 'generator-led-root':{title:'Root generator LED',relatedTab:'play',focusId:'rootArpTitle',bullets:['Lit when Root Arp is enabled; shows root rate when on.','Tap: enable or disable Root Arp. Long-press: help.']},
- 'generator-led-game':{title:'Game generator LED',relatedTab:'play',focusId:'gameArpTitle',bullets:['Lit when Game Arp is enabled; shows pattern rate when on.','Tap: enable or disable Game Arp. Long-press: help.']},
+ 'generator-led-root':{title:'Root generator LED',relatedTab:'play',focusId:'arpOn',bullets:['Lit when Root Arp is enabled; shows root rate when on.','Tap: enable or disable Root Arp. Long-press: help.']},
+ 'generator-led-game':{title:'Game generator LED',relatedTab:'play',focusId:'gameArpOn',bullets:['Lit when Game Arp is enabled; shows pattern rate when on.','Tap: enable or disable Game Arp. Long-press: help.']},
  'generator-led-latch':{title:'Latch LED',relatedTab:'play',focusId:'arpLatch',bullets:['Lit when latch is on.','Tap: enable or disable latch. Long-press: help.']}
 };

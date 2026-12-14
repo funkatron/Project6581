@@ -31,11 +31,6 @@ function el(doc,tag,className='',text=''){
  if(text)node.textContent=text;
  return node;
 }
-function retire(node){
- if(!node)return;
- node.classList.add('ss-retired');
- node.setAttribute('aria-hidden','true');
-}
 
 export function mountSeqPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp}={}){
  const $=id=>doc.getElementById(id);
@@ -110,8 +105,7 @@ export function mountSeqPage(doc=globalThis.document,{win=globalThis.window,onHe
  const arpStatus=$('arpStatus');
  if(arpStatus){arpStatus.classList.add('ss-native-hidden');page.append(arpStatus)}
 
- // v1 containers whose controls moved (kept in the DOM, hidden). Latch is on the drawer bar.
- for(const node of [...panel.children])if(node!==page)retire(node);
+ // The controls the page does not show (Latch, Arp BPM) stay in the hidden #seqNatives holder.
  panel.prepend(page);
 
  const allReadouts=[...readouts,...gameReadouts].filter(Boolean);

@@ -9,10 +9,9 @@ test('help content includes core topics',()=>{
   assert.ok(HELP_CONTENT[id],id);
 });
 
-test('index provides studio help dialog and latch help trigger',()=>{
+test('index provides studio help dialog',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/id="studioHelp"/);
- assert.match(html,/data-help="latch"/);
  assert.doesNotMatch(html,/Touch and hold · layered unison/);
  assert.match(html,/id="arpLatchHelpSr"/);
 });
