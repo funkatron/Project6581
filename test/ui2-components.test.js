@@ -59,6 +59,19 @@ test('horizontal fader: right raises the value by the ticks\' width; vertical mo
  assert.deepEqual(events,['input:90','input:30','change:30']);
 });
 
+test('level bar: a horizontal fader whose slot is returned as the touch area',()=>{
+ const {slot,input,events,ticks,fader}=faderSetup({orientation:'bar',label:'Kick',defaultValue:100});
+ assert.ok(fader.element.classList.contains('ss-fader--bar'));
+ assert.ok(fader.element.classList.contains('ss-fader--h'),'still a horizontal fader');
+ assert.equal(fader.slot,slot);
+ ticks.rect={top:0,left:0,width:200,height:44,bottom:44,right:200};
+ fire(slot,'pointerdown',{pointerId:1,clientX:100,clientY:20});
+ fire(slot,'pointermove',{pointerId:1,clientX:50,clientY:40});
+ fire(slot,'pointerup',{pointerId:1,clientX:50});
+ assert.equal(input.value,'15','-50 px of a 200 px travel is -25');
+ assert.deepEqual(events,['input:15','change:15']);
+});
+
 test('fader: a tap with no movement fires nothing; a double-tap resets to the default',()=>{
  const {slot,input,events,clock}=faderSetup({defaultValue:25});
  const tap=()=>{

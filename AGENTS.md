@@ -127,6 +127,7 @@ Passing tests show the code does what the tests say. QA shows the feature does w
 - Establish clear visual hierarchy: one primary action per view, related things grouped, generous whitespace.
 - Design every state, not only the populated one: empty, loading, error, disabled, partial, overflow, very long text.
 - Layouts must work across the supported viewport range and with both touch and pointer. Touch targets are at least 44 by 44 CSS pixels.
+- A control that is hard to tap: first enlarge its touch area invisibly over the space around it (its label, the full row height). For a value in a labelled row too short for a vertical fader, use the level bar (`mountFader` with `orientation:'bar'`, as the drum lane levels do). The rules are in the SID Studio v2 design system's README, under Touch targets.
 - Motion is brief, purposeful, and respects the reduced-motion setting.
 - Stay consistent: the same action looks and behaves the same everywhere.
 
