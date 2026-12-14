@@ -466,16 +466,16 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 
 **Related:** [drum level boost](#drum-level-boost--shipped), [factory Drums bank](#priority-1-follow-up-c64-game-inspired-factory-sounds), closed #175 (drum architecture research, kept in the PR for reference).
 
-## Planned: drafts while auditioning sounds
+## Drafts while auditioning sounds — shipped
 
 **Goal (owner, 2026-12-13):** Audition patches, kits and grooves quickly while the drums or a synth sequence keep playing, without losing changes.
 
-Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7). A preset loaded while the synth sequence plays keeps the playing phrase; grooves get a Groove library.
+Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#379 and this docs slice). A preset loaded while the synth sequence plays keeps the playing phrase; grooves got a Groove library, and kits and grooves got ▲ ▼ to step through them. Still to do: the iPad listening pass in [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md).
 
-- [ ] When a preset, kit or groove with unsaved changes is replaced by loading another, keep the changed one as a **draft** automatically instead of asking or discarding.
-- [ ] A **Drafts** section in each load/save dialog (Preset library, Kit library, grooves), most recent first; keep up to **20** drafts, dropping the oldest.
-- [ ] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
-- [ ] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
+- [x] When a preset, kit or groove with unsaved changes is replaced by loading another, keep the changed one as a **draft** automatically instead of asking or discarding.
+- [x] A **Drafts** section in each load/save dialog (Preset library, Kit library, grooves), most recent first; keep up to **20** drafts, dropping the oldest.
+- [x] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
+- [x] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
 
 ## Planned: load and save Game Arp sequences
 
