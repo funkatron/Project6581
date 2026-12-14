@@ -1,8 +1,12 @@
 import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
+import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
- try{startSidStudio();}
+ try{
+  resetControlsToMarkup(document);
+  startSidStudio();
+ }
  catch(error){
   document.getElementById('sidSpinner').hidden=true;
   let detail='unknown error';
