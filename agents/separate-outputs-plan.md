@@ -1,6 +1,6 @@
 # Separate audio outputs for synth and drums
 
-Status: plan for review (2026-12-15). ROADMAP Priority 3b, "Later: separate outputs".
+Status: plan approved (2026-12-15); S1 next. ROADMAP Priority 3b, "Later: separate outputs".
 
 ## Goal
 
@@ -52,11 +52,10 @@ drums stem → FX chain B → guard → safety limiter ─┘
 2. **S2 Prefs.** The Outputs setting, saved choice, availability line, follows device changes; help text; `docs/daw-routing.md` section. (feat, minor)
 3. **S3 Recording and meters.** Sum for the recorder, header meter, FX meters; smoke test with a fake 4-channel destination. (fix or feat as it lands)
 
-## Open questions
+## Answered (Edward, 2026-12-15)
 
-1. **Per-SID outputs** (each synth SID and the drums on its own pair, 8 channels): leave for later? The worklet has no per-SID stems today, so it needs WASM work.
-2. **iPad.** Safari reports the channel count of a USB interface inconsistently. If it reports 2, the setting stays disabled there. Acceptable for the first version?
-3. **Mono option** (synth on 1, drums on 2, for a 2-channel interface): worth adding later? It would work on any device.
+- Per-SID outputs (8 channels) and a mono split for 2-channel devices: not wanted; the roadmap keeps the 4-channel split only.
+- If a device reports fewer than 4 channels (some iPad setups), the setting stays disabled there.
 
 ## Risks
 
