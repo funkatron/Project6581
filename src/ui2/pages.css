@@ -486,7 +486,10 @@
 .ss-diag__mod{background:var(--panel);color:var(--ink);min-width:0}
 .ss-diag .ss-module__head{margin-top:0;margin-bottom:0}
 .ss-diag__main{min-height:0}
-.ss-diag__row,.ss-diag__bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8 * var(--u))}
+.ss-diag__bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8 * var(--u))}
+.ss-diag__row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(8 * var(--u))}
+.ss-diag__row>*{justify-content:center;text-align:center;min-width:0}
+.ss-diag__wide{grid-column:1/-1}
 .ss-diag__bar{justify-content:space-between}
 .ss-diag__views{display:flex}
 .ss-diag__fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8 * var(--u))}
@@ -518,6 +521,7 @@
  #diagPanel.ss-diag[hidden]{display:none}
  .ss-diag__main,.ss-diag__side{flex:none}
  .ss-diag__main{order:-1}
+ .ss-diag__row:not(.ss-diag__row--pair){grid-template-columns:repeat(4,minmax(0,1fr))}
  .ss-diag__side{overflow:visible}
  .ss-diag__log{flex:none;height:max(180px,34dvh)}
 }

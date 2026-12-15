@@ -194,7 +194,7 @@
  <div class="ss-diag__side">
   <section class="ss-module ss-diag__mod" aria-labelledby="diagLogTitle">
    <h3 class="ss-module__head" id="diagLogTitle">Log</h3>
-   <div class="ss-diag__row"><label class="ss-diag__toggle"><input id="diagnosticsNoteLogging" type="checkbox"> Note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
+   <div class="ss-diag__row"><label class="ss-diag__toggle ss-diag__wide"><input id="diagnosticsNoteLogging" type="checkbox"> Note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
    <p class="ss-diag__hint">The studio trace is always on. Detailed note events are logged while this page is open.</p>
    <p id="diagnosticsStatus" role="status" class="ss-diag__status"></p>
    <textarea id="diagnosticsCopyFallback" class="diagnostics-copy-fallback" aria-label="Diagnostic bundle for manual copying" readonly hidden></textarea>
@@ -206,9 +206,9 @@
     <label class="ss-diag__field">Workers <select id="outputDiagnosticThreadWorkers"><option value="3" selected>3 × 2 chips</option><option value="6">6 × 1 chip</option></select></label>
     <label class="ss-diag__field">Render-ahead <select id="outputDiagnosticThreadLead"><option value="8" selected>21 ms · safer</option><option value="4">11 ms · lower latency</option></select></label>
    </div>
-   <div class="ss-diag__row"><label class="ss-diag__toggle"><input type="checkbox" id="outputDiagnosticVisuals"> Pause visuals</label><label class="ss-diag__toggle"><input type="checkbox" id="outputDiagnosticThreaded"> Threaded render</label></div>
-   <div class="ss-diag__row"><button id="outputDiagnosticTone" type="button">Test tone</button><button id="outputDiagnosticMeasure" type="button">Measure 5 s</button><button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass limiter (−18 dB)</button><button id="outputDiagnosticRestart" type="button">Restart engine</button></div>
-   <p class="ss-diag__hint">For silent live playback. Lower your speaker volume before bypassing the safety limiter. Play the keyboard while measuring.</p>
+   <div class="ss-diag__row ss-diag__row--pair"><label class="ss-diag__toggle"><input type="checkbox" id="outputDiagnosticVisuals"> Pause visuals</label><label class="ss-diag__toggle"><input type="checkbox" id="outputDiagnosticThreaded"> Threaded render</label></div>
+   <div class="ss-diag__row"><button id="outputDiagnosticTone" type="button">Test tone</button><button id="outputDiagnosticMeasure" type="button">Measure 5 s</button><button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass limiter</button><button id="outputDiagnosticRestart" type="button">Restart engine</button></div>
+   <p class="ss-diag__hint">For silent live playback. Bypassing the safety limiter drops the level by 18 dB; lower your speaker volume first. Play the keyboard while measuring.</p>
    <details class="ss-diag__more"><summary>About these tests</summary><p class="ss-diag__hint">Tests are session-only; threaded render settings are saved on this device (also in Prefs). Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across worker threads (3 × 2 chips, or 6 × 1 chip for half the load per worker) with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p></details>
    <pre id="outputDiagnosticReport" class="ss-diag__lcd ss-diag__report" tabindex="0" aria-label="Measurement" aria-live="off">No measurement yet.</pre>
    <p id="outputDiagnosticStatus" class="ss-diag__status" role="status">Safety limiter on.</p>

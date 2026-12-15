@@ -2537,7 +2537,7 @@ function syncOutputDiagnosticBypass(){
  const bypass=Boolean(sidAudio?.getDiagnosticBypass?.());
  outputDiagnosticChips.value=String(sidAudio?.getDiagnosticChipCount?.()??6);
  outputDiagnosticBypass.setAttribute('aria-pressed',String(bypass));
- outputDiagnosticBypass.textContent=bypass?'Restore safety limiter':'Bypass safety limiter (−18 dB)';
+ outputDiagnosticBypass.textContent=bypass?'Restore limiter':'Bypass limiter';
 }
 $('outputDiagnosticTone').addEventListener('click',()=>{
  $('sidReferenceTone').click();
