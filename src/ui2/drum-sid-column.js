@@ -3,8 +3,8 @@
 // listeners and ARIA), as on every v2 page:
 // - voice controls from the bus card (drum-slot-voice-ui.js, `#drumBusPanel{bus}`):
 //   Sound, Pitch offset, waves, A D S R, the SID 6 Closed/Open hat buttons;
-// - chip controls from the SID card inside it (sid-engine-panels-ui.js): On, Model, Boost,
-//   filter type, Cut, Res, Vol. (Its On switch stays in the card: not on the page.)
+// - chip controls from the SID card inside it (sid-engine-panels-ui.js): Model, Boost,
+//   filter type, Cut, Res, Vol. (Drum SIDs are always on.)
 // v1 rebuilds the cards on tab, hat, wave, sound and preset changes and fires
 // `drum-sids-rendered`; the page calls adopt() again. Only nodes still inside the cards are
 // taken (adopted ones were moved out), so a second call never duplicates.

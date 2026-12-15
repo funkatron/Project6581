@@ -447,3 +447,12 @@ test('Step D drum presets use shipped kick and tom pitch envelope templates',()=
   assert.deepEqual(envelope,templates[key],id+' template');
  }
 });
+test('drum SIDs load switched on even when a patch saved one off',async()=>{
+ const {defaultPresetSettings,validatePresetSettings}=await import('../src/preset-library.js');
+ const preset=structuredClone(defaultPresetSettings());
+ preset.sound.engines[3].voice.enabled=false;
+ preset.sound.engines[0].voice.enabled=false;
+ const loaded=validatePresetSettings(preset);
+ assert.equal(loaded.sound.engines[3].voice.enabled,true);
+ assert.equal(loaded.sound.engines[0].voice.enabled,false);
+});
