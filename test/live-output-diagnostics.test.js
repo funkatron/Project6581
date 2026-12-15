@@ -27,10 +27,11 @@ test('diagnostic bypass attenuates, preserves unrelated taps and restores protec
  output.connect(recordingTap);
  assert.equal(audio.getDiagnosticBypass(),false);assert.ok(output.links.has(safety));
  audio.setDiagnosticBypass(true);
- const gain=[...output.links].find(node=>node!==recordingTap);
+ const gain=[...output.links].find(node=>node.gain.value===0.125);
+ const linked=output.links.size;
  assert.equal(gain.gain.value,0.125);assert.ok(gain.links.has(destination));
  assert.ok(!output.links.has(safety));assert.ok(output.links.has(recordingTap));
- audio.setDiagnosticBypass(true);assert.equal(output.links.size,2);
+ audio.setDiagnosticBypass(true);assert.equal(output.links.size,linked);
  audio.setDiagnosticBypass(false);
  assert.ok(output.links.has(safety));assert.ok(output.links.has(recordingTap));
  assert.equal(gain.links.size,0);assert.equal(audio.getDiagnosticBypass(),false);

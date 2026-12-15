@@ -37,6 +37,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   ],
   syncEngineChipModels:async()=>{},
   audioOutput:{attach:async()=>{}},
+  outputLayout:{apply(){}},
   audioBuffer:{latencyHint:()=>'interactive',engineStarted(){}},
   audioSampleRate:{requested:()=>null,rejected(){},engineStarted(){}},
   syncEnginePans(){},

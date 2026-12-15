@@ -10,7 +10,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
-  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null,layout=null;
+  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null,layout=null,recordRaw=null,recordGuarded=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
   // Output guard, between the master bus and everything that takes its output (speakers,
   // recordings): a soft knee from −1 dBFS up, so a peak over full scale is rounded off, not
@@ -45,6 +45,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     try{tap?.disconnect()}catch{}
     if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
+    try{recordRaw?.disconnect()}catch{}
+    try{recordGuarded?.disconnect()}catch{}
     try{safety?.disconnect()}catch{}
     try{bypassGain?.disconnect()}catch{}
     for(const worker of renderWorkers){worker.onmessage=null;worker.terminate()}
@@ -100,9 +102,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.connect(bus.drumsInput,2);
       // Safety limiter: catches peaks from the +18 dB output gain (residfp-worklet.js) before 0 dBFS.
       {const out=safetyLimiter();busOut.connect(out);if(out!==context.destination)out.connect(context.destination)}
+      // What recordings capture: the bus output (M4A) and the guarded output (WAV). Side branches,
+      // so the audible path is unchanged; with split outputs the drums chain joins them.
+      recordRaw=context.createGain();recordGuarded=context.createGain();
+      for(const gain of [recordRaw,recordGuarded]){gain.channelCount=2;gain.channelCountMode='explicit'}
+      bus.output.connect(recordRaw);busOut.connect(recordGuarded);
       // Split outputs (synth 1–2, drums 3–4): off until asked for; see output-layout.js.
       if(safety&&typeof context.createChannelMerger==='function'&&typeof bus.setOnly==='function'){
-        layout=createOutputLayout({context,node,bus,safety,createBus:createMasterFxBus,guard:outputGuard,createLimiter,
+        layout=createOutputLayout({context,node,bus,safety,createBus:createMasterFxBus,guard:outputGuard,createLimiter,recordRaw,recordGuarded,
           diagnosticBypass:()=>Boolean(bypassGain)});
       }
     }else{
@@ -135,7 +142,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         if(closed)return;
         if(data?.type==='record-chunk'){capture?.(data.samples);return}
         if(data?.type==='record-stopped'){
-          try{bus?.output?.disconnect(tap)}catch{}
+          try{recordGuarded?.disconnect(tap)}catch{}
           wavUsesTap=false;
           capture=null;const done=stopResolve;stopResolve=null;stopReject=null;
           done?.();return;
@@ -174,7 +181,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         return;
       }
       if(data?.type==='init-progress'){onProgress(data.message);return;}
-      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);layout?.setStems(data.available===true);return;}
+      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);if(layout)onStatus({type:'output-layout',state:layout.setStems(data.available===true)});return;}
       if(data?.type==='sequencer-support'){
         const support={...data,loadError:sequencerLoadError};
         eventLog?.add('sequencer-support',{contextId,available:support.available,ok:support.selfTest?.ok===true,
@@ -484,8 +491,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         const sink=ensureTap();
         if(sink&&bus){
           wavUsesTap=true;
-          try{busOut.disconnect(sink)}catch{}
-          busOut.connect(sink);
+          try{recordGuarded.disconnect(sink)}catch{}
+          recordGuarded.connect(sink);
           sink.port.postMessage({type:'record-start'});
           return;
         }
@@ -507,7 +514,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       setOutputLayout(wanted){return layout?layout.set(wanted):{wanted:'stereo',active:'stereo',reason:'engine',maxChannels:Number(context.destination.maxChannelCount)||0}},
       /** Call after the output device changed: the channel count may differ. */
       refreshOutputLayout(){return layout?layout.refresh():{wanted:'stereo',active:'stereo',reason:'engine',maxChannels:Number(context.destination.maxChannelCount)||0}},
-      output:bus?.output??null,
+      output:recordRaw??bus?.output??null,
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;
         reject?.(new Error('SID audio closed during WAV capture'));
