@@ -126,8 +126,7 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
  });
  row.append(sidsModule.element);
 
- // v1 containers whose controls moved (kept in the DOM, hidden).
- for(const node of [...panel.children])if(node!==page)retire(node);
+ // Controls and mount points the page does not show stay in the hidden #drumNatives holder.
  panel.prepend(page);
 
  // ── State reads (from the adopted v1 controls) ───────────────────────────────

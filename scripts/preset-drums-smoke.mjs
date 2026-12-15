@@ -188,9 +188,9 @@ async function main(){
 
   const bootKit=await hooks(page,'drumKitMatch');
   check('boot: kit is Factory 6581, unedited',bootKit?.id==='factory-6581'&&bootKit.edited===false,JSON.stringify(bootKit));
-  // Sync is on by default, so the drum local BPM is set aside as at every boot before K6.
-  check('boot: drum local BPM inert while Sync is on',await page.evaluate(()=>
-   document.getElementById('drumSync').checked&&document.querySelector('.drum-local-bpm').hasAttribute('inert')));
+  // Sync is on by default, so the DRUMS page hides the drum local BPM.
+  check('boot: drum local BPM hidden while Sync is on',await page.evaluate(()=>
+   document.getElementById('drumSync').checked&&document.getElementById('drumBpm').closest('.ss-drums-tempo__bpm')?.hidden===true));
 
   const before=await kickCell(page);
   await hooks(page,'setDrumCell','kick',TEST_STEP,!before);

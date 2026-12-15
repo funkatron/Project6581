@@ -1,6 +1,6 @@
 # UI cleanup: retired v1 containers out, `:root[data-ui="2"]` scope dropped
 
-Status: C1 and C2 done (2026-12-14); C3–C6 to do. ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
+Status: C1–C3 done (2026-12-15); C4–C6 to do. ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
 
 Goal: no visible or audible change. The app looks and plays exactly as before; the markup and CSS get smaller and simpler, so later UI work doesn't have to step around v1 leftovers.
 
@@ -30,7 +30,7 @@ Each slice is checked the same way:
 
 1. **C1 SYNTH, drawer and KEY.** Done: the v1 Voice allocation, Play target and Key & scale blocks are gone; their native controls (same ids) sit in one hidden `#synthNatives` holder, and the v2 readouts, fader, switch and KEY popover drive them as before. The hidden v1 detune row's modulation display (never visible in v2) went with it. Pattern for C2–C4: one hidden `.ss-natives` holder per page, controls only, no labels or headings.
 2. **C2 SEQ.** Done: the v1 Arp targets, Latch, Root Arp and Game Arp panels are gone; their controls (same ids) sit in one hidden `#seqNatives` holder and the SEQ page adopts them as before. Help for Root Arp and Game Arp now points at their On switches. The step value spans are still made by the step renderer and hidden per cell; they go with C5.
-3. **C3 DRUMS.** Same for the drum pattern, bus tabs and LFO switches, and the pitch-sheet leftovers.
+3. **C3 DRUMS.** Done: the v1 heading, transport, pattern card and edit row are gone; the transport controls and the mount points the renderers fill (grid, bus meters, bus tabs, bus voices, drum LFO) sit in one hidden `#drumNatives` holder. The v1 "set the local BPM aside while Sync is on" calls went too (the DRUMS page hides that slider itself), with the empty Arp BPM equivalent. Pieces the renderers build and the page hides one by one (lane mixers, pan rows, pitch-sheet labels) go with C5.
 4. **C4 FX.** Same for the FX input, limiter switch and the five effects' selects and outputs.
 5. **C5 v1 CSS.** `deadcss.mjs` + `prune.mjs` remove what now matches nothing. What still matters moves into `src/ui2/` files; `studio-core.css` and `seq-ui.css` are deleted.
 6. **C6 Drop the scope.** Remove the `:root[data-ui="2"]` prefix from every v2 rule and `data-ui="2"` from `index.html`; tests that match selectors are updated to the new form. Screenshots must still be identical.
