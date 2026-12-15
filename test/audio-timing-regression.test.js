@@ -9,7 +9,7 @@ const timingPanel=readFileSync(new URL('../src/audio-timing-panel.js',import.met
 const bootstrap=readFileSync(new URL('../src/studio-bootstrap.js',import.meta.url),'utf8');
 const bridge=readFileSync(new URL('../src/create-residfp-audio.js',import.meta.url),'utf8');
 const worklet=readFileSync(new URL('../src/residfp-worklet.js',import.meta.url),'utf8');
-const css=readFileSync(new URL('../src/seq-ui.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('../src/v1-base.css',import.meta.url),'utf8');
 
 test('immediate note-on flush preserves register ordering and does not double-post',()=>{
  const messages=[],jobs=[];

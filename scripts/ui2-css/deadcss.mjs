@@ -1,4 +1,4 @@
-// Classify every rule in studio-core.css and seq-ui.css by what it matches across
+// Classify every rule in v1-base.css (the trimmed v1 rules) by what it matches across
 // all app states (see states.mjs): vis, hidden (dynamic), retired (only inside
 // .ss-retired/.ss-native-hidden/the v1 header), none, err.
 // node scripts/ui2-css/deadcss.mjs [out.json]  (serve the repo on :8765 or set UI2_URL)
@@ -16,7 +16,7 @@ await eachState(p,async label=>{
    // hidden ancestors
    let n=e;while(n&&n!==document.documentElement){if(getComputedStyle(n).display==='none')return false;n=n.parentElement}return true};
   for(const sheet of document.styleSheets){
-   if(!/studio-core|seq-ui/.test(sheet.href||''))continue;
+   if(!/v1-base/.test(sheet.href||''))continue;
    const walk=(rules,media)=>{for(const rule of rules){
     if(rule.cssRules&&!rule.selectorText){walk(rule.cssRules,(media||'')+(rule.conditionText||rule.media?.mediaText||'?')+'|');continue}
     if(!rule.selectorText)continue;
@@ -30,7 +30,7 @@ await eachState(p,async label=>{
      if(els.some(vis)){state='vis';break}
      // why hidden: 'retired' if every element sits in a container v2 hides for good
      // permanent: inside a container v2 retires for good (ss-retired, ss-native-hidden, the v1 header)
-     const permanent=e=>!!e.closest('.ss-retired,.ss-native-hidden,main.ss-shell>header');
+     const permanent=e=>!!e.closest('.ss-retired,.ss-native-hidden,.ss-natives,main.ss-shell>header');
      const cls=els.every(permanent)?'retired':'hidden';
      if(state==='none'||(state==='retired'&&cls==='hidden'))state=cls;
     }

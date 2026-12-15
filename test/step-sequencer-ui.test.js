@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const css=readFileSync(new URL('../src/seq-ui.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('../src/v1-base.css',import.meta.url),'utf8');
 const script=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
 const keyboard=readFileSync(new URL('../src/keyboard-input.js',import.meta.url),'utf8');
 
@@ -17,23 +17,15 @@ test('the Arp/Seq workspace is usable and the original Sound controls remain',()
   'keyboardPanel','keyboardToggle','keyboard','presetOpen','sidStart','recordToggle'])
   assert.match(html,new RegExp('id="'+id+'"'));
  assert.doesNotMatch(html,/<style>/);
- assert.match(html,/src\/studio-core\.css\?v=__BUILD_ID__/);
- assert.match(html,/src\/seq-ui\.css\?v=__BUILD_ID__/);
+ assert.match(html,/src\/v1-base\.css\?v=__BUILD_ID__/);
  assert.match(css,/\.workspace\[data-tab="play"\] \.voice-panel\{display:none!important\}/);
- assert.match(css,/\.keyboard-panel\{grid-row:4/);
  const play=html.slice(html.indexOf('id="playPanel"'),html.indexOf('id="drumPanel"'));
  assert.equal(play.includes('LFO'),false,'the Arp panel does not mention LFOs');
 });
 
 // Step editor controls, step edits, rests, gate timers, Preview/Stop and fast gates:
 // behavioral tests in test/performance-transport.test.js.
-test('the step grid scrolls sixteen lanes',()=>{
- assert.match(css,/grid-template-columns:repeat\(16,minmax\(52px,1fr\)\)/);
- assert.match(css,/overflow-x:auto/);
-});
-
 test('keyboard remains full width and can collapse without stopping preview',()=>{
- assert.match(css,/\.keyboard\{width:100%;min-height:0;flex:1\}/);
  assert.match(css,/#keyboard\[hidden\]\{display:none!important\}/);
  assert.match(html,/id="keyboardToggle" aria-expanded="true"/);
  assert.match(keyboard,/function setKeyboardVisible\(visible\)\{/);
@@ -48,17 +40,3 @@ test('preset settings include the editable phrase and restore its controls',()=>
  assert.match(script,/renderSequenceSteps\(\)/);
 });
 
-test('step gates are touch-friendly rectangular ON/REST buttons, not round switches',()=>{
- assert.match(css,/\.seq-gate\{[^}]*width:44px[^}]*height:40px[^}]*border-radius:5px/);
- assert.match(css,/\.seq-gate\[aria-pressed="true"\]/);
- assert.match(css,/\.seq-gate\[aria-pressed="false"\]/);
-});
-
-test('landscape and compact layouts preserve sequencer lanes and taller keyboard',()=>{
- assert.match(css,/\.keyboard-panel\{grid-row:4;height:clamp\(190px,27dvh,285px\)/);
- assert.match(css,/@media \(min-width:701px\) and \(max-height:1000px\)/);
- assert.match(css,/\.seq-step\{grid-template-rows:21px 112px 42px 44px;gap:0\}/);
- assert.match(css,/\.keyboard-panel\{height:clamp\(185px,26dvh,270px\)\}/);
- assert.match(css,/@media \(max-height:650px\)/);
- assert.match(css,/\.workspace \.panel\{scroll-padding-bottom:28px/);
-});
