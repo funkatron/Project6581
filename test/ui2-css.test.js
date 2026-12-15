@@ -1,21 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {generate,scalePx,scopeCss,SCOPE,RENAMED_TOKENS} from '../scripts/sync-ui2-tokens.mjs';
+import {generate,scalePx,scopeCss,RENAMED_TOKENS} from '../scripts/sync-ui2-tokens.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-/** Splits a selector list at top-level commas (not inside :is(), :not(), :has()…). */
-function splitSelectors(list){
- const out=[];let depth=0,start=0;
- for(let i=0;i<list.length;i++){
-  if(list[i]==='(')depth++;
-  else if(list[i]===')')depth--;
-  else if(list[i]===','&&depth===0){out.push(list.slice(start,i));start=i+1}
- }
- out.push(list.slice(start));
- return out;
-}
-
 const ui2Css=readdirSync(new URL('../src/ui2/',import.meta.url)).filter(name=>name.endsWith('.css'));
 
 test('generated tokens.css and components.css match the design/ui2 sources',()=>{
@@ -34,23 +22,21 @@ test('no v2 token shares a name with a v1 custom property (v2 tokens sit on :roo
  assert.doesNotMatch(read('src/ui2/components.css'),/var\(--bar-h\b/);
 });
 
-test('every v2 rule is scoped under :root[data-ui="2"]',()=>{
+test('no v2 rule carries the retired data-ui scope, and the classic base rules sit in a layer below them',()=>{
  assert.ok(ui2Css.length>=3);
  for(const name of ui2Css){
   const css=read('src/ui2/'+name).replace(/\/\*[\s\S]*?\*\//g,'');
-  assert.doesNotMatch(css,/@media|@supports|@layer/,name+': no at-rules, so every selector below is checked');
-  for(const match of css.matchAll(/([^{}]+)\{[^{}]*\}/g)){
-   for(const selector of splitSelectors(match[1])){
-    assert.ok(selector.trim().startsWith(SCOPE),name+': unscoped selector '+selector.trim());
-   }
-  }
+  assert.doesNotMatch(css,/@layer/,name+': v2 rules stay unlayered so they beat the classic layer');
+  assert.doesNotMatch(css,/data-ui=/,name);
  }
+ assert.match(read('src/v1-base.css').replace(/\/\*[\s\S]*?\*\//g,'').trim(),/^@layer v1\{[\s\S]*\}$/);
+ assert.doesNotMatch(read('index.html'),/data-ui=/);
 });
 
 test('every design token becomes a custom property, in both themes for colours',()=>{
  const tokens=JSON.parse(read('design/ui2/tokens.json'));
  const css=read('src/ui2/tokens.css');
- const [light,dark]=css.split(':root[data-ui="2"][data-ui-theme="dark"]');
+ const [light,dark]=css.split(':root[data-ui-theme="dark"]');
  for(const token of tokens.color.tokens){
   const name=RENAMED_TOKENS[token.name]??token.name;
   assert.ok(light.includes('--'+name+':'+token.value.light),token.name);

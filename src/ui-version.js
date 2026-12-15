@@ -1,4 +1,4 @@
-// U11: the redesigned interface is the only one. index.html sets data-ui="2" and
+// U11: the redesigned interface is the only one. index.html
 // links the v2 stylesheets (listed here for tests); ?ui= and the Prefs switch are gone.
 
 /** The stylesheets v2 adds on top of the base ones, in index.html order. */

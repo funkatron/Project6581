@@ -20,22 +20,9 @@ export function openHelp(helpId,{leadIn=null,$=id=>document.getElementById(id)}=
  const lead=$('studioHelpLead');
  if(leadIn){lead.textContent=leadIn;lead.hidden=false}
  else{lead.hidden=true;lead.textContent=''}
+ // Help opens from the section it explains, so there is nowhere to go.
  const go=$('studioHelpGo');
- // The new interface opens help from the section it explains, so there is nowhere to go.
- const v2=document.documentElement?.dataset?.ui==='2';
- if(entry.focusId&&!v2){
-  go.hidden=false;
-  go.onclick=()=>{
-   dialog.close('go');
-   if(entry.relatedTab==='play')$('tabPlay')?.click();
-   else if(entry.relatedTab==='voice')$('tabVoice')?.click();
-   else if(entry.relatedTab==='drum')$('tabDrum')?.click();
-   requestAnimationFrame(()=>{
-    const target=$(entry.focusId);
-    target?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
-   });
-  };
- }else go.hidden=true;
+ if(go)go.hidden=true;
  dialog.showModal();
 }
 

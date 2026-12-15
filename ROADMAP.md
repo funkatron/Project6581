@@ -58,7 +58,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] Drum sound editor, drum pads, FX page with meters, chord mode in the keyboard drawer.
 - [x] Accessibility pass (names, landmarks, contrast tests) and iPad landscape sign-off (U9–U10).
 - [x] Classic layout removed (U11a–d); browser smoke runs on the new interface.
-- [ ] Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope. Plan: [agents/ui-v1-cleanup-plan.md](agents/ui-v1-cleanup-plan.md) (slices C1–C6, no visible change).
+- [x] Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope. Plan: [agents/ui-v1-cleanup-plan.md](agents/ui-v1-cleanup-plan.md) (slices C1–C6, no visible change).
 - [ ] Clean up the design of the Diagnostics page: it still uses the classic (v1) look. Restyle it with the v2 components and tokens (modules, buttons, readouts, type scale), keep every action it has now, and check it on iPad. Explore options on an art board first.
 
 ## Priority 1: factory presets and user preset management

@@ -1,6 +1,6 @@
 # UI cleanup: retired v1 containers out, `:root[data-ui="2"]` scope dropped
 
-Status: C1–C5 done (2026-12-15); C6 to do. ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
+Status: C1–C6 done (2026-12-15). ROADMAP item "Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope."
 
 Goal: no visible or audible change. The app looks and plays exactly as before; the markup and CSS get smaller and simpler, so later UI work doesn't have to step around v1 leftovers.
 
@@ -33,7 +33,7 @@ Each slice is checked the same way:
 3. **C3 DRUMS.** Done: the v1 heading, transport, pattern card and edit row are gone; the transport controls and the mount points the renderers fill (grid, bus meters, bus tabs, bus voices, drum LFO) sit in one hidden `#drumNatives` holder. The v1 "set the local BPM aside while Sync is on" calls went too (the DRUMS page hides that slider itself), with the empty Arp BPM equivalent. Pieces the renderers build and the page hides one by one (lane mixers, pan rows, pitch-sheet labels) go with C5.
 4. **C4 FX.** Done: the v1 heading, enable labels and parameter rows are gone; the inputs, selects and the value outputs the studio writes sit in one hidden `#fxNatives` holder. The v1 calls that made the hidden effect rows inert went too (the FX page hatches sections and handles Sync itself).
 5. **C5 v1 CSS.** Done: `studio-core.css` and `seq-ui.css` are deleted. The rules v2 still relies on live in one file, `src/v1-base.css` (about 32 KB, down from 43 KB), in their original text and order, loaded first. `scripts/ui2-css/needed.mjs` found them by comparing computed styles with the v1 sheets on and off. Kept on purpose, because the analysis runs in Chromium and only sees the states it walks: every rule for things that show briefly (recording, export links, custom pitch editor, startup warnings); `min-width`/`min-height`; vendor-prefixed and Safari- or Firefox-only declarations; and any declaration v2 doesn't set itself on the same element (it might only match Chromium's default). Checked identical against the old sheets at nine window sizes, with dialogs, help, hidden keyboard, diagnostics and the brief states forced on. It was not moved into `src/ui2/` because those files must stay scoped and free of media queries until C6.
-6. **C6 Drop the scope.** Remove the `:root[data-ui="2"]` prefix from every v2 rule and `data-ui="2"` from `index.html`; tests that match selectors are updated to the new form. Screenshots must still be identical.
+6. **C6 Drop the scope.** Remove the `:root[data-ui="2"]` prefix from every v2 rule and `data-ui="2"` from `index.html`; tests that match selectors are updated to the new form. Screenshots must still be identical. Done: the classic base rules moved into `@layer v1` (so any v2 rule beats them without the prefix); three values the classic id rules used to win are now set in `shell.css` (`#presetOpen`, `#recordToggle`, `#recordDownload`); `ui-help-dialog.js` no longer reads `data-ui`. `@layer` needs Safari 15.4 or later.
 
 Out of scope: rewriting `sid-engines` (it still renders the v1 engine cards into a hidden `#sidEngines` and v2 adopts their controls). That is engine-facing code and can be its own item.
 

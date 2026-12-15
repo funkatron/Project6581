@@ -20,7 +20,6 @@ for (const engine of engines) {
     console.log(engine + ' browser launched');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     // U11: the redesigned interface only. LFOs are part of SYNTH; there is no LFOs tab.
-    assert.equal(await page.locator('html').getAttribute('data-ui'), '2');
     assert.equal(await page.locator('#tabLfos').count(), 0);
     await page.locator('#tabPlay').click();
     assert.equal(await page.locator('#tabPlay').getAttribute('aria-selected'), 'true');

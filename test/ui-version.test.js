@@ -7,7 +7,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('U11: index.html is always the new interface, with the v2 stylesheets linked in order',()=>{
  const html=read('index.html');
- assert.match(html,/<html lang="en" data-ui="2">/);
+ assert.match(html,/<html lang="en">/);
  let last=html.indexOf('./src/v1-base.css');
  for(const href of UI2_STYLESHEETS){
   const at=html.indexOf('<link rel="stylesheet" href="'+href+'">');

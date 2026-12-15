@@ -29,10 +29,10 @@ const PAIRS=[
 // Hand-written overrides in components-local.css win over the generated tokens.
 const local=readFileSync(new URL('../src/ui2/components-local.css',import.meta.url),'utf8');
 const overrides={};
-for(const match of local.matchAll(/:root\[data-ui="2"\],:root\[data-ui="2"\]\[data-ui-theme="dark"\]\{([^}]*)\}/g))
+for(const match of local.matchAll(/:root,:root\[data-ui-theme="dark"\]\{([^}]*)\}/g))
  for(const token of match[1].matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b/gi))overrides[token[1]]=token[2];
-const light={...theme(':root[data-ui="2"]'),...overrides};
-const dark={...light,...theme(':root[data-ui="2"][data-ui-theme="dark"]'),...overrides};
+const light={...theme(':root'),...overrides};
+const dark={...light,...theme(':root[data-ui-theme="dark"]'),...overrides};
 test('the header-text contrast override is in place',()=>assert.equal(overrides['block-ink'],'#ffffff'));
 for(const [name,tokens] of [['light',light],['dark',dark]]){
  test('v2 '+name+' theme text and focus colours meet WCAG contrast',()=>{
