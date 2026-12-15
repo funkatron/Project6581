@@ -49,7 +49,6 @@ import {createTransportState,activeNotes as transportActiveNotes,phaseLocked} fr
 import {bindTransportDom} from "./transport-dom.js?v=__BUILD_ID__";
 import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__BUILD_ID__";
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
-import {setLayoutInert} from "./ui-layout.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {createThreadedRenderPref,threadedRenderStatus} from "./threaded-render-pref.js?v=__BUILD_ID__";
 import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
@@ -3012,13 +3011,6 @@ function applyMasterFxToDom(fx){
  setControlValue($('fxLimiterCeiling'),next.limiter.ceiling,{emitChange:false});
  setControlValue($('fxLimiterRelease'),next.limiter.release,{emitChange:false});
  formatMasterFxReadout(next);
- setLayoutInert($('fxDistortionControls'),!next.distortion.enabled);
- setLayoutInert($('fxCompressorControls'),!next.compressor.enabled);
- setLayoutInert($('fxDelayControls'),!next.delay.enabled);
- setLayoutInert($('fxDelayDivisionRow'),!next.delay.sync);
- setLayoutInert($('fxDelayTimeRow'),next.delay.sync);
- setLayoutInert($('fxPhaserControls'),!next.phaser.enabled);
- setLayoutInert($('fxLimiterControls'),!next.limiter.enabled);
  if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next,masterFxBpm());
 }
 function publishMasterFxFromDom(){
