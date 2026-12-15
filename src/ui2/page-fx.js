@@ -193,11 +193,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   if(spec.later)module.element.setAttribute('inert','');
   sections[spec.key]={module,spec};
  });
- // v1 rows and labels whose controls moved (kept in the DOM, hidden).
- for(const node of [...panel.children]){
-  node.classList.add('ss-retired');
-  node.setAttribute('aria-hidden','true');
- }
+ // The value outputs the studio still writes stay in the hidden #fxNatives holder.
  panel.prepend(page);
 
  function readInput(){
