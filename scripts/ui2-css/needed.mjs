@@ -6,6 +6,7 @@
 // the v1 sheets go. Over-keeps when another v1 rule wins the cascade; never under-keeps
 // in the states walked.
 // node scripts/ui2-css/needed.mjs [out.json]  (serve the repo on :8765 or set UI2_URL)
+/* global CSSMediaRule, CSSSupportsRule, CSSStyleRule */
 import {chromium} from 'playwright';
 import {eachState} from './states.mjs';
 import {writeFileSync} from 'node:fs';
