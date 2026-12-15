@@ -15,7 +15,7 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule,createGroup,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createMeterLoop,litCells,cellColor,UNLIT_OPACITY} from './meter.js?v=__BUILD_ID__';
-import {onChipLevels} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
+import {onChipLevels,onVoiceGates} from '../sid-engine-panels-ui.js?v=__BUILD_ID__';
 import {synthSidMute} from '../synth-sid-mute.js?v=__BUILD_ID__';
 import {chipPanStereoPeaks,meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFaderSpecs,
@@ -174,7 +174,10 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  // Velocity amount (velocity plan V2): how much playing strength sets the SID volume.
  // A readout under Voices and Unison, so the VOICES module keeps its width.
  const velocity=$('velocityAmount')?mountReadout($('velocityAmount'),{label:'Velocity',name:'Velocity, how much playing strength sets the volume',vertical:true,host:readouts,doc,win}):null;
- voicesRun.append(assign.element,detune.element,readouts);
+ // Assign column: the switch, with the Aftertouch button at the foot, level with Velocity.
+ const assignCol=el(doc,'div','ss-synth-voices__assign');
+ assignCol.append(assign.element);
+ voicesRun.append(assignCol,detune.element,readouts);
 
  const active=el(doc,'div','ss-synth-active');
  active.setAttribute('role','img');
@@ -204,6 +207,10 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   slots.forEach((voices,chip)=>voices.forEach((on,voice)=>dots[chip][voice].classList.toggle('is-lit',on)));
   active.setAttribute('aria-label',voiceSlotsLabel(slots));
  };
+ // Sounding voices glow; allocated but idle ones stay lit without the glow.
+ const stopGates=onVoiceGates(masks=>{
+  dots.forEach((row,chip)=>row.forEach((dot,voice)=>dot.classList.toggle('is-playing',Boolean(masks?.[chip]>>voice&1))));
+ });
  const renderVoices=()=>{voiceCount.refresh();unison.refresh();velocity?.refresh();renderActive()};
  $('velocityAmount')?.addEventListener('change',()=>velocity?.refresh());
  $('voiceCount')?.addEventListener('change',renderVoices);
@@ -285,8 +292,7 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  const lfoGroups=el(doc,'div','ss-groups ss-synth-grow');
  lfoModule.body.append(lfoGroups);
  row2.append(filterModule.element,mixModule.element,lfoModule.element);
- // Aftertouch routes (velocity plan V3): a header button opens them in a dialog, so the
- // full LFOs row keeps its layout. The v1 fieldset moves into the dialog unchanged.
+ // Aftertouch routes (velocity plan V3): a button under Assign in VOICES opens them in a dialog. The v1 fieldset moves into the dialog unchanged.
  const atRoutes=$('aftertouchRoutes');
  if(atRoutes&&doc.createElement('dialog').showModal){
   const dialog=el(doc,'dialog','ss-at-dialog');
@@ -297,11 +303,12 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
   dialog.append(atRoutes,done);
   doc.body.append(dialog);
-  const open=el(doc,'button','ss-module__act','Aftertouch');
+  const open=el(doc,'button','ss-synth-voices__at','After\u00adtouch');
   open.type='button';
+  open.setAttribute('aria-label','Aftertouch routes');
   open.setAttribute('aria-haspopup','dialog');
   open.addEventListener('click',()=>dialog.showModal());
-  lfoModule.head.insertBefore(open,lfoModule.head.querySelector('.ss-module__help'));
+  assignCol.append(open);
  }
  // ── Pitch envelope sheet (U3d) and the monitor view when the keyboard is hidden ──
  const pitchReadouts=[];
@@ -602,7 +609,7 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  lfoHost?.addEventListener('lfo-panel-rendered',adoptLfos);
  adoptLfos();
 
- return {element:page,assign,detune,voiceCount,unison,stopLevels,stopMuteSolo,sheet,monitor,get lfos(){return lfoColumns},
+ return {element:page,assign,detune,voiceCount,unison,stopLevels,stopGates,stopMuteSolo,sheet,monitor,get lfos(){return lfoColumns},
   get columns(){return adopted},
   /** Re-adopts from the current cards (the render event does this automatically). */
   readopt(){adopted=adoptAll();return adopted}};

@@ -65,7 +65,7 @@ import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
 import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer,layerCapacity} from "./sid-engines.js?v=__BUILD_ID__";
-import {mountSidEnginePanels,querySidEngineCard} from "./sid-engine-panels-ui.js?v=__BUILD_ID__";
+import {mountSidEnginePanels,publishVoiceGates,querySidEngineCard} from "./sid-engine-panels-ui.js?v=__BUILD_ID__";
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
@@ -2297,6 +2297,7 @@ async function startSid({gesture=false}={}){
       }
       if(event.type==='meter-levels'){
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
+        if(!visualPaused())publishVoiceGates(event.voiceGates);
         if(!visualPaused())timeVisualWork('sidMeterDispatch',()=>{
           publishDrumBusMeters();updateMasterLoudnessFromLevels(event.masterPeak,chipPeakLevels);
         });

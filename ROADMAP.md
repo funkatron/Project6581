@@ -337,8 +337,8 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 **Open (Edward, Raiden hardware test 2026-12-11):**
 
-- [ ] **Active Voices:** light each voice more brightly while it is playing, so sounding voices stand out from idle ones.
-- [ ] **Aftertouch button:** move it from the LFOs header to the **VOICES** section, as a button under the **Assign** section, lined up vertically with the **Velocity** control.
+- [x] **Active Voices:** voices that are sounding glow at full brightness; allocated but idle voices are dimmer. Hardware check still open.
+- [x] **Aftertouch button:** moved from the LFOs header to **VOICES**, under **Assign**, level with **Velocity**.
 
 ## Modulation-center (shipped)
 

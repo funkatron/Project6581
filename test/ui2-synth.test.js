@@ -299,3 +299,14 @@ test('U3d: the sheet adopts each card editor, P.Env opens it, cards are retired,
  assert.equal(MONITOR_SCOPE_BOX.width,300);
  assert.match(read('src/ui2/pages.css'),/\.ss-shell-drawer\.is-collapsed\.has-monitor\{height:calc\(272 \* var\(--u\)\) !important/);
 });
+
+test('voice gates: listeners hear changes only, and can unsubscribe',async()=>{
+ const {onVoiceGates,publishVoiceGates}=await import('../src/sid-engine-panels-ui.js');
+ const seen=[];
+ const stop=onVoiceGates(masks=>seen.push([...masks]));
+ publishVoiceGates([1,0,4]);publishVoiceGates([1,0,4]);publishVoiceGates([0,0,0]);
+ assert.deepEqual(seen,[[1,0,4],[0,0,0]]);
+ stop();
+ publishVoiceGates([7,7,7]);
+ assert.equal(seen.length,2);
+});
