@@ -215,18 +215,6 @@ export function mountSidEnginePanels({
   }
   const s=engine.voice;
   if(isDrumChip){
-   const enabledLabel=document.createElement('label');
-   enabledLabel.className='control-span-full voice-toggle';
-   const enabledInput=document.createElement('input');
-   enabledInput.type='checkbox';
-   enabledInput.dataset.prop='enabled';
-   enabledInput.checked=s.enabled;
-   enabledLabel.append((DRUM_BUS_SID_LABELS[busIndexForCard]??'Drum')+' output enabled ',enabledInput);
-   controlGrid.append(enabledLabel);
-   enabledInput.addEventListener('change',()=>{
-    engine.voice.enabled=enabledInput.checked;
-    onEngineChange?.(index);
-   });
    const drumNote=document.createElement('p');
    drumNote.className='drum-chip-note control-span-full';
    drumNote.textContent='Pan, filter, model, and boost on this card control SID '+(index+1)+' only.';

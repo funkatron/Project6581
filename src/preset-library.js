@@ -147,7 +147,8 @@ function validateEngine(engine,index){
   pan:numeric(e.pan??0,'pan',-100,100),
   outputBoostDb:boost,
   voice:{
-   enabled:boolean(voice.enabled,'enabled'),wave:validateVoiceWave(voice.wave),
+   // Drum SIDs are always on: the DRUMS page has no On switch (lane Mute and Solo cover it).
+   enabled:isDrumChip(index)||boolean(voice.enabled,'enabled'),wave:validateVoiceWave(voice.wave),
    attack:numeric(voice.attack,'attack',0,2),decay:numeric(voice.decay,'decay',0,3),
    sustain:numeric(voice.sustain,'sustain',0,1),release:numeric(voice.release,'release',.01,4),
    pulse:numeric(voice.pulse,'pulse width',5,95),pwmDepth:numeric(voice.pwmDepth,'PWM depth',0,45),
