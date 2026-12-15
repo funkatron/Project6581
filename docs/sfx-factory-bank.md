@@ -1,6 +1,6 @@
 # SFX factory bank
 
-**16** one-shot presets in the **SFX** browser group (`sfx-*` IDs). Original designs for games and UI — not ripped from commercial titles.
+**17** one-shot presets in the **SFX** browser group (`sfx-*` IDs). Original designs for games and UI — not ripped from commercial titles.
 
 ## Usage
 
@@ -13,6 +13,7 @@
 | Preset | Role |
 | --- | --- |
 | Laser Zap | Classic rising laser (laser pitch template) |
+| Laser Fall | Saw dropping four octaves in a quarter of a second (draft, awaiting a listening pass) |
 | Phaser Blast | PWM + resonant band-pass sweep |
 | Coin Pickup | Short bright blip up |
 | Power Up | Rising pitch + sustain tail |

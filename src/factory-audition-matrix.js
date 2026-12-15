@@ -35,7 +35,13 @@ export const FACTORY_AUDITION_PHRASES=Object.freeze({
  'metal-hat-closed':{low:'—',mid:'F#6 rapid',high:'—',inspiredBy:'commando',designNote:'Narrow high pulse, octave flip, short'},
  'metal-hat-open':{low:'—',mid:'A#6 spaced',high:'—',inspiredBy:'commando',designNote:'Narrow high pulse, octave flip, longer tail'},
  'mid-tom':{low:'—',mid:'A3',high:'—',inspiredBy:'original',designNote:'Tom template sweep, shorter than Low Tom'},
- 'high-tom':{low:'—',mid:'—',high:'D4',inspiredBy:'original',designNote:'Tom template sweep, shortest decay'}
+ 'high-tom':{low:'—',mid:'—',high:'D4',inspiredBy:'original',designNote:'Tom template sweep, shortest decay'},
+ // Pitch-envelope sounds (drafts until the listening pass).
+ 'dive-bass':{low:'C2 staccato',mid:'G2 repeated',high:'C3',inspiredBy:'original',designNote:'Octave drop onto each note in 55 ms; plucked attack'},
+ 'scoop-lead':{low:'C4',mid:'G4 hold',high:'C5',inspiredBy:'original',designNote:'Three-semitone scoop up to pitch in 80 ms'},
+ 'sweep-kick':{low:'C1/C2 repeat',mid:'C2',high:'—',inspiredBy:'original',designNote:'Long boom: +30 semitones to pitch in 45 ms, then sags a fifth'},
+ 'arcade-tom':{low:'C2',mid:'G2',high:'C3',inspiredBy:'original',designNote:'Square tom falling 19 semitones over 260 ms'},
+ 'sfx-laser-fall':{low:'C4 tap',mid:'C5 tap',high:'C6 tap',inspiredBy:'original',designNote:'Saw dropping four octaves in 260 ms'}
 });
 
 export const CORE_C64_INSPIRED_IDS=Object.freeze(Object.keys(FACTORY_AUDITION_PHRASES));
