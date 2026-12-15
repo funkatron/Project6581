@@ -34,9 +34,11 @@ export function splitUnavailableReason({hasBus=true,stems=false,maxChannels=2,di
  * @param {(context:BaseAudioContext,node:AudioNode)=>object} deps.createBus
  * @param {(output:AudioNode)=>AudioNode} deps.guard output guard for a bus output
  * @param {()=>AudioNode} deps.createLimiter a safety limiter like the engine's
+ * @param {AudioNode} [deps.recordRaw] what M4A recordings capture; the drums bus output joins it while split
+ * @param {AudioNode} [deps.recordGuarded] what WAV recordings capture; the guarded drums output joins it while split
  * @param {()=>boolean} [deps.diagnosticBypass]
  */
-export function createOutputLayout({context,node,bus,safety,createBus,guard,createLimiter,diagnosticBypass=()=>false}){
+export function createOutputLayout({context,node,bus,safety,createBus,guard,createLimiter,recordRaw=null,recordGuarded=null,diagnosticBypass=()=>false}){
  const destination=context.destination;
  const stereoSettings={channelCount:destination.channelCount,channelCountMode:destination.channelCountMode,
   channelInterpretation:destination.channelInterpretation};
@@ -64,13 +66,15 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   synthSplit.connect(merger,0,0);synthSplit.connect(merger,1,1);
   limiter.connect(drumSplit);
   drumSplit.connect(merger,0,2);drumSplit.connect(merger,1,3);
-  return {bus:drumBus,limiter,merger,synthSplit,drumSplit};
+  return {bus:drumBus,guarded,limiter,merger,synthSplit,drumSplit};
  }
  function enterSplit(){
   drums??=buildDrums();
   if(dcBlock!==undefined)drums.bus.setDcBlock?.(dcBlock);
   drums.bus.apply(lastFx,lastBpm);
   node.connect(drums.bus.drumsInput,2);
+  if(recordRaw)drums.bus.output.connect(recordRaw);
+  if(recordGuarded)drums.guarded.connect(recordGuarded);
   bus.setOnly('keys');
   safety.disconnect(destination);
   safety.connect(drums.synthSplit);
@@ -82,6 +86,8 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   try{drums.merger.disconnect(destination)}catch{}
   try{safety.disconnect(drums.synthSplit)}catch{}
   try{node.disconnect(drums.bus.drumsInput,2)}catch{}
+  try{if(recordRaw)drums.bus.output.disconnect(recordRaw)}catch{}
+  try{if(recordGuarded)drums.guarded.disconnect(recordGuarded)}catch{}
   setDestination(stereoSettings);
   bus.setOnly(null);
   safety.connect(destination);

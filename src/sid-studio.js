@@ -52,6 +52,7 @@ import {createPerformanceInstrumentState} from "./performance-instrument-state.j
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
 import {createThreadedRenderPref,threadedRenderStatus} from "./threaded-render-pref.js?v=__BUILD_ID__";
 import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
+import {mountOutputLayoutPref} from "./output-layout-pref.js?v=__BUILD_ID__";
 import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__";
 import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
@@ -226,7 +227,7 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
 const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
  $,studioTrace,sidEventLog,getReportContext:()=>({
   build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
-  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),audioBuffer:audioBuffer.snapshot(),audioSampleRate:audioSampleRate.snapshot(),
+  selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),outputLayout:outputLayout.snapshot(),audioBuffer:audioBuffer.snapshot(),audioSampleRate:audioSampleRate.snapshot(),
   threadedRender:sidAudio?.threadInfo??null,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
@@ -1301,7 +1302,9 @@ const force8580=mountForce8580Pref($,{onChange:async enabled=>{
 }});
 function forcedSidModel(){return force8580.model}
 // Prefs → Audio engine → Output device: setSinkId on the engine's context (no restart).
-const audioOutput=mountAudioOutputPref($,{onChange:snapshot=>traceStudio('audio-output',snapshot)});
+// Prefs → Audio engine → Outputs: stereo mix, or synth on 1–2 and drums on 3–4 (re-checked when the device changes).
+const outputLayout=mountOutputLayoutPref($,{getEngine:()=>sidAudio,onChange:snapshot=>traceStudio('output-layout',snapshot)});
+const audioOutput=mountAudioOutputPref($,{onChange:snapshot=>{traceStudio('audio-output',snapshot);outputLayout.apply()}});
 // Prefs → Audio engine → Buffer size: a latencyHint for the next context; a change restarts the engine.
 const audioBuffer=mountAudioBufferPref($,{
  canRestart:()=>!(sidEngineBusy()||recordBusy||sidRecorder?.recording||outputDiagnosticRestart.disabled),
@@ -2184,7 +2187,7 @@ async function startSid({gesture=false}={}){
      context=new AudioContext({latencyHint:audioBuffer.latencyHint()});
     }
     sidContext=context;sidContextRetired=false;
-    audioOutput.attach(context).catch(()=>{});
+    audioOutput.attach(context).then(()=>outputLayout.apply(),()=>{});
     if(gesture)context.resume().catch(()=>{});
     context.onstatechange=()=>{
       if(!current()||sidContext!==context)return;
@@ -2212,6 +2215,7 @@ async function startSid({gesture=false}={}){
     let timeout;
     const requestedModel=Number($('chip').value);
     audio=await createReSidFpAudio({context,eventLog:sidEventLog,contextId:attempt,model:requestedModel,threadedRender:threadedRenderRequested,threadLeadBlocks,threadWorkers:threadWorkerCount,forceModel:forcedSidModel(),onProgress:progress,onStatus:event=>{
+      if(event?.type==='output-layout'){if(current())outputLayout.apply();return}
       if(event?.type==='fx-levels'){if(current()&&!visualPaused())timeVisualWork('fxMeterDispatch',()=>publishFxLevels(event));return}
       if(!current())return;
       if(event.type==='ready'&&event.renderer)resolveReady();
@@ -2319,6 +2323,7 @@ async function startSid({gesture=false}={}){
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
     if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom(),masterFxBpm());
     audio.setDcBlock?.(fxDcBlock.enabled);
+    outputLayout.apply();
     audio.setReleaseSilence?.(releaseSilence.enabled);
     audio.setKeyLatencyMeasureEnabled(true);
     audio.setTimingEnabled($('audioTimingDetails').open);

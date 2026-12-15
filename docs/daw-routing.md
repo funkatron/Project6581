@@ -77,3 +77,13 @@ On older Windows MIDI drivers only one app can open a port at a time. Project658
 4. Record 8 bars. In the recording, compare the two kicks: a steady gap is fixed with **Clock offset**; a gap that grows means the clock isn't being followed (check Clock port).
 
 If something is off, open **Diagnostics** (page footer) → **Audio timing**: the **Tempo source** line has the BPM, jitter, lost count and port. Copy it into the report.
+
+## Separate outputs for synth and drums
+
+With an audio interface (or virtual device) that has 4 or more channels, Prefs → Audio engine → **Outputs** → **Synth 1–2, drums 3–4** sends the synth to channels 1–2 and the drums to channels 3–4, so the DAW can record them on two tracks.
+
+- Choose the device in **Output device** first. The setting can be picked only when that device reports 4 or more channels.
+- Each side runs through its own copy of the effects with the same settings. The compressor and limiter react to each side alone, so the drums no longer duck the synth.
+- If the device is unplugged or has fewer channels, the stereo mix plays; the choice is kept and used again when the device returns.
+- Recordings made in Project6581 stay stereo (both sides summed).
+- Not checked on hardware yet. Some browsers report only 2 channels for a multichannel device; the status line under the setting shows the count the browser reports.

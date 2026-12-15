@@ -29,10 +29,11 @@ function setup({maxChannels=4,stems=true}={}){
  const safety=fakeNode('safety');
  safety.connect(destination);
  let bypass=false;
- const layout=createOutputLayout({context,node,bus,safety,createBus:()=>makeBus(),guard:output=>output,
-  createLimiter:()=>fakeNode('limiter'),diagnosticBypass:()=>bypass});
+ const recordRaw=fakeNode('recordRaw'),recordGuarded=fakeNode('recordGuarded');
+ const layout=createOutputLayout({context,node,bus,safety,createBus:()=>makeBus(),guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},
+  createLimiter:()=>fakeNode('limiter'),recordRaw,recordGuarded,diagnosticBypass:()=>bypass});
  if(stems)layout.setStems(true);
- return {layout,destination,node,bus,safety,setBypass:value=>{bypass=value}};
+ return {layout,destination,node,bus,safety,recordRaw,recordGuarded,setBypass:value=>{bypass=value}};
 }
 
 test('layout names: anything but split is the stereo mix',()=>{
@@ -126,4 +127,14 @@ test('dispose returns to stereo and ignores later requests',()=>{
  assert.ok(safety.to(destination));
  assert.equal(destination.channelCount,2);
  assert.equal(layout.set('split').active,'stereo');
+});
+
+test('recordings get both sides: the drums chain joins the record taps while split',()=>{
+ const {layout,recordRaw,recordGuarded}=setup();
+ layout.set('split');
+ const drums=layout.drums();
+ assert.ok(drums.bus.output.to(recordRaw)&&drums.guarded.to(recordGuarded));
+ layout.set('stereo');
+ assert.ok(!drums.bus.output.to(recordRaw)&&!drums.guarded.to(recordGuarded));
+ assert.ok(drums.bus.output.to(drums.guarded),'the drums chain itself stays wired for the next split');
 });
