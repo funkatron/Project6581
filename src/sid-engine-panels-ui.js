@@ -21,6 +21,21 @@ export function onChipLevels(listener){
  return ()=>chipLevelListeners.delete(listener);
 }
 
+const voiceGateListeners=new Set();
+let lastVoiceGates='';
+/** Active voices lights: called with one gate bit mask per melodic SID (bit n = voice n is gated) when the masks change. Returns an unsubscribe. */
+export function onVoiceGates(listener){
+ voiceGateListeners.add(listener);
+ return ()=>voiceGateListeners.delete(listener);
+}
+export function publishVoiceGates(masks){
+ const next=Array.isArray(masks)?masks:[0,0,0];
+ const key=next.join();
+ if(key===lastVoiceGates)return;
+ lastVoiceGates=key;
+ for(const listener of voiceGateListeners)listener(next);
+}
+
 export function mountSidEnginePanels({
  $,engines,getEngines,ranges,formatControlValue,onEngineChange,getMeterLevels,getDrumBusMeterLevels,
  getActiveDrumBusIndex,getDrumBusFilter,setDrumBusFilterField

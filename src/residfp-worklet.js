@@ -145,6 +145,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // override can be removed and so replies report what the page asked for.
     this.forceModel=null;this.requestedModel=null;this.requestedChipModels=new Array(SID_CHIP_COUNT).fill(null);
     this.releaseSilenceEnabled=false;this.releaseSilencer=null;
+    // Gate bits of SID 1–3 voices, for the Active voices lights. Hold keeps short notes visible for one meter update.
+    this.voiceGates=[0,0,0];this.voiceGateHold=[0,0,0];
     this.port.onmessage=({data})=>{
       if(data?.type==='release-silence'){
         this.releaseSilenceEnabled=data.enabled===true;
@@ -899,14 +901,21 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.writeChipVolume(chip);
     }
   }
+  observeGate(register,value){
+    const chip=register>>5,offset=register&31;
+    if(chip>2||offset>18||offset%7!==4)return;
+    const bit=1<<((offset-4)/7);
+    if(value&1){this.voiceGates[chip]|=bit;this.voiceGateHold[chip]|=bit}
+    else this.voiceGates[chip]&=~bit;
+  }
   trackReleases(e){
     const silencer=new ReleaseSilencer((register,value)=>e.sid_write(register,value),SID_CHIP_COUNT);
     silencer.enabled=this.releaseSilenceEnabled;
     this.releaseSilencer=silencer;
     // WASM exports are read-only, so overrides are defined, not assigned.
     const overrides={
-      sid_write:{value:(register,value)=>{silencer.observe(register,value,currentFrame);e.sid_write(register,value)}},
-      sid_init:{value:(model,rate)=>{silencer.reset();return e.sid_init(model,rate)}},
+      sid_write:{value:(register,value)=>{silencer.observe(register,value,currentFrame);this.observeGate(register,value);e.sid_write(register,value)}},
+      sid_init:{value:(model,rate)=>{silencer.reset();this.voiceGates=[0,0,0];return e.sid_init(model,rate)}},
     };
     if(e.sid_reset)overrides.sid_reset={value:()=>{silencer.reset();return e.sid_reset()}};
     return Object.create(e,overrides);
@@ -1105,7 +1114,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.chipPeakInterval[i]=Math.max(this.chipPeakInterval[i],sample);
     }
     if(++this.meterBlocks%16===0){
-      this.port.postMessage({type:'meter-levels',chipPeaks:[...this.chipPeakHold],masterPeak:this.masterPeakHold});
+      this.port.postMessage({type:'meter-levels',chipPeaks:[...this.chipPeakHold],masterPeak:this.masterPeakHold,voiceGates:this.voiceGateHold});
+      this.voiceGateHold=[...this.voiceGates];
       this.chipPeakHold=zeroChipPeaks();this.masterPeakHold=0;
     }
     if(++this.blocks%128===0){
