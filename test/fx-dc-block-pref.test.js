@@ -32,6 +32,6 @@ test('the studio applies the pref to the running engine and on every start',()=>
  const studio=read('src/sid-studio.js');
  assert.match(studio,/const fxDcBlock=mountFxDcBlockPref\(\$,\{onChange:enabled=>sidAudio\?\.setDcBlock\?\.\(enabled\)\}\);/);
  assert.match(studio,/audio\.setDcBlock\?\.\(fxDcBlock\.enabled\);/);
- assert.match(read('src/create-residfp-audio.js'),/setDcBlock\(enabled\)\{bus\?\.setDcBlock\?\.\(enabled\)\}/);
+ assert.match(read('src/create-residfp-audio.js'),/setDcBlock\(enabled\)\{bus\?\.setDcBlock\?\.\(enabled\)[;}]/);
  assert.match(read('index.html'),/<input id="fxDcBlock" type="checkbox" checked>/);
 });

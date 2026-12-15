@@ -3,13 +3,14 @@ import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
+import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
-  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null;
+  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null,layout=null;
   // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
   // Output guard, between the master bus and everything that takes its output (speakers,
   // recordings): a soft knee from −1 dBFS up, so a peak over full scale is rounded off, not
@@ -25,17 +26,22 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     output.connect(pre);pre.connect(shaper);
     return shaper;
   };
+  const createLimiter=()=>{
+    const limiter=context.createDynamicsCompressor();
+    limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;
+    limiter.attack.value=0.002;limiter.release.value=0.1;
+    return limiter;
+  };
   const safetyLimiter=()=>{
     if(typeof context.createDynamicsCompressor!=='function')return context.destination;
-    safety=context.createDynamicsCompressor();
-    safety.threshold.value=-1;safety.knee.value=0;safety.ratio.value=20;
-    safety.attack.value=0.002;safety.release.value=0.1;
+    safety=createLimiter();
     return safety;
   };
   const dispose=()=>{
     if(closed)return;
     closed=true;
     batcher?.close();
+    try{layout?.dispose()}catch{}
     try{tap?.disconnect()}catch{}
     if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
@@ -94,6 +100,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.connect(bus.drumsInput,2);
       // Safety limiter: catches peaks from the +18 dB output gain (residfp-worklet.js) before 0 dBFS.
       {const out=safetyLimiter();busOut.connect(out);if(out!==context.destination)out.connect(context.destination)}
+      // Split outputs (synth 1–2, drums 3–4): off until asked for; see output-layout.js.
+      if(safety&&typeof context.createChannelMerger==='function'&&typeof bus.setOnly==='function'){
+        layout=createOutputLayout({context,node,bus,safety,createBus:createMasterFxBus,guard:outputGuard,createLimiter,
+          diagnosticBypass:()=>Boolean(bypassGain)});
+      }
     }else{
       const out=safetyLimiter();node.connect(out);if(out!==context.destination)out.connect(context.destination);
     }
@@ -163,7 +174,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         return;
       }
       if(data?.type==='init-progress'){onProgress(data.message);return;}
-      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);return;}
+      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);layout?.setStems(data.available===true);return;}
       if(data?.type==='sequencer-support'){
         const support={...data,loadError:sequencerLoadError};
         eventLog?.add('sequencer-support',{contextId,available:support.available,ok:support.selfTest?.ok===true,
@@ -273,6 +284,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       setDiagnosticBypass(enabled){
         if(closed||!bus||!safety)throw new Error('Final safety limiter is unavailable');
         if(Boolean(enabled)===Boolean(bypassGain))return;
+        if(enabled&&layout?.state().active==='split')throw new Error('Not available with split outputs');
         if(enabled){
           const gain=context.createGain();gain.gain.value=0.125;
           gain.connect(context.destination);
@@ -286,6 +298,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           try{busOut.connect(safety)}catch(error){busOut.connect(bypassGain);throw error}
           bypassGain.disconnect();bypassGain=null;
         }
+        layout?.refresh();
       },
       getDiagnosticBypass(){return Boolean(bypassGain)},
       getDiagnosticChipCount(){return diagnosticChipCount},
@@ -336,7 +349,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         };
       },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
-      setDcBlock(enabled){bus?.setDcBlock?.(enabled)},
+      setDcBlock(enabled){bus?.setDcBlock?.(enabled);layout?.setDcBlock(enabled)},
       // Prefs: clear a voice's waveform once its release has finished (worklet).
       setReleaseSilence(enabled){if(!closed&&node)node.port.postMessage({type:'release-silence',enabled:enabled===true})},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
@@ -489,7 +502,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           port.postMessage({type:'record-stop'});
         });
       },
-      setMasterFx(settings,bpm){if(!closed&&bus)bus.apply(settings,bpm);},
+      setMasterFx(settings,bpm){if(!closed&&bus){bus.apply(settings,bpm);layout?.applyFx(settings,bpm)}},
+      /** 'stereo' or 'split' (synth 1–2, drums 3–4). Returns {wanted, active, reason, maxChannels}. */
+      setOutputLayout(wanted){return layout?layout.set(wanted):{wanted:'stereo',active:'stereo',reason:'engine',maxChannels:Number(context.destination.maxChannelCount)||0}},
+      /** Call after the output device changed: the channel count may differ. */
+      refreshOutputLayout(){return layout?layout.refresh():{wanted:'stereo',active:'stereo',reason:'engine',maxChannels:Number(context.destination.maxChannelCount)||0}},
       output:bus?.output??null,
       close:async()=>{
         const reject=stopReject;capture=null;stopResolve=null;stopReject=null;
