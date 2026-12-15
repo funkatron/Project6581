@@ -59,7 +59,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] Accessibility pass (names, landmarks, contrast tests) and iPad landscape sign-off (U9–U10).
 - [x] Classic layout removed (U11a–d); browser smoke runs on the new interface.
 - [x] Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope. Plan: [agents/ui-v1-cleanup-plan.md](agents/ui-v1-cleanup-plan.md) (slices C1–C6, no visible change).
-- [ ] Clean up the design of the Diagnostics page: it still uses the classic (v1) look. Restyle it with the v2 components and tokens (modules, buttons, readouts, type scale), keep every action it has now, and check it on iPad. Explore options on an art board first.
+- [x] Diagnostics page redesigned in the v2 look: Log and Output test modules on the left, one large log on the right with an Activity / Audio timing switch. Every action kept. iPad check still open.
 
 ## Priority 1: factory presets and user preset management
 

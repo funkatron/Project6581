@@ -10,6 +10,9 @@ test('diagnostics panel is footer-driven and not in the tab bar',()=>{
  assert.match(html,/footer-diagnostics-link/);
  assert.match(html,/id="diagnosticsDownload"/);
  assert.match(html,/id="diagnosticsActivityView"/);
+ assert.match(html,/id="diagnosticsTimingView"[^>]*hidden/);
+ assert.match(html,/id="diagnosticsShowActivity"/);
+ assert.match(html,/id="diagnosticsShowTiming"/);
  assert.doesNotMatch(html,/id="studioDiagnostics"/);
  assert.doesNotMatch(html,/header-icon-btn[^>]*id="diagnosticsOpen"/);
  assert.match(studio,/mountDiagnosticsPanel/);
