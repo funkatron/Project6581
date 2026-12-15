@@ -24,7 +24,7 @@ test('generated tokens.css and components.css match the design/ui2 sources',()=>
 
 test('no v2 token shares a name with a v1 custom property (v2 tokens sit on :root)',()=>{
  const v1=new Set();
- for(const path of ['src/studio-core.css','src/seq-ui.css']){
+ for(const path of ['src/v1-base.css','src/v1-base.css']){
   for(const m of read(path).matchAll(/--([a-z0-9-]+)\s*:/g))v1.add(m[1]);
  }
  const v2=[...read('src/ui2/tokens.css').matchAll(/^ --([a-z0-9-]+):/gm)].map(m=>m[1]);
@@ -71,5 +71,5 @@ test('px lengths scale with --u; hairlines keep at least 1px; no transform scali
 });
 
 test('v1 stylesheets are untouched by v2',()=>{
- for(const path of ['src/studio-core.css','src/seq-ui.css'])assert.doesNotMatch(read(path),/data-ui|ss-/,path);
+ for(const path of ['src/v1-base.css','src/v1-base.css'])assert.doesNotMatch(read(path),/data-ui|ss-/,path);
 });

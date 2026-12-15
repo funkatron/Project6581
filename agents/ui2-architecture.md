@@ -145,7 +145,7 @@ Plan and design: [drums-page-plan.md](drums-page-plan.md), [drums-page-design.md
   - `components.css`, `ss-` classes
   - `pages.css`
 - Every rule is scoped under `:root[data-ui="2"]`.
-- `studio-core.css` and `seq-ui.css` stay untouched until v1 is removed.
+- The classic rules v2 still relies on are in `src/v1-base.css` (cleanup C5 trimmed `studio-core.css` and `seq-ui.css` into it). Don't add to it; new styles go in `src/ui2/`.
 
 ## A4. Sizing
 - Lengths are written as `calc(N * var(--u))`, where `--u = min(100vw/1366, 100dvh/1024)`, clamped to 0.5–1.4.

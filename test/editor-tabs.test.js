@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const tabsModule=readFileSync(new URL('../src/editor-tabs.js',import.meta.url),'utf8');
-const css=readFileSync(new URL('../src/seq-ui.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('../src/v1-base.css',import.meta.url),'utf8');
 test('each editor tab hides both inactive panels and retains the existing controls',()=>{
  const events=new Map(),nodes=new Map();
  const tabs=['tabVoice','tabPlay','tabDrum','tabFx'],panels=['voicePanel','playPanel','drumPanel','fxPanel'];

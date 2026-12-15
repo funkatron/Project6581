@@ -1,4 +1,4 @@
-// Which v1 declarations (studio-core.css, seq-ui.css) still change what UI v2 renders?
+// Which declarations of the v1 base sheet (src/v1-base.css; before C5: studio-core.css, seq-ui.css) still change what UI v2 renders?
 // In every app state (states.mjs plus the dialogs and panels it doesn't open) and at several
 // window sizes: compare every element's computed style (and ::before/::after) with the v1
 // sheets on and off. A v1 rule is needed for a property when it matches an element (its
@@ -23,7 +23,7 @@ async function open(viewport){
 
 // Runs in the page. Returns the [rule key, property] pairs this state needs.
 const PROBE=async()=>{
- const V1=/studio-core\.css|seq-ui\.css/;
+ const V1=/v1-base\.css/;
  const PSEUDO=/::?(before|after)\b/;
  const rules=[];
  const walk=(list,media,file)=>{
@@ -110,6 +110,14 @@ async function extraStates(p,tag){
  await p.evaluate(()=>document.getElementById('diagnosticsOpen')?.click());await p.waitForTimeout(300);
  await probe(p,tag+'diagnostics');
  await p.evaluate(()=>document.getElementById('diagnosticsBack')?.click());await p.waitForTimeout(200);
+ // Transient status-bar pieces: the loading spinner and the startup warnings, and each engine LED state.
+ const shown=await p.evaluate(()=>{const ids=['sidSpinner','startupPartsStatus','startupCopyDiagnostics'];
+  const was=ids.map(id=>document.getElementById(id)?.hidden);ids.forEach(id=>{const e=document.getElementById(id);if(e)e.hidden=false});return was});
+ for(const led of ['off','loading','ready','on']){
+  await p.evaluate(s=>{const l=document.getElementById('sidLed');if(l)l.dataset.state=s},led);await p.waitForTimeout(80);
+  await probe(p,tag+'status-'+led);
+ }
+ await p.evaluate(was=>{['sidSpinner','startupPartsStatus','startupCopyDiagnostics'].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.hidden=was[i]})},shown);
  await p.evaluate(()=>document.getElementById('midiMapToggle')?.click());await p.waitForTimeout(300);
  await probe(p,tag+'midimap');
  await p.evaluate(()=>document.querySelector('.ss-map-banner__btn:last-child')?.click());await p.waitForTimeout(200);
@@ -121,7 +129,7 @@ async function extraStates(p,tag){
  await extraStates(p,'');
  await p.close();
 }
-for(const viewport of [{width:1180,height:820},{width:1024,height:768},{width:1280,height:640},{width:1440,height:900},
+for(const viewport of process.env.MAIN_ONLY?[]:[{width:1180,height:820},{width:1024,height:768},{width:1280,height:640},{width:1440,height:900},
  {width:1920,height:1080},{width:1024,height:600},{width:700,height:900},{width:500,height:800}]){
  const p=await open(viewport);
  const tag=viewport.width+'x'+viewport.height+':';

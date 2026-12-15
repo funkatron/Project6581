@@ -1,4 +1,4 @@
-// node scripts/ui2-css/prune.mjs <remove.json>: deletes those rules from studio-core.css and seq-ui.css.
+// node scripts/ui2-css/prune.mjs <remove.json>: deletes those rules from v1-base.css.
 // Keys are deadcss.mjs keys (media conditions joined with |). Always screenshot-diff afterwards.
 import {readFileSync,writeFileSync} from 'node:fs';
 const remove=new Set(JSON.parse(readFileSync(process.argv[2],'utf8')));
@@ -38,7 +38,7 @@ function prune(css,prefix){
  }
  return out;
 }
-for(const f of ['studio-core.css','seq-ui.css']){
+for(const f of ['v1-base.css']){
  const path=new URL('../../src/'+f,import.meta.url);
  const css=readFileSync(path,'utf8');
  writeFileSync(path,prune(css,'').replace(/\n{3,}/g,'\n\n'));

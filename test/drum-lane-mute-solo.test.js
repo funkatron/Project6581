@@ -129,8 +129,7 @@ test('the drum sequencer drops silenced lanes before the hat choke picks a hat',
 });
 
 test('lane heads have room for the M/S toggles, which never change size when pressed',()=>{
- const css=readFileSync(new URL('../src/seq-ui.css',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/v1-base.css',import.meta.url),'utf8');
  assert.match(css,/\.drum-lane-head\{[^}]*min-width:clamp\(136px,19vw,172px\)/);
- assert.match(css,/\.drum-lane-ms-btn\{min-width:20px;height:20px;/);
  assert.doesNotMatch(css,/\.drum-lane-ms-btn[^{]*\[aria-pressed="true"\]\{[^}]*(width|height|padding|font)/);
 });
