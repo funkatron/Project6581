@@ -122,8 +122,12 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         bus.meterTaps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
         meter.port.onmessage=({data})=>{
           if(closed||data?.type!=='fx-peaks')return;
-          onStatus({type:'fx-levels',peaks:data.peaks,reduction:bus.reduction?.()??null});
+          // While split, show the harder-working of the synth and drums chains.
+          const reduction=bus.reduction?.()??null,drums=layout?.drumsReduction()??null;
+          onStatus({type:'fx-levels',peaks:data.peaks,reduction:reduction&&drums?
+            {compressor:Math.min(reduction.compressor,drums.compressor),limiter:Math.min(reduction.limiter,drums.limiter)}:reduction});
         };
+        layout?.setMeter(meter);
       }catch(error){
         meter=null;
         eventLog?.add('fx-meter-failed',{contextId,error:String(error?.message??error)});

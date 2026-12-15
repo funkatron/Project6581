@@ -1,6 +1,6 @@
 # Separate audio outputs for synth and drums
 
-Status: S1 (engine) and S2 (Prefs setting, recording) done (2026-12-15). Left for S3: meters (the header and FX meters show the synth chain while split). ROADMAP Priority 3b, "Later: separate outputs".
+Status: S1 (engine) and S2 (Prefs setting, recording) done (2026-12-15). S3 (meters) done: while split, the drums chain's taps join the FX meter inputs and the reduction readouts take the larger of the two chains; the header meter reads the SID mix and needed no change. ROADMAP Priority 3b, "Later: separate outputs".
 
 ## Goal
 

@@ -43,7 +43,13 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
  const stereoSettings={channelCount:destination.channelCount,channelCountMode:destination.channelCountMode,
   channelInterpretation:destination.channelInterpretation};
  let wanted='stereo',active='stereo',stems=false,closed=false;
- let drums=null,lastFx=null,lastBpm,dcBlock;
+ let drums=null,lastFx=null,lastBpm,dcBlock,meter=null;
+ // FX meters: while split, the drums chain's taps join the synth chain's on the same meter
+ // inputs, so each meter shows both sides together.
+ const tapMeter=on=>{
+  if(!meter||!drums)return;
+  drums.bus.meterTaps?.forEach((tap,index)=>{try{on?tap.connect(meter,0,index):tap.disconnect(meter,0,index)}catch{}});
+ };
  const reason=()=>splitUnavailableReason({hasBus:Boolean(bus&&safety&&safety!==destination),stems,
   maxChannels:destination.maxChannelCount,diagnosticBypass:diagnosticBypass()});
  const setDestination=settings=>{
@@ -80,9 +86,11 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   safety.connect(drums.synthSplit);
   setDestination({channelCount:SPLIT_CHANNELS,channelCountMode:'explicit',channelInterpretation:'discrete'});
   drums.merger.connect(destination);
+  tapMeter(true);
   active='split';
  }
  function leaveSplit(){
+  tapMeter(false);
   try{drums.merger.disconnect(destination)}catch{}
   try{safety.disconnect(drums.synthSplit)}catch{}
   try{node.disconnect(drums.bus.drumsInput,2)}catch{}
@@ -111,6 +119,14 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   setStems(available){stems=available===true;return refresh()},
   applyFx(settings,bpm){lastFx=settings;lastBpm=bpm;drums?.bus.apply(settings,bpm)},
   setDcBlock(enabled){dcBlock=enabled;drums?.bus.setDcBlock?.(enabled)},
+  /** The FX meter node (one input per bus tap); the drums taps join it while split. */
+  setMeter(node){
+   if(active==='split')tapMeter(false);
+   meter=node;
+   if(active==='split')tapMeter(true);
+  },
+  /** Gain reduction of the drums chain while split, else null. */
+  drumsReduction:()=>active==='split'?drums?.bus.reduction?.()??null:null,
   /** The drums chain while it exists (tests, meters). */
   drums:()=>drums,
   dispose(){

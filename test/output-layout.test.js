@@ -138,3 +138,24 @@ test('recordings get both sides: the drums chain joins the record taps while spl
  assert.ok(!drums.bus.output.to(recordRaw)&&!drums.guarded.to(recordGuarded));
  assert.ok(drums.bus.output.to(drums.guarded),'the drums chain itself stays wired for the next split');
 });
+
+test('FX meter: the drums taps join the meter while split and leave with it',()=>{
+ const destination={...fakeNode('destination'),channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',maxChannelCount:4};
+ const context={destination,createChannelMerger:()=>fakeNode('merger'),createChannelSplitter:()=>fakeNode('splitter')};
+ const node=fakeNode('worklet'),safety=fakeNode('safety'),meter=fakeNode('meter');
+ let drumBus=null;
+ const makeBus=()=>({output:fakeNode('busOut'),drumsInput:fakeNode('drumsIn'),mixChain:fakeNode('gate'),mixDry:fakeNode('gate'),
+  meterTaps:[fakeNode('tap'),fakeNode('tap')],reduction:()=>({compressor:-3,limiter:-1}),
+  setOnly(){},setStemsAvailable(){},apply(){},setDcBlock(){}});
+ const layout=createOutputLayout({context,node,bus:makeBus(),safety,createBus:()=>(drumBus=makeBus()),
+  guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},createLimiter:()=>fakeNode('limiter')});
+ layout.setStems(true);
+ layout.setMeter(meter);
+ assert.equal(layout.drumsReduction(),null);
+ layout.set('split');
+ assert.deepEqual(drumBus.meterTaps.map(tap=>tap.connections.map(link=>[link.target===meter,link.input])),[[[true,0]],[[true,1]]]);
+ assert.deepEqual(layout.drumsReduction(),{compressor:-3,limiter:-1});
+ layout.set('stereo');
+ assert.ok(drumBus.meterTaps.every(tap=>!tap.to(meter)));
+ assert.equal(layout.drumsReduction(),null);
+});
