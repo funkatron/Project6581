@@ -82,6 +82,15 @@ export function mountDiagnosticsPanel({
   setWorkspaceTab($,tab);
   if(status)status.textContent='';
  }
+ function showView(name){
+  const timing=name==='timing';
+  if(activityView)activityView.hidden=timing;
+  if(timingView)timingView.hidden=!timing;
+  $('diagnosticsShowActivity')?.setAttribute('aria-pressed',String(!timing));
+  $('diagnosticsShowTiming')?.setAttribute('aria-pressed',String(timing));
+ }
+ $('diagnosticsShowActivity')?.addEventListener('click',()=>showView('activity'));
+ $('diagnosticsShowTiming')?.addEventListener('click',()=>showView('timing'));
  $('diagnosticsOpen')?.addEventListener('click',openPanel);
  $('diagnosticsBack')?.addEventListener('click',closePanel);
  const syncNoteLogging=()=>{

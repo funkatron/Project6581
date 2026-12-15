@@ -190,32 +190,36 @@
  <output id="fxLimiterReleaseValue" class="base-value">120 ms</output>
 </div>
 </section>
-<section class="panel diag-panel" id="diagPanel" hidden role="tabpanel" aria-label="Diagnostics">
- <div class="diag-panel-header"><h2 id="diagPanelTitle">Diagnostics</h2><button type="button" id="diagnosticsBack" class="diag-back-btn">Back to editor</button></div>
- <p class="diagnostics-lead">Always-on studio trace includes compact note on/off lines. Detailed note events turn on when you open this panel.</p>
- <div class="diagnostics-actions"><label class="diagnostics-option"><input id="diagnosticsNoteLogging" type="checkbox"> Log note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
- <section id="outputDiagnosticSection" class="diagnostics-output-section" aria-labelledby="outputDiagnosticTitle">
-  <h3 class="diagnostics-section-title" id="outputDiagnosticTitle">Live output diagnostics</h3>
-  <p class="preferences-hint">For silent live playback. Tests are session-only; threaded render settings are saved on this device (also in Prefs). Lower your speaker volume before bypassing the safety limiter.</p>
-  <div class="diagnostics-actions">
-   <label>Rendered SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
-   <label><input type="checkbox" id="outputDiagnosticVisuals"> Pause meter and modulation visuals</label>
-   <label><input type="checkbox" id="outputDiagnosticThreaded"> Threaded SID render</label>
-   <label>Workers <select id="outputDiagnosticThreadWorkers"><option value="3" selected>3 × 2 chips</option><option value="6">6 × 1 chip</option></select></label>
-   <label>Render-ahead <select id="outputDiagnosticThreadLead"><option value="8" selected>21 ms · safer</option><option value="4">11 ms · lower latency</option></select></label>
-   <button id="outputDiagnosticTone" type="button">Test output tone</button>
-   <button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass safety limiter (−18 dB)</button>
-   <button id="outputDiagnosticMeasure" type="button">Measure output for 5 seconds</button>
-   <button id="outputDiagnosticRestart" type="button">Restart audio engine</button>
-  </div>
-  <p class="preferences-hint">Play the keyboard during measurement, or use a latched phrase. Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across worker threads (3 × 2 chips, or 6 × 1 chip for half the load per worker) with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p>
-  <pre id="outputDiagnosticReport" class="diagnostics-log-view" style="white-space:pre-wrap;min-height:8em" aria-live="off">No measurement yet.</pre>
-  <p id="outputDiagnosticStatus" class="midi-status" role="status">Safety limiter on.</p>
+<section class="panel diag-panel ss-diag" id="diagPanel" hidden role="tabpanel" aria-labelledby="diagPanelTitle">
+ <div class="ss-diag__side">
+  <section class="ss-module ss-diag__mod" aria-labelledby="diagLogTitle">
+   <h3 class="ss-module__head" id="diagLogTitle">Log</h3>
+   <div class="ss-diag__row"><label class="ss-diag__toggle"><input id="diagnosticsNoteLogging" type="checkbox"> Note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
+   <p class="ss-diag__hint">The studio trace is always on. Detailed note events are logged while this page is open.</p>
+   <p id="diagnosticsStatus" role="status" class="ss-diag__status"></p>
+   <textarea id="diagnosticsCopyFallback" class="diagnostics-copy-fallback" aria-label="Diagnostic bundle for manual copying" readonly hidden></textarea>
+  </section>
+  <section id="outputDiagnosticSection" class="ss-module ss-diag__mod" aria-labelledby="outputDiagnosticTitle">
+   <h3 class="ss-module__head" id="outputDiagnosticTitle">Output test</h3>
+   <div class="ss-diag__fields">
+    <label class="ss-diag__field">SID chips <select id="outputDiagnosticChips"><option value="1">1 · Minimal</option><option value="2">2 · Dual SID</option><option value="3">3 · Melodic only</option><option value="6" selected>6 · Full workstation</option></select></label>
+    <label class="ss-diag__field">Workers <select id="outputDiagnosticThreadWorkers"><option value="3" selected>3 × 2 chips</option><option value="6">6 × 1 chip</option></select></label>
+    <label class="ss-diag__field">Render-ahead <select id="outputDiagnosticThreadLead"><option value="8" selected>21 ms · safer</option><option value="4">11 ms · lower latency</option></select></label>
+   </div>
+   <div class="ss-diag__row"><label class="ss-diag__toggle"><input type="checkbox" id="outputDiagnosticVisuals"> Pause visuals</label><label class="ss-diag__toggle"><input type="checkbox" id="outputDiagnosticThreaded"> Threaded render</label></div>
+   <div class="ss-diag__row"><button id="outputDiagnosticTone" type="button">Test tone</button><button id="outputDiagnosticMeasure" type="button">Measure 5 s</button><button id="outputDiagnosticBypass" type="button" aria-pressed="false">Bypass limiter (−18 dB)</button><button id="outputDiagnosticRestart" type="button">Restart engine</button></div>
+   <p class="ss-diag__hint">For silent live playback. Lower your speaker volume before bypassing the safety limiter. Play the keyboard while measuring.</p>
+   <details class="ss-diag__more"><summary>About these tests</summary><p class="ss-diag__hint">Tests are session-only; threaded render settings are saved on this device (also in Prefs). Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across worker threads (3 × 2 chips, or 6 × 1 chip for half the load per worker) with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p></details>
+   <pre id="outputDiagnosticReport" class="ss-diag__lcd ss-diag__report" tabindex="0" aria-label="Measurement" aria-live="off">No measurement yet.</pre>
+   <p id="outputDiagnosticStatus" class="ss-diag__status" role="status">Safety limiter on.</p>
+  </section>
+ </div>
+ <section class="ss-module ss-diag__mod ss-diag__main" aria-labelledby="diagPanelTitle">
+  <h2 class="ss-module__head" id="diagPanelTitle">Diagnostics</h2>
+  <div class="ss-diag__bar"><div class="ss-diag__views" role="group" aria-label="Log view"><button type="button" id="diagnosticsShowActivity" aria-pressed="true" aria-controls="diagnosticsActivityView">Activity</button><button type="button" id="diagnosticsShowTiming" aria-pressed="false" aria-controls="diagnosticsTimingView">Audio timing</button></div><button type="button" id="diagnosticsBack">Back to editor</button></div>
+  <pre id="diagnosticsActivityView" class="ss-diag__lcd ss-diag__log" tabindex="0" aria-label="Activity log"></pre>
+  <pre id="diagnosticsTimingView" class="ss-diag__lcd ss-diag__log" tabindex="0" aria-label="Audio timing" hidden></pre>
  </section>
- <h3 class="diagnostics-section-title">Activity log</h3><pre id="diagnosticsActivityView" class="diagnostics-log-view diagnostics-activity-view" tabindex="0"></pre>
- <h3 class="diagnostics-section-title">Audio timing</h3><pre id="diagnosticsTimingView" class="diagnostics-log-view diagnostics-timing-view" tabindex="0"></pre>
- <p id="diagnosticsStatus" role="status" class="diagnostics-status"></p>
- <textarea id="diagnosticsCopyFallback" class="diagnostics-copy-fallback" aria-label="Diagnostic bundle for manual copying" readonly hidden></textarea>
 </section></div>
 <section class="panel keyboard-panel" id="keyboardPanel" aria-label="Keyboard"><div class="keyboard-heading"><h2>Keyboard <button type="button" class="help-trigger" data-help="keyboard" aria-label="Help: keyboard">?</button></h2><div id="generatorLeds" class="generator-leds" aria-label="Generator status"></div>
 <div id="chordControls" class="chord-controls">
