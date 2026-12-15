@@ -1092,6 +1092,13 @@ export const FACTORY_PRESETS=Object.freeze([
   filter:{cutoff:6100,resonance:4,volume:74},
   performance:{routing:{keyboard:'sid1',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
  }),
+ // Laser Fall: the opposite of Laser Zap, a saw that drops four octaves in a quarter of a second.
+ factory('sfx-laser-fall','Laser Fall','SFX',{
+  instrument:{voiceCount:1,unisonCount:1,mode:'mono',detune:0},
+  voice:{wave:'sawtooth',attack:0,decay:.26,sustain:0,release:.05,pitchEnvelope:{enabled:true,interpolation:'linear',end:'zero',points:[{ms:0,semitones:24},{ms:260,semitones:-24}]}},
+  filter:{cutoff:6000,resonance:28,volume:80},
+  performance:{routing:{keyboard:'sid1',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
+ }),
  // Original C64-inspired prototypes. These are sound-design starting points, not transcriptions.
  factory('tight-pulse-bass','Tight Pulse Bass','Bass',{voice:{wave:'square',attack:0,decay:.09,sustain:.28,release:.06,pulse:22},filter:{cutoff:1180,resonance:22,volume:74},performance:{game:{enabled:false}}}),
  factory('shimmer-pwm-keys','Shimmer PWM Keys','Keys',{voice:{wave:'square',attack:.05,decay:.42,sustain:.64,release:.68,pulse:43,pwmDepth:16,pwmRate:.48},filter:{cutoff:4600,resonance:14,volume:58},performance:{game:{enabled:false}}}),
@@ -1104,6 +1111,9 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('hollow-square-bass','Hollow Square Bass','Bass',{voice:{wave:'square',attack:.005,decay:.22,sustain:.68,release:.14,pulse:48},filter:{cutoff:1680,resonance:31,volume:74,mode:'bandpass'},performance:{game:{enabled:false}}}),
  factory('octave-runner-bass','Octave Runner Bass','Bass',{voice:{wave:'square',attack:.002,decay:.07,sustain:.54,release:.05,pulse:23},filter:{cutoff:2580,resonance:13,volume:68},performance:{game:{enabled:true,style:'custom',rate:8,sequence:octaveSequence([0,12,0,12])}}}),
  factory('warm-triangle-bass','Warm Triangle Bass','Bass',{voice:{wave:'triangle',attack:.012,decay:.22,sustain:.8,release:.2},filter:{cutoff:2280,resonance:8,volume:85},performance:{game:{enabled:false}}}),
+ // Pitch-envelope sounds (ROADMAP: new pitch-envelope presets). Drafts until Edward's listening pass.
+ // Dive Bass: each note drops an octave onto its pitch in 55 ms, for a plucked, kicking attack.
+ factory('dive-bass','Dive Bass','Bass',{voice:{wave:'square',attack:0,decay:.16,sustain:.5,release:.09,pulse:30,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:12},{ms:55,semitones:0}]}},filter:{cutoff:1500,resonance:26,volume:74},performance:{game:{enabled:false}}}),
  // Keys: monophonic plucks and bells alongside genuinely playable Poly patches.
  factory('chip-pluck-keys','Chip Pluck Keys','Keys',{voice:{wave:'triangle',attack:0,decay:.08,sustain:0,release:.05},filter:{cutoff:6900,resonance:5,volume:80},performance:{game:{enabled:false}}}),
  factory('bell-keys','Bell Keys','Keys',{voice:{wave:'triangle',attack:0,decay:1.02,sustain:0,release:.45},filter:{cutoff:8000,resonance:1,volume:78},performance:{game:{enabled:false}}}),
@@ -1116,6 +1126,8 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('tremolo-pulse-lead','Tremolo Pulse Lead','Leads',{voice:{wave:'square',attack:.007,decay:.2,sustain:.79,release:.2,pulse:36},filter:{cutoff:5950,resonance:13,volume:67},lfos:[{enabled:true,wave:'triangle',rate:5.2,depth:.38,target:'volume'}],performance:{game:{enabled:false}}}),
  factory('octave-chase-lead','Octave Chase Lead','Leads',{voice:{wave:'square',attack:.002,decay:.07,sustain:.73,release:.08,pulse:22},filter:{cutoff:5850,resonance:14,volume:63},performance:{game:{enabled:true,style:'custom',rate:8,sequence:octaveSequence([0,12,7,12])}}}),
  factory('filtered-saw-lead','Filtered Saw Lead','Leads',{voice:{wave:'sawtooth',attack:.003,decay:.2,sustain:.72,release:.19},filter:{cutoff:2750,resonance:44,volume:59},lfos:[{enabled:true,wave:'sine',rate:.75,depth:.25,target:'cutoff'}],performance:{game:{enabled:false}}}),
+ // Scoop Lead: each note slides up three semitones onto its pitch in 80 ms, like a bent string.
+ factory('scoop-lead','Scoop Lead','Leads',{voice:{wave:'square',attack:.004,decay:.16,sustain:.82,release:.14,pulse:25,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:-3},{ms:80,semitones:0}]}},filter:{cutoff:6200,resonance:12,volume:64},lfos:[{enabled:true,wave:'sine',rate:5,depth:.08,target:'pulse'}],performance:{game:{enabled:false}}}),
  // Drums: kick/tom use pitch templates; hats/clap remain noise-focused.
  factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle+noise',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:540,resonance:11,volume:92},performance:{game:{enabled:false}}}),
  factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
@@ -1131,7 +1143,11 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('metal-hat-closed','Metal Hat Closed','Drums',{voice:{wave:'square',pulse:8,attack:0,decay:.03,sustain:0,release:.01,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:8000,resonance:10,volume:58,mode:'highpass'},performance:{game:{enabled:false}}}),
  factory('metal-hat-open','Metal Hat Open','Drums',{voice:{wave:'square',pulse:8,attack:0,decay:.28,sustain:0,release:.08,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:8000,resonance:10,volume:56,mode:'highpass'},performance:{game:{enabled:false}}}),
  factory('mid-tom','Mid Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.22,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1600,resonance:21,volume:84},performance:{game:{enabled:false}}}),
- factory('high-tom','High Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.05,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:2200,resonance:21,volume:84},performance:{game:{enabled:false}}})
+ factory('high-tom','High Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.05,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:2200,resonance:21,volume:84},performance:{game:{enabled:false}}}),
+ // Sweep Kick: a long boom. Starts two and a half octaves up, lands in 45 ms, then sags a fifth.
+ factory('sweep-kick','Sweep Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.32,sustain:0,release:.08,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:30},{ms:45,semitones:0},{ms:220,semitones:-7}]}},filter:{cutoff:900,resonance:14,volume:92},performance:{game:{enabled:false}}}),
+ // Arcade Tom: a square-wave tom that falls more than an octave while it rings.
+ factory('arcade-tom','Arcade Tom','Drums',{voice:{wave:'square',pulse:50,attack:0,decay:.28,sustain:0,release:.07,pitchEnvelope:{enabled:true,interpolation:'linear',end:'hold',points:[{ms:0,semitones:7},{ms:260,semitones:-12}]}},filter:{cutoff:2400,resonance:18,volume:80},performance:{game:{enabled:false}}}),
 ]);
 export const SHOWCASE_FACTORY_IDS=Object.freeze(
  FACTORY_PRESETS.filter(p=>p.category==='Showcase').map(p=>p.id)

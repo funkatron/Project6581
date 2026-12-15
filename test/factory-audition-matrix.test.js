@@ -8,7 +8,8 @@ const EXPANDED_BANK={
  Keys:['shimmer-pwm-keys','chip-pluck-keys','bell-keys','chord-stab-keys','organ-keys','slow-glass-pad'],
  Leads:['bright-pulse-lead','nasal-pwm-lead','smooth-legato-lead','tremolo-pulse-lead','octave-chase-lead','filtered-saw-lead'],
  Drums:['noise-snare','low-thud-kick','closed-noise-hat','open-noise-hat','noise-clap','low-tom'],
- KitDrums:['pulse-kick','clean-kick','clean-snare','rimshot','metal-hat-closed','metal-hat-open','mid-tom','high-tom']
+ KitDrums:['pulse-kick','clean-kick','clean-snare','rimshot','metal-hat-closed','metal-hat-open','mid-tom','high-tom'],
+ PitchEnvelope:['dive-bass','scoop-lead','sweep-kick','arcade-tom','sfx-laser-fall']
 };
 
 test('audition matrix covers every expanded factory sound and kit drum sound once',()=>{

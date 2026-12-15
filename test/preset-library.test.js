@@ -197,8 +197,8 @@ test('composer showcase presets demonstrate triple-SID layers and LFOs',()=>{
  assert.equal(monty.settings.performance.game.style,'adventure');
 });
 
-test('SFX factory bank provides sixteen one-shot effects on SID 1 or layer',()=>{
- assert.equal(SFX_FACTORY_IDS.length,16);
+test('SFX factory bank provides seventeen one-shot effects on SID 1 or layer',()=>{
+ assert.equal(SFX_FACTORY_IDS.length,17);
  for(const id of SFX_FACTORY_IDS){
   const preset=FACTORY_PRESETS.find(p=>p.id===id);
   assert.ok(preset,id);
@@ -271,12 +271,21 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
  // Drum kit sounds (drum kits plan K2), in the Drums group after the six originals.
  const kitDrums=['pulse-kick','clean-kick','clean-snare','rimshot','metal-hat-closed','metal-hat-open','mid-tom','high-tom'];
+ // Pitch-envelope sounds outside the SFX bank (Laser Fall is in SFX_FACTORY_IDS).
+ const pitchSounds={'dive-bass':'Bass','scoop-lead':'Leads','sweep-kick':'Drums','arcade-tom':'Drums'};
+ const extra=kitDrums.length+Object.keys(pitchSounds).length+LAYER_FACTORY_IDS.length;
  const allNew=Object.values(newIds).flat();
  assert.equal(allNew.length,24);
- assert.equal(FACTORY_PRESETS.length,66+kitDrums.length+LAYER_FACTORY_IDS.length);
- assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...LAYER_FACTORY_IDS]));
- assert.equal(new Set(FACTORY_PRESETS.map(p=>p.name.toLowerCase())).size,66+kitDrums.length+LAYER_FACTORY_IDS.length);
+ assert.equal(FACTORY_PRESETS.length,67+extra);
+ assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...Object.keys(pitchSounds),...LAYER_FACTORY_IDS]));
+ assert.equal(new Set(FACTORY_PRESETS.map(p=>p.name.toLowerCase())).size,67+extra);
  for(const id of kitDrums)assert.equal(FACTORY_PRESETS.find(p=>p.id===id)?.category,'Drums',id);
+ for(const [id,category] of Object.entries(pitchSounds)){
+  const preset=FACTORY_PRESETS.find(p=>p.id===id);
+  assert.equal(preset?.category,category,id);
+  assert.equal(preset.settings.sound.engines[0].voice.pitchEnvelope.enabled,true,id);
+ }
+ assert.equal(FACTORY_PRESETS.find(p=>p.id==='sfx-laser-fall').settings.sound.engines[0].voice.pitchEnvelope.enabled,true);
  assert.deepEqual(FACTORY_GROUPS,['Showcase','Bass','Keys','Leads','Drums','SFX','FX']);
  for(const [category,ids] of Object.entries(newIds)){
   assert.equal(ids.length,6);

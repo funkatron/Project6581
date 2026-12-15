@@ -1,6 +1,6 @@
 # C64-inspired factory sound bank
 
-The original bank contains 30 sounds. The current preset library contains **76 factory sounds**, including 16 one-shot effects. [Factory definitions](../src/preset-library.js) · [SFX guide](sfx-factory-bank.md)
+The original bank contains 30 sounds. The current preset library contains **89 factory sounds**, including 17 one-shot effects. [Factory definitions](../src/preset-library.js) · [SFX guide](sfx-factory-bank.md)
 
 - **Browse** by Showcase, Bass, Keys, Leads, Drums, SFX, or FX.
 - **Layer presets** demonstrate how the three keyboard chips can contribute different sounds to one note.
@@ -36,6 +36,10 @@ These original patches take inspiration from C64 music. The listening notes belo
 | Drums | Open Noise Hat | Longer high-passed noise decay | C4 taps with space |
 | Drums | Noise Clap | Short band-pass noise with amplitude modulation | Repeat C4 |
 | Drums | Low Tom | Longer decaying triangular low tone | C2, G2 |
+| Bass | Dive Bass (draft) | Pulse bass; each note drops an octave onto its pitch in 55 ms | C2 staccato, G2 repeated |
+| Leads | Scoop Lead (draft) | Pulse lead; each note slides up three semitones in 80 ms | C4, G4 hold, C5 |
+| Drums | Sweep Kick (draft) | Long triangle boom falling two and a half octaves, then sagging a fifth | Repeat C1/C2 |
+| Drums | Arcade Tom (draft) | Square tom falling 19 semitones over 260 ms | C2, G2, C3 |
 
 ✓ means a prototype from the earlier four-sound batch. It **does not** imply the complete new bank has been acoustically verified.
 
