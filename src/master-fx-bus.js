@@ -279,10 +279,19 @@ function createInsert(context){
  };
 }
 
-/** Gains for the input routing: which signal enters the chain and which goes dry to the output. */
-export function fxInputRouting(input,stemsAvailable){
+/**
+ * Gains for the input routing: which signal enters the chain and which goes dry to the output.
+ * `only` ('keys' or 'drums', split outputs) limits the bus to that stem: the mix and the other
+ * stem are silent here, because a second bus carries them.
+ */
+export function fxInputRouting(input,stemsAvailable,only=null){
  const keys=input?.keys!==false,drums=input?.drums!==false;
  const route={mixChain:0,mixDry:0,keysChain:0,keysDry:0,drumsChain:0,drumsDry:0,chain:keys||drums};
+ if(only==='keys'||only==='drums'){
+  const on=only==='keys'?keys:drums;
+  route[only+'Chain']=on?1:0;route[only+'Dry']=on?0:1;route.chain=on;
+  return route;
+ }
  if(!keys&&!drums)route.mixDry=1;
  else if(keys&&drums||!stemsAvailable)route.mixChain=1;
  else{
@@ -369,6 +378,7 @@ export function createMasterFxBus(context,source){
  limitOut.connect(output);
  let lastCeiling=null;
  let stemsAvailable=false;
+ let only=null;
  let lastSettings=null;
  let lastBpm;
  function apply(settings,bpm){
@@ -377,7 +387,7 @@ export function createMasterFxBus(context,source){
   const fx=validateMasterFx(settings);
   const params=compressorAudioParams(fx.compressor);
   const now=context.currentTime||0;
-  const route=fxInputRouting(fx.input,stemsAvailable);
+  const route=fxInputRouting(fx.input,stemsAvailable,only);
   both.apply(fx,bpm);
   joinChain(route.chain);
   mixChain.gain.setValueAtTime(route.mixChain,now);
@@ -414,9 +424,16 @@ export function createMasterFxBus(context,source){
   stemsAvailable=next;
   apply(lastSettings,lastBpm);
  }
+ /** Split outputs: carry only the keys or only the drums stem (null: the normal routing). */
+ function setOnly(stem){
+  const next=stem==='keys'||stem==='drums'?stem:null;
+  if(next===only)return;
+  only=next;
+  apply(lastSettings,lastBpm);
+ }
  apply(null);
  return {
-  output,apply,setStemsAvailable,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+  output,apply,setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
   compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
   chainSum:both.chainSum,dcBlock:both.dcBlock,dcOn:both.dcOn,dcOff:both.dcOff,setDcBlock:enabled=>{

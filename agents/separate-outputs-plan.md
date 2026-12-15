@@ -1,6 +1,6 @@
 # Separate audio outputs for synth and drums
 
-Status: plan approved (2026-12-15); S1 next. ROADMAP Priority 3b, "Later: separate outputs".
+Status: S1 (engine) done (2026-12-15); S2 (Prefs) next. ROADMAP Priority 3b, "Later: separate outputs".
 
 ## Goal
 
@@ -36,7 +36,8 @@ drums stem → FX chain B → guard → safety limiter ─┘
 - The FX page Keys/Drums switches keep their meaning: a side switched out of FX passes its chain dry.
 - `destination.channelCount` is set to 4 with `channelInterpretation='discrete'`, so nothing is up- or down-mixed.
 - In stereo mode the graph is the one we have now, untouched; chain B is not created.
-- Switching modes rebuilds the output part of the graph with a short fade (about 20 ms) to avoid a click. No engine restart.
+- Switching modes rewires the output part of the graph. No engine restart. No fade (S1): a fade needs a gain node in the stereo path, which must stay exactly as it is; switching is a Prefs action, so a small click there is accepted.
+- While the Diagnostics limiter-bypass comparison runs, the engine plays stereo; the bypass can't be started while split is active.
 
 **What differs in sound.** The compressor and limiter react to each side alone, so the drums no longer duck the synth. This is expected for split outputs and is stated in the help text.
 
