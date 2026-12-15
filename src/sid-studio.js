@@ -2119,11 +2119,7 @@ function updateModulation({uiOnly=false}={}){
  }
 }
 $('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;paintMasterTempo($,clockFollow.bpm());updateModulation();publishMasterFxFromDom();if($('arpSync').checked)restartGenerators();});
-function syncArpLocalBpmLayout(){
- setLayoutInert(document.querySelector('.arp-local-bpm'),$('arpSync').checked);
-}
-$('arpSync').addEventListener('change',()=>{syncArpLocalBpmLayout();restartGenerators();});
-syncArpLocalBpmLayout();
+$('arpSync').addEventListener('change',()=>{restartGenerators();});
 ['volume','cutoff','resonance','mode'].forEach(id=>$(id).addEventListener('input',updateModulation));
 function updateSidLed(){
   const led=$('sidLed');
@@ -2759,7 +2755,6 @@ function applyDrumFromPreset(perf){
  $('drumSync').checked=drumSequence.sync;
  $('drumBpm').value=String(drumSequence.localBpm);
  $('drumBpmValue').textContent=String(drumSequence.localBpm);
- setLayoutInert(document.querySelector('.drum-local-bpm'),drumSequence.sync);
  transportDom.readDom();
  drumPanelUi.render();
 }
@@ -2773,7 +2768,6 @@ function applyDrumGroove(groove){
  $('drumSync').checked=drumSequence.sync;
  $('drumBpm').value=String(drumSequence.localBpm);
  $('drumBpmValue').textContent=String(drumSequence.localBpm);
- setLayoutInert(document.querySelector('.drum-local-bpm'),drumSequence.sync);
  transportDom.readDom();
  if(groove.drumEngine){
   const engine=groove.drumEngine;
@@ -2880,7 +2874,6 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  $('arpSync').checked=next.performance.arp.sync;
  $('arpBpm').value=String(next.performance.arp.localBpm);
  $('bpmValue').textContent=String(next.performance.arp.localBpm);
- setLayoutInert(document.querySelector('.arp-local-bpm'),next.performance.arp.sync);
  $('gameArpStyle').value=next.performance.game.style;
  $('gameRate').value=String(next.performance.game.rate);
  $('scaleKey').value=String(next.performance.scale.tonic);

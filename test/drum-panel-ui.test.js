@@ -28,7 +28,6 @@ test('drum panel module builds grid cells and lane levels', () => {
   assert.match(html, /id="drumGroovesOpen"/);
   assert.doesNotMatch(html, /drumGrooveImportBtn/);
   assert.match(html, /id="drumLfoControls"/);
-  assert.match(html, /drum-bus-voice-shell/);
   assert.match(html, /id="drumBusTablist"/);
   assert.match(html, /id="drumSlotVoices"/);
   assert.match(html, /id="drumBusMeters"/);

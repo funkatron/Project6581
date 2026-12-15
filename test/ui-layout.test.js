@@ -21,12 +21,3 @@ test('engine pulse rows use layout-inert instead of hidden attribute',()=>{
  assert.match(ui,/setLayoutInert\(row,!show\)/);
  assert.doesNotMatch(ui,/row\.hidden=!show/);
 });
-
-test('arp local bpm keeps layout space when sync is on',()=>{
- const css=readFileSync(new URL('../src/studio-core.css',import.meta.url),'utf8');
- const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
- assert.match(css,/\.layout-inert\{visibility:hidden/);
- assert.doesNotMatch(css,/\.arp-local-bpm\[hidden\]/);
- assert.match(studio,/syncArpLocalBpmLayout/);
- assert.match(studio,/setLayoutInert\(document\.querySelector\('\.arp-local-bpm'\)/);
-});
