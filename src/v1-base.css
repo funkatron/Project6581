@@ -1,5 +1,6 @@
 /* The classic (v1) rules UI v2 still relies on: studio-core.css then seq-ui.css, trimmed in cleanup C5
- to the declarations that change what renders (scripts/ui2-css/needed.mjs). Loaded first; src/ui2/ rules override it. */
+ to the declarations that change what renders (scripts/ui2-css/needed.mjs). Loaded first and kept in the cascade layer "v1", so every src/ui2/ rule overrides it whatever its specificity. */
+@layer v1{
 /* from studio-core.css */
 :root{font-family:system-ui,-apple-system,sans-serif;color:#f3f5fa;background:#101721;color-scheme:dark}
 *{box-sizing:border-box}
@@ -347,3 +348,4 @@ footer #buildInfo{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;whit
 #sidCopyStatus,#sidReferenceStatus{white-space:normal;margin:6px 0}
 #sidReportFallback{width:100%;min-height:100px;max-height:180px;font-size:12px}
 .workspace > [role="tabpanel"][hidden]{display:none!important}
+}

@@ -5,7 +5,8 @@
 // Usage: node scripts/sync-ui2-tokens.mjs          # write both files
 //        node scripts/sync-ui2-tokens.mjs --check  # exit 1 if they are stale
 //
-// Every rule is scoped under :root[data-ui="2"] so v1 is untouched, and every
+// Selectors are written as the design system has them (the classic base rules
+// sit in a cascade layer, so they lose to these without a scope), and every
 // px length becomes calc(N * var(--u)) so the 1366 × 1024 design scales with
 // the viewport (see agents/ui2-architecture.md, A3 and A4).
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -13,8 +14,8 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
-export const SCOPE=':root[data-ui="2"]';
-const DARK_SCOPE=':root[data-ui="2"][data-ui-theme="dark"]';
+export const SCOPE=':root';
+const DARK_SCOPE=':root[data-ui-theme="dark"]';
 /**
  * Design tokens whose names v1 CSS already uses for its own custom properties.
  * v2 sets tokens on :root, which would override v1's value while v1 is still
@@ -58,12 +59,12 @@ export function tokensCss(tokens){
  return HEADER.replace('{source}','tokens.json')+block(SCOPE,light)+block(DARK_SCOPE,dark);
 }
 
-/** Prefixes every selector of a flat stylesheet (no @-rules) with the v2 scope and scales px. */
+/** Reformats a flat stylesheet (no @-rules), one selector per line, and scales px. */
 export function scopeCss(css){
  const body=css.replace(/\/\*[\s\S]*?\*\//g,'');
  const rules=[];
  for(const match of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
-  const selectors=match[1].split(',').map(selector=>SCOPE+' '+selector.trim()).join(',\n');
+  const selectors=match[1].split(',').map(selector=>selector.trim()).join(',\n');
   rules.push(selectors+'{'+renameVars(scalePx(match[2].trim()))+'}');
  }
  return HEADER.replace('{source}','bundle.css')+rules.join('\n')+'\n';

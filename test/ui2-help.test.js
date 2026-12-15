@@ -43,8 +43,8 @@ test('help text matches the current drums (no SID-4-only wording, no plan codes)
 
 test('the help popup uses the design system under ?ui=2, and hides Go to controls there',()=>{
  const css=read('src/ui2/shell.css');
- assert.match(css,/:root\[data-ui="2"\] \.help-popover\{[^}]*background:var\(--panel\);color:var\(--ink\)/);
- assert.match(css,/:root\[data-ui="2"\] \.help-popover-header\{[^}]*background:var\(--block\);color:var\(--block-ink\)/);
- assert.match(css,/:root\[data-ui="2"\] \.help-popover-go\{[^}]*background:var\(--panel-raised\)/);
- assert.match(read('src/ui-help-dialog.js'),/if\(entry\.focusId&&!v2\)\{/);
+ assert.match(css,/(?:^|[},\n])\.help-popover\{[^}]*background:var\(--panel\);color:var\(--ink\)/);
+ assert.match(css,/(?:^|[},\n])\.help-popover-header\{[^}]*background:var\(--block\);color:var\(--block-ink\)/);
+ assert.match(css,/(?:^|[},\n])\.help-popover-go\{[^}]*background:var\(--panel-raised\)/);
+ assert.match(read('src/ui-help-dialog.js'),/go\.hidden=true/);
 });
