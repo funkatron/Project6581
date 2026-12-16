@@ -156,10 +156,12 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X1a | The chain data as its own module with tests (`src/fx-chains.js`): chain, order, master stage, per-chain delay, migration from the v6 block. Not wired in. | `feat:` |
 | X2 | Audio (done before X1b, see below): the engine always runs the Synth chain on the keys, the Drums chain on the drums and the master stage on their sum; split outputs skip the master stage. The FX page is unchanged: its one set of controls and its Input switch are turned into chains on the way to the engine (`migrateMasterFx`). | `feat:` |
 | X1b | Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. Lands with or just before X4, when the page can show two chains. | `feat:` |
-| X3 | Art board for the FX page with the chain switch; Edward picks. | design |
-| X4 | FX page: chain switch, per-chain controls and meters. | `feat:` |
-| X5 | Reordering: order list, rewiring with a fade, move controls. | `feat:` |
-| X6 | Chain delay shown on the FX page; decide on Align chains by ear. | `feat:` |
+| X3 | Art board for the FX page: done. Edward chose option D ([art board](https://claude.ai/artifact/WX8mx8fxgvya8en6sKY3Wz)), see "The FX page" below. | design |
+| X4a | Engine: level for each chain and the master stage, mute and solo for the chains, mute for the master. | `feat:` |
+| X4b | FX page as option D, the app holding the chains, and presets saving the Synth chain and master stage (schema v7). | `feat:` |
+| X1b | Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. | `feat:` |
+| X5 | Reordering: rewiring with a fade, drag in the lanes. | `feat:` |
+| X6 | Decide on Align chains by ear (each chain's delay is already on the page). | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
 
@@ -171,6 +173,13 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 - Distortion on both groups sounds cleaner, as section 6 says.
 - Split outputs skip the master stage. An old setting with both groups compressed or limited therefore plays without that compressor or limiter on split outputs, until each chain's own can be set on the page (X4).
 - Fixed on the way: switching an effect on and off again within a few ms could leave that stage silent.
+
+**The FX page (option D, chosen 2026-12-16).**
+- On top, one lane per chain across the full width, tinted like the drum lanes: Synth green, Drums brown, Master purple. A lane has mute, solo (not on Master), a horizontal level slider, then the chain's effects in order as equal-width buttons; drag to reorder.
+- Below, a coloured band per chain with every effect in view: vertical sliders, a meter, and an on/off state in each header. Each effect box keeps its band's pale background, so it is clear which chain it belongs to; a box that is off is slightly darker. The Master band sits at the right and spans both rows.
+- Labels show the SIDs and the delay a chain adds. They do not say where a chain is saved.
+- Level is saved with its chain (Synth and Master in the preset, Drums in the kit), −24 to +6 dB. Mute and solo are not saved.
+- With split outputs the master stage is skipped, and so are its level and mute.
 
 ## 8. Risks
 

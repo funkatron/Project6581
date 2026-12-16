@@ -17,6 +17,16 @@ export const DEFAULT_FX_ORDER=FX_EFFECTS;
 /** What an effect adds to a chain's delay while it is on, in ms (Diagnostics → Effects cost). */
 export const FX_EFFECT_LATENCY_MS=Object.freeze({distortion:2.8,phaser:0,delay:0,compressor:6,limiter:6});
 
+/** Chain and master level, in dB. */
+export const FX_LEVEL_MIN_DB=-24,FX_LEVEL_MAX_DB=6;
+
+function level(value){
+ if(value===undefined||value===null)return 0;
+ if(typeof value!=='number'||!Number.isFinite(value)||value<FX_LEVEL_MIN_DB||value>FX_LEVEL_MAX_DB)
+  throw new RangeError('FX level must be between '+FX_LEVEL_MIN_DB+' and '+FX_LEVEL_MAX_DB+' dB');
+ return value;
+}
+
 function object(value,name){
  if(!value||typeof value!=='object'||Array.isArray(value))throw new TypeError(name+' must be an object');
  return value;
@@ -37,26 +47,49 @@ function effects(value){
 
 /** A chain with every effect off, in the default order. */
 export function defaultFxChain(){
- return {order:[...DEFAULT_FX_ORDER],...effects(defaultMasterFx())};
+ return {order:[...DEFAULT_FX_ORDER],level:0,...effects(defaultMasterFx())};
 }
 
 /** A checked chain; a missing chain, effect or order gets its default. */
 export function validateFxChain(value){
  if(value===undefined||value===null)return defaultFxChain();
  const chain=object(value,'FX chain');
- return {order:validateFxOrder(chain.order),...effects(chain)};
+ return {order:validateFxOrder(chain.order),level:level(chain.level),...effects(chain)};
 }
 
 export function defaultMasterStage(){
  const {compressor,limiter}=defaultMasterFx();
- return {compressor,limiter};
+ return {level:0,compressor,limiter};
 }
 
-/** The master stage: a compressor then a limiter on the sum of the chains. Off by default. */
+/** The master stage: a compressor then a limiter on the sum of the chains, and a level. Off by default. */
 export function validateMasterStage(value){
  if(value===undefined||value===null)return defaultMasterStage();
- const {compressor,limiter}=validateMasterFx(object(value,'Master stage'));
- return {compressor,limiter};
+ const stage=object(value,'Master stage');
+ const {compressor,limiter}=validateMasterFx({compressor:stage.compressor,limiter:stage.limiter});
+ return {level:level(stage.level),compressor,limiter};
+}
+
+/** Mute and solo of the chains and the master's mute. Not saved: every session starts with none. */
+export function defaultFxMutes(){
+ return {synth:{mute:false,solo:false},drums:{mute:false,solo:false},master:{mute:false}};
+}
+
+export function validateFxMutes(value){
+ const root=value??{},flag=item=>item===true;
+ return {synth:{mute:flag(root.synth?.mute),solo:flag(root.synth?.solo)},
+  drums:{mute:flag(root.drums?.mute),solo:flag(root.drums?.solo)},master:{mute:flag(root.master?.mute)}};
+}
+
+/**
+ * Linear gain for each chain's output and the master's: its level, or 0 when it is muted or
+ * the other chain is soloed. Both soloed: both play.
+ */
+export function fxOutputGains(chains,mutes){
+ const state=validateFxMutes(mutes),anySolo=state.synth.solo||state.drums.solo;
+ const gain=db=>10**(level(db)/20);
+ const chain=name=>state[name].mute||anySolo&&!state[name].solo?0:gain(chains?.[name]?.level);
+ return {synth:chain('synth'),drums:chain('drums'),master:state.master.mute?0:gain(chains?.master?.level)};
 }
 
 /** What a preset holds: the Synth chain and the master stage. */
@@ -103,13 +136,13 @@ function switchedOff(row){
  * - Neither group (Bypass): every effect off; the settings are kept on the Synth chain.
  */
 export function migrateMasterFx(value){
- const fx=validateMasterFx(value),chain={order:[...DEFAULT_FX_ORDER],...effects(fx)};
+ const fx=validateMasterFx(value),chain={order:[...DEFAULT_FX_ORDER],level:0,...effects(fx)};
  const {keys,drums}=fx.input;
  const copy=()=>structuredClone(chain);
  const allOff=()=>{const off=copy();for(const name of FX_EFFECTS)off[name]=switchedOff(off[name]);return off};
  if(keys&&drums){
   const group=()=>({...copy(),compressor:switchedOff(chain.compressor),limiter:switchedOff(chain.limiter)});
-  return {synth:group(),drums:group(),master:{compressor:{...chain.compressor},limiter:{...chain.limiter}}};
+  return {synth:group(),drums:group(),master:{level:0,compressor:{...chain.compressor},limiter:{...chain.limiter}}};
  }
  const master=defaultMasterStage();
  if(keys)return {synth:copy(),drums:null,master};

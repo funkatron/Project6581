@@ -321,6 +321,10 @@ test('master stage: off or skipped is a plain wire; on feeds its compressor and 
  assert.deepEqual(stage.reduction(),{compressor:0,limiter:0});
  stage.setSkipped(false);
  assert.deepEqual(fed(),[true,true],'the settings come back');
+ stage.setGain(0.5);
+ assert.equal(stage.output.gain.value,0.5);
+ stage.setSkipped(true);
+ assert.equal(stage.output.gain.value,1,'split outputs: the master level does not apply');
 });
 
 test('a chain without a mix source carries its stem alone',()=>{
