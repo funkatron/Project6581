@@ -429,7 +429,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Build by adopting the existing drum controls (#351–#355): horizontal fader (S1), lane heads (S2), columns (S3), chip panels (S4), drum sound editor removed (S5).
 - [x] Stable layout: no reflow when the hat, wave or pulse state changes (checked in the browser smoke).
 - [ ] iPad pass ([ipad-ui2-qa.md](docs/ipad-ui2-qa.md), DRUMS).
-- [ ] Each drum SID's **On** switch is no longer on any page (the editor held it); its value stays in patches. Decide whether it needs a place.
+- [x] Each drum SID's **On** switch: decided 2026-12-15, drum SIDs are always on (#410).
 
 **Completion checks:** the owner signs off an iPad pass; each drum SID's main sound controls are reachable without opening anything; existing drum tests and fixtures pass unchanged.
 
@@ -488,7 +488,7 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 
 - [ ] Save the current Game Arp sequence (steps, length, style and rate) as a named sequence, and load it back.
 - [ ] Import and export sequences as files.
-- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). This needs a plan before any code.
+- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). Plan: [agents/game-sequences-plan.md](agents/game-sequences-plan.md) (awaiting answers).
 
 ## Planned investigation: audio-clock LFO scheduling
 
