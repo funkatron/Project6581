@@ -3195,6 +3195,8 @@ if(testHooksEnabled()){
   },
   capturePcmWav:captureTestHooksPcmWav,
   getMidiClock:()=>({...clockFollow.snapshot(performance.now()),port:clockPorts.snapshot(performance.now()).source}),
+  getAudioTiming:()=>audioTiming,
+  getSidModel:()=>activeSidModel,
   getMasterTempo:()=>({bpm:masterTempoBpm(),fxBpm:masterFxBpm(),slider:Number($('masterBpm').value)}),
   panic,
   applyDrumKit:applyKitById,
