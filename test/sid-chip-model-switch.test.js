@@ -30,7 +30,8 @@ async function engine(){
   createDynamicsCompressor:()=>new Node(),createGain:()=>new Node()};
  const scope=vm.createContext({SID_CHIP_COUNT:6,AudioWorkletNode:Worklet,loadSidWasm:async()=>new ArrayBuffer(8),
   createSidWriteBatcher:()=>({close(){}}),closeSidContext:async()=>{},
-  createMasterFxBus:()=>({output:new Node(),keysInput:new Node(),drumsInput:new Node()}),
+  createMasterFxBus:(_context,source)=>({output:new Node(),keysInput:new Node(),drumsInput:new Node(),setStemsAvailable(){},setOnly(){},apply(){}}),
+  createMasterStage:()=>{const stage=new Node();return {input:stage,output:stage,apply(){},setSkipped(){}}},
   setTimeout:(run)=>{const timer={run};timers.push(timer);return timer},
   clearTimeout:timer=>{timers=timers.filter(item=>item!==timer)}});
  vm.runInContext(source+'\nthis.factory=createReSidFpAudio;',scope);

@@ -18,7 +18,8 @@ test('diagnostic chip limits work, and the output path ends in a plain stage wit
   createDynamicsCompressor:()=>{limiters++;return safety},createGain:()=>{const node=new Node();made.add(node);return node}};
  const scope=vm.createContext({SID_CHIP_COUNT:6,AudioWorkletNode:Worklet,loadSidWasm:async()=>new ArrayBuffer(8),
   createSidWriteBatcher:()=>({close(){}}),closeSidContext:async()=>{},
-  createMasterFxBus:()=>({output,keysInput:new Node(),drumsInput:new Node()}),
+  createMasterFxBus:()=>({output:new Node(),keysInput:new Node(),drumsInput:new Node(),setStemsAvailable(){},setOnly(){},apply(){}}),
+  createMasterStage:()=>({input:new Node(),output,apply(){},setSkipped(){}}),
   setTimeout,clearTimeout});
  vm.runInContext(source+'\nthis.factory=createReSidFpAudio;',scope);
  const audio=await scope.factory({context});

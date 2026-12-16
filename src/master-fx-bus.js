@@ -29,6 +29,15 @@ const DISTORTION_LATENCY_SECONDS=0.004;
 /** A DynamicsCompressorNode's fixed look-ahead (6 ms), with a little margin. */
 const DYNAMICS_LOOKAHEAD_SECONDS=0.008;
 
+/**
+ * Sets a gain at `at`, dropping anything scheduled from now on first: a switch-on is scheduled a
+ * few ms ahead, and a switch-off right after it must not be overruled by that later event.
+ */
+function setGainAt(param,value,at,now){
+ param.cancelScheduledValues?.(now);
+ param.setValueAtTime(value,at);
+}
+
 function linkOutput(output,destination){
  let live=false;
  return function set(next){
@@ -247,8 +256,8 @@ function createInsert(context){
   // stays as it was that long, so there is no gap.
   const distortionAt=distortionNext&&!distortionOn?now+DISTORTION_LATENCY_SECONDS:now;
   distortionOn=distortionNext;
-  distDry.gain.setValueAtTime(shaped.dry,distortionAt);
-  distWet.gain.setValueAtTime(shaped.wet,distortionAt);
+  setGainAt(distDry.gain,shaped.dry,distortionAt,now);
+  setGainAt(distWet.gain,shaped.wet,distortionAt,now);
   drive.gain.setValueAtTime(shaped.drive,now);
   pre.gain.setValueAtTime(shaped.edge,now);
   scoop.gain.setValueAtTime(shaped.scoop,now);
@@ -294,6 +303,111 @@ function createInsert(context){
 }
 
 /**
+ * A compressor, then a limiter (input gain → fast compressor → hard clip at the ceiling). Each
+ * is fed only while enabled: a DynamicsCompressor costs processor time whenever it has input,
+ * also behind a silent wet gain. With both off, `compIn` to `limitOut` is a plain wire.
+ */
+function createDynamics(context){
+ const compIn=stereoGain(context);
+ const dry=stereoGain(context);
+ const wet=stereoGain(context);
+ const makeup=stereoGain(context);
+ const compressor=stereoProcessor(context.createDynamicsCompressor());
+ const limitIn=stereoGain(context);
+ const limitDry=stereoGain(context);
+ const limitGain=stereoGain(context);
+ const limiter=stereoProcessor(context.createDynamicsCompressor());
+ const limitClip=context.createWaveShaper();
+ limitClip.oversample='none';
+ const limitWet=stereoGain(context);
+ const limitOut=stereoGain(context);
+ compIn.connect(dry);
+ compressor.connect(makeup);
+ makeup.connect(wet);
+ dry.connect(limitIn);
+ wet.connect(limitIn);
+ limitIn.connect(limitDry);
+ limitGain.connect(limiter);
+ limiter.connect(limitClip);
+ limitClip.connect(limitWet);
+ limitDry.connect(limitOut);
+ limitWet.connect(limitOut);
+ const feedCompressor=linkOutput(compIn,compressor);
+ const feedLimiter=linkOutput(limitIn,limitGain);
+ let compressorOn=false,limiterOn=false;
+ /**
+  * When a stage is switched on its compressor starts from silence and passes nothing for its
+  * look-ahead, so the dry wire stays open that long; switching off is immediate.
+  */
+ const switchTime=(now,wasOn,on)=>on&&!wasOn?now+DYNAMICS_LOOKAHEAD_SECONDS:now;
+ let lastCeiling=null;
+ function apply(fx){
+  const params=compressorAudioParams(fx.compressor);
+  const now=context.currentTime||0;
+  const compressorNext=params.wet>0;
+  if(compressorNext)feedCompressor(true);
+  const compressorAt=switchTime(now,compressorOn,compressorNext);
+  setGainAt(dry.gain,params.dry,compressorAt,now);
+  setGainAt(wet.gain,params.wet,compressorAt,now);
+  if(!compressorNext)feedCompressor(false);
+  compressorOn=compressorNext;
+  compressor.threshold.setValueAtTime(params.threshold,now);
+  compressor.ratio.setValueAtTime(params.ratio,now);
+  compressor.knee.setValueAtTime(params.knee,now);
+  compressor.attack.setValueAtTime(params.attack,now);
+  compressor.release.setValueAtTime(params.release,now);
+  makeup.gain.setValueAtTime(params.makeup,now);
+  const limit=limiterAudioParams(fx.limiter);
+  const limiterNext=limit.wet>0;
+  if(limiterNext)feedLimiter(true);
+  const limiterAt=switchTime(now,limiterOn,limiterNext);
+  setGainAt(limitDry.gain,limit.dry,limiterAt,now);
+  setGainAt(limitWet.gain,limit.wet,limiterAt,now);
+  if(!limiterNext)feedLimiter(false);
+  limiterOn=limiterNext;
+  limitGain.gain.setValueAtTime(limit.inputGain,now);
+  limiter.threshold.setValueAtTime(limit.threshold,now);
+  limiter.ratio.setValueAtTime(limit.ratio,now);
+  limiter.knee.setValueAtTime(limit.knee,now);
+  limiter.attack.setValueAtTime(limit.attack,now);
+  limiter.release.setValueAtTime(limit.release,now);
+  if(limit.ceiling!==lastCeiling){
+   lastCeiling=limit.ceiling;
+   limitClip.curve=limiterCeilingCurve(limit.ceiling);
+  }
+ }
+ return {
+  apply,compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,
+  /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
+  reduction:()=>({compressor:compressorOn?Number(compressor.reduction)||0:0,limiter:limiterOn?Number(limiter.reduction)||0:0})
+ };
+}
+
+/**
+ * The master stage: a compressor and a limiter on the sum of the Synth and Drums chains.
+ * `apply({compressor, limiter})`; `setSkipped(true)` makes it a plain wire (split outputs).
+ * `meterTaps`: after the compressor, after the limiter.
+ */
+export function createMasterStage(context){
+ const dynamics=createDynamics(context);
+ const off=validateMasterFx(null);
+ let last=off,skipped=false;
+ const run=()=>dynamics.apply(skipped?off:last);
+ run();
+ return {
+  input:dynamics.compIn,output:dynamics.limitOut,compressor:dynamics.compressor,limiter:dynamics.limiter,
+  meterTaps:[dynamics.limitIn,dynamics.limitOut],
+  apply(stage){
+   const fx=validateMasterFx({compressor:stage?.compressor,limiter:stage?.limiter});
+   last={compressor:fx.compressor,limiter:fx.limiter};
+   run();
+  },
+  setSkipped(next){skipped=next===true;run()},
+  reduction:()=>dynamics.reduction()
+ };
+}
+
+/**
  * Gains for the input routing: which signal enters the chain and which goes dry to the output.
  * `only` ('keys' or 'drums', split outputs) limits the bus to that stem: the mix and the other
  * stem are silent here, because a second bus carries them.
@@ -334,24 +448,12 @@ export function createMasterFxBus(context,source){
  const keysDry=stereoGain(context);
  const drumsChain=stereoGain(context);
  const drumsDry=stereoGain(context);
- const compIn=stereoGain(context);
- const dry=stereoGain(context);
- const wet=stereoGain(context);
- const makeup=stereoGain(context);
  const output=stereoGain(context);
- const compressor=stereoProcessor(context.createDynamicsCompressor());
- // Limiter, last in the chain: input gain → fast compressor → hard clip at the ceiling.
- const limitIn=stereoGain(context);
- const limitDry=stereoGain(context);
- const limitGain=stereoGain(context);
- const limiter=stereoProcessor(context.createDynamicsCompressor());
- const limitClip=context.createWaveShaper();
- limitClip.oversample='none';
- const limitWet=stereoGain(context);
- const limitOut=stereoGain(context);
+ const dynamics=createDynamics(context);
+ const {compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut}=dynamics;
  const joinChain=linkOutput(both.chainOut,compIn);
- source.connect(mixChain);
- source.connect(mixDry);
+ // No source: a chain fed by a stem input alone (the Drums chain).
+ if(source){source.connect(mixChain);source.connect(mixDry)}
  keysInput.connect(keysChain);
  keysInput.connect(keysDry);
  drumsInput.connect(drumsChain);
@@ -376,29 +478,7 @@ export function createMasterFxBus(context,source){
  dryDcOff.connect(output);
  chainIn.connect(both.distDry);
  chainIn.connect(both.drive);
- compIn.connect(dry);
- compressor.connect(makeup);
- makeup.connect(wet);
- dry.connect(limitIn);
- wet.connect(limitIn);
- limitIn.connect(limitDry);
- limitGain.connect(limiter);
- limiter.connect(limitClip);
- limitClip.connect(limitWet);
- limitDry.connect(limitOut);
- limitWet.connect(limitOut);
  limitOut.connect(output);
- // The compressor and the limiter are fed only while enabled: a DynamicsCompressor costs
- // processor time whenever it has input, also behind a silent wet gain.
- const feedCompressor=linkOutput(compIn,compressor);
- const feedLimiter=linkOutput(limitIn,limitGain);
- let compressorOn=false,limiterOn=false;
- /**
-  * When a stage is switched on its compressor starts from silence and passes nothing for its
-  * look-ahead, so the dry wire stays open that long; switching off is immediate.
-  */
- const switchTime=(now,wasOn,on)=>on&&!wasOn?now+DYNAMICS_LOOKAHEAD_SECONDS:now;
- let lastCeiling=null;
  let stemsAvailable=false;
  let only=null;
  let lastSettings=null;
@@ -407,7 +487,6 @@ export function createMasterFxBus(context,source){
   lastSettings=settings;
   lastBpm=bpm;
   const fx=validateMasterFx(settings);
-  const params=compressorAudioParams(fx.compressor);
   const now=context.currentTime||0;
   const route=fxInputRouting(fx.input,stemsAvailable,only);
   both.apply(fx,bpm);
@@ -418,37 +497,7 @@ export function createMasterFxBus(context,source){
   keysDry.gain.setValueAtTime(route.keysDry,now);
   drumsChain.gain.setValueAtTime(route.drumsChain,now);
   drumsDry.gain.setValueAtTime(route.drumsDry,now);
-  const compressorNext=params.wet>0;
-  if(compressorNext)feedCompressor(true);
-  const compressorAt=switchTime(now,compressorOn,compressorNext);
-  dry.gain.setValueAtTime(params.dry,compressorAt);
-  wet.gain.setValueAtTime(params.wet,compressorAt);
-  if(!compressorNext)feedCompressor(false);
-  compressorOn=compressorNext;
-  compressor.threshold.setValueAtTime(params.threshold,now);
-  compressor.ratio.setValueAtTime(params.ratio,now);
-  compressor.knee.setValueAtTime(params.knee,now);
-  compressor.attack.setValueAtTime(params.attack,now);
-  compressor.release.setValueAtTime(params.release,now);
-  makeup.gain.setValueAtTime(params.makeup,now);
-  const limit=limiterAudioParams(fx.limiter);
-  const limiterNext=limit.wet>0;
-  if(limiterNext)feedLimiter(true);
-  const limiterAt=switchTime(now,limiterOn,limiterNext);
-  limitDry.gain.setValueAtTime(limit.dry,limiterAt);
-  limitWet.gain.setValueAtTime(limit.wet,limiterAt);
-  if(!limiterNext)feedLimiter(false);
-  limiterOn=limiterNext;
-  limitGain.gain.setValueAtTime(limit.inputGain,now);
-  limiter.threshold.setValueAtTime(limit.threshold,now);
-  limiter.ratio.setValueAtTime(limit.ratio,now);
-  limiter.knee.setValueAtTime(limit.knee,now);
-  limiter.attack.setValueAtTime(limit.attack,now);
-  limiter.release.setValueAtTime(limit.release,now);
-  if(limit.ceiling!==lastCeiling){
-   lastCeiling=limit.ceiling;
-   limitClip.curve=limiterCeilingCurve(limit.ceiling);
-  }
+  dynamics.apply(fx);
  }
  function setStemsAvailable(available){
   const next=available===true;
@@ -476,8 +525,7 @@ export function createMasterFxBus(context,source){
   },dryIn,dryLowCut,dryDcOn,dryDcOff,
   /** Post-effect meter taps, in chain order (E7). Nothing is connected to them here. */
   meterTaps:[both.sum,both.post,both.chainOut,limitIn,limitOut],
-  /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
-  reduction:()=>({compressor:compressorOn?Number(compressor.reduction)||0:0,limiter:limiterOn?Number(limiter.reduction)||0:0}),
+  reduction:()=>dynamics.reduction(),
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
   modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,

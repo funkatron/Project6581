@@ -41,3 +41,19 @@ export function publishFxLevels(event){
  const levels=fxLevelsFromEvent(event);
  for(const listener of listeners)listener(levels);
 }
+
+const louder=(a,b)=>Math.max(a,b),lower=(...values)=>Math.min(...values);
+/**
+ * The meter worklet's peaks as an `fx-levels` event. Stereo: one view of both chains (the
+ * louder chain at each tap; after the compressor and the limiter, the master stage). Split:
+ * the Synth chain, and the Drums chain on its own in `drums`.
+ */
+export function fxLevelsEvent(peaks,taps,split,synthReduction,drumsReduction,masterReduction){
+ const width=taps*2,synth=peaks.subarray(0,width),drums=peaks.subarray(width,width*2);
+ if(split)return {type:'fx-levels',peaks:synth,reduction:synthReduction,drums:{peaks:drums,reduction:drumsReduction}};
+ const view=synth.map((value,index)=>louder(value,drums[index]));
+ view.set(peaks.subarray(width*2,width*2+4),width-4);
+ return {type:'fx-levels',peaks:view,drums:null,reduction:{
+   compressor:lower(synthReduction.compressor,drumsReduction.compressor,masterReduction.compressor),
+   limiter:lower(synthReduction.limiter,drumsReduction.limiter,masterReduction.limiter)}};
+}
