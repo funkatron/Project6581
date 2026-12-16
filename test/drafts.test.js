@@ -178,6 +178,13 @@ test('a load keeps one draft per changed item it replaces, unless a wider draft 
  // A preset draft without drums holds neither the kit nor the pattern.
  assert.deepEqual(draftsForLoad({presetChanged:true,presetHasDrums:false,kitChanged:true,grooveChanged:true,replaces:all}),['preset','groove']);
  assert.deepEqual(draftsForLoad({presetChanged:true,presetHasDrums:false,kitChanged:true,replaces:all}),['preset','kit']);
+ // By part: a preset draft that holds the kit but not the pattern leaves the pattern to a groove draft.
+ assert.deepEqual(draftsForLoad({presetChanged:true,presetHasKit:true,presetHasPattern:false,kitChanged:true,grooveChanged:true,replaces:all}),['preset','groove']);
+ assert.deepEqual(draftsForLoad({presetChanged:true,presetHasKit:true,presetHasPattern:false,kitChanged:true,replaces:all}),['preset']);
+ assert.deepEqual(draftsForLoad({presetChanged:true,presetHasKit:false,presetHasPattern:true,kitChanged:true,replaces:all}),['preset','kit']);
+ // A preset that brings a kit but no pattern replaces the kit only; one with a pattern only, the groove.
+ assert.deepEqual(draftsForLoad({kitChanged:true,grooveChanged:true,replaces:['preset','kit']}),['kit']);
+ assert.deepEqual(draftsForLoad({kitChanged:true,grooveChanged:true,replaces:['preset','groove']}),['groove']);
  // A kit load replaces only the kit; a groove load replaces the kit and the pattern.
  assert.deepEqual(draftsForLoad({presetChanged:true,presetHasDrums:true,kitChanged:true,replaces:['kit']}),['kit']);
  assert.deepEqual(draftsForLoad({kitChanged:true,grooveChanged:true,replaces:['kit','groove']}),['groove']);

@@ -141,7 +141,7 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
   $:id=>({value:['arpPattern','gameArpStyle','drumRate'].includes(id)?(id==='drumRate'?'4':''):'1',checked:id!=='drumSync'}),
   readPageState:(kind,raw)=>repairWithDefaults(raw,defaultPresetSettings(),validatePresetSettings).value,
   stripPresetParts:value=>value,
-  presetPartsFor:()=>undefined,
+  presetPartsFor:()=>[],
   validateDrumSequence:value=>value,
   validateDrumKit:value=>value,
   readDrumSequenceFromDom:(_,seq)=>seq,

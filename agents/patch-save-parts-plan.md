@@ -66,8 +66,8 @@ Questions 2, 3 and 5 are still open; the plan's answer is used until Edward says
 
 | Slice | What | Type |
 |---|---|---|
-| P1 | Done. Data: `parts` in the preset format, schema v8, migration, strip and compare by part (`preset-library.js`), with tests. The dialog still shows one switch, mapped to parts (`presetPartsFor`). Loading still goes by drums or no drums; a hand-made file that leaves out another part loads that part at its default until P2. | `feat:` |
-| P2 | Studio: load applies only the parts held; snapshot, "changed" and drafts go by part. Browser smokes for each part left out. | `feat:` |
+| P1 | Done. Data: `parts` in the preset format, schema v8, migration, strip and compare by part (`preset-library.js`), with tests. The dialog still shows one switch, mapped to parts (`presetPartsFor`). | `feat:` |
+| P2 | Done. Studio: load applies only the parts held; snapshot, "changed" and drafts go by part. `scripts/preset-parts-smoke.mjs` leaves out each part in turn. Found on the way: an effects edit did not mark the patch as changed until something else did; it does now. | `feat:` |
 | P3 | Save dialog with the tick boxes (art board first), part marks in the library, help text, iPad checklist. | `feat:` |
 
 ## 8. Risks

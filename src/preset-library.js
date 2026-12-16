@@ -343,6 +343,27 @@ function validatePresetParts(root){
  if(!root.parts.includes('sound'))throw new RangeError('A preset always holds the synth sound');
  return PRESET_PARTS.filter(part=>root.parts.includes(part));
 }
+/** The parts of settings, validated or as stored (also before v8), in PRESET_PARTS order. */
+export function presetPartsOf(settings){
+ return validatePresetParts(settings??{});
+}
+/**
+ * For a load: `next` with the effects, phrase and tempo it does not hold taken from `current`
+ * (the full current settings), so applying it leaves them as they are. The kit and the pattern
+ * are not filled in here: the studio skips them, because applying them resets their state.
+ */
+export function keepUnheldParts(next,current){
+ const parts=validatePresetParts(next);
+ const sound={...next.sound},performance={...next.performance},fx={...next.sound.fx};
+ for(const part of ['effects','phrase','tempo']){
+  if(parts.includes(part))continue;
+  const [,performanceFields,fxFields]=PART_FIELDS[part];
+  for(const field of performanceFields)performance[field]=structuredClone(current.performance[field]);
+  for(const field of fxFields)fx[field]=structuredClone(current.sound.fx[field]);
+ }
+ sound.fx=fx;
+ return {...next,sound,performance};
+}
 /** True when the settings hold `part`. Also reads settings stored before v8 (drafts). */
 export function presetHasPart(settings,part){
  if(Array.isArray(settings?.parts))return settings.parts.includes(part);
