@@ -385,14 +385,18 @@ function createDynamics(context){
 
 /**
  * The master stage: a compressor and a limiter on the sum of the Synth and Drums chains.
- * `apply({compressor, limiter})`; `setSkipped(true)` makes it a plain wire (split outputs).
+ * `apply({compressor, limiter})`; `setSkipped(true)` makes it a plain wire at gain 1 (split outputs).
  * `meterTaps`: after the compressor, after the limiter.
  */
 export function createMasterStage(context){
  const dynamics=createDynamics(context);
  const off=validateMasterFx(null);
  let last=off,skipped=false;
- const run=()=>dynamics.apply(skipped?off:last);
+ let gain=1;
+ const run=()=>{
+  dynamics.apply(skipped?off:last);
+  dynamics.limitOut.gain.setValueAtTime(skipped?1:gain,context.currentTime||0);
+ };
  run();
  return {
   input:dynamics.compIn,output:dynamics.limitOut,compressor:dynamics.compressor,limiter:dynamics.limiter,
@@ -403,6 +407,8 @@ export function createMasterStage(context){
    run();
   },
   setSkipped(next){skipped=next===true;run()},
+  /** Output gain (level and mute); 1 while skipped. */
+  setGain(next){gain=next;run()},
   reduction:()=>dynamics.reduction()
  };
 }

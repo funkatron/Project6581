@@ -3,7 +3,7 @@ import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {defaultFxChain,migrateMasterFx,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {defaultFxChain,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
@@ -36,11 +36,23 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     return outputStage;
   };
   const chainSettings=chain=>({...validateFxChain(chain),input:{keys:true,drums:true}});
+  let lastChains=null,fxMutes=null;
+  // Chain level, mute and solo: the gain of each chain's output node and of the master stage.
+  const applyOutputGains=()=>{
+    if(closed||!bus)return;
+    const gains=fxOutputGains(lastChains,fxMutes),now=context.currentTime||0;
+    bus.output.gain.setTargetAtTime(gains.synth,now,0.005);
+    drumsBus.output.gain.setTargetAtTime(gains.drums,now,0.005);
+    master.setGain(gains.master);
+  };
   const applyChains=(chains,bpm)=>{
     if(closed||!bus)return;
-    bus.apply(chainSettings(chains?.synth),bpm);
-    drumsBus.apply(chainSettings(chains?.drums),bpm);
-    master.apply(validateMasterStage(chains?.master));
+    const synth=validateFxChain(chains?.synth),drums=validateFxChain(chains?.drums),stage=validateMasterStage(chains?.master);
+    lastChains={synth,drums,master:stage};
+    bus.apply(chainSettings(synth),bpm);
+    drumsBus.apply(chainSettings(drums),bpm);
+    master.apply(stage);
+    applyOutputGains();
   };
   // With stems the Synth chain takes the keys alone and the Drums chain gets its input.
   const setStems=available=>{
@@ -519,6 +531,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       /** {synth, drums, master}: a chain for each group and the master stage. */
       setFxChains(chains,bpm){applyChains(chains,bpm)},
+      /** {synth:{mute,solo}, drums:{mute,solo}, master:{mute}}; not saved anywhere. */
+      setFxMutes(mutes){fxMutes=validateFxMutes(mutes);applyOutputGains()},
       /** 'stereo' or 'split' (synth 1–2, drums 3–4). Returns {wanted, active, reason, maxChannels}. */
       setOutputLayout(wanted){return layout?layout.set(wanted):{wanted:'stereo',active:'stereo',reason:'engine',maxChannels:Number(context.destination.maxChannelCount)||0}},
       /** Call after the output device changed: the channel count may differ. */

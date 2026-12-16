@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
  DEFAULT_FX_ORDER,FX_EFFECTS,defaultFxChain,defaultMasterStage,fxChainActive,fxChainLatencyMs,migrateMasterFx,moveFxEffect,
  validateFxChain,validateFxOrder,validateMasterStage,validatePresetFxChains
-} from '../src/fx-chains.js';
+,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB} from '../src/fx-chains.js';
 import {defaultMasterFx} from '../src/master-fx.js';
 
 const withOn=(...names)=>{const fx=defaultMasterFx();for(const name of names)fx[name].enabled=true;return fx};
@@ -33,7 +33,7 @@ test('chain: defaults are all off in the default order; values are checked',()=>
 });
 
 test('master stage and preset effects: compressor and limiter only, off by default',()=>{
- assert.deepEqual(Object.keys(defaultMasterStage()),['compressor','limiter']);
+ assert.deepEqual(Object.keys(defaultMasterStage()),['level','compressor','limiter']);
  assert.deepEqual(validateMasterStage(undefined),defaultMasterStage());
  assert.equal(validateMasterStage({limiter:{enabled:true}}).limiter.enabled,true);
  const preset=validatePresetFxChains(undefined);
@@ -89,4 +89,31 @@ test('migration: bypass and a missing block switch everything off',()=>{
  const missing=migrateMasterFx(undefined);
  assert.equal(fxChainActive(missing.synth),false);
  assert.equal(fxChainActive(missing.drums),false);
+});
+
+test('level: 0 dB by default, kept in the chain and the master stage, range checked',()=>{
+ assert.equal(defaultFxChain().level,0);
+ assert.equal(validateFxChain({level:-6}).level,-6);
+ assert.equal(validateMasterStage({level:3}).level,3);
+ assert.throws(()=>validateFxChain({level:FX_LEVEL_MAX_DB+1}),RangeError);
+ assert.throws(()=>validateMasterStage({level:FX_LEVEL_MIN_DB-1}),RangeError);
+ assert.throws(()=>validateFxChain({level:'loud'}),RangeError);
+});
+
+test('mute and solo: a muted chain is silent, a solo silences the other chain, the master has a mute',()=>{
+ const chains={synth:{level:0},drums:{level:-6},master:{level:6}};
+ const near=(a,b)=>Math.abs(a-b)<1e-3;
+ let gains=fxOutputGains(chains,defaultFxMutes());
+ assert.ok(near(gains.synth,1)&&near(gains.drums,0.501)&&near(gains.master,1.995));
+ gains=fxOutputGains(chains,{synth:{mute:true}});
+ assert.equal(gains.synth,0);assert.ok(gains.drums>0);
+ gains=fxOutputGains(chains,{drums:{solo:true}});
+ assert.equal(gains.synth,0);assert.ok(near(gains.drums,0.501));
+ gains=fxOutputGains(chains,{synth:{solo:true},drums:{solo:true}});
+ assert.ok(gains.synth>0&&gains.drums>0,'both soloed: both play');
+ gains=fxOutputGains(chains,{synth:{solo:true,mute:true}});
+ assert.equal(gains.synth,0,'mute wins over solo');assert.equal(gains.drums,0);
+ assert.equal(fxOutputGains(chains,{master:{mute:true}}).master,0);
+ assert.deepEqual(validateFxMutes({synth:{mute:1}}),defaultFxMutes(),'only true counts');
+ assert.deepEqual(fxOutputGains(null,null),{synth:1,drums:1,master:1});
 });
