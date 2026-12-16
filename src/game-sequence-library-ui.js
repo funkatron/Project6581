@@ -1,10 +1,11 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 import {serializeSequenceBank,serializeSequenceFile,suggestSequenceName} from './game-sequence-library.js?v=__BUILD_ID__';
 
 /**
  * Sequence library dialog (agents/game-sequences-plan.md, G2 and G3): Factory sequences
  * (read-only) and My sequences, with Save, Save as…, Rename, Delete, Export, Export all and
- * Import…. Built like the Groove library (drum-groove-library-ui.js); names come from
+ * Import…, and Drafts (G4). Built like the Groove library (drum-groove-library-ui.js); names come from
  * window.prompt and deletes from window.confirm. The studio owns the sequences and does every
  * write and load; this module only shows them and asks.
  */
@@ -30,7 +31,15 @@ const TEXT={
  downloadLink:'Download JSON',
  error:message=>'Sequence error: '+message,
  storage:message=>'Saved sequences are unavailable: '+message,
- idle:'Choose a sequence, or save the current steps as your own.'
+ idle:'Choose a sequence, or save the current steps as your own.',
+ noDrafts:'No drafts. Step changes are kept here when you load another sequence.',
+ saveDraftButton:'Save…',
+ saveDraft:name=>`Save… ${name} as a sequence`,
+ promptSaveDraft:'Save this draft as a sequence',
+ draftLoaded:name=>`Sequence: ${name} · draft, not saved yet`,
+ draftSaved:name=>`Saved ${name} from drafts`,
+ confirmClear:count=>count===1?'Delete 1 sequence draft? This cannot be undone.':`Delete ${count} sequence drafts? This cannot be undone.`,
+ cleared:'Sequence drafts cleared'
 };
 
 /**
@@ -69,6 +78,7 @@ export function sequenceFilename(name){
  */
 export function mountGameSequenceLibrary({$,getFactorySequences=()=>[],getUserSequences,getCurrentId,isChanged,getCurrentSequence,getStorageError=()=>null,
  loadSequence,saveAs,saveOver,rename,remove,importText,
+ getDrafts=()=>[],applyDraft,saveDraft,clearDrafts,
  doc=globalThis.document,win=globalThis.window}){
  const dialog=$('gameSequenceDialog'),opener=$('gameSequencesOpen');
  if(!dialog||!opener)return null;
@@ -106,9 +116,34 @@ export function mountGameSequenceLibrary({$,getFactorySequences=()=>[],getUserSe
   $('gameSequenceExport').disabled=!actions.export;
   $('gameSequenceExportAll').disabled=!actions.exportAll;
   $('gameSequenceImport').disabled=!actions.import;
+  renderDrafts();
   const storageError=getStorageError();
   if(text!==null)message(text);
   else message(storageError?TEXT.storage(storageError):TEXT.idle,{announce:false});
+ }
+ function renderDrafts(){
+  const list=$('sequenceDraftList');
+  if(!list)return;
+  const drafts=getDrafts(),now=Date.now();
+  const items=drafts.map(draft=>{
+   const {name,time}=draftRowLabel(draft,now);
+   const row=doc.createElement('div');row.className='draft-row';
+   const load=doc.createElement('button');
+   load.type='button';load.className='preset-item';load.dataset.draftId=draft.id;
+   const when=doc.createElement('span');when.className='preset-item-category';when.textContent=time;
+   load.append(doc.createTextNode(name),when);
+   const save=doc.createElement('button');
+   save.type='button';save.className='draft-save';save.dataset.saveDraftId=draft.id;
+   save.textContent=TEXT.saveDraftButton;save.setAttribute('aria-label',TEXT.saveDraft(name));
+   row.append(load,save);
+   return row;
+  });
+  if(!items.length){
+   const empty=doc.createElement('div');empty.className='preset-empty';empty.textContent=TEXT.noDrafts;
+   items.push(empty);
+  }
+  list.replaceChildren(...items);
+  $('sequenceDraftsClear').disabled=!drafts.length;
  }
  /** Runs an action; an error is shown in the status line instead of thrown. */
  function guard(work){
@@ -149,6 +184,29 @@ export function mountGameSequenceLibrary({$,getFactorySequences=()=>[],getUserSe
   });
  }
  const allSequences=()=>[...getFactorySequences(),...getUserSequences()];
+ $('sequenceDraftList')?.addEventListener('click',event=>{
+  const button=event.target.closest?.('button');
+  if(!button||!$('sequenceDraftList').contains(button))return;
+  const draft=getDrafts().find(row=>row.id===(button.dataset.draftId??button.dataset.saveDraftId));
+  guard(()=>{
+   if(!draft){render();return}
+   if(button.dataset.draftId){
+    if(applyDraft(draft.id)===false){render();return}
+    render(TEXT.draftLoaded(draft.name));
+    return;
+   }
+   const answer=win.prompt(TEXT.promptSaveDraft,suggestSequenceName(draft.name,allSequences()));
+   if(answer===null)return;
+   const sequence=saveDraft(draft.id,answer);
+   render(TEXT.draftSaved(sequence.name));
+  });
+ });
+ $('sequenceDraftsClear')?.addEventListener('click',()=>guard(()=>{
+  const count=getDrafts().length;
+  if(!count||!win.confirm(TEXT.confirmClear(count)))return;
+  clearDrafts();
+  render(TEXT.cleared);
+ }));
  $('gameSequenceSave').addEventListener('click',()=>guard(()=>{
   const sequence=selectedSequence();
   if(!sequence)return;

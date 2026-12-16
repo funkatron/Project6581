@@ -106,6 +106,9 @@ Open `?ui=2`, SEQ.
 - [ ] Steps: Note and Len faders and the gate button per step; editing a step sets Pattern to Custom; all 16 steps always show; those beyond Steps are dimmed and can't be touched.
 - [ ] During playback the playing step is highlighted; edits take effect on the next pass.
 - [ ] Reset steps (asks first) and Clear latch work. Edits mark `*`.
+- [ ] Sequences… opens the Sequence library. Save as… adds the steps, step count and Rate to My sequences; tapping a sequence loads it while the Game Arp keeps playing. Factory sequences load but Save, Rename and Delete stay off for them. Reload the page: your sequences are still there.
+- [ ] Sequence library files: Export downloads a `.6581seq.json` file (or shows Download JSON); Export all saves every sequence; Import… brings them back.
+- [ ] Sequence drafts: change a step by hand, then load another sequence → the changed steps are in Drafts. Load the draft to bring them back, or Save… it as a sequence. An untouched factory sequence leaves no draft.
 - [ ] No timing difference compared with `?ui=1` while dragging step faders.
 
 ## DRUMS (U5, columns since U12)

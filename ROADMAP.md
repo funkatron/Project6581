@@ -486,9 +486,11 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 
 **Goal (owner, 2026-12-13):** Keep Game Arp sequences of your own and load them back, as kits and grooves are for the drums.
 
-- [ ] Save the current Game Arp sequence (steps, length, style and rate) as a named sequence, and load it back.
-- [ ] Import and export sequences as files.
-- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). Plan: [agents/game-sequences-plan.md](agents/game-sequences-plan.md) (approved 2026-12-16; slices G1–G5).
+- [x] Save the current Game Arp sequence (steps, length and rate) as a named sequence, and load it back: Sequences… on the SEQ page (#414, #415).
+- [x] Import and export sequences as files (#415).
+- [x] Sequence drafts: hand-changed steps are kept when a library load replaces them.
+- [ ] iPad check of the Sequence library (owner; see [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), SEQ).
+- [x] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). Plan: [agents/game-sequences-plan.md](agents/game-sequences-plan.md) (approved 2026-12-16; slices G1–G5).
 
 ## Planned investigation: audio-clock LFO scheduling
 
