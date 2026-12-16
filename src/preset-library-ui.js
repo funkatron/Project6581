@@ -1,6 +1,6 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,presetPartsFor,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,presetPartsFor,presetPartsOf,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 /** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
 export const PRESET_SAVE_DRUMS_KEY='project6581.preset-save-include-drums';
@@ -146,7 +146,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  }
  /** The current sound as `preset` would store it: drums only if it has them, its own phrase if one was kept. */
  function snapshotFor(preset){
-  const current=snapshotPresetSettings({includeDrums:presetHasPart(preset.settings,'kit')});
+  const current=snapshotPresetSettings({parts:presetPartsOf(preset.settings)});
   return phraseKept?keepPlayingPhrase(current,preset.settings):current;
  }
  /** True when the current sound differs from what loading `preset` would apply. */
@@ -193,7 +193,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const preset=currentPreset();
   try{
    drafts.keep({kind:'preset',name:preset?.name??draftName??TEXT.currentSound,
-    data:{settings:snapshotPresetSettings({includeDrums:preset?presetHasPart(preset.settings,'kit'):true})}});
+    data:{settings:snapshotPresetSettings(preset?{parts:presetPartsOf(preset.settings)}:{})}});
    return true;
   }catch{return window.confirm(TEXT.draftNotKept)}
  }
@@ -204,9 +204,10 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  function keepDraftsBeforeLoad(incoming){
   const presetChanged=presetDirty;
   const current=currentPreset();
-  const presetHasDrums=current?presetHasPart(current.settings,'kit'):true;
+  const holds=part=>current?presetHasPart(current.settings,part):true;
   if(!keepPresetDraftIfChanged())return false;
-  return keepOtherDrafts({presetChanged,presetHasDrums,replacesDrums:presetHasPart(incoming,'kit')});
+  return keepOtherDrafts({presetChanged,presetHasKit:holds('kit'),presetHasPattern:holds('pattern'),
+   replacesKit:presetHasPart(incoming,'kit'),replacesPattern:presetHasPart(incoming,'pattern')});
  }
  function findDraft(id){return drafts.list('preset').find(draft=>draft.id===id)||null}
  async function loadDraft(id){

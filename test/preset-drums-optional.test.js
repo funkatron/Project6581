@@ -234,3 +234,34 @@ test('parts: the changed check compares only what the preset holds', () => {
     assert.equal(same(withPresetParts(all, without), withPresetParts(changed, without)), true, part + ' not held: an edit does not show');
   }
 });
+
+test('load: effects, phrase and tempo a preset does not hold come from the current settings', async () => {
+  const {keepUnheldParts, presetPartsOf} = await import('../src/preset-library.js');
+  const current = validatePresetSettings(defaultPresetSettings());
+  current.performance.masterBpm = 97;
+  current.performance.arp.pattern = 'down';
+  current.performance.chord = {...current.performance.chord, enabled: !current.performance.chord.enabled};
+  current.sound.fx.synth.delay.enabled = true;
+  current.sound.fx.master.limiter.enabled = true;
+  const incoming = validatePresetSettings(defaultPresetSettings());
+  incoming.sound.instrument.detune = 33;
+  const all = keepUnheldParts(incoming, current);
+  assert.deepEqual(all, incoming, 'a preset holding everything is applied as it is');
+  const sound = keepUnheldParts(withPresetParts(incoming, ['sound', 'kit', 'pattern']), current);
+  assert.equal(sound.performance.masterBpm, 97);
+  assert.equal(sound.performance.arp.pattern, 'down');
+  assert.deepEqual(sound.performance.chord, current.performance.chord);
+  assert.equal(sound.sound.fx.synth.delay.enabled, true);
+  assert.equal(sound.sound.fx.master.limiter.enabled, true);
+  assert.equal(sound.sound.instrument.detune, 33, 'the synth sound is the preset\'s');
+  assert.deepEqual(sound.sound.fx.drums, incoming.sound.fx.drums, 'the kit part is not filled in here');
+  assert.deepEqual(sound.performance.routing, incoming.performance.routing);
+  const tempoOnly = keepUnheldParts(withPresetParts(incoming, PRESET_PARTS.filter(part => part !== 'tempo')), current);
+  assert.equal(tempoOnly.performance.masterBpm, 97);
+  assert.equal(tempoOnly.performance.arp.pattern, incoming.performance.arp.pattern);
+  assert.equal(tempoOnly.sound.fx.synth.delay.enabled, false);
+  sound.performance.arp.pattern = 'up';
+  assert.equal(current.performance.arp.pattern, 'down', 'copies, not shared objects');
+  assert.deepEqual(presetPartsOf({includesDrums: false}), presetPartsFor({includeDrums: false}));
+  assert.deepEqual(presetPartsOf(incoming), [...PRESET_PARTS]);
+});

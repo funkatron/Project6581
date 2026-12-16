@@ -139,13 +139,13 @@ export function draftRowLabel(draft,now,locale){
 
 /**
  * Which drafts a load keeps (decision 3): each changed item it replaces, unless a wider draft
- * from the same load holds it. A preset draft with drums holds the kit and the pattern; a groove
- * draft holds the kit. `replaces` lists the kinds the load replaces.
+ * from the same load holds it. A preset draft holds the kit and the pattern when its preset holds those parts
+ * (`presetHasKit`, `presetHasPattern`, or `presetHasDrums` for both); a groove draft holds the kit. `replaces` lists the kinds the load replaces.
  */
-export function draftsForLoad({presetChanged=false,presetHasDrums=false,kitChanged=false,grooveChanged=false,replaces=[]}){
+export function draftsForLoad({presetChanged=false,presetHasDrums=false,presetHasKit=presetHasDrums,presetHasPattern=presetHasDrums,
+ kitChanged=false,grooveChanged=false,replaces=[]}){
  const preset=replaces.includes('preset')&&presetChanged;
- const presetHoldsDrums=preset&&presetHasDrums;
- const groove=replaces.includes('groove')&&grooveChanged&&!presetHoldsDrums;
- const kit=replaces.includes('kit')&&kitChanged&&!presetHoldsDrums&&!groove;
+ const groove=replaces.includes('groove')&&grooveChanged&&!(preset&&presetHasKit&&presetHasPattern);
+ const kit=replaces.includes('kit')&&kitChanged&&!(preset&&presetHasKit)&&!groove;
  return DRAFT_KINDS.filter(kind=>({preset,kit,groove})[kind]);
 }

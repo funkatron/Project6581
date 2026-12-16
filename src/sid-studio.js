@@ -14,7 +14,7 @@ import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,A
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,presetHasPart,presetPartsFor,PRESET_PARTS,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetParts,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,presetHasPart,keepUnheldParts,presetPartsFor,PRESET_PARTS,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetParts,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {createDraftStore,draftsForLoad} from "./drafts.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
@@ -1138,8 +1138,8 @@ function kitChanged(){return kitBaseline===null||kitContent()!==kitBaseline}
  * holds them (decision 3). The Preset library keeps its own draft and passes whether it
  * changed. False when a draft couldn't be kept and the person chose to keep what they have.
  */
-function keepDraftsForLoad({replaces,presetChanged=false,presetHasDrums=false}){
- const kinds=draftsForLoad({replaces,presetChanged,presetHasDrums,kitChanged:kitChanged(),grooveChanged:grooveChanged()});
+function keepDraftsForLoad({replaces,presetChanged=false,presetHasKit=false,presetHasPattern=false}){
+ const kinds=draftsForLoad({replaces,presetChanged,presetHasKit,presetHasPattern,kitChanged:kitChanged(),grooveChanged:grooveChanged()});
  if(kinds.includes('groove')){
   try{
    const groove=currentGroove();
@@ -2866,9 +2866,9 @@ function presetFxFromDom(includeDrums){
  const {synth,drums,master}=readFxChainsFromDom();
  return includeDrums?{synth,drums,master}:{synth,master};
 }
-function snapshotPresetSettings({includeDrums=true}={}){
+function snapshotPresetSettings({includeDrums=true,parts=presetPartsFor({includeDrums})}={}){
  return stripPresetParts(readPageState('preset',{
- parts:presetPartsFor({includeDrums}),
+ parts,
   sound:{
    engines:engines.map(engine=>({model:engine.model,pan:engine.pan,outputBoostDb:engine.outputBoostDb,
     voice:{...engine.voice},filter:{...engine.filter}})),
@@ -2877,7 +2877,7 @@ function snapshotPresetSettings({includeDrums=true}={}){
    drumLfos:drumLfoRowsForSave(),
    aftertouch:{routes:aftertouchState.routes.map(route=>({...route}))},
    drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}})),
-   fx:presetFxFromDom(includeDrums)
+   fx:presetFxFromDom(parts.includes('kit'))
   },
   performance:{
    masterBpm:Number($('masterBpm').value),
@@ -2894,10 +2894,11 @@ function snapshotPresetSettings({includeDrums=true}={}){
  }));
 }
 // Loading drums leaves a running pattern running; resumePlayback restarts its clock if the timing changed.
-function applyDrumFromPreset(perf){
+function applyDrumFromPreset(perf,{kit=true,pattern=true}={}){
+ if(kit)applyDrumKit(perf.drumKit);
+ if(!pattern){drumPanelUi.render();return}
  const drumSequence=validateDrumSequence(perf.drumSequence);
  transport.setDrumGrid(drumSequence.grid);
- applyDrumKit(perf.drumKit);
  $('drumRate').value=String(drumSequence.rate);
  $('drumSync').checked=drumSequence.sync;
  $('drumBpm').value=String(drumSequence.localBpm);
@@ -2986,8 +2987,10 @@ function resumePlayback(playback){
  * deferPlayback is set (a SID model switch after this Panics again).
  */
 function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
- // A preset without drums leaves the drum pattern, kit, SID 4–6 (except pan) and drum LFOs alone.
- const keepDrums=!presetHasPart(next,'kit');
+ // A preset leaves alone the parts it does not hold. Kit: the kit, SID 4–6 (except pan), drum
+ // LFOs and the Drums effects. Pattern: the drum steps. The other parts arrive already filled
+ // in from the current settings (keepUnheldParts).
+ const keepDrums=!presetHasPart(next,'kit'),keepPattern=!presetHasPart(next,'pattern');
  const playback=capturePlayback();
  drumChipFilterStamp.fill('');
  // Full panic when routing/voices/models require silence; always reset arp/seq UI state.
@@ -3031,8 +3034,8 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  renderSequenceSteps();
  loadBuiltInPhrase($('gameArpStyle').value);
  markSequenceLoaded(null);
+ if(!keepDrums||!keepPattern)applyDrumFromPreset(next.performance,{kit:!keepDrums,pattern:!keepPattern});
  if(!keepDrums){
-  applyDrumFromPreset(next.performance);
   drumBuses=validateDrumBusEngines(next.sound.drumBuses);
   for(let bus=0;bus<drumBuses.length;bus++){
    const chip=drumChipForBus(bus);
@@ -3046,7 +3049,9 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  void syncEngineChipModels();
  if(!playback.phrase&&(performanceArp.gameOn||performanceArp.rootOn))restartGenerators();
  if(!deferPlayback)resumePlayback(playback);
- if(!keepDrums){markKitLoaded();markGrooveLoaded()}
+ if(!keepDrums)markKitLoaded();
+ // A groove is a kit and a pattern: it counts as loaded only when the preset brought both.
+ if(!keepDrums&&!keepPattern)markGrooveLoaded();
  syncDrumKitPicker();
 $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
  return playback;
@@ -3088,15 +3093,18 @@ publishFxFromDom();
  for(const {voice,presence} of fxVoiceIds())$(voice).addEventListener('change',()=>{
   setControlValue($(presence),distortionPresenceDefault($(voice).value),{emitChange:false});
  });
- for(const id of ids.change)$(id).addEventListener('change',publishFxFromDom);
- for(const id of ids.input)$(id).addEventListener('input',publishFxFromDom);
+ // An effects edit is a change to the preset (or to the kit part, for the Drums chain).
+ const edited=()=>{publishFxFromDom();refreshPresetDirty()};
+ for(const id of ids.change)$(id).addEventListener('change',edited);
+ for(const id of ids.input)$(id).addEventListener('input',edited);
 }
 async function applyPresetSettings(value){
  if(sidRecorder?.recording||recordBusy)throw new Error('Finish recording before loading a preset');
  const previous=snapshotPresetSettings();
  // While the synth phrase plays, the preset brings its sound and the phrase carries on (drafts plan Q1).
  const loaded=validatePresetSettings(value);
- const next=synthPhrasePlaying()?keepPlayingPhrase(loaded,previous):loaded;
+ const filled=keepUnheldParts(loaded,previous);
+ const next=synthPhrasePlaying()?keepPlayingPhrase(filled,previous):filled;
  const silenceAudio=presetLoadRequiresSilence(previous,next);
  const presetModel=next.sound.engines[0].model;
  sidEventLog.add('preset-apply',{contextId:sidAudio?sidAttempt:null,activeModel:activeSidModel,requestedModel:presetModel,silenceAudio});
@@ -3124,7 +3132,7 @@ async function applyPresetSettings(value){
  }
  // After the model switch: starting the new SID engine runs a Panic of its own.
  resumePlayback(playback);
- return {silenced:silenceAudio,phraseKept:next!==loaded};
+ return {silenced:silenceAudio,phraseKept:next!==filled};
 }
 let presetLoading=false;
 let presetLibrary;
@@ -3152,9 +3160,10 @@ presetLibrary=guard.part('Preset library',()=>mountPresetLibrary({
  setLoading:setPresetLoading,
  isLoading:()=>presetLoading,
  drafts:draftStore,
- // A preset with drums replaces the kit: kept as a kit draft unless the preset draft holds it.
- keepOtherDrafts:({presetChanged,presetHasDrums,replacesDrums})=>
-  keepDraftsForLoad({replaces:replacesDrums?['preset','kit','groove']:['preset'],presetChanged,presetHasDrums})
+ // A preset replaces the kit and the pattern it holds: kept as a kit or groove draft unless
+ // the preset draft holds them. A pattern is only held by a groove draft.
+ keepOtherDrafts:({presetChanged,presetHasKit,presetHasPattern,replacesKit,replacesPattern})=>
+  keepDraftsForLoad({replaces:['preset',...(replacesKit?['kit']:[]),...(replacesPattern?['groove']:[])],presetChanged,presetHasKit,presetHasPattern})
 }),{refreshDirty(){},loadLabDraft:async()=>false,selectFactoryPreset(){},selectedKind:()=>null,userCount:()=>0});
 // Lab "Audition on keyboard": a separate keyboard plays a rendering of the Lab's sound
 // (a recording, transposed per key). The main keyboard is hidden, and every other sound
