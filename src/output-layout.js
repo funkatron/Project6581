@@ -1,7 +1,7 @@
 // Output layout (Prefs → Audio engine → Outputs): the stereo mix, or the synth on
 // channels 1–2 and the drums on 3–4 of a multichannel interface.
 // Plan: agents/separate-outputs-plan.md. The stereo graph is the one the engine
-// builds; this module only rewires the part after the safety limiter, and adds
+// builds; this module only rewires the part after the engine's last output stage, and adds
 // a second FX bus for the drums while the split is on.
 
 export const OUTPUT_LAYOUTS=['stereo','split'];
@@ -13,13 +13,11 @@ export function normalizeOutputLayout(value){
 
 /**
  * Why the split can't be used right now, or null when it can.
- * 'engine': no FX bus or limiter; 'stems': the SID engine has no separate keys and drums
- * signals; 'channels': the output device has fewer than four channels; 'diagnostic': the
- * limiter-bypass comparison is running.
+ * 'engine': no FX bus or output stage; 'stems': the SID engine has no separate keys and drums
+ * signals; 'channels': the output device has fewer than four channels.
  */
-export function splitUnavailableReason({hasBus=true,stems=false,maxChannels=2,diagnosticBypass=false}={}){
+export function splitUnavailableReason({hasBus=true,stems=false,maxChannels=2,}={}){
  if(!hasBus)return 'engine';
- if(diagnosticBypass)return 'diagnostic';
  if(!stems)return 'stems';
  if(!(Number(maxChannels)>=SPLIT_CHANNELS))return 'channels';
  return null;
@@ -30,15 +28,14 @@ export function splitUnavailableReason({hasBus=true,stems=false,maxChannels=2,di
  * @param {BaseAudioContext} deps.context
  * @param {AudioNode} deps.node SID worklet node (output 2 is the drums stem)
  * @param {object} deps.bus the engine's FX bus (carries the synth while split)
- * @param {AudioNode} deps.safety the engine's safety limiter, connected to the destination
+ * @param {AudioNode} deps.outputStage the engine's last output node, connected to the destination
  * @param {(context:BaseAudioContext,node:AudioNode)=>object} deps.createBus
  * @param {(output:AudioNode)=>AudioNode} deps.guard output guard for a bus output
- * @param {()=>AudioNode} deps.createLimiter a safety limiter like the engine's
+ * @param {()=>AudioNode} deps.createOutputStage an output node like the engine's, for the drums
  * @param {AudioNode} [deps.recordRaw] what M4A recordings capture; the drums bus output joins it while split
  * @param {AudioNode} [deps.recordGuarded] what WAV recordings capture; the guarded drums output joins it while split
- * @param {()=>boolean} [deps.diagnosticBypass]
  */
-export function createOutputLayout({context,node,bus,safety,createBus,guard,createLimiter,recordRaw=null,recordGuarded=null,diagnosticBypass=()=>false}){
+export function createOutputLayout({context,node,bus,outputStage,createBus,guard,createOutputStage,recordRaw=null,recordGuarded=null}){
  const destination=context.destination;
  const stereoSettings={channelCount:destination.channelCount,channelCountMode:destination.channelCountMode,
   channelInterpretation:destination.channelInterpretation};
@@ -51,8 +48,8 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   const taps=drums.bus.meterTaps??[];
   taps.forEach((tap,index)=>{try{on?tap.connect(meter,0,taps.length+index):tap.disconnect(meter,0,taps.length+index)}catch{}});
  };
- const reason=()=>splitUnavailableReason({hasBus:Boolean(bus&&safety&&safety!==destination),stems,
-  maxChannels:destination.maxChannelCount,diagnosticBypass:diagnosticBypass()});
+ const reason=()=>splitUnavailableReason({hasBus:Boolean(bus&&outputStage&&outputStage!==destination),stems,
+  maxChannels:destination.maxChannelCount});
  const setDestination=settings=>{
   // An OfflineAudioContext's destination is fixed; a live one accepts up to maxChannelCount.
   for(const key of ['channelCount','channelCountMode','channelInterpretation']){
@@ -66,14 +63,14 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   drumBus.setStemsAvailable(true);
   drumBus.setOnly('drums');
   const guarded=guard(drumBus.output);
-  const limiter=createLimiter();
-  guarded.connect(limiter);
+  const stage=createOutputStage();
+  guarded.connect(stage);
   const merger=context.createChannelMerger(SPLIT_CHANNELS);
   const synthSplit=context.createChannelSplitter(2),drumSplit=context.createChannelSplitter(2);
   synthSplit.connect(merger,0,0);synthSplit.connect(merger,1,1);
-  limiter.connect(drumSplit);
+  stage.connect(drumSplit);
   drumSplit.connect(merger,0,2);drumSplit.connect(merger,1,3);
-  return {bus:drumBus,guarded,limiter,merger,synthSplit,drumSplit};
+  return {bus:drumBus,guarded,stage,merger,synthSplit,drumSplit};
  }
  function enterSplit(){
   drums??=buildDrums();
@@ -83,8 +80,8 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   if(recordRaw)drums.bus.output.connect(recordRaw);
   if(recordGuarded)drums.guarded.connect(recordGuarded);
   bus.setOnly('keys');
-  safety.disconnect(destination);
-  safety.connect(drums.synthSplit);
+  outputStage.disconnect(destination);
+  outputStage.connect(drums.synthSplit);
   setDestination({channelCount:SPLIT_CHANNELS,channelCountMode:'explicit',channelInterpretation:'discrete'});
   drums.merger.connect(destination);
   tapMeter(true);
@@ -93,13 +90,13 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
  function leaveSplit(){
   tapMeter(false);
   try{drums.merger.disconnect(destination)}catch{}
-  try{safety.disconnect(drums.synthSplit)}catch{}
+  try{outputStage.disconnect(drums.synthSplit)}catch{}
   try{node.disconnect(drums.bus.drumsInput,2)}catch{}
   try{if(recordRaw)drums.bus.output.disconnect(recordRaw)}catch{}
   try{if(recordGuarded)drums.guarded.disconnect(recordGuarded)}catch{}
   setDestination(stereoSettings);
   bus.setOnly(null);
-  safety.connect(destination);
+  outputStage.connect(destination);
   active='stereo';
  }
  function refresh(){
@@ -114,7 +111,7 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
  return {
   /** Asks for a layout; plays the stereo mix while the split is unavailable. Returns the state. */
   set(layout){wanted=normalizeOutputLayout(layout);return refresh()},
-  /** Re-checks after the device, the stems or the diagnostic bypass changed. */
+  /** Re-checks after the device or the stems changed. */
   refresh,
   state,
   setStems(available){stems=available===true;return refresh()},
@@ -135,7 +132,7 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
    if(active==='split')leaveSplit();
    closed=true;
    try{drums?.bus.output.disconnect()}catch{}
-   try{drums?.limiter.disconnect()}catch{}
+   try{drums?.stage.disconnect()}catch{}
    try{drums?.merger.disconnect()}catch{}
    drums=null;
   }

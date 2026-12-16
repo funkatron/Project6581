@@ -59,13 +59,13 @@ async function renderAll(){
   const bus=createMasterFxBus(context,node);
   node.connect(bus.keysInput,1);node.connect(bus.drumsInput,2);
   bus.setStemsAvailable(true);
-  const createLimiter=()=>{const limiter=context.createDynamicsCompressor();limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;return limiter};
-  const safety=createLimiter();
+  const createOutputStage=()=>context.createGain();
+  const safety=createOutputStage();
   bus.output.connect(safety);safety.connect(context.destination);
   if(fx)bus.apply(fx,120);
   let state=null;
   if(withLayout){
-   const layout=createOutputLayout({context,node,bus,safety,createBus:createMasterFxBus,guard:output=>output,createLimiter});
+   const layout=createOutputLayout({context,node,bus,outputStage:safety,createBus:createMasterFxBus,guard:output=>output,createOutputStage});
    layout.setStems(true);
    if(fx)layout.applyFx(fx,120);
    for(const step of steps)state=layout.set(step);

@@ -1,10 +1,10 @@
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
-import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE} from './master-fx.js?v=__BUILD_ID__';
+import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
 
 /**
  * Effects cost probe (Diagnostics): what each master effect adds in latency and CPU, measured
  * on an OfflineAudioContext with the same graph the engine builds (master-fx-bus.js), followed
- * by the output guard and the safety limiter where a case asks for them.
+ * by the output guard where a case asks for it.
  *
  * Latency: a single click goes in; the first sample that comes out above 1% of the output peak
  * says how late the effect passes sound. CPU: a few seconds of a busy test signal are rendered
@@ -25,20 +25,20 @@ export function probeSettings(effects=[]){
 
 /**
  * The cases, in report order. `direct` leaves the effects bus out (the reference for load);
- * `safety` adds the output guard and the safety limiter.
+ * `guard` adds the output guard, which is always on in the app.
  */
 export const FX_PROBE_CASES=Object.freeze([
- {id:'direct',label:'No bus (reference)',effects:[],safety:false,direct:true},
- {id:'off',label:'All off',effects:[],safety:false},
- {id:'distortion',label:'Distortion',effects:['distortion'],safety:false},
- {id:'phaser',label:'Phaser',effects:['phaser'],safety:false},
- {id:'flanger',label:'Flanger',effects:['flanger'],safety:false},
- {id:'delay',label:'Delay',effects:['delay'],safety:false},
- {id:'compressor',label:'Compressor',effects:['compressor'],safety:false},
- {id:'limiter',label:'Limiter',effects:['limiter'],safety:false},
- {id:'all',label:'All on',effects:['distortion','phaser','delay','compressor','limiter'],safety:false},
- {id:'safety',label:'Guard + safety',effects:[],safety:true},
- {id:'full',label:'All + guard + safety',effects:['distortion','phaser','delay','compressor','limiter'],safety:true}
+ {id:'direct',label:'No bus (reference)',effects:[],direct:true},
+ {id:'off',label:'All off',effects:[]},
+ {id:'distortion',label:'Distortion',effects:['distortion']},
+ {id:'phaser',label:'Phaser',effects:['phaser']},
+ {id:'flanger',label:'Flanger',effects:['flanger']},
+ {id:'delay',label:'Delay',effects:['delay']},
+ {id:'compressor',label:'Compressor',effects:['compressor']},
+ {id:'limiter',label:'Limiter',effects:['limiter']},
+ {id:'all',label:'All on',effects:['distortion','phaser','delay','compressor','limiter']},
+ {id:'guard',label:'Output guard',effects:[],guard:true},
+ {id:'full',label:'All on + guard',effects:['distortion','phaser','delay','compressor','limiter'],guard:true}
 ]);
 
 export const PROBE_CLICK_FRAME=4096;
@@ -74,13 +74,11 @@ function buildGraph(context,source,probeCase){
   bus.apply(probeSettings(probeCase.effects),120);
   out=bus.output;
  }
- if(probeCase.safety){
-  const pre=context.createGain(),shaper=context.createWaveShaper(),limiter=context.createDynamicsCompressor();
-  pre.gain.value=1/OUTPUT_GUARD_RANGE;shaper.curve=outputGuardCurve();shaper.oversample='none';
-  limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;
-  limiter.attack.value=0.002;limiter.release.value=0.1;
-  out.connect(pre);pre.connect(shaper);shaper.connect(limiter);
-  out=limiter;
+ if(probeCase.guard){
+  const pre=context.createGain(),shaper=context.createWaveShaper();
+  pre.gain.value=10**(OUTPUT_TRIM_DB/20)/OUTPUT_GUARD_RANGE;shaper.curve=outputGuardCurve();shaper.oversample='none';
+  out.connect(pre);pre.connect(shaper);
+  out=shaper;
  }
  out.connect(context.destination);
 }
@@ -156,7 +154,7 @@ export function formatFxProbe(report,live=null){
  lines.push('latency: how late a click comes out.');
  lines.push('load: render time as a share of real time, measured offline on this device ('+report.seconds+' s per case).');
  lines.push('extra: load above the reference.');
- lines.push('An effect that is off is not processed; "All off" is the cost of the routing alone. Guard + safety is always on.');
+ lines.push('An effect that is off is not processed; "All off" is the cost of the routing alone. The output guard is always on.');
  if(live)lines.push('Live audio thread now: '+(live.averageLoad*100).toFixed(1)+'% average, '+(live.peakLoad*100).toFixed(1)+'% peak'+
   (live.underrunRatio>0?', '+(live.underrunRatio*100).toFixed(1)+'% of blocks late':''));
  else lines.push('Live audio thread load: this browser does not report it.');

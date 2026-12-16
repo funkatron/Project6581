@@ -6,15 +6,15 @@ Observed on v0.73.2: YouTube and a separate Web Audio oscillator are audible; SI
 
 - Lower physical volume; start the synth and test output tone. This uses the existing synth context directly.
 - Start a latched phrase or drums; measure for five seconds. Save the pre/post-route peaks, audio/wall clock ratio and render times. Clock ratio is approximate; it is not an underrun counter.
-- Bypass safety limiter (fixed 0.125 gain, approximately −18 dB); repeat measurement and note audible output. Restore limiter immediately after the test.
+- (Removed 2026-12-16: the safety-limiter bypass. The output no longer has a safety limiter; the output guard, a soft clip with no delay, protects it. The measurement shows the peak before and after the guard.)
 - Restart audio engine (not while recording); tap a key to resume after asynchronous restart. Repeat with a simple factory sound, both SID models, and Firefox if available.
 - Compare with iPad Safari: normal playback, recording, preset/model switch, default protected route.
 
-No change to SID emulation or stored presets. Diagnostic bypass is session-only and resets on engine restart. The measurement taps stereo channels independently and samples peaks rather than claiming a continuous peak or physical DAC measurement.
+No change to SID emulation or stored presets. The measurement taps stereo channels independently and samples peaks rather than claiming a continuous peak or physical DAC measurement.
 
 ## Workload sweep
 
-With the safety limiter restored, measure at six, three, two and one rendered chip, using the same simple SID 1 sound or no notes for the idle comparison. The selector stops all notes and disables native `chip->clock()` calls for excluded chips, rather than muting their outputs. Re-play the note after selecting each count. The six-chip mix divisor is unchanged so levels do not jump. Excluded chip clocks freeze, so this is not a production mode or faithful full-workstation playback. Restore six or restart the engine afterward; this setting is never saved. The output clock ratio is a wall-clock comparison, not a native CPU profile. A near-100% ratio at lower counts supports a load-dependent failure but does not prove which component is limiting it.
+Measure at six, three, two and one rendered chip, using the same simple SID 1 sound or no notes for the idle comparison. The selector stops all notes and disables native `chip->clock()` calls for excluded chips, rather than muting their outputs. Re-play the note after selecting each count. The six-chip mix divisor is unchanged so levels do not jump. Excluded chip clocks freeze, so this is not a production mode or faithful full-workstation playback. Restore six or restart the engine afterward; this setting is never saved. The output clock ratio is a wall-clock comparison, not a native CPU profile. A near-100% ratio at lower counts supports a load-dependent failure but does not prove which component is limiting it.
 
 ## Visual workload comparison
 

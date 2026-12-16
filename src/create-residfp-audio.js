@@ -4,38 +4,34 @@ import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
-import {OUTPUT_GUARD_RANGE,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
+import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
-  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,safety=null,bypassGain=null,layout=null,recordRaw=null,recordGuarded=null;
-  // Fast, hard limiter at -1 dBFS; passes audio through where the context has no compressor.
+  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,outputStage=null,layout=null,recordRaw=null,recordGuarded=null;
   // Output guard, between the master bus and everything that takes its output (speakers,
   // recordings): a soft knee from −1 dBFS up, so a peak over full scale is rounded off, not
-  // cut flat. A full-velocity kick peaks about 1.5× full scale for 2 ms; the safety limiter's
-  // 2 ms attack let it through and the output clipped it (a click). Below the knee the signal
-  // passes unchanged. The pre-gain maps ±OUTPUT_GUARD_RANGE onto the shaper's ±1 input.
+  // cut flat (a full-velocity kick peaks about 1.5× full scale for 2 ms). Below the knee the
+  // signal passes unchanged. It has no delay. The pre-gain maps ±OUTPUT_GUARD_RANGE onto the
+  // shaper's ±1 input and adds the fixed OUTPUT_TRIM_DB.
   const outputGuard=output=>{
     if(typeof context.createWaveShaper!=='function'||typeof context.createGain!=='function')return output;
     const pre=context.createGain(),shaper=context.createWaveShaper();
-    pre.gain.value=1/OUTPUT_GUARD_RANGE;
+    pre.gain.value=10**(OUTPUT_TRIM_DB/20)/OUTPUT_GUARD_RANGE;
     shaper.curve=outputGuardCurve();
     shaper.oversample='none';
     output.connect(pre);pre.connect(shaper);
     return shaper;
   };
-  const createLimiter=()=>{
-    const limiter=context.createDynamicsCompressor();
-    limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;
-    limiter.attack.value=0.002;limiter.release.value=0.1;
-    return limiter;
-  };
-  const safetyLimiter=()=>{
-    if(typeof context.createDynamicsCompressor!=='function')return context.destination;
-    safety=createLimiter();
-    return safety;
+  // The last node before the destination: a plain gain that split outputs re-route
+  // (output-layout.js). There is no limiter here; the output guard keeps peaks under full scale.
+  const createOutputStage=()=>context.createGain();
+  const lastStage=()=>{
+    if(typeof context.createGain!=='function')return context.destination;
+    outputStage=createOutputStage();
+    return outputStage;
   };
   const dispose=()=>{
     if(closed)return;
@@ -47,8 +43,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     try{bus?.output?.disconnect()}catch{}
     try{recordRaw?.disconnect()}catch{}
     try{recordGuarded?.disconnect()}catch{}
-    try{safety?.disconnect()}catch{}
-    try{bypassGain?.disconnect()}catch{}
+    try{outputStage?.disconnect()}catch{}
     for(const worker of renderWorkers){worker.onmessage=null;worker.terminate()}
     renderWorkers=[];
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
@@ -100,20 +95,18 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       busOut=outputGuard(bus.output);
       node.connect(bus.keysInput,1);
       node.connect(bus.drumsInput,2);
-      // Safety limiter: catches peaks from the +18 dB output gain (residfp-worklet.js) before 0 dBFS.
-      {const out=safetyLimiter();busOut.connect(out);if(out!==context.destination)out.connect(context.destination)}
+      {const out=lastStage();busOut.connect(out);if(out!==context.destination)out.connect(context.destination)}
       // What recordings capture: the bus output (M4A) and the guarded output (WAV). Side branches,
       // so the audible path is unchanged; with split outputs the drums chain joins them.
       recordRaw=context.createGain();recordGuarded=context.createGain();
       for(const gain of [recordRaw,recordGuarded]){gain.channelCount=2;gain.channelCountMode='explicit'}
       bus.output.connect(recordRaw);busOut.connect(recordGuarded);
       // Split outputs (synth 1–2, drums 3–4): off until asked for; see output-layout.js.
-      if(safety&&typeof context.createChannelMerger==='function'&&typeof bus.setOnly==='function'){
-        layout=createOutputLayout({context,node,bus,safety,createBus:createMasterFxBus,guard:outputGuard,createLimiter,recordRaw,recordGuarded,
-          diagnosticBypass:()=>Boolean(bypassGain)});
+      if(outputStage&&typeof context.createChannelMerger==='function'&&typeof bus.setOnly==='function'){
+        layout=createOutputLayout({context,node,bus,outputStage,createBus:createMasterFxBus,guard:outputGuard,createOutputStage,recordRaw,recordGuarded});
       }
     }else{
-      const out=safetyLimiter();node.connect(out);if(out!==context.destination)out.connect(context.destination);
+      const out=lastStage();outputGuard(node).connect(out);if(out!==context.destination)out.connect(context.destination);
     }
     // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
     if(bus?.meterTaps&&!meterLoadError){
@@ -291,27 +284,6 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       node.port.postMessage(message);
     });
     return {context,node,threadInfo,
-      // Session-only comparison; the normal protected route is unchanged until requested.
-      setDiagnosticBypass(enabled){
-        if(closed||!bus||!safety)throw new Error('Final safety limiter is unavailable');
-        if(Boolean(enabled)===Boolean(bypassGain))return;
-        if(enabled&&layout?.state().active==='split')throw new Error('Not available with split outputs');
-        if(enabled){
-          const gain=context.createGain();gain.gain.value=0.125;
-          gain.connect(context.destination);
-          try{
-            busOut.disconnect(safety);
-            try{busOut.connect(gain)}catch(error){busOut.connect(safety);throw error}
-          }catch(error){gain.disconnect();throw error}
-          bypassGain=gain;
-        }else{
-          busOut.disconnect(bypassGain);
-          try{busOut.connect(safety)}catch(error){busOut.connect(bypassGain);throw error}
-          bypassGain.disconnect();bypassGain=null;
-        }
-        layout?.refresh();
-      },
-      getDiagnosticBypass(){return Boolean(bypassGain)},
       getDiagnosticChipCount(){return diagnosticChipCount},
       setDiagnosticChipCount(count){
         if(closed||![1,2,3,SID_CHIP_COUNT].includes(count)||diagnosticChipRequest)
@@ -327,9 +299,10 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         });
       },
       createOutputProbe(){
-        if(closed||!bus||!safety)throw new Error('Final output probe is unavailable');
+        if(closed||!bus||!outputStage)throw new Error('Final output probe is unavailable');
         // Tap stereo signals separately to avoid hiding phase cancellation in a mono downmix.
-        const sources=[busOut,bypassGain||safety],taps=[];
+        // Before and after the output guard.
+        const sources=[bus.output,busOut],taps=[];
         const cleanup=()=>{
           for(const {source,splitter,analysers} of taps){
             try{source.disconnect(splitter)}catch{}

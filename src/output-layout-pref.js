@@ -29,7 +29,6 @@ export function outputLayoutStatus(wanted,state){
  if(!state)return 'Separate outputs are chosen and start with the audio engine.';
  if(state.active==='split')return 'Synth on channels 1–2, drums on 3–4. Each has its own effects, so the compressor and limiter react to each alone.';
  if(state.reason==='channels')return 'Separate outputs are chosen, but this output device has '+state.maxChannels+' channels, so the stereo mix plays. They’re used again with a device that has 4 or more.';
- if(state.reason==='diagnostic')return 'Separate outputs are chosen; the stereo mix plays while the limiter comparison in Diagnostics runs.';
  return 'Separate outputs are chosen but aren’t available with this audio engine, so the stereo mix plays.';
 }
 

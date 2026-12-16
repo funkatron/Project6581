@@ -383,9 +383,14 @@ export function limiterAudioParams(limiter){
  * flat beyond. Every point is within ±ceiling, so interpolation between
  * points can't exceed it either.
  */
+/**
+ * Fixed gain before the output guard, in dB. The safety limiter that used to follow the guard
+ * added this much make-up gain; it was removed for its 6 ms look-ahead, and the level is kept.
+ */
+export const OUTPUT_TRIM_DB=0.57;
 /** The output guard's input range: the shaper curve spans ±4× full scale (+12 dB). */
 export const OUTPUT_GUARD_RANGE=4;
-/** Where the output guard starts to bend: −1 dBFS, the safety limiter's threshold. */
+/** Where the output guard starts to bend: −1 dBFS. */
 export const OUTPUT_GUARD_KNEE=10**(-1/20);
 /** One sample through the output guard: unchanged up to the knee, then the excess d is folded
  *  into the room r left under full scale as r·d/(r+d) (slope 1 at the knee, always below 1). */

@@ -2674,7 +2674,6 @@ $('sidReferenceTone').addEventListener('click',()=>{
 // Live-output isolation: opt-in probes, no saved setting or default graph change.
 const outputDiagnosticStatus=$('outputDiagnosticStatus');
 const outputDiagnosticReport=$('outputDiagnosticReport');
-const outputDiagnosticBypass=$('outputDiagnosticBypass');
 const outputDiagnosticMeasure=$('outputDiagnosticMeasure');
 const outputDiagnosticRestart=$('outputDiagnosticRestart');
 const outputDiagnosticChips=$('outputDiagnosticChips');
@@ -2686,36 +2685,23 @@ outputDiagnosticVisuals.addEventListener('change',()=>{
  rememberOutputDiagnostic({type:'visual-pause',paused:visualPaused()});
 });
 let diagnosticChipUncertain=false;
-function syncOutputDiagnosticBypass(){
- const bypass=Boolean(sidAudio?.getDiagnosticBypass?.());
+function syncOutputDiagnosticChips(){
  outputDiagnosticChips.value=String(sidAudio?.getDiagnosticChipCount?.()??6);
- outputDiagnosticBypass.setAttribute('aria-pressed',String(bypass));
- outputDiagnosticBypass.textContent=bypass?'Restore limiter':'Bypass limiter';
 }
 $('outputDiagnosticTone').addEventListener('click',()=>{
  $('sidReferenceTone').click();
  outputDiagnosticStatus.textContent=$('sidReferenceStatus').textContent;
  rememberOutputDiagnostic({type:'reference-tone',status:outputDiagnosticStatus.textContent,chipCount:sidAudio?.getDiagnosticChipCount?.()??null});
 });
-outputDiagnosticBypass.addEventListener('click',()=>{
- try{
-  if(!sidAudio||sidEngineBusy())throw new Error('Wait for SID to be ready');
-  sidAudio.setDiagnosticBypass(!sidAudio.getDiagnosticBypass());
-  rememberOutputDiagnostic({type:'bypass',enabled:sidAudio.getDiagnosticBypass()});
-  outputDiagnosticStatus.textContent=sidAudio.getDiagnosticBypass()
-   ?'Safety limiter bypassed; output attenuated by 18 dB.':'Safety limiter restored.';
- }catch(error){outputDiagnosticStatus.textContent=String(error.message||error)}
- syncOutputDiagnosticBypass();
-});
 outputDiagnosticChips.addEventListener('change',async()=>{
  const audio=sidAudio,count=Number(outputDiagnosticChips.value);
  if(audio?.threadInfo){
   outputDiagnosticStatus.textContent='Chip limits are unavailable with threaded render. Turn it off first.';
-  syncOutputDiagnosticBypass();return;
+  syncOutputDiagnosticChips();return;
  }
  if(!audio||sidEngineBusy()||recordBusy||sidRecorder?.recording||diagnosticChipUncertain){
   outputDiagnosticStatus.textContent='Stop recording and wait for SID; restart if the chip count is uncertain.';
-  syncOutputDiagnosticBypass();return;
+  syncOutputDiagnosticChips();return;
  }
  outputDiagnosticChips.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticRestart.disabled=true;
  try{
@@ -2730,7 +2716,7 @@ outputDiagnosticChips.addEventListener('change',async()=>{
   outputDiagnosticStatus.textContent=String(error.message||error)+'. Restart audio engine.';
  }finally{
   outputDiagnosticChips.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticRestart.disabled=false;
-  syncOutputDiagnosticBypass();
+  syncOutputDiagnosticChips();
  }
 });
 outputDiagnosticMeasure.addEventListener('click',async()=>{
@@ -2739,10 +2725,10 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
   outputDiagnosticStatus.textContent='Enable audio and wait for SID to be ready.';return;
  }
  let probe,probeFrame=null;
- const bypass=audio.getDiagnosticBypass(),chipCount=audio.getDiagnosticChipCount();
+ const chipCount=audio.getDiagnosticChipCount();
  const visualsPaused=visualPaused();outputDiagnosticVisuals.disabled=true;
  outputDiagnosticChips.disabled=true;
- outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;outputDiagnosticRestart.disabled=true;
+ outputDiagnosticMeasure.disabled=true;outputDiagnosticRestart.disabled=true;
  try{
   probe=audio.createOutputProbe();
   const start=performance.now(),audioStart=context.currentTime,threadStart=audioTiming.threaded?{...audioTiming.threaded}:null;
@@ -2772,7 +2758,7 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
   const db=value=>value>0?(20*Math.log10(value)).toFixed(1)+' dBFS':'silent';
   const ms=value=>Number.isFinite(value)?value.toFixed(2)+' ms':'not reported';
   const report={
-   route:bypass?'attenuated bypass':'safety limiter',chipCount,visualsPaused,
+   route:'output guard',chipCount,visualsPaused,
    sampleRate:context.sampleRate,baseLatency:context.baseLatency,outputLatency:context.outputLatency??null,
    visibility:document.visibilityState,visualStats,frameStats,samples,
    prePeak:pre,postPeak:post,wallSeconds:wall,audioSeconds:elapsed,
@@ -2782,7 +2768,7 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
    threadWindow:threadStatsWindow(threadStart,audioTiming.threaded)
   };
   outputDiagnosticReport.textContent=[
-   'Rendered SID chips: '+chipCount,'Visual updates: '+(visualsPaused?'paused':'on'),'Route: '+report.route,'Before limiter: '+db(pre),'After selected route: '+db(post),
+   'Rendered SID chips: '+chipCount,'Visual updates: '+(visualsPaused?'paused':'on'),'Before output guard: '+db(pre),'After output guard: '+db(post),
    'Audio clock: '+elapsed.toFixed(2)+' s / '+wall.toFixed(2)+' s wall time',
    'Clock ratio: '+(elapsed/wall*100).toFixed(1)+'%',
    'WASM render avg/max: '+ms(report.renderAvgMs)+' / '+ms(report.renderMaxMs),
@@ -2802,15 +2788,15 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
   endVisualMeasurement();outputDiagnosticVisuals.disabled=false;
   probe?.close();
   if(audio===sidAudio)audio.setTimingEnabled($('audioTimingDetails').open);
-  outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;outputDiagnosticRestart.disabled=false;outputDiagnosticChips.disabled=false;
-  syncOutputDiagnosticBypass();
+  outputDiagnosticMeasure.disabled=false;outputDiagnosticRestart.disabled=false;outputDiagnosticChips.disabled=false;
+  syncOutputDiagnosticChips();
  }
 });
 outputDiagnosticRestart.addEventListener('click',async()=>{
  if(sidEngineBusy()||recordBusy||sidRecorder?.recording){
   outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
  }
- outputDiagnosticRestart.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticBypass.disabled=true;outputDiagnosticChips.disabled=true;
+ outputDiagnosticRestart.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticChips.disabled=true;
  try{
   $('recordToggle').disabled=true;
   await retireSidAudio();
@@ -2821,8 +2807,8 @@ outputDiagnosticRestart.addEventListener('click',async()=>{
   outputDiagnosticStatus.textContent=sidAudio?'Engine restarted. Tap a key to enable audio.':'Restart failed; see engine status.';
  }catch(error){outputDiagnosticStatus.textContent='Restart failed: '+String(error.message||error)+'. Reload the page.'}
  finally{
-  outputDiagnosticRestart.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticBypass.disabled=false;outputDiagnosticChips.disabled=false;
-  syncOutputDiagnosticBypass();
+  outputDiagnosticRestart.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticChips.disabled=false;
+  syncOutputDiagnosticChips();
  }
 });
 const outputDiagnosticThreaded=$('outputDiagnosticThreaded');
@@ -2870,7 +2856,7 @@ threadedRenderPrefInput?.addEventListener('change',()=>requestThreadedRender({en
 outputDiagnosticThreadWorkers.addEventListener('change',()=>requestThreadedRender({workers:Number(outputDiagnosticThreadWorkers.value)}));
 outputDiagnosticThreadLead.addEventListener('change',()=>requestThreadedRender({leadBlocks:Number(outputDiagnosticThreadLead.value)}));
 syncThreadedRenderControls();
-$('diagnosticsOpen').addEventListener('click',syncOutputDiagnosticBypass);
+$('diagnosticsOpen').addEventListener('click',syncOutputDiagnosticChips);
 // Stop capture before Safari suspends background page timers.
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&sidRecorder?.recording&&!recordBusy)void stopAndSaveRecording();
