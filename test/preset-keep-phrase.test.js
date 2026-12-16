@@ -23,7 +23,7 @@ test('the phrase comes from the current settings, everything else from the prese
  assert.deepEqual(kept.sound,next.sound);
  assert.equal(kept.performance.masterBpm,next.performance.masterBpm);
  assert.deepEqual(kept.performance.routing,next.performance.routing);
- assert.equal(kept.includesDrums,next.includesDrums);
+ assert.deepEqual(kept.parts,next.parts);
  assert.doesNotThrow(()=>validatePresetSettings(kept));
 });
 
