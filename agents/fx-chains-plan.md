@@ -119,9 +119,10 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 - Kit, groove and preset files exported before this keep loading.
 - **Migration of a v6 preset:** its one chain goes to the Synth chain if the Input switch had Keys on. If Drums was on, the same settings go to the Drums chain for that load. The master stage is off. It should sound as it did.
 
-Open point for slice X1, to settle with Edward when the data model is written:
+**Kits with no effects in them (Edward, 2026-12-16): leave the chain as it is.** A kit saved before this, or a factory kit, does not touch the Drums chain when loaded; the current drum effects stay on. Only a kit that was saved with effects sets them.
 
-- **A kit saved before this has no effects.** Loading it could switch the Drums chain off (the kit fully defines the drum sound) or leave the chain as it is (old kits don't touch what they never knew about). Proposal: factory kits and old kits load with the Drums chain off, so a kit always sounds the same wherever it is loaded.
+- So "no effects saved" and "effects saved, all off" are different, and the kit file has to tell them apart: a kit without an `fx` block leaves the chain alone.
+- Saving a kit always writes its `fx` block from then on, including when every effect is off.
 
 ### 6.4 Keeping the two chains in time
 
