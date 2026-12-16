@@ -3,6 +3,7 @@ import {synthSidMute} from './synth-sid-mute.js?v=__BUILD_ID__';
 import {createSidEventLog} from './sid-event-log.js?v=__BUILD_ID__';
 import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
 import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=__BUILD_ID__';
+import {mountFxProbe} from './fx-probe-ui.js?v=__BUILD_ID__';
 import {formatActiveSidStatus,formatPlaybackLatencyStatus,formatSidProgressMessage,shouldShowSidUnlock,sidLedAriaLabel,sidLedState} from './sid-engine-status-ui.js?v=__BUILD_ID__';
 import {canDispatchNote,needsAudioResume,shouldBlockMusicalInput} from './sid-note-gate.js?v=__BUILD_ID__';
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
@@ -237,6 +238,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog]
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
+const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext}),null);
 function traceStudio(type,details={}){
  studioTrace.add(type,details);
  if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
@@ -3359,6 +3361,7 @@ if(testHooksEnabled()){
   importUserKits,
   getUserKits:()=>structuredClone(userDrumKits),
   getUserSequences:()=>structuredClone(userSequences),
+  measureFx:()=>fxProbeUi?.measure()??null,
   getStartupFailures:()=>guard.failed(),
   getPlayback:()=>({drumRunning:drum.running,drumStep:drum.step,seqPreview,phrase:synthPhrasePlaying(),
    gameStep:game.step,gameOn:performanceArp.gameOn,worklet:Boolean(game.worklet),sequence:structuredClone(transport.sequence)}),
