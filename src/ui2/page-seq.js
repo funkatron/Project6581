@@ -98,7 +98,7 @@ export function mountSeqPage(doc=globalThis.document,{win=globalThis.window,onHe
  steps.element.classList.add('ss-seq-steps');
  const foot=el(doc,'div','ss-seq-foot');
  const status=$('seqStatus');
- foot.append(...[button('seqReset'),button('arpClear'),status].filter(Boolean));
+ foot.append(...[button('seqReset'),button('gameSequencesOpen'),button('arpClear'),status].filter(Boolean));
  status?.classList.add('ss-seq-status');
  steps.body.append(grid,foot);
  page.append(steps.element);
