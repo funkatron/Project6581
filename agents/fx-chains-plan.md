@@ -117,7 +117,11 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
   - a preset saved with drums holds a kit, so it sets it; a preset without drums leaves the Drums chain alone.
 - Kit drafts and "kit changed" include the Drums chain, so an effects edit marks the kit as edited and is kept as a draft like any other kit change.
 - Kit, groove and preset files exported before this keep loading.
-- **Migration of a v6 preset:** its one chain goes to the Synth chain if the Input switch had Keys on. If Drums was on, the same settings go to the Drums chain for that load. The master stage is off. It should sound as it did.
+- **Migration of a v6 preset** (built in X1a, `migrateMasterFx` in `src/fx-chains.js`):
+  - One group went through the effects: that group's chain gets all five. This sounds the same.
+  - Both groups did: each chain gets the distortion, phaser and delay, and the compressor and limiter move to the master stage, which sees the sum as the old chain did. Phaser, delay, compressor and limiter sound the same.
+  - **Distortion cannot sound exactly the same in that case.** The old chain clipped the mix of synth and drums together; two chains clip each on its own. A distorted preset with both playing will sound cleaner, with less of the grit that came from the two interacting. This is a consequence of separate chains, not a bug; X2 will measure how far each factory preset moves.
+  - Neither group did (Bypass): every effect off, settings kept.
 
 **Kits with no effects in them (Edward, 2026-12-16): leave the chain as it is.** A kit saved before this, or a factory kit, does not touch the Drums chain when loaded; the current drum effects stay on. Only a kit that was saved with effects sets them.
 
@@ -149,7 +153,8 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 
 | Slice | What | Kind |
 |---|---|---|
-| X1 | Data model: Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. No sound change yet. | `feat:` |
+| X1a | The chain data as its own module with tests (`src/fx-chains.js`): chain, order, master stage, per-chain delay, migration from the v6 block. Not wired in. | `feat:` |
+| X1b | Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. No sound change yet. | `feat:` |
 | X2 | Audio: build the two chains from the stems in all cases, plus the master stage; remove the Input switch routing. Offline render tests that a v6 preset sounds the same. | `feat:` |
 | X3 | Art board for the FX page with the chain switch; Edward picks. | design |
 | X4 | FX page: chain switch, per-chain controls and meters. | `feat:` |
