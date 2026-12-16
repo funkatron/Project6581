@@ -44,11 +44,12 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   channelInterpretation:destination.channelInterpretation};
  let wanted='stereo',active='stereo',stems=false,closed=false;
  let drums=null,lastFx=null,lastBpm,dcBlock,meter=null;
- // FX meters: while split, the drums chain's taps join the synth chain's on the same meter
- // inputs, so each meter shows both sides together.
+ // FX meters: the meter node has one input per synth-chain tap, then one per drums-chain
+ // tap. The drums taps are connected while split, so each side is metered on its own.
  const tapMeter=on=>{
   if(!meter||!drums)return;
-  drums.bus.meterTaps?.forEach((tap,index)=>{try{on?tap.connect(meter,0,index):tap.disconnect(meter,0,index)}catch{}});
+  const taps=drums.bus.meterTaps??[];
+  taps.forEach((tap,index)=>{try{on?tap.connect(meter,0,taps.length+index):tap.disconnect(meter,0,taps.length+index)}catch{}});
  };
  const reason=()=>splitUnavailableReason({hasBus:Boolean(bus&&safety&&safety!==destination),stems,
   maxChannels:destination.maxChannelCount,diagnosticBypass:diagnosticBypass()});
@@ -119,7 +120,7 @@ export function createOutputLayout({context,node,bus,safety,createBus,guard,crea
   setStems(available){stems=available===true;return refresh()},
   applyFx(settings,bpm){lastFx=settings;lastBpm=bpm;drums?.bus.apply(settings,bpm)},
   setDcBlock(enabled){dcBlock=enabled;drums?.bus.setDcBlock?.(enabled)},
-  /** The FX meter node (one input per bus tap); the drums taps join it while split. */
+  /** The FX meter node: inputs 0…n-1 are the synth taps, n…2n-1 the drums taps (while split). */
   setMeter(node){
    if(active==='split')tapMeter(false);
    meter=node;

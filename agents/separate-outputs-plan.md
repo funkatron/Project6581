@@ -1,6 +1,6 @@
 # Separate audio outputs for synth and drums
 
-Status: S1 (engine) and S2 (Prefs setting, recording) done (2026-12-15). S3 (meters) done: while split, the drums chain's taps join the FX meter inputs and the reduction readouts take the larger of the two chains; the header meter reads the SID mix and needed no change. ROADMAP Priority 3b, "Later: separate outputs".
+Status: S1 (engine) and S2 (Prefs setting, recording) done (2026-12-15). S3 (meters) done: the FX meter node has inputs for both chains; while split the drums taps feed the second half, `fx-levels` carries a separate `drums` side, and the FX page shows a synth and a drums meter per section plus both reductions. The header meter reads the SID mix and needed no change. ROADMAP Priority 3b, "Later: separate outputs".
 
 ## Goal
 
