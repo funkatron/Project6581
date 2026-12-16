@@ -24,6 +24,11 @@ function monoGain(context){
  return monoNode(context.createGain());
 }
 
+/** The 2× oversampled distortion shaper's delay (about 2.8 ms), with a little margin. */
+const DISTORTION_LATENCY_SECONDS=0.004;
+/** A DynamicsCompressorNode's fixed look-ahead (6 ms), with a little margin. */
+const DYNAMICS_LOOKAHEAD_SECONDS=0.008;
+
 function linkOutput(output,destination){
  let live=false;
  return function set(next){
@@ -176,7 +181,6 @@ function createInsert(context){
  dcOn.connect(chainOut);
  chainSum.connect(dcOff);
  dcOff.connect(chainOut);
- drive.connect(pre);
  pre.connect(shaper);
  shaper.connect(scoop);
  scoop.connect(presence);
@@ -186,7 +190,6 @@ function createInsert(context){
  distDry.connect(sum);
  distWet.connect(sum);
  sum.connect(modDry);
- sum.connect(splitter);
  // The scream follows the dry sound. When the notes stop, this envelope closes
  // the loop so the feedback cannot keep singing on its own.
  const envTap=monoGain(context);
@@ -207,7 +210,6 @@ function createInsert(context){
  envSmooth.type='lowpass';
  envSmooth.frequency.setValueAtTime(4,now0);
  envSmooth.Q.setValueAtTime(0.5,now0);
- sum.connect(envTap);
  envTap.connect(envRect);
  envRect.connect(envDrive);
  envDrive.connect(envOpen);
@@ -220,7 +222,6 @@ function createInsert(context){
  merger.connect(modWet);
  modWet.connect(post);
  post.connect(delayDry);
- post.connect(delaySend);
  delaySend.connect(echo);
  echo.connect(delayWet);
  echo.connect(delayTone);
@@ -228,13 +229,26 @@ function createInsert(context){
  feedback.connect(echo);
  delayDry.connect(chainSum);
  delayWet.connect(chainSum);
+ // Each effect is fed only while it is enabled, so an idle one costs no processor time.
+ const feedDistortion=linkOutput(drive,pre);
+ const feedSweepAudio=linkOutput(sum,splitter),feedSweepEnvelope=linkOutput(sum,envTap);
+ const feedDelay=linkOutput(post,delaySend);
+ let distortionOn=false;
  function apply(block,bpm){
   const shaped=distortionAudioParams(block.distortion);
   const swept=phaserAudioParams(block.phaser);
   const echoed=delayAudioParams(block.delay,bpm);
   const now=context.currentTime||0;
-  distDry.gain.setValueAtTime(shaped.dry,now);
-  distWet.gain.setValueAtTime(shaped.wet,now);
+  const distortionNext=block.distortion.enabled===true,sweepNext=block.phaser.enabled===true,delayNext=block.delay.enabled===true;
+  feedDistortion(distortionNext);
+  feedSweepAudio(sweepNext);feedSweepEnvelope(sweepNext);
+  feedDelay(delayNext);
+  // Newly switched on, the oversampled shaper passes nothing for about 3 ms: the dry wire
+  // stays as it was that long, so there is no gap.
+  const distortionAt=distortionNext&&!distortionOn?now+DISTORTION_LATENCY_SECONDS:now;
+  distortionOn=distortionNext;
+  distDry.gain.setValueAtTime(shaped.dry,distortionAt);
+  distWet.gain.setValueAtTime(shaped.wet,distortionAt);
   drive.gain.setValueAtTime(shaped.drive,now);
   pre.gain.setValueAtTime(shaped.edge,now);
   scoop.gain.setValueAtTime(shaped.scoop,now);
@@ -363,19 +377,27 @@ export function createMasterFxBus(context,source){
  chainIn.connect(both.distDry);
  chainIn.connect(both.drive);
  compIn.connect(dry);
- compIn.connect(compressor);
  compressor.connect(makeup);
  makeup.connect(wet);
  dry.connect(limitIn);
  wet.connect(limitIn);
  limitIn.connect(limitDry);
- limitIn.connect(limitGain);
  limitGain.connect(limiter);
  limiter.connect(limitClip);
  limitClip.connect(limitWet);
  limitDry.connect(limitOut);
  limitWet.connect(limitOut);
  limitOut.connect(output);
+ // The compressor and the limiter are fed only while enabled: a DynamicsCompressor costs
+ // processor time whenever it has input, also behind a silent wet gain.
+ const feedCompressor=linkOutput(compIn,compressor);
+ const feedLimiter=linkOutput(limitIn,limitGain);
+ let compressorOn=false,limiterOn=false;
+ /**
+  * When a stage is switched on its compressor starts from silence and passes nothing for its
+  * look-ahead, so the dry wire stays open that long; switching off is immediate.
+  */
+ const switchTime=(now,wasOn,on)=>on&&!wasOn?now+DYNAMICS_LOOKAHEAD_SECONDS:now;
  let lastCeiling=null;
  let stemsAvailable=false;
  let only=null;
@@ -396,8 +418,13 @@ export function createMasterFxBus(context,source){
   keysDry.gain.setValueAtTime(route.keysDry,now);
   drumsChain.gain.setValueAtTime(route.drumsChain,now);
   drumsDry.gain.setValueAtTime(route.drumsDry,now);
-  dry.gain.setValueAtTime(params.dry,now);
-  wet.gain.setValueAtTime(params.wet,now);
+  const compressorNext=params.wet>0;
+  if(compressorNext)feedCompressor(true);
+  const compressorAt=switchTime(now,compressorOn,compressorNext);
+  dry.gain.setValueAtTime(params.dry,compressorAt);
+  wet.gain.setValueAtTime(params.wet,compressorAt);
+  if(!compressorNext)feedCompressor(false);
+  compressorOn=compressorNext;
   compressor.threshold.setValueAtTime(params.threshold,now);
   compressor.ratio.setValueAtTime(params.ratio,now);
   compressor.knee.setValueAtTime(params.knee,now);
@@ -405,8 +432,13 @@ export function createMasterFxBus(context,source){
   compressor.release.setValueAtTime(params.release,now);
   makeup.gain.setValueAtTime(params.makeup,now);
   const limit=limiterAudioParams(fx.limiter);
-  limitDry.gain.setValueAtTime(limit.dry,now);
-  limitWet.gain.setValueAtTime(limit.wet,now);
+  const limiterNext=limit.wet>0;
+  if(limiterNext)feedLimiter(true);
+  const limiterAt=switchTime(now,limiterOn,limiterNext);
+  limitDry.gain.setValueAtTime(limit.dry,limiterAt);
+  limitWet.gain.setValueAtTime(limit.wet,limiterAt);
+  if(!limiterNext)feedLimiter(false);
+  limiterOn=limiterNext;
   limitGain.gain.setValueAtTime(limit.inputGain,now);
   limiter.threshold.setValueAtTime(limit.threshold,now);
   limiter.ratio.setValueAtTime(limit.ratio,now);
@@ -445,7 +477,7 @@ export function createMasterFxBus(context,source){
   /** Post-effect meter taps, in chain order (E7). Nothing is connected to them here. */
   meterTaps:[both.sum,both.post,both.chainOut,limitIn,limitOut],
   /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
-  reduction:()=>({compressor:Number(compressor.reduction)||0,limiter:Number(limiter.reduction)||0}),
+  reduction:()=>({compressor:compressorOn?Number(compressor.reduction)||0:0,limiter:limiterOn?Number(limiter.reduction)||0:0}),
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
   modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,

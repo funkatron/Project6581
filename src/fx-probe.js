@@ -108,6 +108,9 @@ export async function runFxProbe({OfflineContext=globalThis.OfflineAudioContext,
  now=()=>globalThis.performance.now(),onProgress=()=>{},cases=FX_PROBE_CASES}={}){
  if(typeof OfflineContext!=='function')throw new Error('This browser has no offline audio rendering');
  const rows=[];
+ // One discarded render first: the browser's first offline render is slower than the rest.
+ try{await render({OfflineContext,sampleRate,frames:Math.round(sampleRate),probeCase:cases[0],fill:(left,right)=>fillTestSignal(left,right,sampleRate)})}
+ catch{/* the case itself reports the failure below */}
  for(const probeCase of cases){
   onProgress(probeCase.label);
   try{
@@ -153,7 +156,7 @@ export function formatFxProbe(report,live=null){
  lines.push('latency: how late a click comes out.');
  lines.push('load: render time as a share of real time, measured offline on this device ('+report.seconds+' s per case).');
  lines.push('extra: load above the reference.');
- lines.push('The compressor and limiter stay in the graph when off, so "All off" still has a cost. Guard + safety is always on.');
+ lines.push('An effect that is off is not processed; "All off" is the cost of the routing alone. Guard + safety is always on.');
  if(live)lines.push('Live audio thread now: '+(live.averageLoad*100).toFixed(1)+'% average, '+(live.peakLoad*100).toFixed(1)+'% peak'+
   (live.underrunRatio>0?', '+(live.underrunRatio*100).toFixed(1)+'% of blocks late':''));
  else lines.push('Live audio thread load: this browser does not report it.');
