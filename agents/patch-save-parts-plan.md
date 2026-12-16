@@ -47,10 +47,13 @@ Not in any part that can be left out, so always saved with the synth sound:
 
 ## 5. Questions for Edward
 
-1. **Chord.** I put the chord setting in Phrase. It could go with Synth sound instead. Which?
+Questions 2, 3 and 5 are still open; the plan's answer is used until Edward says otherwise.
+
+
+1. **Chord.** Decided (Edward, 2026-12-16): Phrase.
 2. **Tempo and the arpeggiator's own tempo.** The arpeggiator and the drum pattern each have a local tempo used when Sync is off. I keep those with Phrase and Drum pattern, and Tempo is the master BPM only. OK?
 3. **Kit without pattern, pattern without kit.** Both are allowed by this plan. A pattern without a kit plays on whatever kit is loaded. OK?
-4. **Starting ticks for a new save.** All on the first time, then as last used. Or always all on?
+4. **Starting ticks for a new save.** Decided (Edward, 2026-12-16): all on the first time, then as last used.
 5. **Export.** A patch file holds the parts of the patch. Should Export offer the tick boxes too, or use the patch as saved?
 
 ## 6. How this meets the FX plan
