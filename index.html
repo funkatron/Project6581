@@ -40,6 +40,19 @@
  <input id="drumKitFile" type="file" accept=".json,application/json" hidden>
  <output id="drumKitStatus" role="status" aria-live="polite"></output><a id="drumKitExportLink" hidden>Download JSON</a>
 </dialog>
+<dialog id="gameSequenceDialog" aria-labelledby="gameSequenceDialogTitle">
+ <div class="preset-dialog-header"><h2 id="gameSequenceDialogTitle">Sequence library</h2><button type="button" class="help-trigger" data-help="game-sequences" aria-label="Help: sequences">?</button><button id="gameSequenceClose" type="button" aria-label="Close sequence library">Close</button></div>
+ <div class="preset-columns">
+  <section class="preset-group" aria-labelledby="factorySequencesTitle"><h3 id="factorySequencesTitle">Factory sequences</h3><small>The built-in Game Arp phrases · read-only</small><div id="factorySequenceList" class="preset-list" aria-label="Factory sequences"></div></section>
+  <section class="preset-group" aria-labelledby="userSequencesTitle"><h3 id="userSequencesTitle">My sequences</h3><small>A sequence is the steps, the length and the rate · saved locally in this browser</small><div id="userSequenceList" class="preset-list" aria-label="My sequences"></div></section>
+ </div>
+ <div class="preset-actions" aria-label="Sequence actions">
+  <button id="gameSequenceSave" type="button" disabled>Save</button><button id="gameSequenceSaveAs" type="button">Save as…</button><button id="gameSequenceRename" type="button" disabled>Rename</button><button id="gameSequenceDelete" type="button" disabled>Delete</button>
+  <button id="gameSequenceExport" type="button">Export</button><button id="gameSequenceExportAll" type="button" disabled>Export all</button><button id="gameSequenceImport" type="button">Import…</button>
+ </div>
+ <input id="gameSequenceFile" type="file" accept=".json,application/json" hidden>
+ <output id="gameSequenceStatus" role="status" aria-live="polite"></output><a id="gameSequenceExportLink" hidden>Download JSON</a>
+</dialog>
 <dialog id="drumGrooveDialog" aria-labelledby="drumGrooveDialogTitle">
  <div class="preset-dialog-header"><h2 id="drumGrooveDialogTitle">Groove library</h2><button type="button" class="help-trigger" data-help="drum-groove" aria-label="Help: grooves">?</button><button id="drumGrooveClose" type="button" aria-label="Close groove library">Close</button></div>
  <div class="preset-columns">
@@ -112,6 +125,7 @@
  <input id="arpSync" type="checkbox" checked aria-label="Game Arp sync">
  <select id="gameArpStyle" aria-label="Pattern"><option value="action" selected>Action</option><option value="adventure">Adventure</option><option value="arcade">Arcade</option><option value="custom">Custom steps</option></select>
  <button type="button" id="seqReset" title="Reset the editable custom phrase">Reset steps</button>
+ <button type="button" id="gameSequencesOpen" aria-haspopup="dialog" aria-controls="gameSequenceDialog">Sequences…</button>
  <div id="seqGrid" class="seq-grid" role="group" aria-label="Custom Game Arp step controls"></div>
  <p class="seq-summary" id="seqStatus">Choosing Action, Adventure, or Arcade loads that phrase. Editing a step makes it Custom. Preview runs at the current octave until stopped.</p>
 </div>

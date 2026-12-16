@@ -28,6 +28,8 @@ import {mountDrumPerformance,WORKLET_DRUM_LEAD_MS} from "./drum-performance.js?v
 import {buildDrumGroove} from "./drum-groove.js?v=__BUILD_ID__";
 import {readUserGrooves,writeUserGrooves,newUserGrooveId,parseGrooveFileText,mergeImportedGrooves} from "./drum-groove-library.js?v=__BUILD_ID__";
 import {mountDrumGrooveLibrary} from "./drum-groove-library-ui.js?v=__BUILD_ID__";
+import {FACTORY_SEQUENCES,readUserSequences,writeUserSequences,newUserSequenceId,parseSequenceFileText,mergeImportedSequences} from "./game-sequence-library.js?v=__BUILD_ID__";
+import {mountGameSequenceLibrary} from "./game-sequence-library-ui.js?v=__BUILD_ID__";
 import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=__BUILD_ID__";
 import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
@@ -816,7 +818,7 @@ let stopGenerators=()=>{};
 let stopArpClock=()=>{};
 let gameRestart=()=>{};
 let setSeqTransportLabel=()=>{};
-let renderSequenceSteps=()=>{};
+let renderSequenceSteps=()=>{};let loadSequenceSteps=()=>{};
 let loadBuiltInPhrase=()=>false;
 let applyWorkletReport=()=>{};
 let flushQueuedKeys=()=>{},clearQueuedKeys=()=>{};
@@ -969,7 +971,7 @@ function syncGeneratorConfig(){
  generatorConfigStamp=stamp;
  sendGenerators({action:'config',...config});
 }
-({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,applyWorkletReport,generatorGrid}=mountPerformance({
+({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
  getArpKeyVisual:()=>arpKeyVisual,performanceNote,chordNotes,syncChord,clearChord:blockChord.clear,
  gameEnabled,arpEnabled,activeNotes,arpNotes,
@@ -1568,6 +1570,111 @@ guard.part('Groove library',()=>mountDrumGrooveLibrary({
  clearDrafts:()=>draftStore.clear('groove')
 }));
 markGrooveLoaded();
+// Sequence library (agents/game-sequences-plan.md): Game Arp sequences of your own. Presets keep
+// their own copy of a sequence; a library load is an edit of the steps, like changing each by hand.
+let userSequences=[],userSequenceStorageError=null;
+try{userSequences=readUserSequences(localStorage)}
+catch(error){userSequenceStorageError=error.message||String(error)}
+// The library sequence the steps came from (null after a preset load or a file with several),
+// and the steps and rate as loaded or saved, to tell changes.
+let currentSequenceId=null,sequenceBaseline=null;
+/** The steps, length and rate on the page, as a sequence. */
+function currentSequence(name){
+ const known=userSequences.find(row=>row.id===currentSequenceId);
+ return {name:name??known?.name??'Sequence',length:transport.sequence.length,
+  steps:transport.sequence.steps.map(step=>({...step})),rate:Number($('gameRate').value)};
+}
+const sequenceContent=()=>{const {length,steps,rate}=currentSequence();return JSON.stringify({length,steps,rate})};
+function markSequenceLoaded(id=null){currentSequenceId=id;sequenceBaseline=sequenceContent()}
+function sequenceChanged(){return sequenceBaseline===null||sequenceContent()!==sequenceBaseline}
+/** A built-in phrase counts as current while the Pattern picker shows it. */
+function currentSequenceLibraryId(){
+ const style=$('gameArpStyle').value;
+ return style==='custom'?currentSequenceId:'factory-'+style;
+}
+function saveUserSequences(next){
+ if(userSequenceStorageError)throw new Error('Sequences can\'t be saved: local storage is unavailable ('+userSequenceStorageError+')');
+ let storage;
+ try{storage=localStorage}
+ catch{throw new Error('Sequences can\'t be saved: local storage is unavailable')}
+ try{userSequences=writeUserSequences(storage,next)}
+ catch(error){
+  if(error instanceof RangeError||error instanceof TypeError)throw error;
+  throw new Error('Sequences can\'t be saved: local storage is full or blocked ('+(error.message||String(error))+')');
+ }
+ return userSequences;
+}
+function userSequenceIndex(id){
+ const index=userSequences.findIndex(sequence=>sequence.id===id);
+ if(index<0)throw new RangeError('Unknown sequence '+id);
+ return index;
+}
+/** Puts one of My sequences on the page. */
+function loadUserSequence(sequence){
+ loadSequenceSteps(sequence);
+ markSequenceLoaded(sequence.id);
+ traceStudio('game-sequence',{id:sequence.id});
+ return true;
+}
+/** Loads a factory phrase (as the Pattern picker does) or one of My sequences by id. */
+function loadSequenceById(id){
+ const factory=FACTORY_SEQUENCES.find(row=>row.id===id);
+ if(factory){
+  $('gameArpStyle').value=factory.style;
+  $('gameArpStyle').dispatchEvent(new Event('change',{bubbles:true}));
+  markSequenceLoaded(null);
+  traceStudio('game-sequence',{id});
+  return true;
+ }
+ return loadUserSequence(userSequences[userSequenceIndex(id)]);
+}
+function saveSequenceAs(name){
+ const sequence={id:newUserSequenceId(),...currentSequence(cleanPresetName(name))};
+ saveUserSequences([...userSequences,sequence]);
+ $('gameArpStyle').value='custom';
+ markSequenceLoaded(sequence.id);
+ return sequence;
+}
+function saveSequenceOver(id){
+ const index=userSequenceIndex(id);
+ const sequence={id,...currentSequence(userSequences[index].name)};
+ saveUserSequences(userSequences.map((old,i)=>i===index?sequence:old));
+ markSequenceLoaded(id);
+ return sequence;
+}
+function renameUserSequence(id,name){
+ const index=userSequenceIndex(id);
+ return saveUserSequences(userSequences.map((old,i)=>i===index?{...old,name:cleanPresetName(name)}:old))[index];
+}
+/** Removes a user sequence; the steps on the page stay as they are. */
+function deleteUserSequence(id){
+ const index=userSequenceIndex(id);
+ saveUserSequences(userSequences.filter((_,i)=>i!==index));
+ if(currentSequenceId===id)currentSequenceId=null;
+}
+/** Adds the sequences in a sequence or bank file to My sequences; a file with one is also loaded. */
+function importUserSequences(text){
+ const parsed=parseSequenceFileText(text).sequences;
+ const {sequences,imported,replaced}=mergeImportedSequences(userSequences,parsed);
+ saveUserSequences(sequences);
+ const loaded=imported.length===1?loadUserSequence(imported[0]):null;
+ return {imported,replaced,loaded};
+}
+guard.part('Sequence library',()=>mountGameSequenceLibrary({
+ $,
+ getFactorySequences:()=>FACTORY_SEQUENCES,
+ getUserSequences:()=>userSequences,
+ getCurrentId:currentSequenceLibraryId,
+ isChanged:sequenceChanged,
+ getCurrentSequence:()=>currentSequence(),
+ getStorageError:()=>userSequenceStorageError,
+ loadSequence:loadSequenceById,
+ saveAs:saveSequenceAs,
+ saveOver:saveSequenceOver,
+ rename:renameUserSequence,
+ remove:deleteUserSequence,
+ importText:importUserSequences
+}));
 // ▲ ▼ next to Grooves…: step through factory grooves, then My grooves; there is no groove readout,
 // so the name goes to the status line.
 const GROOVE_STEP_TEXT={loaded:name=>'Groove: '+name};
@@ -2888,6 +2995,7 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  transport.setSequence(validateSequence(next.performance.game.sequence));
  renderSequenceSteps();
  loadBuiltInPhrase($('gameArpStyle').value);
+ markSequenceLoaded(null);
  if(!keepDrums){
   applyDrumFromPreset(next.performance);
   drumBuses=validateDrumBusEngines(next.sound.drumBuses);
@@ -3207,6 +3315,7 @@ if(testHooksEnabled()){
   deleteUserKit,
   importUserKits,
   getUserKits:()=>structuredClone(userDrumKits),
+  getUserSequences:()=>structuredClone(userSequences),
   getStartupFailures:()=>guard.failed(),
   getPlayback:()=>({drumRunning:drum.running,drumStep:drum.step,seqPreview,phrase:synthPhrasePlaying(),
    gameStep:game.step,gameOn:performanceArp.gameOn,worklet:Boolean(game.worklet),sequence:structuredClone(transport.sequence)}),

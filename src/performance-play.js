@@ -1,7 +1,7 @@
 import {resolveGameRoot} from './arp-composition.js?v=__BUILD_ID__';
 import {arpStep,gameStep} from './sequencer-steps.js?v=__BUILD_ID__';
 import {arpStepMs,gameStepMs} from './transport-state.js?v=__BUILD_ID__';
-import {defaultSequence,sequenceForStyle} from './game-step-sequencer.js?v=__BUILD_ID__';
+import {defaultSequence,sequenceForStyle,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
 import {createGridTimer} from './grid-timer.js?v=__BUILD_ID__';
 
 // Step grid plus the Game Arp and root-arp clocks. The studio still owns play(),
@@ -326,6 +326,17 @@ export function mountPerformance({
  }
  function gameRestart(){restartGenerators()}
  function arpRestart(){restartGenerators()}
+ /**
+  * Sequence library: puts a saved phrase and its rate on the page, as editing every step by
+  * hand would. Playback carries on; only a new rate restarts the generators.
+  */
+ function loadSequence({length,steps,rate}){
+  transport.setSequence(validateSequence({length,steps}));
+  const rateChanged=Number($('gameRate').value)!==rate;
+  renderSequenceSteps();modifiedStepPhrase();
+  // The change event restarts the generators and repaints the Rate readout.
+  if(rateChanged){$('gameRate').value=String(rate);$('gameRate').dispatchEvent(new Event('change',{bubbles:true}))}
+ }
  renderSequenceSteps();
  loadBuiltInPhrase($('gameArpStyle').value);
  $('seqLength').addEventListener('change',()=>{
@@ -380,5 +391,5 @@ export function mountPerformance({
   if(gameEnabled()||arpEnabled())restartGenerators();
   $('arpStatus').textContent='Latch cleared';
  });
- return {gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,applyWorkletReport,generatorGrid};
+ return {gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence,applyWorkletReport,generatorGrid};
 }
