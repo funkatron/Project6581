@@ -1,6 +1,6 @@
 # Insert effects and separate effect chains
 
-Status: direction approved by Edward 2026-12-16 (answers in section 2). Nothing here is built yet. Q4 is still open, with a proposal.
+Status: direction approved by Edward 2026-12-16 (answers in section 2). Nothing here is built yet. Edward is reading the plan before it merges.
 
 ## 1. Goal
 
@@ -18,7 +18,7 @@ Two things are wanted:
 - **Q2 (2026-12-16): B.** The same five effects in each chain, in an order you choose.
 - **Q3 (2026-12-16): A.** A master stage (compressor and limiter) after the two chains, off by default.
 - **Q5 (2026-12-16): A.** A no-delay compressor and limiter come later, after the chains, with a listening comparison.
-- **Q4 is open.** Proposal: drum-chain settings are saved in the preset only.
+- **Q4 (2026-12-16): in the kit.** Edward: "The kit. That is what makes the sound." The Drums chain's effects belong to the drum kit, not to the preset's effects block. This was not one of the options offered; section 6.3 is rewritten for it.
 
 ## 3. The questions as asked
 
@@ -110,9 +110,18 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 
 ### 6.3 Saved data
 
-- Preset schema v7: `sound.fx` becomes `{synth:{order,…effects}, drums:{order,…effects}, master:{compressor,limiter}}`.
-- A v6 preset loads with its one chain copied to whichever groups its Input switch had on, the other chain off, and the master stage off. It should sound as it did.
-- Exported presets from before keep loading.
+- **Synth chain and master stage: in the preset.** Preset schema v7: `sound.fx` becomes `{synth:{order,…effects}, master:{compressor,limiter}}`.
+- **Drums chain: in the kit** (Q4). A kit gains `fx:{order,…effects}`. Everything that carries a kit carries the Drums chain with it:
+  - choosing a kit sets the Drums chain;
+  - a groove holds a kit, so loading a groove sets it too;
+  - a preset saved with drums holds a kit, so it sets it; a preset without drums leaves the Drums chain alone.
+- Kit drafts and "kit changed" include the Drums chain, so an effects edit marks the kit as edited and is kept as a draft like any other kit change.
+- Kit, groove and preset files exported before this keep loading.
+- **Migration of a v6 preset:** its one chain goes to the Synth chain if the Input switch had Keys on. If Drums was on, the same settings go to the Drums chain for that load. The master stage is off. It should sound as it did.
+
+Open point for slice X1, to settle with Edward when the data model is written:
+
+- **A kit saved before this has no effects.** Loading it could switch the Drums chain off (the kit fully defines the drum sound) or leave the chain as it is (old kits don't touch what they never knew about). Proposal: factory kits and old kits load with the Drums chain off, so a kit always sounds the same wherever it is loaded.
 
 ### 6.4 Keeping the two chains in time
 
@@ -139,7 +148,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 
 | Slice | What | Kind |
 |---|---|---|
-| X1 | Data model: two chains and a master stage in settings and presets (schema v7), with migration from v6. No sound change yet: both chains get the same settings. | `feat:` |
+| X1 | Data model: Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. No sound change yet. | `feat:` |
 | X2 | Audio: build the two chains from the stems in all cases, plus the master stage; remove the Input switch routing. Offline render tests that a v6 preset sounds the same. | `feat:` |
 | X3 | Art board for the FX page with the chain switch; Edward picks. | design |
 | X4 | FX page: chain switch, per-chain controls and meters. | `feat:` |
@@ -153,6 +162,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 
 | Risk | Handling |
 |---|---|
+| A kit load now changes effects, which may surprise | The Drums chain is shown as part of the kit on the FX page; kit drafts keep an edited chain |
 | Old presets sound different after the migration | Offline render comparison of every factory preset before and after, in X2 |
 | Drums and synth drift apart in time when their chains differ | Show each chain's delay; Align chains option (6.4) |
 | Two chains cost too much on iPad | Idle effects already cost nothing (#418); measure on the iPad with Effects cost before X2 merges |
