@@ -1579,14 +1579,16 @@ catch(error){userSequenceStorageError=error.message||String(error)}
 // The library sequence the steps came from (null after a preset load or a file with several),
 // and the steps and rate as loaded or saved, to tell changes.
 let currentSequenceId=null,sequenceBaseline=null;
+// The factory phrase the steps started from, to name a draft of them; null otherwise.
+let sequenceSourceName=null;
 /** The steps, length and rate on the page, as a sequence. */
 function currentSequence(name){
  const known=userSequences.find(row=>row.id===currentSequenceId);
- return {name:name??known?.name??'Sequence',length:transport.sequence.length,
+ return {name:name??known?.name??sequenceSourceName??'Sequence',length:transport.sequence.length,
   steps:transport.sequence.steps.map(step=>({...step})),rate:Number($('gameRate').value)};
 }
 const sequenceContent=()=>{const {length,steps,rate}=currentSequence();return JSON.stringify({length,steps,rate})};
-function markSequenceLoaded(id=null){currentSequenceId=id;sequenceBaseline=sequenceContent()}
+function markSequenceLoaded(id=null,sourceName=null){currentSequenceId=id;sequenceSourceName=sourceName;sequenceBaseline=sequenceContent()}
 function sequenceChanged(){return sequenceBaseline===null||sequenceContent()!==sequenceBaseline}
 /** A built-in phrase counts as current while the Pattern picker shows it. */
 function currentSequenceLibraryId(){
@@ -1631,7 +1633,7 @@ function applySequenceDraft(id){
  const draft=sequenceDraft(id);
  if(!keepSequenceDraft())return false;
  loadSequenceSteps(draft.data.sequence);
- currentSequenceId=null;sequenceBaseline=null;
+ currentSequenceId=null;sequenceSourceName=draft.name;sequenceBaseline=null;
  try{draftStore.remove(id)}catch{/* stays in Drafts; loading it again does no harm */}
  traceStudio('game-sequence-draft',{id});
  return true;
@@ -1659,7 +1661,7 @@ function loadSequenceById(id){
   if(!keepSequenceDraft())return false;
   $('gameArpStyle').value=factory.style;
   $('gameArpStyle').dispatchEvent(new Event('change',{bubbles:true}));
-  markSequenceLoaded(null);
+  markSequenceLoaded(null,factory.name);
   traceStudio('game-sequence',{id});
   return true;
  }
