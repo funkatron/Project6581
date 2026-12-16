@@ -240,7 +240,7 @@ async function presetDrafts(page){
  const prefilled=await page.locator('#presetSaveName').inputValue();
  check('drafts: Save… prefills the draft\'s name',prefilled===kept[0].name);
  check('drafts: Save… includes drums as the draft does',
-  await page.locator('#presetSaveDrums').isChecked()===kept[0].data.settings.parts.includes('kit'));
+  await page.locator('#presetSaveKit').isChecked()===kept[0].data.settings.parts.includes('kit'));
  const savedName='Draft '+Date.now();
  await page.locator('#presetSaveName').fill(savedName);
  await page.locator('#presetSaveConfirm').click();

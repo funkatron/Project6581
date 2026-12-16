@@ -122,7 +122,7 @@ async function saveAs(page,name,includeDrums){
  if(!await page.locator('#presetDialog').evaluate(dialog=>dialog.open))await page.locator('#presetOpen').click();
  await page.locator('#presetSaveAs').click();
  await page.locator('#presetSaveName').fill(name);
- await page.locator('#presetSaveDrums').setChecked(includeDrums);
+ for(const id of ['#presetSaveKit','#presetSavePattern'])await page.locator(id).setChecked(includeDrums);
  await page.locator('#presetSaveConfirm').click();
 }
 const storedPreset=(page,name)=>page.evaluate(({key,name})=>
@@ -134,14 +134,14 @@ async function saveDialogChecks(page){
  const noDrums=await storedPreset(page,'Smoke K7 no drums');
  check('save, box off: closed, stored without drum kit',!await saveDialogOpen(page)&&noDrums&&!('drumKit' in noDrums.performance)&&!noDrums.parts.includes('kit'));
  await page.locator('#presetSaveAs').click();
- check('save as again: box still off',!await page.locator('#presetSaveDrums').isChecked());
+ check('save as again: box still off',!await page.locator('#presetSaveKit').isChecked()&&!await page.locator('#presetSavePattern').isChecked());
  await page.locator('#presetSaveCancel').click();
 
  await saveAs(page,'Smoke K7 with drums',true);
  const withDrums=await storedPreset(page,'Smoke K7 with drums');
  check('save, box on: stored with drum kit and includesDrums',Boolean(withDrums?.performance?.drumKit)&&withDrums.parts.includes('kit'));
  await page.locator('#presetSaveAs').click();
- check('save as again: box on',await page.locator('#presetSaveDrums').isChecked());
+ check('save as again: box on',await page.locator('#presetSaveKit').isChecked()&&await page.locator('#presetSavePattern').isChecked());
 
  await page.locator('#presetSaveName').fill('smoke k7 WITH drums');
  await page.locator('#presetSaveConfirm').click();
@@ -150,8 +150,16 @@ async function saveDialogChecks(page){
 
  await page.locator('#presetSaveName').focus();
  const order=[];
- for(let i=0;i<3;i++){await page.keyboard.press('Tab');order.push(await page.evaluate(()=>document.activeElement?.id))}
- check('tab order: checkbox, Save, Cancel',order.join()==='presetSaveDrums,presetSaveConfirm,presetSaveCancel',order.join());
+ for(let i=0;i<9;i++){await page.keyboard.press('Tab');order.push(await page.evaluate(()=>document.activeElement?.id))}
+ check('tab order: quick picks, the five parts, Save, Cancel',order.join()==='presetSaveAll,presetSaveSoundOnly,presetSaveEffects,presetSaveKit,presetSavePattern,presetSavePhrase,presetSaveTempo,presetSaveConfirm,presetSaveCancel',order.join());
+ const ticked=()=>page.evaluate(()=>[...document.querySelectorAll('#presetSaveParts input[data-part]')].filter(box=>box.checked).map(box=>box.dataset.part).join());
+ await page.locator('#presetSaveSoundOnly').click();
+ const none=await ticked();
+ await page.locator('#presetSaveAll').click();
+ check('quick picks: Sound only clears the five, All ticks them',none===''&&await ticked()==='effects,kit,pattern,phrase,tempo',none+' / '+await ticked());
+ await page.locator('#presetSavePhrase').focus();
+ await page.keyboard.press('Space');
+ check('keyboard: Space unticks a part',!await page.locator('#presetSavePhrase').isChecked());
 
  await page.addScriptTag({path:axePath});
  const axe=await page.evaluate(async()=>{
@@ -163,10 +171,10 @@ async function saveDialogChecks(page){
  await page.setViewportSize({width:1024,height:768});
  const fit=await page.evaluate(()=>{
   const box=document.getElementById('presetSaveDialog').getBoundingClientRect();
-  const row=document.querySelector('.preset-save-drums').getBoundingClientRect();
+  const row=document.getElementById('presetSaveKit').closest('label').getBoundingClientRect();
   return {inside:box.left>=0&&box.top>=0&&box.right<=window.innerWidth&&box.bottom<=window.innerHeight,row:row.height};
  });
- check('1024 x 768: dialog fits, checkbox row >= 44 px',fit.inside&&fit.row>=44,JSON.stringify(fit));
+ check('1024 x 768: dialog fits, part button >= 44 px',fit.inside&&fit.row>=44,JSON.stringify(fit));
  await page.setViewportSize({width:1366,height:1024});
 
  await page.keyboard.press('Escape');
