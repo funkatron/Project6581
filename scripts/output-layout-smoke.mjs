@@ -40,10 +40,10 @@ function serve(){
 }
 
 async function renderAll(){
- const {createMasterFxBus}=await import('/src/master-fx-bus.js');
+ const {createMasterFxBus,createMasterStage}=await import('/src/master-fx-bus.js');
  const {createOutputLayout}=await import('/src/output-layout.js');
  const RATE=48000,FRAMES=RATE/2;
- async function render({withLayout=true,steps=[],fx=null}){
+ async function render({withLayout=true,steps=[],chains={},oneChain=null}){
   const context=new OfflineAudioContext(4,FRAMES,RATE);
   const tone=frequency=>{
    const osc=context.createOscillator(),gain=context.createGain();
@@ -56,18 +56,31 @@ async function renderAll(){
   // Stands in for the SID worklet node: output 0 the mix, 1 the keys stem, 2 the drums stem.
   const node={connect:(target,output=0)=>outputs[output].connect(target),
    disconnect:(target,output=0)=>outputs[output].disconnect(target)};
-  const bus=createMasterFxBus(context,node);
-  node.connect(bus.keysInput,1);node.connect(bus.drumsInput,2);
-  bus.setStemsAvailable(true);
+  if(oneChain){
+   // The graph before chains: one chain on the mix.
+   const old=createMasterFxBus(context,node);
+   old.apply({...oneChain,input:{keys:true,drums:true}},120);
+   old.output.connect(context.destination);
+   const buffer=await context.startRendering();
+   return {channels:[0,1,2,3].map(index=>buffer.getChannelData(index))};
+  }
+  // The engine's graph: Synth chain on the keys stem, Drums chain on the drums stem, master stage.
+  const bus=createMasterFxBus(context,node),drumsBus=createMasterFxBus(context,null),master=createMasterStage(context);
+  node.connect(bus.keysInput,1);node.connect(drumsBus.drumsInput,2);
+  bus.setStemsAvailable(true);bus.setOnly('keys');
+  drumsBus.setStemsAvailable(true);drumsBus.setOnly('drums');
+  bus.output.connect(master.input);drumsBus.output.connect(master.input);
   const createOutputStage=()=>context.createGain();
   const safety=createOutputStage();
-  bus.output.connect(safety);safety.connect(context.destination);
-  if(fx)bus.apply(fx,120);
+  master.output.connect(safety);safety.connect(context.destination);
+  const all={input:{keys:true,drums:true}};
+  if(chains.synth)bus.apply({...chains.synth,...all},120);
+  if(chains.drums)drumsBus.apply({...chains.drums,...all},120);
+  if(chains.master)master.apply(chains.master);
   let state=null;
   if(withLayout){
-   const layout=createOutputLayout({context,node,bus,outputStage:safety,createBus:createMasterFxBus,guard:output=>output,createOutputStage});
+   const layout=createOutputLayout({context,drumsBus,master,outputStage:safety,guard:output=>output,createOutputStage});
    layout.setStems(true);
-   if(fx)layout.applyFx(fx,120);
    for(const step of steps)state=layout.set(step);
    state??=layout.state();
   }
@@ -85,11 +98,19 @@ async function renderAll(){
  const plain=await render({withLayout:false});
  const stereo=await render({});
  const split=await render({steps:['split']});
- const dryDrums=await render({steps:['split'],fx:{input:{keys:true,drums:false}}});
+ const squash={compressor:{enabled:true,threshold:-40,ratio:20,makeup:0}};
+ const drumsOnly=await render({chains:{drums:squash}});
+ const mastered=await render({chains:{master:squash}});
+ const splitMastered=await render({steps:['split'],chains:{master:squash}});
+ // A preset from before chains, both groups through the effects: delay on each chain, the
+ // compressor on the master stage (migrateMasterFx). Compared with the one chain it replaces.
+ const echo={delay:{enabled:true,sync:false,timeMs:60,mix:0.4,feedback:0.3}};
+ const far=(a,b)=>{let worst=0;for(let c=0;c<2;c++)for(let i=0;i<a.channels[c].length;i++)worst=Math.max(worst,Math.abs(a.channels[c][i]-b.channels[c][i]));return worst};
+ const migrated=far(await render({oneChain:{...echo,...squash}}),await render({withLayout:false,chains:{synth:echo,drums:echo,master:squash}}));
  const back=await render({steps:['split','stereo']});
  const strip=run=>({state:run.state,levels:run.levels});
- return {plain:strip(plain),stereo:strip(stereo),split:strip(split),dryDrums:strip(dryDrums),back:strip(back),
-  stereoSame:same(plain,stereo),backSame:same(plain,back)};
+ return {plain:strip(plain),stereo:strip(stereo),split:strip(split),drumsOnly:strip(drumsOnly),mastered:strip(mastered),splitMastered:strip(splitMastered),back:strip(back),
+  migrated,stereoSame:same(plain,stereo),backSame:same(plain,back)};
 }
 
 const results=[];
@@ -115,8 +136,12 @@ try{
  check('split is active on four channels',out.split.state?.active==='split',JSON.stringify(out.split.state));
  check('split: only the keys tone on 1–2, only the drums tone on 3–4',
   pair(out.split.levels,0,1,l=>l.keys>LOUD&&l.drums<QUIET)&&pair(out.split.levels,2,3,l=>l.drums>LOUD&&l.keys<QUIET),fmt(out.split.levels));
- check('split with Drums out of the FX: drums still on 3–4, keys on 1–2',
-  pair(out.dryDrums.levels,0,1,l=>l.keys>LOUD&&l.drums<QUIET)&&pair(out.dryDrums.levels,2,3,l=>l.drums>LOUD&&l.keys<QUIET),fmt(out.dryDrums.levels));
+ const down=(run,name)=>run.levels[0][name]<out.stereo.levels[0][name]*0.95,kept=(run,name)=>Math.abs(run.levels[0][name]/out.stereo.levels[0][name]-1)<0.02;
+ check('a compressor on the Drums chain turns the drums down and leaves the synth alone',down(out.drumsOnly,'drums')&&kept(out.drumsOnly,'keys'),fmt(out.drumsOnly.levels));
+ check('the master stage works on both',down(out.mastered,'drums')&&down(out.mastered,'keys'),fmt(out.mastered.levels));
+ check('split: the master stage is skipped',
+  Math.abs(out.splitMastered.levels[0].keys/out.split.levels[0].keys-1)<0.02&&Math.abs(out.splitMastered.levels[2].drums/out.split.levels[2].drums-1)<0.02,fmt(out.splitMastered.levels));
+ check('an old preset with delay and compressor sounds the same as chains',out.migrated<1e-3,'largest sample difference '+out.migrated.toExponential(1));
  check('split then stereo: identical to the plain stereo render',out.backSame&&out.back.state?.active==='stereo');
  check('no page errors',errors.length===0,errors.join('; '));
 }finally{

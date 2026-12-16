@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMasterFxBus,fxInputRouting} from '../src/master-fx-bus.js';
+import {createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
 
 function gainNode(){
  const node={kind:'gain',connections:[],channelCount:0,channelCountMode:'',channelInterpretation:''};
@@ -308,4 +308,25 @@ test('idle effects are not fed: each is connected only while enabled',()=>{
  assert.deepEqual(fed(),{distortion:true,delay:true,compressor:true,limiter:true,sweep:true});
  bus.apply({});
  assert.deepEqual(fed(),{distortion:false,delay:false,compressor:false,limiter:false,sweep:false});
+});
+
+test('master stage: off or skipped is a plain wire; on feeds its compressor and limiter',()=>{
+ const stage=createMasterStage(fakeContext());
+ const fed=()=>[stage.input.connections.includes(stage.compressor),stage.meterTaps[0].connections.some(node=>node.connections?.includes(stage.limiter))];
+ assert.deepEqual(fed(),[false,false]);
+ stage.apply({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0},limiter:{enabled:true,input:0,ceiling:-0.3,release:120}});
+ assert.deepEqual(fed(),[true,true]);
+ stage.setSkipped(true);
+ assert.deepEqual(fed(),[false,false],'split outputs: nothing runs');
+ assert.deepEqual(stage.reduction(),{compressor:0,limiter:0});
+ stage.setSkipped(false);
+ assert.deepEqual(fed(),[true,true],'the settings come back');
+});
+
+test('a chain without a mix source carries its stem alone',()=>{
+ const bus=createMasterFxBus(fakeContext(),null);
+ bus.setStemsAvailable(true);bus.setOnly('drums');
+ bus.apply({input:{keys:true,drums:true}});
+ assert.equal(bus.drumsChain.gain.value,1);
+ assert.equal(bus.mixChain.gain.value,0);
 });

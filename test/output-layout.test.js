@@ -15,24 +15,17 @@ function fakeNode(kind){
 
 function setup({maxChannels=4,stems=true}={}){
  const destination={...fakeNode('destination'),channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',maxChannelCount:maxChannels};
- const context={destination,createChannelMerger:()=>fakeNode('merger'),createChannelSplitter:()=>fakeNode('splitter')};
- const node=fakeNode('worklet');
- const makeBus=()=>{
-  const bus={output:fakeNode('busOut'),drumsInput:fakeNode('drumsIn'),mixChain:fakeNode('gate'),mixDry:fakeNode('gate'),only:null,stems:false,applied:[],dc:[]};
-  bus.setOnly=value=>{bus.only=value};
-  bus.setStemsAvailable=value=>{bus.stems=value};
-  bus.apply=(settings,bpm)=>{bus.applied.push([settings,bpm])};
-  bus.setDcBlock=value=>{bus.dc.push(value)};
-  return bus;
- };
- const bus=makeBus();
+ const context={destination,createGain:()=>fakeNode('gain'),createChannelMerger:()=>fakeNode('merger'),createChannelSplitter:()=>fakeNode('splitter')};
+ const master={input:fakeNode('masterIn'),skipped:false,setSkipped(value){master.skipped=value}};
+ const drumsBus={output:fakeNode('drumsOut')};
+ drumsBus.output.connect(master.input);
  const safety=fakeNode('safety');
  safety.connect(destination);
  const recordRaw=fakeNode('recordRaw'),recordGuarded=fakeNode('recordGuarded');
- const layout=createOutputLayout({context,node,bus,outputStage:safety,createBus:()=>makeBus(),guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},
+ const layout=createOutputLayout({context,drumsBus,master,outputStage:safety,guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},
   createOutputStage:()=>fakeNode('stage'),recordRaw,recordGuarded});
  if(stems)layout.setStems(true);
- return {layout,destination,node,bus,safety,recordRaw,recordGuarded};
+ return {layout,destination,drumsBus,master,safety,recordRaw,recordGuarded};
 }
 
 test('layout names: anything but split is the stereo mix',()=>{
@@ -59,48 +52,42 @@ test('a bus limited to one stem carries only that stem',()=>{
 });
 
 test('nothing changes until the split is asked for',()=>{
- const {layout,destination,bus,safety}=setup();
+ const {layout,destination,drumsBus,master,safety}=setup();
  assert.deepEqual(layout.state(),{wanted:'stereo',active:'stereo',reason:null,maxChannels:4});
  assert.ok(safety.to(destination));
  assert.equal(destination.channelCount,2);
- assert.equal(bus.only,null);
+ assert.ok(drumsBus.output.to(master.input)&&!master.skipped);
  assert.equal(layout.drums(),null);
 });
 
-test('split: synth on channels 1–2, drums through their own chain on 3–4',()=>{
- const {layout,destination,node,bus,safety}=setup();
- layout.applyFx({delay:{enabled:true}},120);
- layout.setDcBlock(false);
+test('split: synth on channels 1–2, the Drums chain past the master stage on 3–4',()=>{
+ const {layout,destination,drumsBus,master,safety}=setup();
  assert.equal(layout.set('split').active,'split');
  const drums=layout.drums();
- assert.equal(bus.only,'keys');
- assert.equal(drums.bus.only,'drums');
- assert.ok(node.connections.some(link=>link.target===drums.bus.drumsInput&&link.output===2));
+ assert.ok(!drumsBus.output.to(master.input),'the drums leave the master stage');
+ assert.equal(master.skipped,true,'the master stage is a plain wire for the synth');
+ assert.ok(drumsBus.output.to(drums.guardIn)&&drums.guarded.to(drums.stage));
  assert.ok(!safety.to(destination)&&safety.to(drums.synthSplit));
  assert.deepEqual(drums.synthSplit.connections.map(link=>[link.output,link.input]),[[0,0],[1,1]]);
  assert.deepEqual(drums.drumSplit.connections.map(link=>[link.output,link.input]),[[0,2],[1,3]]);
  assert.ok(drums.merger.to(destination));
  assert.equal(destination.channelCount,SPLIT_CHANNELS);
  assert.equal(destination.channelInterpretation,'discrete');
- assert.deepEqual(drums.bus.applied.at(-1),[{delay:{enabled:true}},120]);
- assert.deepEqual(drums.bus.dc,[false]);
- layout.applyFx({delay:{enabled:false}},90);
- assert.deepEqual(drums.bus.applied.at(-1),[{delay:{enabled:false}},90]);
  // Back to stereo: the original wiring and destination settings.
  assert.equal(layout.set('stereo').active,'stereo');
  assert.ok(safety.to(destination)&&!safety.to(drums.synthSplit));
  assert.ok(!drums.merger.to(destination));
- assert.ok(!node.to(drums.bus.drumsInput));
- assert.equal(bus.only,null);
+ assert.ok(drumsBus.output.to(master.input)&&!drumsBus.output.to(drums.guardIn));
+ assert.equal(master.skipped,false);
  assert.equal(destination.channelCount,2);
  assert.equal(destination.channelInterpretation,'speakers');
 });
 
 test('falls back to the stereo mix, keeps the wish, and follows the device',()=>{
- const {layout,destination,safety,bus}=setup({maxChannels:2});
+ const {layout,destination,safety,master}=setup({maxChannels:2});
  assert.deepEqual(layout.set('split'),{wanted:'split',active:'stereo',reason:'channels',maxChannels:2});
  assert.ok(safety.to(destination));
- assert.equal(bus.only,null);
+ assert.equal(master.skipped,false);
  destination.maxChannelCount=6;
  assert.equal(layout.refresh().active,'split');
  destination.maxChannelCount=2;
@@ -115,41 +102,19 @@ test('waits for the stems',()=>{
 });
 
 test('dispose returns to stereo and ignores later requests',()=>{
- const {layout,destination,safety}=setup();
+ const {layout,destination,safety,drumsBus,master}=setup();
  layout.set('split');
  layout.dispose();
- assert.ok(safety.to(destination));
+ assert.ok(safety.to(destination)&&drumsBus.output.to(master.input));
  assert.equal(destination.channelCount,2);
  assert.equal(layout.set('split').active,'stereo');
 });
 
-test('recordings get both sides: the drums chain joins the record taps while split',()=>{
- const {layout,recordRaw,recordGuarded}=setup();
+test('recordings get both sides: the Drums chain joins the record taps while split',()=>{
+ const {layout,drumsBus,recordRaw,recordGuarded}=setup();
  layout.set('split');
  const drums=layout.drums();
- assert.ok(drums.bus.output.to(recordRaw)&&drums.guarded.to(recordGuarded));
+ assert.ok(drumsBus.output.to(recordRaw)&&drums.guarded.to(recordGuarded));
  layout.set('stereo');
- assert.ok(!drums.bus.output.to(recordRaw)&&!drums.guarded.to(recordGuarded));
- assert.ok(drums.bus.output.to(drums.guarded),'the drums chain itself stays wired for the next split');
-});
-
-test('FX meter: the drums taps get their own meter inputs while split and leave with it',()=>{
- const destination={...fakeNode('destination'),channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',maxChannelCount:4};
- const context={destination,createChannelMerger:()=>fakeNode('merger'),createChannelSplitter:()=>fakeNode('splitter')};
- const node=fakeNode('worklet'),safety=fakeNode('safety'),meter=fakeNode('meter');
- let drumBus=null;
- const makeBus=()=>({output:fakeNode('busOut'),drumsInput:fakeNode('drumsIn'),mixChain:fakeNode('gate'),mixDry:fakeNode('gate'),
-  meterTaps:[fakeNode('tap'),fakeNode('tap')],reduction:()=>({compressor:-3,limiter:-1}),
-  setOnly(){},setStemsAvailable(){},apply(){},setDcBlock(){}});
- const layout=createOutputLayout({context,node,bus:makeBus(),outputStage:safety,createBus:()=>(drumBus=makeBus()),
-  guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},createOutputStage:()=>fakeNode('stage')});
- layout.setStems(true);
- layout.setMeter(meter);
- assert.equal(layout.drumsReduction(),null);
- layout.set('split');
- assert.deepEqual(drumBus.meterTaps.map(tap=>tap.connections.map(link=>[link.target===meter,link.input])),[[[true,2]],[[true,3]]]);
- assert.deepEqual(layout.drumsReduction(),{compressor:-3,limiter:-1});
- layout.set('stereo');
- assert.ok(drumBus.meterTaps.every(tap=>!tap.to(meter)));
- assert.equal(layout.drumsReduction(),null);
+ assert.ok(!drumsBus.output.to(recordRaw)&&!drums.guarded.to(recordGuarded));
 });

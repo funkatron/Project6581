@@ -1,8 +1,9 @@
 // Output layout (Prefs → Audio engine → Outputs): the stereo mix, or the synth on
 // channels 1–2 and the drums on 3–4 of a multichannel interface.
-// Plan: agents/separate-outputs-plan.md. The stereo graph is the one the engine
-// builds; this module only rewires the part after the engine's last output stage, and adds
-// a second FX bus for the drums while the split is on.
+// Plan: agents/separate-outputs-plan.md. The engine builds the stereo graph: the Synth and
+// Drums chains meet in the master stage, then the output guard and the output stage. While
+// split, this module takes the Drums chain out of the master stage (which becomes a plain
+// wire) and gives it its own guard and output stage.
 
 export const OUTPUT_LAYOUTS=['stereo','split'];
 export const SPLIT_CHANNELS=4;
@@ -26,29 +27,21 @@ export function splitUnavailableReason({hasBus=true,stems=false,maxChannels=2,}=
 /**
  * @param {object} deps
  * @param {BaseAudioContext} deps.context
- * @param {AudioNode} deps.node SID worklet node (output 2 is the drums stem)
- * @param {object} deps.bus the engine's FX bus (carries the synth while split)
+ * @param {object} deps.drumsBus the Drums chain (its output feeds the master stage in stereo)
+ * @param {object} deps.master the master stage ({input, setSkipped})
  * @param {AudioNode} deps.outputStage the engine's last output node, connected to the destination
- * @param {(context:BaseAudioContext,node:AudioNode)=>object} deps.createBus
- * @param {(output:AudioNode)=>AudioNode} deps.guard output guard for a bus output
+ * @param {(output:AudioNode)=>AudioNode} deps.guard output guard for a chain output
  * @param {()=>AudioNode} deps.createOutputStage an output node like the engine's, for the drums
- * @param {AudioNode} [deps.recordRaw] what M4A recordings capture; the drums bus output joins it while split
+ * @param {AudioNode} [deps.recordRaw] what M4A recordings capture; the Drums chain output joins it while split
  * @param {AudioNode} [deps.recordGuarded] what WAV recordings capture; the guarded drums output joins it while split
  */
-export function createOutputLayout({context,node,bus,outputStage,createBus,guard,createOutputStage,recordRaw=null,recordGuarded=null}){
+export function createOutputLayout({context,drumsBus,master,outputStage,guard,createOutputStage,recordRaw=null,recordGuarded=null}){
  const destination=context.destination;
  const stereoSettings={channelCount:destination.channelCount,channelCountMode:destination.channelCountMode,
   channelInterpretation:destination.channelInterpretation};
  let wanted='stereo',active='stereo',stems=false,closed=false;
- let drums=null,lastFx=null,lastBpm,dcBlock,meter=null;
- // FX meters: the meter node has one input per synth-chain tap, then one per drums-chain
- // tap. The drums taps are connected while split, so each side is metered on its own.
- const tapMeter=on=>{
-  if(!meter||!drums)return;
-  const taps=drums.bus.meterTaps??[];
-  taps.forEach((tap,index)=>{try{on?tap.connect(meter,0,taps.length+index):tap.disconnect(meter,0,taps.length+index)}catch{}});
- };
- const reason=()=>splitUnavailableReason({hasBus:Boolean(bus&&outputStage&&outputStage!==destination),stems,
+ let drums=null;
+ const reason=()=>splitUnavailableReason({hasBus:Boolean(drumsBus&&master&&outputStage&&outputStage!==destination),stems,
   maxChannels:destination.maxChannelCount});
  const setDestination=settings=>{
   // An OfflineAudioContext's destination is fixed; a live one accepts up to maxChannelCount.
@@ -57,12 +50,8 @@ export function createOutputLayout({context,node,bus,outputStage,createBus,guard
   }
  };
  function buildDrums(){
-  const drumBus=createBus(context,node);
-  // This bus is fed by the drums stem alone; the mix would only run through silent gates.
-  for(const gate of [drumBus.mixChain,drumBus.mixDry]){try{node.disconnect(gate)}catch{}}
-  drumBus.setStemsAvailable(true);
-  drumBus.setOnly('drums');
-  const guarded=guard(drumBus.output);
+  const guardIn=context.createGain();
+  const guarded=guard(guardIn);
   const stage=createOutputStage();
   guarded.connect(stage);
   const merger=context.createChannelMerger(SPLIT_CHANNELS);
@@ -70,32 +59,30 @@ export function createOutputLayout({context,node,bus,outputStage,createBus,guard
   synthSplit.connect(merger,0,0);synthSplit.connect(merger,1,1);
   stage.connect(drumSplit);
   drumSplit.connect(merger,0,2);drumSplit.connect(merger,1,3);
-  return {bus:drumBus,guarded,stage,merger,synthSplit,drumSplit};
+  return {guardIn,guarded,stage,merger,synthSplit,drumSplit};
  }
  function enterSplit(){
   drums??=buildDrums();
-  if(dcBlock!==undefined)drums.bus.setDcBlock?.(dcBlock);
-  drums.bus.apply(lastFx,lastBpm);
-  node.connect(drums.bus.drumsInput,2);
-  if(recordRaw)drums.bus.output.connect(recordRaw);
+  try{drumsBus.output.disconnect(master.input)}catch{}
+  master.setSkipped(true);
+  drumsBus.output.connect(drums.guardIn);
+  if(recordRaw)drumsBus.output.connect(recordRaw);
   if(recordGuarded)drums.guarded.connect(recordGuarded);
-  bus.setOnly('keys');
   outputStage.disconnect(destination);
   outputStage.connect(drums.synthSplit);
   setDestination({channelCount:SPLIT_CHANNELS,channelCountMode:'explicit',channelInterpretation:'discrete'});
   drums.merger.connect(destination);
-  tapMeter(true);
   active='split';
  }
  function leaveSplit(){
-  tapMeter(false);
   try{drums.merger.disconnect(destination)}catch{}
   try{outputStage.disconnect(drums.synthSplit)}catch{}
-  try{node.disconnect(drums.bus.drumsInput,2)}catch{}
-  try{if(recordRaw)drums.bus.output.disconnect(recordRaw)}catch{}
+  try{drumsBus.output.disconnect(drums.guardIn)}catch{}
+  try{if(recordRaw)drumsBus.output.disconnect(recordRaw)}catch{}
   try{if(recordGuarded)drums.guarded.disconnect(recordGuarded)}catch{}
   setDestination(stereoSettings);
-  bus.setOnly(null);
+  drumsBus.output.connect(master.input);
+  master.setSkipped(false);
   outputStage.connect(destination);
   active='stereo';
  }
@@ -115,23 +102,12 @@ export function createOutputLayout({context,node,bus,outputStage,createBus,guard
   refresh,
   state,
   setStems(available){stems=available===true;return refresh()},
-  applyFx(settings,bpm){lastFx=settings;lastBpm=bpm;drums?.bus.apply(settings,bpm)},
-  setDcBlock(enabled){dcBlock=enabled;drums?.bus.setDcBlock?.(enabled)},
-  /** The FX meter node: inputs 0…n-1 are the synth taps, n…2n-1 the drums taps (while split). */
-  setMeter(node){
-   if(active==='split')tapMeter(false);
-   meter=node;
-   if(active==='split')tapMeter(true);
-  },
-  /** Gain reduction of the drums chain while split, else null. */
-  drumsReduction:()=>active==='split'?drums?.bus.reduction?.()??null:null,
-  /** The drums chain while it exists (tests, meters). */
+  /** The drums side's guard and output stage while they exist (tests). */
   drums:()=>drums,
   dispose(){
    if(closed)return;
    if(active==='split')leaveSplit();
    closed=true;
-   try{drums?.bus.output.disconnect()}catch{}
    try{drums?.stage.disconnect()}catch{}
    try{drums?.merger.disconnect()}catch{}
    drums=null;

@@ -2,7 +2,9 @@ import {SID_CHIP_COUNT} from './sid-engines.js?v=__BUILD_ID__';
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
-import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
+import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
+import {defaultFxChain,migrateMasterFx,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
 // Preload on page load; unlock audio separately during a trusted user gesture.
@@ -10,7 +12,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
   let renderWorkers=[];
-  let node=null,batcher=null,closed=false,bus=null,busOut=null,tap=null,wavUsesTap=false,meter=null,outputStage=null,layout=null,recordRaw=null,recordGuarded=null;
+  let node=null,batcher=null,closed=false,bus=null,drumsBus=null,master=null,stemsLive=false,busOut=null,tap=null,wavUsesTap=false,meter=null,outputStage=null,layout=null,recordRaw=null,recordGuarded=null;
   // Output guard, between the master bus and everything that takes its output (speakers,
   // recordings): a soft knee from −1 dBFS up, so a peak over full scale is rounded off, not
   // cut flat (a full-velocity kick peaks about 1.5× full scale for 2 ms). Below the knee the
@@ -33,6 +35,22 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     outputStage=createOutputStage();
     return outputStage;
   };
+  const chainSettings=chain=>({...validateFxChain(chain),input:{keys:true,drums:true}});
+  const applyChains=(chains,bpm)=>{
+    if(closed||!bus)return;
+    bus.apply(chainSettings(chains?.synth),bpm);
+    drumsBus.apply(chainSettings(chains?.drums),bpm);
+    master.apply(validateMasterStage(chains?.master));
+  };
+  // With stems the Synth chain takes the keys alone and the Drums chain gets its input.
+  const setStems=available=>{
+    if(!bus||available===stemsLive)return;
+    stemsLive=available;
+    bus.setStemsAvailable(available);
+    bus.setOnly(available?'keys':null);
+    if(available)node.connect(drumsBus.drumsInput,2);
+    else{try{node.disconnect(drumsBus.drumsInput,2)}catch{}}
+  };
   const dispose=()=>{
     if(closed)return;
     closed=true;
@@ -41,6 +59,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     try{tap?.disconnect()}catch{}
     if(meter){meter.port.onmessage=null;try{meter.port.close()}catch{}}
     try{bus?.output?.disconnect()}catch{}
+    try{drumsBus?.output?.disconnect()}catch{}
+    try{master?.output?.disconnect()}catch{}
     try{recordRaw?.disconnect()}catch{}
     try{recordGuarded?.disconnect()}catch{}
     try{outputStage?.disconnect()}catch{}
@@ -91,19 +111,26 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     onProgress('Initializing SID audio processor…');
     node=new AudioWorkletNode(context,'residfp-processor',{numberOfOutputs:3,outputChannelCount:[2,2,2]});
     if(typeof createMasterFxBus==='function'){
+      // Two chains (agents/fx-chains-plan.md): the Synth chain on the keys stem, the Drums chain
+      // on the drums stem, then the master stage on their sum. Until the SID engine reports
+      // stems, the Synth chain carries the mix and the Drums chain has no input.
       bus=createMasterFxBus(context,node);
-      busOut=outputGuard(bus.output);
+      drumsBus=createMasterFxBus(context,null);
+      drumsBus.setStemsAvailable(true);drumsBus.setOnly('drums');
+      master=createMasterStage(context);
+      bus.output.connect(master.input);
+      drumsBus.output.connect(master.input);
+      busOut=outputGuard(master.output);
       node.connect(bus.keysInput,1);
-      node.connect(bus.drumsInput,2);
       {const out=lastStage();busOut.connect(out);if(out!==context.destination)out.connect(context.destination)}
-      // What recordings capture: the bus output (M4A) and the guarded output (WAV). Side branches,
-      // so the audible path is unchanged; with split outputs the drums chain joins them.
+      // What recordings capture: the master stage output (M4A) and the guarded output (WAV). Side
+      // branches, so the audible path is unchanged; with split outputs the Drums chain joins them.
       recordRaw=context.createGain();recordGuarded=context.createGain();
       for(const gain of [recordRaw,recordGuarded]){gain.channelCount=2;gain.channelCountMode='explicit'}
-      bus.output.connect(recordRaw);busOut.connect(recordGuarded);
+      master.output.connect(recordRaw);busOut.connect(recordGuarded);
       // Split outputs (synth 1–2, drums 3–4): off until asked for; see output-layout.js.
-      if(outputStage&&typeof context.createChannelMerger==='function'&&typeof bus.setOnly==='function'){
-        layout=createOutputLayout({context,node,bus,outputStage,createBus:createMasterFxBus,guard:outputGuard,createOutputStage,recordRaw,recordGuarded});
+      if(outputStage&&typeof context.createChannelMerger==='function'){
+        layout=createOutputLayout({context,drumsBus,master,outputStage,guard:outputGuard,createOutputStage,recordRaw,recordGuarded});
       }
     }else{
       const out=lastStage();outputGuard(node).connect(out);if(out!==context.destination)out.connect(context.destination);
@@ -111,16 +138,15 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
     if(bus?.meterTaps&&!meterLoadError){
       try{
-        meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:bus.meterTaps.length*2,numberOfOutputs:0,channelCount:2});
-        bus.meterTaps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
+        // Inputs: the Synth chain's taps, the Drums chain's, then the master stage's two.
+        const taps=[...bus.meterTaps,...drumsBus.meterTaps,...master.meterTaps],each=bus.meterTaps.length;
+        meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:taps.length,numberOfOutputs:0,channelCount:2});
+        taps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
         meter.port.onmessage=({data})=>{
           if(closed||data?.type!=='fx-peaks')return;
-          // Inputs: the synth chain's taps, then the drums chain's (live only while split).
-          const half=bus.meterTaps.length*2,split=layout?.state().active==='split';
-          onStatus({type:'fx-levels',peaks:data.peaks.subarray(0,half),reduction:bus.reduction?.()??null,
-            drums:split?{peaks:data.peaks.subarray(half),reduction:layout.drumsReduction()}:null});
+          onStatus(fxLevelsEvent(data.peaks,each,layout?.state().active==='split',
+            bus.reduction(),drumsBus.reduction(),master.reduction()));
         };
-        layout?.setMeter(meter);
       }catch(error){
         meter=null;
         eventLog?.add('fx-meter-failed',{contextId,error:String(error?.message??error)});
@@ -178,7 +204,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         return;
       }
       if(data?.type==='init-progress'){onProgress(data.message);return;}
-      if(data?.type==='fx-stems'){bus?.setStemsAvailable?.(data.available===true);if(layout)onStatus({type:'output-layout',state:layout.setStems(data.available===true)});return;}
+      if(data?.type==='fx-stems'){setStems(data.available===true);if(layout)onStatus({type:'output-layout',state:layout.setStems(data.available===true)});return;}
       if(data?.type==='sequencer-support'){
         const support={...data,loadError:sequencerLoadError};
         eventLog?.add('sequencer-support',{contextId,available:support.available,ok:support.selfTest?.ok===true,
@@ -302,7 +328,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         if(closed||!bus||!outputStage)throw new Error('Final output probe is unavailable');
         // Tap stereo signals separately to avoid hiding phase cancellation in a mono downmix.
         // Before and after the output guard.
-        const sources=[bus.output,busOut],taps=[];
+        const sources=[master.output,busOut],taps=[];
         const cleanup=()=>{
           for(const {source,splitter,analysers} of taps){
             try{source.disconnect(splitter)}catch{}
@@ -333,7 +359,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         };
       },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
-      setDcBlock(enabled){bus?.setDcBlock?.(enabled);layout?.setDcBlock(enabled)},
+      setDcBlock(enabled){bus?.setDcBlock?.(enabled);drumsBus?.setDcBlock?.(enabled)},
       // Prefs: clear a voice's waveform once its release has finished (worklet).
       setReleaseSilence(enabled){if(!closed&&node)node.port.postMessage({type:'release-silence',enabled:enabled===true})},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},
@@ -486,7 +512,13 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           port.postMessage({type:'record-stop'});
         });
       },
-      setMasterFx(settings,bpm){if(!closed&&bus){bus.apply(settings,bpm);layout?.applyFx(settings,bpm)}},
+      /** The one-chain settings of the FX page, run as chains (migrateMasterFx). */
+      setMasterFx(settings,bpm){
+        const {synth,drums,master:stage}=migrateMasterFx(settings);
+        applyChains({synth,drums:drums??defaultFxChain(),master:stage},bpm);
+      },
+      /** {synth, drums, master}: a chain for each group and the master stage. */
+      setFxChains(chains,bpm){applyChains(chains,bpm)},
       /** 'stereo' or 'split' (synth 1–2, drums 3–4). Returns {wanted, active, reason, maxChannels}. */
       setOutputLayout(wanted){return layout?layout.set(wanted):{wanted:'stereo',active:'stereo',reason:'engine',maxChannels:Number(context.destination.maxChannelCount)||0}},
       /** Call after the output device changed: the channel count may differ. */

@@ -154,14 +154,23 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | Slice | What | Kind |
 |---|---|---|
 | X1a | The chain data as its own module with tests (`src/fx-chains.js`): chain, order, master stage, per-chain delay, migration from the v6 block. Not wired in. | `feat:` |
-| X1b | Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. No sound change yet. | `feat:` |
-| X2 | Audio: build the two chains from the stems in all cases, plus the master stage; remove the Input switch routing. Offline render tests that a v6 preset sounds the same. | `feat:` |
+| X2 | Audio (done before X1b, see below): the engine always runs the Synth chain on the keys, the Drums chain on the drums and the master stage on their sum; split outputs skip the master stage. The FX page is unchanged: its one set of controls and its Input switch are turned into chains on the way to the engine (`migrateMasterFx`). | `feat:` |
+| X1b | Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. Lands with or just before X4, when the page can show two chains. | `feat:` |
 | X3 | Art board for the FX page with the chain switch; Edward picks. | design |
 | X4 | FX page: chain switch, per-chain controls and meters. | `feat:` |
 | X5 | Reordering: order list, rewiring with a fade, move controls. | `feat:` |
 | X6 | Chain delay shown on the FX page; decide on Align chains by ear. | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
+
+**Why X2 came before X1b.** A kit's Drums chain and a preset's Synth chain cannot be folded back into one chain without loss, so the storage could not go first while the engine still ran one chain. With X2 in place the engine takes chains; storage (X1b) and the page (X4) follow.
+
+**What X2 found.**
+- No factory preset uses an effect (89 checked), so none of them changes.
+- Offline, an old setting with delay and compressor on both groups differs from the chains version by at most 3.2e-4 of full scale (about −70 dB): the same sound.
+- Distortion on both groups sounds cleaner, as section 6 says.
+- Split outputs skip the master stage. An old setting with both groups compressed or limited therefore plays without that compressor or limiter on split outputs, until each chain's own can be set on the page (X4).
+- Fixed on the way: switching an effect on and off again within a few ms could leave that stage silent.
 
 ## 8. Risks
 
