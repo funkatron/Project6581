@@ -13,9 +13,8 @@ import {bindFullscreen} from './fullscreen.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {PAGE_LABELS,keyReadout,fxToggleState,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=__BUILD_ID__';
+import {PAGE_LABELS,keyReadout,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=__BUILD_ID__';
 
-export const FX_INPUTS=['fxInputKeys','fxInputDrums'];
 export const SLIM_KEY='project6581.ui2-slim';
 
 function el(doc,tag,className='',text=''){
@@ -364,24 +363,20 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
 
  const fxBtn=el(doc,'button','ss-led ss-shell-fx','FX');
  fxBtn.type='button';fxBtn.id='ui2FxToggle';
- // Mirrors the FX page Bypass: lit while Keys or Drums goes through the effects.
- let remembered=null;
- const fxInput=()=>({keys:$('fxInputKeys')?.checked===true,drums:$('fxInputDrums')?.checked===true});
+ // Lit while the effects run; off is Bypass (#fxBypass, also on the FX page).
+ const bypassBox=$('fxBypass');
  const renderFx=()=>{
-  const state=fxToggleState(fxInput(),remembered);
-  fxBtn.setAttribute('aria-pressed',String(state.lit));
-  fxBtn.disabled=!$('fxInputKeys')||!$('fxInputDrums');
-  fxBtn.setAttribute('aria-label',state.lit?'Master effects on':'Master effects bypassed');
+  const on=bypassBox?.checked!==true;
+  fxBtn.setAttribute('aria-pressed',String(on));
+  fxBtn.disabled=!bypassBox;
+  fxBtn.setAttribute('aria-label',on?'Effects on':'Effects bypassed');
  };
  fxBtn.addEventListener('click',()=>{
-  const {next}=fxToggleState(fxInput(),remembered);
-  remembered=next.remember;
-  // One change event is enough: the studio reads both inputs together.
-  setControlChecked($('fxInputKeys'),next.input.keys,{emitChange:false});
-  setControlChecked($('fxInputDrums'),next.input.drums,{emitChange:true})||$('fxInputDrums')?.dispatchEvent(new Event('change',{bubbles:true}));
+  if(!bypassBox)return;
+  setControlChecked(bypassBox,!bypassBox.checked,{emitChange:true});
   renderFx();
  });
- for(const id of FX_INPUTS)$(id)?.addEventListener('change',()=>{if($(id).checked)remembered=null;renderFx()});
+ bypassBox?.addEventListener('change',renderFx);
  renderFx();
 
  const playHost=el(doc,'div','ss-shell-play');

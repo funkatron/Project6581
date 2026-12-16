@@ -19,18 +19,6 @@ export function keyReadout({keyName,scaleName,lock}){
  };
 }
 
-/**
- * Drawer FX toggle (after E5 it mirrors the FX page Bypass): lit while Keys or
- * Drums goes through the effects. Turning it off (Bypass) remembers which were
- * on; turning it on restores them, or both when nothing was remembered.
- */
-export function fxToggleState(input,remembered=null){
- const keys=input?.keys===true,drums=input?.drums===true;
- if(keys||drums)return {lit:true,available:true,next:{input:{keys:false,drums:false},remember:{keys,drums}}};
- const restore=remembered&&(remembered.keys||remembered.drums)?{keys:remembered.keys===true,drums:remembered.drums===true}:{keys:true,drums:true};
- return {lit:false,available:true,next:{input:restore,remember:null}};
-}
-
 /** Scale factor of the 1366 × 1024 design in this viewport (same rule as --u in tokens.css). */
 export function designScale(width,height){
  const scale=Math.min(width/1366,height/1024);

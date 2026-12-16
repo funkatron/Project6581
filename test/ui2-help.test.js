@@ -26,7 +26,6 @@ test('every v2 module ? opens a help entry (U9)',()=>{
 
 test('FX sections and the DRUMS modules and panel each have their own help',()=>{
  assert.match(read('src/ui2/page-fx.js'),/helpKey:'fx-'\+spec\.key/);
- assert.match(read('src/ui2/page-fx.js'),/title:'Input',helpKey:'fx-input'/);
  assert.match(read('src/ui2/drum-sheet.js'),/help\.addEventListener\('click',\(\)=>onHelp\?\.\(HELP\[kind\]\?\?'drum-sids'\)\)/);
  const drums=read('src/ui2/page-drums.js');
  // Lane levels moved into the Pattern lane heads (drum-seq help covers them).

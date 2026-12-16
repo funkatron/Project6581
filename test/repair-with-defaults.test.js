@@ -69,10 +69,10 @@ test('defaults that fail their own check still throw',()=>{
  assert.throws(()=>repairWithDefaults({},{bad:true},()=>{throw new Error('no');}));
 });
 
-test('the studio reads Master FX and preset snapshots leniently',()=>{
+test('the studio reads the effect chains and preset snapshots leniently',()=>{
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  const body=name=>studio.slice(studio.indexOf('function '+name+'('),studio.indexOf('\n}\n',studio.indexOf('function '+name+'(')));
- assert.match(body('readMasterFxFromDom'),/readPageState\('master-fx'/);
+ assert.match(body('readFxChainsFromDom'),/readPageState\('fx-chains'/);
  assert.match(body('snapshotPresetSettings'),/readPageState\('preset'/);
  assert.match(body('readPageState'),/repairWithDefaults\(/);
 });

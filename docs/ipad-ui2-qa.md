@@ -51,7 +51,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Preferences and the ☰ Studio button light red when the engine needs a retry.
 - [ ] Output without the safety limiter (removed for its 6 ms delay): play loud chords and full-velocity kicks with all effects off. No crackle or harsh clipping, and the loudness is as before. Keys should feel slightly more immediate.
 - [ ] Diagnostics → Effects cost: Measure effects fills the table within about 10 seconds (latency and load per effect). Note the numbers from the iPad; they feed the insert-effects plan.
-- [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
+- [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns every effect off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
 - [ ] Master meter moves with the sound.
 
@@ -149,15 +149,22 @@ Open DRUMS.
 - [ ] Mute or solo-out a lane: its pad says so and still plays.
 - [ ] Play target and octave are hidden with Pads; Hide keyboard still shows the monitor view.
 
-## FX (U8)
+## FX (chains, option D)
 
-- [ ] Input: Keys and Drums switch each bus; Bypass lights when both are off; tapping Bypass turns both off, tapping it again restores them. The drawer FX button follows.
-- [ ] Every effect's On, readouts (Voice, Mode, Division) and faders work by touch; values read as in v1.
-- [ ] Delay: Sync on shows Division, off shows Time; nothing else moves.
-- [ ] A section is hatched while off or bypassed.
-- [ ] Post meters move after each effect during playback (all still with Bypass); Reduction shows the compressor and limiter working (e.g. −3.2 dB).
-- [ ] Limiter: On, Input, Ceil, Rel; loud playing with Input up never gets louder than the ceiling.
-- [ ] Load a preset with effects on: the FX page shows its settings.
+- [ ] Three lanes at the top: Synth, Drums, Master, each in its own colour. Dragging the bar with the name sets the level; double-tap returns it to +0 dB.
+- [ ] M mutes a chain, S plays it alone (Master has no S). Mute and solo are off again after a reload.
+- [ ] A lane button switches that effect on and off; the On button in the band below follows, and the other way round.
+- [ ] Synth effects change only the synth, Drums effects only the drums, Master both.
+- [ ] Every fader is easy to grab at iPad size; values under the faders do not overlap.
+- [ ] An effect that is off has a grey header; its controls still move.
+- [ ] The time under each chain name grows as effects are switched on, and is 0 ms with all off.
+- [ ] Meters move after each effect during playback; Reduction shows the compressor and limiter working.
+- [ ] Delay: Sync on shows Division, Sync off shows Time, in the same place.
+- [ ] The FX button by the keyboard switches every effect off (bands hatched) and back on to the same settings.
+- [ ] Save a patch with drums, change effects on all three, reload the patch: all three come back.
+- [ ] Save a patch without drums, change the Drums effects, reload the patch: the Drums effects stay as they are.
+- [ ] A patch saved before this update with effects on still sounds right.
+- [ ] Split outputs (4-channel interface): the Master band is hatched and says it is not used.
 
 ## Help and accessibility (U9)
 
@@ -176,7 +183,7 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | SYNTH | Slim keyboard (longer faders) |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
 | DRUMS | Silent open-hat steps are hatched; pads drawer; chip panels open and close; Launchkey knobs move the focused drum SID's column faders |
-| FX | Keys, Drums and Bypass follow the one-state rule; disabled effects are hatched; Limiter, post meters and Reduction show "Coming soon" until supported |
+| FX | An effect that is off has a grey header; with the drawer FX button off every band is hatched |
 
 ## Log
 

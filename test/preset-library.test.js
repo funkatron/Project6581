@@ -60,13 +60,13 @@ test('presetLoadRequiresSilence detects routing and voice budget changes',()=>{
  voices.sound.instrument.voiceCount=4;
  assert.equal(presetLoadRequiresSilence(base,voices),true);
  const compressed=structuredClone(base);
- compressed.sound.fx.compressor.enabled=true;
+ compressed.sound.fx.synth.compressor.enabled=true;
  assert.equal(presetLoadRequiresSilence(base,compressed),false);
  const driven=structuredClone(base);
- driven.sound.fx.distortion.enabled=true;
+ driven.sound.fx.synth.distortion.enabled=true;
  assert.equal(presetLoadRequiresSilence(base,driven),false);
  const echoed=structuredClone(base);
- echoed.sound.fx.delay.enabled=true;
+ echoed.sound.fx.synth.delay.enabled=true;
  assert.equal(presetLoadRequiresSilence(base,echoed),false);
 });
 
@@ -157,10 +157,10 @@ test('C64-inspired prototype bank covers four distinct categories without changi
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
  for(const id of [...legacy,...prototypes.map(([id])=>id)])
   assert.ok(FACTORY_PRESETS.some(p=>p.id===id),'legacy or prototype factory sound removed: '+id);
- assert.equal(PRESET_VERSION,6);
- assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
- assert.equal(FACTORY_PRESETS[0].settings.sound.fx.distortion.enabled,false);
- assert.equal(FACTORY_PRESETS[0].settings.sound.fx.delay.enabled,false);
+ assert.equal(PRESET_VERSION,7);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.compressor.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.distortion.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.delay.enabled,false);
  assert.equal(FACTORY_PRESETS[0].id,STARTUP_FACTORY_PRESET_ID);
  assert.equal(FACTORY_PRESETS[0].settings.sound.engines[0].voice.pitchEnvelope.enabled,false);
 });
@@ -302,10 +302,10 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  }
  for(const preset of FACTORY_PRESETS)
   assert.ok(FACTORY_GROUPS.includes(factoryGroup(preset.category)),preset.id+' has no browser group');
- assert.equal(PRESET_VERSION,6);
- assert.equal(FACTORY_PRESETS[0].settings.sound.fx.compressor.enabled,false);
- assert.equal(FACTORY_PRESETS[0].settings.sound.fx.distortion.enabled,false);
- assert.equal(FACTORY_PRESETS[0].settings.sound.fx.delay.enabled,false);
+ assert.equal(PRESET_VERSION,7);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.compressor.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.distortion.enabled,false);
+ assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.delay.enabled,false);
 });
 
 test('octave presets use explicit Game Arp patterns and do not change global neutral reset',()=>{
@@ -374,10 +374,10 @@ test('local v4 bank migrates to current storage on read',()=>{
  assert.equal(items.length,1);
  assert.equal(items[0].settings.sound.engines.length,6);
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V4),null);
- assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
+ assert.equal(items[0].settings.sound.fx.synth.compressor.enabled,false);
 });
 
-test('local v5 bank migrates to v6 with the compressor bypassed',()=>{
+test('local v5 bank migrates to the current bank with every effect off',()=>{
  const storage=makeStorage();
  const base=defaultPresetSettings();
  delete base.sound.fx;
@@ -386,11 +386,11 @@ test('local v5 bank migrates to v6 with the compressor bypassed',()=>{
   presets:[{id:'v5',name:'V5',settings:base}]
  }));
  const items=readUserPresets(storage);
- assert.equal(items[0].settings.sound.fx.compressor.enabled,false);
- assert.equal(items[0].settings.sound.fx.distortion.enabled,false);
- assert.equal(items[0].settings.sound.fx.delay.enabled,false);
+ assert.equal(items[0].settings.sound.fx.synth.compressor.enabled,false);
+ assert.equal(items[0].settings.sound.fx.synth.distortion.enabled,false);
+ assert.equal(items[0].settings.sound.fx.synth.delay.enabled,false);
  assert.equal(storage.getItem(LEGACY_PRESET_STORAGE_KEY_V5),null);
- assert.equal(JSON.parse(storage.getItem(PRESET_STORAGE_KEY)).version,6);
+ assert.equal(JSON.parse(storage.getItem(PRESET_STORAGE_KEY)).version,PRESET_VERSION);
 });
 
 test('four SID presets expand to kick, snare, and cymbal chips',()=>{

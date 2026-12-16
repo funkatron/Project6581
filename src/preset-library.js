@@ -30,16 +30,17 @@ import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
 import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
-import {validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
-// Project6581 preset format v6: sound.fx master bus (v3–v5 imports upgrade with the compressor bypassed).
-// fx.input {keys,drums} chooses what runs through the one effects chain; a missing input has both on.
-// Old split patches (bus "split", keys/drums inserts) load as the shared chain from their top-level inserts.
-export const PRESET_VERSION=6;
-export const PRESET_STORAGE_KEY='project6581.user-presets.v6';
+import {defaultFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
+// Project6581 preset format v7: sound.fx is {synth, master} (the Synth chain and the master stage),
+// plus {drums} (the Drums chain) in a preset saved with drums.
+// v3–v6 had one chain with an Input switch; it is turned into chains on load (migrateMasterFx).
+export const PRESET_VERSION=7;
+export const PRESET_STORAGE_KEY='project6581.user-presets.v7';
+export const LEGACY_PRESET_STORAGE_KEY_V6='project6581.user-presets.v6';
 export const LEGACY_PRESET_STORAGE_KEY_V5='project6581.user-presets.v5';
 export const LEGACY_PRESET_STORAGE_KEY_V4='project6581.user-presets.v4';
 export const LEGACY_PRESET_STORAGE_KEY_V3='project6581.user-presets.v3';
-export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6]);
+export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6,7]);
 export const MAX_USER_PRESETS=100;
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
@@ -260,7 +261,7 @@ export function validatePresetSettings(value){
    // Aftertouch routes (velocity plan V3); patches saved before them get the vibrato default.
    aftertouch:normalizeAftertouch(sound.aftertouch),
    drumBuses:validateDrumBusEngines(sound.drumBuses),
-   fx:validateMasterFx(sound.fx)
+   fx:presetFx(sound.fx,root.includesDrums!==false)
   },
   performance:{
    masterBpm:integer(perf.masterBpm,'master BPM',40,240),
@@ -294,16 +295,27 @@ export function cleanPresetName(name){
   throw new RangeError('Preset name must be 1–64 characters without control characters');
  return trimmed;
 }
+/**
+ * A preset's effects as chains. A block from before v7 (one chain, no `synth` or `master`) is
+ * migrated. A preset with drums always has a Drums chain: an old one whose drums did not go
+ * through the effects gets it with every effect off, which is what that meant.
+ */
+function presetFx(value,includesDrums){
+ const old=value&&typeof value==='object'&&!('synth' in value)&&!('master' in value);
+ const {synth,drums,master}=old||value===undefined||value===null?migrateMasterFx(value):validatePresetFxChains(value);
+ return includesDrums?{synth,drums:drums??defaultFxChain(),master}:{synth,master};
+}
 /** SID 4–6 (engine indexes 3–5): the drum chips. */
 export const PRESET_DRUM_ENGINE_START=3;
 /**
  * Settings as stored and exported: a preset without drums (`includesDrums:false`) drops the
- * drum pattern, kit, drum buses and drum LFOs. With drums, the settings are returned as they are.
+ * drum pattern, kit, drum buses, drum LFOs and Drums effect chain. With drums, the settings are returned as they are.
  */
 export function stripPresetDrums(settings){
  if(settings.includesDrums!==false)return settings;
  const {drumBuses:_drumBuses,drumLfos:_drumLfos,...sound}=settings.sound;
  const {drumSequence:_drumSequence,drumKit:_drumKit,...performance}=settings.performance;
+ if(sound.fx){const {drums:_drums,...fx}=sound.fx;sound.fx=fx}
  return {...settings,includesDrums:false,sound,performance};
 }
 /**
@@ -1178,29 +1190,17 @@ function readStoredPresetBank(storage,key,expectedVersion){
 export function readUserPresets(storage){
  let items=readStoredPresetBank(storage,PRESET_STORAGE_KEY,PRESET_VERSION);
  if(items!==null){unique(items);return items}
- const v5=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V5,5);
- if(v5!==null){
-  items=v5.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
+ // Older banks: read, bring up to this version, write under the new key and drop the old one.
+ for(const [key,version] of [[LEGACY_PRESET_STORAGE_KEY_V6,6],[LEGACY_PRESET_STORAGE_KEY_V5,5],[LEGACY_PRESET_STORAGE_KEY_V4,4],[LEGACY_PRESET_STORAGE_KEY_V3,3]]){
+  const old=readStoredPresetBank(storage,key,version);
+  if(old===null)continue;
+  items=old.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
   unique(items);
   writeUserPresets(storage,items);
-  storage.removeItem(LEGACY_PRESET_STORAGE_KEY_V5);
+  storage.removeItem(key);
   return items;
  }
- const v4=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V4,4);
- if(v4!==null){
-  items=v4.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
-  unique(items);
-  writeUserPresets(storage,items);
-  storage.removeItem(LEGACY_PRESET_STORAGE_KEY_V4);
-  return items;
- }
- const legacy=readStoredPresetBank(storage,LEGACY_PRESET_STORAGE_KEY_V3,3);
- if(legacy===null)return [];
- items=legacy.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
- unique(items);
- writeUserPresets(storage,items);
- storage.removeItem(LEGACY_PRESET_STORAGE_KEY_V3);
- return items;
+ return [];
 }
 export function writeUserPresets(storage,presets){
  if(!Array.isArray(presets)||presets.length>MAX_USER_PRESETS)throw new RangeError('Too many presets');
@@ -1229,7 +1229,7 @@ export function importPresetFile(raw){
  if(typeof raw!=='string'||raw.length>2*1024*1024)throw new RangeError('Preset file is too large');
  const file=object(JSON.parse(raw),'preset file');
  if(!IMPORTABLE_PRESET_VERSIONS.includes(file.version))
-  throw new RangeError('Unsupported preset version. Import v3, v4, v5, or v6 JSON only; older formats are not supported.');
+  throw new RangeError('Unsupported preset version. Import v3 to v7 JSON only; older formats are not supported.');
  const rawPresets=file.type==='project6581-preset'?[file.preset]
   :file.type==='project6581-preset-bank'&&Array.isArray(file.presets)?file.presets:null;
  const presets=rawPresets?rawPresets.map(normalizeImportedPreset):null;

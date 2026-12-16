@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FACTORY_PRESETS, PRESET_STORAGE_KEY, defaultPresetSettings, exportPreset, exportPresetBank,
+  FACTORY_PRESETS, PRESET_STORAGE_KEY, PRESET_VERSION, defaultPresetSettings, exportPreset, exportPresetBank,
   importPresetFile, presetComparableSettings, presetLoadRequiresSilence, readUserPresets,
   stripPresetDrums, validatePresetSettings, writeUserPresets
 } from '../src/preset-library.js';
@@ -53,7 +53,7 @@ test('an old stored bank (no flag) reads back with drums intact', () => {
   const settings = withoutFlag(defaultPresetSettings());
   settings.performance.drumSequence.grid[0][3] = !settings.performance.drumSequence.grid[0][3];
   settings.performance.drumSequence.localBpm = 97;
-  storage.setItem(PRESET_STORAGE_KEY, JSON.stringify({version: 6, presets: [{id: 'old', name: 'Old', settings}]}));
+  storage.setItem(PRESET_STORAGE_KEY, JSON.stringify({version: PRESET_VERSION, presets: [{id: 'old', name: 'Old', settings}]}));
   const [preset] = readUserPresets(storage);
   assert.equal(preset.settings.includesDrums, true);
   assert.equal(preset.settings.performance.drumSequence.grid[0][3], !defaultPresetSettings().performance.drumSequence.grid[0][3]);
@@ -127,4 +127,49 @@ test('comparable settings of a with-drums preset include drum edits', () => {
   const drumEdit = structuredClone(base);
   drumEdit.performance.drumSequence.grid[0][5] = !drumEdit.performance.drumSequence.grid[0][5];
   assert.notDeepEqual(presetComparableSettings(drumEdit), presetComparableSettings(base));
+});
+
+test('effects: a preset with drums holds the Drums chain, one without leaves it out', () => {
+  const withDrums = validatePresetSettings(defaultPresetSettings());
+  assert.deepEqual(Object.keys(withDrums.sound.fx).sort(), ['drums', 'master', 'synth']);
+  const none = validatePresetSettings(stripPresetDrums({...withDrums, includesDrums: false}));
+  assert.deepEqual(Object.keys(none.sound.fx).sort(), ['master', 'synth']);
+  assert.equal('drums' in stripPresetDrums({...withDrums, includesDrums: false}).sound.fx, false);
+  assert.deepEqual(validatePresetSettings(JSON.parse(JSON.stringify(withDrums))), withDrums, 'a v7 preset reads back the same');
+});
+
+test('effects: a v6 block (one chain with an Input switch) becomes chains on load', () => {
+  const old = (input, includesDrums = true) => {
+    const settings = defaultPresetSettings();
+    settings.includesDrums = includesDrums;
+    settings.sound.fx = {input, delay: {enabled: true, sync: false, division: 0.75, timeMs: 300, feedback: 0.3, mix: 0.4},
+      compressor: {enabled: true, threshold: -20, ratio: 4, makeup: 2}};
+    return validatePresetSettings(settings).sound.fx;
+  };
+  const both = old({keys: true, drums: true});
+  assert.equal(both.synth.delay.enabled, true);
+  assert.equal(both.drums.delay.enabled, true);
+  assert.equal(both.synth.compressor.enabled, false);
+  assert.equal(both.master.compressor.enabled, true, 'the compressor moves to the master stage');
+  assert.equal(both.master.compressor.threshold, -20);
+  const keys = old({keys: true, drums: false});
+  assert.equal(keys.synth.compressor.enabled, true);
+  assert.equal(keys.drums.delay.enabled, false, 'drums that skipped the effects get a chain with every effect off');
+  assert.equal(keys.master.compressor.enabled, false);
+  const noDrums = old({keys: true, drums: true}, false);
+  assert.equal('drums' in noDrums, false);
+  assert.equal(noDrums.synth.delay.timeMs, 300);
+});
+
+test('a v6 bank moves to the current storage key on read', () => {
+  const storage = memoryStorage();
+  const settings = defaultPresetSettings();
+  settings.sound.fx = {input: {keys: true, drums: false}, distortion: {...FACTORY_PRESETS[0].settings.sound.fx.synth.distortion, enabled: true}};
+  storage.setItem('project6581.user-presets.v6', JSON.stringify({version: 6, presets: [{id: 'six', name: 'Six', settings}]}));
+  const [preset] = readUserPresets(storage);
+  assert.equal(preset.settings.sound.fx.synth.distortion.enabled, true);
+  assert.equal(storage.getItem('project6581.user-presets.v6'), null);
+  assert.equal(JSON.parse(storage.getItem(PRESET_STORAGE_KEY)).version, PRESET_VERSION);
+  assert.equal(JSON.parse(exportPreset(preset)).version, PRESET_VERSION);
+  assert.equal(importPresetFile(JSON.stringify({type: 'project6581-preset', version: 6, preset: {name: 'Six', settings}}))[0].settings.sound.fx.synth.distortion.enabled, true);
 });
