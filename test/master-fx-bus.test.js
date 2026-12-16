@@ -99,7 +99,7 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.phaserFollowL.gain.value,0);
  assert.ok(bus.chainOut.connections.includes(bus.compIn));
  assert.ok(bus.compIn.connections.includes(bus.dry));
- assert.ok(bus.compIn.connections.includes(bus.compressor));
+ assert.ok(!bus.compIn.connections.includes(bus.compressor),'an idle compressor is not fed');
  assert.ok(bus.dry.connections.includes(bus.limitIn));
  assert.ok(bus.wet.connections.includes(bus.limitIn));
  assert.equal(bus.delayWet.gain.value,0);
@@ -123,7 +123,7 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.ok(bus.mixChain.connections.includes(bus.chainIn));
  assert.ok(bus.chainIn.connections.includes(bus.distDry));
  assert.ok(bus.chainIn.connections.includes(bus.drive));
- assert.ok(bus.drive.connections.includes(bus.pre));
+ assert.ok(!bus.drive.connections.includes(bus.pre),'idle distortion is not fed');
  assert.ok(bus.pre.connections.includes(bus.shaper));
  assert.ok(bus.shaper.connections.includes(bus.scoop));
  assert.ok(bus.scoop.connections.includes(bus.presence));
@@ -290,4 +290,22 @@ test('DC blocker also covers the bypassed (dry) sound, on by default, same prefe
  assert.equal(bus.dryDcOff.gain.value,1);
  bus.setDcBlock(true);
  assert.equal(bus.dryDcOn.gain.value,1);
+});
+
+test('idle effects are not fed: each is connected only while enabled',()=>{
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(fakeContext(),source);
+ const fed=()=>({
+  distortion:bus.drive.connections.includes(bus.pre),
+  delay:bus.post.connections.includes(bus.delaySend),
+  compressor:bus.compIn.connections.includes(bus.compressor),
+  limiter:bus.limitIn.connections.includes(bus.limitGain),
+  sweep:bus.sum.connections.length>1
+ });
+ assert.deepEqual(fed(),{distortion:false,delay:false,compressor:false,limiter:false,sweep:false});
+ assert.ok(bus.sum.connections.includes(bus.modDry),'the dry wire through the sweep stays');
+ bus.apply({distortion:{enabled:true},delay:{enabled:true},compressor:{enabled:true},limiter:{enabled:true},phaser:{enabled:true}});
+ assert.deepEqual(fed(),{distortion:true,delay:true,compressor:true,limiter:true,sweep:true});
+ bus.apply({});
+ assert.deepEqual(fed(),{distortion:false,delay:false,compressor:false,limiter:false,sweep:false});
 });

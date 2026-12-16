@@ -62,6 +62,8 @@ test('bus: five meter taps in chain order; reduction from both compressors',()=>
  assert.equal(bus.meterTaps.length,FX_METER_TAPS.length);
  assert.deepEqual(bus.meterTaps,[bus.sum,bus.post,bus.chainOut,bus.limitIn,bus.limitOut]);
  assert.ok(bus.limitDry.connections.includes(bus.limitOut)&&bus.limitWet.connections.includes(bus.limitOut)&&bus.limitOut.connections.includes(bus.output));
+ assert.deepEqual(bus.reduction(),{compressor:0,limiter:0},'off: no reduction is reported');
+ bus.apply({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0},limiter:{enabled:true,input:0,ceiling:-0.3,release:120}});
  assert.deepEqual(bus.reduction(),{compressor:-4.5,limiter:-4.5});
 });
 

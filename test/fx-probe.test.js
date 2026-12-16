@@ -63,7 +63,7 @@ test('the probe reports latency from the click and load from the render time',as
 test('a case that fails is reported and the rest still run',async()=>{
  let count=0;
  const Broken=class extends fakeOffline(()=>0){
-  constructor(...args){super(...args);if(++count===1)throw new Error('no context')}
+  constructor(...args){super(...args);if(++count===2)throw new Error('no context')}
  };
  const cases=[{id:'direct',label:'A',effects:[],direct:true},{id:'b',label:'B',effects:[],direct:true}];
  const report=await runFxProbe({OfflineContext:Broken,seconds:1,passes:1,cases,now:()=>0});
