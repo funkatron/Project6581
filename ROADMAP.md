@@ -491,7 +491,6 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [ ] iPad and Mac numbers from Effects cost (owner).
 - [ ] Phase 1: Synth chain, Drums chain and master stage, reorderable (slices X1–X7).
 - [ ] Phase 2: per-SID insert effects.
-- [ ] Later: compressor and limiter with no delay.
 
 ## Planned: load and save Game Arp sequences
 

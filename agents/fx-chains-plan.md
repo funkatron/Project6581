@@ -17,7 +17,7 @@ Two things are wanted:
 - **Q1 (2026-12-16): groups now, per-SID next.** Build the Synth and Drums chains first. Per-SID inserts are a firm second phase, not a maybe.
 - **Q2 (2026-12-16): B.** The same five effects in each chain, in an order you choose.
 - **Q3 (2026-12-16): A.** A master stage (compressor and limiter) after the two chains, off by default.
-- **Q5 (2026-12-16): A.** A no-delay compressor and limiter come later, after the chains, with a listening comparison.
+- **Q5 (2026-12-16): dropped.** First answered "later"; after weighing the trade-offs Edward dropped it. 6 ms per compressor or limiter while it is on is acceptable. No no-delay versions are planned.
 - **Q4 (2026-12-16): in the kit.** Edward: "The kit. That is what makes the sound." The Drums chain's effects belong to the drum kit, not to the preset's effects block. This was not one of the options offered; section 6.3 is rewritten for it.
 
 ## 3. The questions as asked
@@ -157,7 +157,6 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X6 | Chain delay shown on the FX page; decide on Align chains by ear. | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
-| Later | No-delay compressor and limiter (Q5). | |
 
 ## 8. Risks
 
