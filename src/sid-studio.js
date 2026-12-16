@@ -1121,6 +1121,7 @@ const draftStore=createDraftStore(()=>window.localStorage);
 const DRAFT_TEXT={
  kitNotKept:'Your kit changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
  grooveNotKept:'Your pattern changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
+ sequenceNotKept:'Your step changes can’t be kept as a draft (browser storage is full or unavailable). Load anyway and lose them?',
  draftGone:'That draft is no longer kept'
 };
 // The drums as last loaded or saved, to tell whether they changed since (drafts plan D4).
@@ -1578,14 +1579,16 @@ catch(error){userSequenceStorageError=error.message||String(error)}
 // The library sequence the steps came from (null after a preset load or a file with several),
 // and the steps and rate as loaded or saved, to tell changes.
 let currentSequenceId=null,sequenceBaseline=null;
+// The factory phrase the steps started from, to name a draft of them; null otherwise.
+let sequenceSourceName=null;
 /** The steps, length and rate on the page, as a sequence. */
 function currentSequence(name){
  const known=userSequences.find(row=>row.id===currentSequenceId);
- return {name:name??known?.name??'Sequence',length:transport.sequence.length,
+ return {name:name??known?.name??sequenceSourceName??'Sequence',length:transport.sequence.length,
   steps:transport.sequence.steps.map(step=>({...step})),rate:Number($('gameRate').value)};
 }
 const sequenceContent=()=>{const {length,steps,rate}=currentSequence();return JSON.stringify({length,steps,rate})};
-function markSequenceLoaded(id=null){currentSequenceId=id;sequenceBaseline=sequenceContent()}
+function markSequenceLoaded(id=null,sourceName=null){currentSequenceId=id;sequenceSourceName=sourceName;sequenceBaseline=sequenceContent()}
 function sequenceChanged(){return sequenceBaseline===null||sequenceContent()!==sequenceBaseline}
 /** A built-in phrase counts as current while the Pattern picker shows it. */
 function currentSequenceLibraryId(){
@@ -1609,8 +1612,43 @@ function userSequenceIndex(id){
  if(index<0)throw new RangeError('Unknown sequence '+id);
  return index;
 }
-/** Puts one of My sequences on the page. */
+/**
+ * Before a library load replaces the steps: keeps them as a sequence draft when they were
+ * changed by hand since they were loaded or saved (plan G4). An untouched built-in phrase is
+ * not kept. False when the draft couldn't be kept and the person chose to keep what they have.
+ */
+function keepSequenceDraft(){
+ if($('gameArpStyle').value!=='custom'||!sequenceChanged())return true;
+ const sequence=currentSequence();
+ try{draftStore.keep({kind:'sequence',name:sequence.name,data:{sequence}});return true}
+ catch{return window.confirm(DRAFT_TEXT.sequenceNotKept)}
+}
+function sequenceDraft(id){
+ const draft=draftStore.list('sequence').find(row=>row.id===id);
+ if(!draft)throw new RangeError(DRAFT_TEXT.draftGone);
+ return draft;
+}
+/** Loads a sequence draft as the current, unsaved steps; it leaves Drafts. False when canceled. */
+function applySequenceDraft(id){
+ const draft=sequenceDraft(id);
+ if(!keepSequenceDraft())return false;
+ loadSequenceSteps(draft.data.sequence);
+ currentSequenceId=null;sequenceSourceName=draft.name;sequenceBaseline=null;
+ try{draftStore.remove(id)}catch{/* stays in Drafts; loading it again does no harm */}
+ traceStudio('game-sequence-draft',{id});
+ return true;
+}
+/** Saves a sequence draft in My sequences as `name`; the steps on the page stay as they are. */
+function saveSequenceDraft(id,name){
+ const draft=sequenceDraft(id);
+ const sequence={...draft.data.sequence,id:newUserSequenceId(),name:cleanPresetName(name)};
+ saveUserSequences([...userSequences,sequence]);
+ try{draftStore.remove(id)}catch{/* saved; the draft row stays until storage works */}
+ return sequence;
+}
+/** Puts one of My sequences on the page. False when the person kept their changed steps. */
 function loadUserSequence(sequence){
+ if(!keepSequenceDraft())return false;
  loadSequenceSteps(sequence);
  markSequenceLoaded(sequence.id);
  traceStudio('game-sequence',{id:sequence.id});
@@ -1620,9 +1658,10 @@ function loadUserSequence(sequence){
 function loadSequenceById(id){
  const factory=FACTORY_SEQUENCES.find(row=>row.id===id);
  if(factory){
+  if(!keepSequenceDraft())return false;
   $('gameArpStyle').value=factory.style;
   $('gameArpStyle').dispatchEvent(new Event('change',{bubbles:true}));
-  markSequenceLoaded(null);
+  markSequenceLoaded(null,factory.name);
   traceStudio('game-sequence',{id});
   return true;
  }
@@ -1668,6 +1707,10 @@ guard.part('Sequence library',()=>mountGameSequenceLibrary({
  isChanged:sequenceChanged,
  getCurrentSequence:()=>currentSequence(),
  getStorageError:()=>userSequenceStorageError,
+ getDrafts:()=>draftStore.list('sequence'),
+ applyDraft:applySequenceDraft,
+ saveDraft:saveSequenceDraft,
+ clearDrafts:()=>draftStore.clear('sequence'),
  loadSequence:loadSequenceById,
  saveAs:saveSequenceAs,
  saveOver:saveSequenceOver,

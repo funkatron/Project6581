@@ -1,25 +1,28 @@
 import {cleanPresetName,validatePresetSettings} from './preset-library.js?v=__BUILD_ID__';
 import {validateKitDefinition} from './drum-kits.js?v=__BUILD_ID__';
 import {validateDrumGroove} from './drum-groove.js?v=__BUILD_ID__';
+import {validateGameSequence} from './game-sequence-library.js?v=__BUILD_ID__';
 
 /**
- * Drafts (agents/drafts-plan.md, D2): a changed preset, kit or groove kept when loading another
+ * Drafts (agents/drafts-plan.md, D2): a changed preset, kit, groove or Game Arp sequence kept when loading another
  * one would replace it. No DOM: the caller passes the storage (localStorage, or a fake in tests).
  *
  * localStorage['project6581.drafts.v1'] = {version:1, drafts:[{id, kind, name, savedAt, data}]},
  * newest first, at most MAX_DRAFTS_PER_KIND of each kind. data is {settings} for a preset,
- * {kit} for a kit and {groove} for a groove, each checked by that kind's own validator.
+ * {kit} for a kit, {groove} for a groove and {sequence} for a Game Arp sequence, each checked
+ * by that kind's own validator.
  */
 
 export const DRAFTS_STORAGE_KEY='project6581.drafts.v1';
 export const DRAFTS_VERSION=1;
 export const MAX_DRAFTS_PER_KIND=20;
-export const DRAFT_KINDS=Object.freeze(['preset','kit','groove']);
+export const DRAFT_KINDS=Object.freeze(['preset','kit','groove','sequence']);
 
 const VALIDATE_DATA={
  preset:data=>({settings:validatePresetSettings(data?.settings)}),
  kit:data=>({kit:validateKitDefinition(data?.kit)}),
- groove:data=>({groove:validateDrumGroove(data?.groove)})
+ groove:data=>({groove:validateDrumGroove(data?.groove)}),
+ sequence:data=>({sequence:validateGameSequence(data?.sequence)})
 };
 
 export function newDraftId(){

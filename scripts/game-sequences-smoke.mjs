@@ -12,6 +12,8 @@
  *  5. Rename, Export (a .6581seq.json download), Delete, then Import of that file.
  *  6. A failing localStorage.setItem leaves the list unchanged and shows a message.
  *  7. Escape closes the dialog and focus returns to Sequences….
+ *  G4, drafts: an untouched built-in phrase leaves no draft; hand-changed steps replaced by a
+ *     library load are kept as a draft, which can be loaded back, saved as a sequence, or cleared.
  *  8. Axe on the open dialog: no serious or critical issues. No page errors.
  *
  * Needs dist/residfp.wasm and Chrome; playwright-core and axe-core in node_modules.
@@ -142,10 +144,34 @@ async function main(){
   await page.waitForFunction(()=>globalThis.__project6581Test.userSequences().length===1,null,{timeout:5000}).catch(()=>{});
   check('Import brings it back',(await userNames(page)).includes('Smoke seq 2'),JSON.stringify(await userNames(page)));
 
+  // Drafts (G4). Earlier loads above replaced hand-changed steps, so drafts may exist: clear first.
+  const draftCount=()=>page.locator('#sequenceDraftList button.preset-item').count();
+  if(await draftCount()){dialogAnswers.push(true);await page.click('#sequenceDraftsClear')}
+  check('drafts: Clear drafts empties the list',await draftCount()===0&&await page.isDisabled('#sequenceDraftsClear'));
+  await page.locator('#factorySequenceList button.preset-item').nth(0).click();
+  await page.locator('#factorySequenceList button.preset-item').nth(2).click();
+  check('drafts: an untouched built-in phrase leaves no draft',await draftCount()===0,String(await draftCount()));
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>document.querySelector('.seq-gate').click());
+  const handEdited=await current(page);
+  await page.click('#gameSequencesOpen');
+  await page.locator('#factorySequenceList button.preset-item').nth(0).click();
+  check('drafts: changed steps are kept when a load replaces them',await draftCount()===1,String(await draftCount()));
+  await page.locator('#sequenceDraftList button.preset-item').first().click();
+  check('drafts: loading the draft brings the steps back',await current(page)===handEdited);
+  check('drafts: a loaded draft leaves the list',await draftCount()===0);
+  await page.locator('#factorySequenceList button.preset-item').nth(1).click();
+  check('drafts: an unsaved loaded draft is kept again',await draftCount()===1);
+  dialogAnswers.push('From draft');
+  await page.locator('#sequenceDraftList button.draft-save').first().click();
+  check('drafts: Save… adds it to My sequences',(await userNames(page)).includes('From draft')&&await draftCount()===0,JSON.stringify(await userNames(page)));
+  await userItem(page,'From draft').click();
+  check('drafts: the saved draft loads with the same steps',await current(page)===handEdited);
+
   await page.evaluate(()=>{globalThis.Storage.prototype.setItem=()=>{throw new Error('quota')}});
   dialogAnswers.push('Will not save');
   await page.click('#gameSequenceSaveAs');
-  check('failing storage: list unchanged',(await userNames(page)).length===1,JSON.stringify(await userNames(page)));
+  check('failing storage: list unchanged',(await userNames(page)).length===2,JSON.stringify(await userNames(page)));
   check('failing storage: a message is shown',(await page.textContent('#gameSequenceStatus')).trim().length>0);
 
   await page.addScriptTag({path:axePath});

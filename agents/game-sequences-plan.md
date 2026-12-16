@@ -1,6 +1,6 @@
 # Game Arp sequences: save, load, import, export
 
-Status: plan approved by Edward 2026-12-16 (answers in section 2). Slices G1–G5 follow. ROADMAP: "Planned: load and save Game Arp sequences".
+Status: plan approved by Edward 2026-12-16 (answers in section 2). Slices G1–G5 are built (#414, #415, and the drafts and docs PR); the iPad check is open. ROADMAP: "Planned: load and save Game Arp sequences".
 
 ## 1. Goal
 

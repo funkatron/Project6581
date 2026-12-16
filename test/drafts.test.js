@@ -185,3 +185,15 @@ test('a load keeps one draft per changed item it replaces, unless a wider draft 
  // A preset without drums replaces only the preset.
  assert.deepEqual(draftsForLoad({kitChanged:true,grooveChanged:true,replaces:['preset']}),[]);
 });
+
+test('a sequence draft is kept, validated and listed under its own kind',async()=>{
+ const {FACTORY_SEQUENCES}=await import('../src/game-sequence-library.js');
+ const {name,length,steps,rate}=FACTORY_SEQUENCES[0];
+ const storage=memoryStorage();
+ keepDraft(storage,{kind:'sequence',name:'My steps',data:{sequence:{name:'My steps',length,steps,rate}}},1000);
+ const {drafts}=readDrafts(storage);
+ assert.equal(draftsOfKind(drafts,'sequence').length,1);
+ assert.equal(draftsOfKind(drafts,'groove').length,0);
+ assert.deepEqual(drafts[0].data.sequence.steps,steps);
+ assert.throws(()=>validateDraft({...drafts[0],data:{sequence:{name,length:5,steps,rate}}}));
+});
