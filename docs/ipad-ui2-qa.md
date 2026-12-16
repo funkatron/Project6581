@@ -49,6 +49,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] Rec and Panic work; recording status and the download link appear under the bar.
 - [ ] ☰ → Full screen enters and exits. Exit using Safari’s gesture and confirm the menu item resets. Check Enable Audio, the keyboard and Prefs in landscape before and after entering full screen.
 - [ ] Prefs shows Engine status, Recording format and About/Diagnostics; Preferences and the ☰ Studio button light red when the engine needs a retry.
+- [ ] Diagnostics → Effects cost: Measure effects fills the table within about 10 seconds (latency and load per effect). Note the numbers from the iPad; they feed the insert-effects plan.
 - [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns all master effects off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
 - [ ] Master meter moves with the sound.

@@ -524,6 +524,7 @@
 .ss-diag__lcd{margin:0;padding:calc(10 * var(--u)) calc(12 * var(--u));border-radius:calc(2 * var(--u));background:var(--bar);color:var(--bar-ink);font:calc(12 * var(--u))/1.5 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;-webkit-user-select:text;user-select:text}
 .ss-diag__lcd[hidden]{display:none}
 .ss-diag__report{min-height:calc(72 * var(--u));max-height:calc(220 * var(--u))}
+.ss-diag__report--tall{max-height:calc(420 * var(--u))}
 .ss-diag__log{flex:1 1 0;min-height:calc(160 * var(--u))}
 @media(max-width:820px){
  #diagPanel.ss-diag{display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}

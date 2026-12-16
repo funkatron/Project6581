@@ -54,6 +54,7 @@ export function mountStudioTestHooks({
  importUserKits,
  getUserKits,
  getUserSequences,
+ measureFx,
  getPlayback,
  getStartupFailures,
 }){
@@ -115,6 +116,7 @@ export function mountStudioTestHooks({
   importUserKits:text=>importUserKits(text),
   userKits:()=>getUserKits?.()??[],
   userSequences:()=>getUserSequences?.()??[],
+  measureFx:()=>measureFx?.()??null,
   /** Drums and synth phrase: running flags, steps and the Game Arp sequence (drafts plan D1). */
   playback:()=>getPlayback?.()??null,
  };
