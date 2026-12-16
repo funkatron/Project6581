@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMasterFxBus} from '../src/master-fx-bus.js';
-import {FX_METER_TAPS,fxLevelsFromEvent,formatReduction,onFxLevels,publishFxLevels} from '../src/fx-levels.js';
+import {FX_METER_TAPS,fxLevelsFromEvent,formatReduction,formatSplitReduction,onFxLevels,publishFxLevels} from '../src/fx-levels.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
@@ -83,8 +83,21 @@ test('levels: flat peaks to named stereo pairs; reduction readout text',()=>{
 test('engine wiring: meter node on the taps, levels reach the UI through onStatus',()=>{
  const audio=read('src/create-residfp-audio.js');
  assert.match(audio,/context\.audioWorklet\.addModule\('\.\/src\/fx-meter-worklet\.js\?v='\+version\)/);
- assert.match(audio,/new AudioWorkletNode\(context,'fx-meter-processor',\{numberOfInputs:bus\.meterTaps\.length,numberOfOutputs:0,channelCount:2\}\)/);
- assert.match(audio,/onStatus\(\{type:'fx-levels',peaks:data\.peaks,reduction:bus\.reduction\?\.\(\)\?\?null\}\);/);
+ assert.match(audio,/new AudioWorkletNode\(context,'fx-meter-processor',\{numberOfInputs:bus\.meterTaps\.length\*2,numberOfOutputs:0,channelCount:2\}\)/);
+ assert.match(audio,/onStatus\(\{type:'fx-levels',peaks:data\.peaks\.subarray\(0,half\),reduction:/);
  assert.match(read('src/sid-studio.js'),/if\(event\?\.type==='fx-levels'\)\{if\(current\(\)&&!visualPaused\(\)\)timeVisualWork\('fxMeterDispatch',\(\)=>publishFxLevels\(event\)\);return\}/);
  assert.match(read('src/ui2/page-fx.js'),/onFxLevels\(levels=>\{/);
+});
+
+test('split outputs: the drums chain is reported on its own, never merged with the synth',()=>{
+ const stereo=fxLevelsFromEvent({peaks:Float32Array.from([0.1,0.2]),reduction:{compressor:-3,limiter:0}});
+ assert.equal(stereo.drums,null);
+ const split=fxLevelsFromEvent({peaks:Float32Array.from([0.1,0.2]),reduction:{compressor:-3,limiter:0},
+  drums:{peaks:Float32Array.from([0.5,0.75]),reduction:{compressor:-1,limiter:-6}}});
+ assert.deepEqual(split.post.distortion.map(v=>+v.toFixed(2)),[0.1,0.2]);
+ assert.deepEqual(split.reduction,{compressor:-3,limiter:0});
+ assert.deepEqual(split.drums.post.distortion,[0.5,0.75]);
+ assert.deepEqual(split.drums.reduction,{compressor:-1,limiter:-6});
+ assert.equal(typeof formatSplitReduction(-3,-1),'string');
+ assert.notEqual(formatSplitReduction(-3,-1),formatSplitReduction(-1,-3));
 });

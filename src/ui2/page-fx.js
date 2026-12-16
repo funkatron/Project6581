@@ -18,7 +18,7 @@ import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule} from './module.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
-import {onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
+import {onFxLevels,formatReduction,formatSplitReduction} from '../fx-levels.js?v=__BUILD_ID__';
 import {fxBypassState,FX_SECTIONS} from './fx-logic.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
@@ -70,15 +70,32 @@ function join(doc){
   line(doc,12,68,20,68),poly(doc,'polygon','14,60 24,68 14,76'));
  return s;
 }
+// One stereo meter in stereo. With split outputs a second one appears: synth left, drums right.
 function postMeter(doc,title){
  const box=el(doc,'div','ss-fx-post');
  box.append(el(doc,'span','ss-fx-post__lab','Post'));
+ const pair=el(doc,'div','ss-fx-post__pair');
  const meter=createMeter({cells:24,channels:2,label:title+' output level, left and right',doc});
+ const drums=createMeter({cells:24,channels:2,label:title+' drums output level, left and right',doc});
+ drums.element.hidden=true;
+ pair.append(meter.element,drums.element);
  const lr=el(doc,'div','ss-fx-lr');
  lr.setAttribute('aria-hidden','true');
- lr.append(el(doc,'span','','L'),el(doc,'span','','R'));
- box.append(meter.element,lr);
- return {element:box,meter};
+ const captions=['L','R'].map(text=>el(doc,'span','',text));
+ lr.append(...captions);
+ box.append(pair,lr);
+ let split=false;
+ const setSplit=on=>{
+  if(on===split)return;
+  split=on;
+  drums.element.hidden=!on;
+  box.classList.toggle('is-split',on);
+  captions[0].textContent=on?'Syn':'L';
+  captions[1].textContent=on?'Drm':'R';
+  meter.element.setAttribute('aria-label',title+(on?' synth':'')+' output level, left and right');
+  if(!on)drums.set(0,0);
+ };
+ return {element:box,meter,drums,setSplit};
 }
 
 export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHelp=openHelp}={}){
@@ -139,7 +156,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   const body=el(doc,'div','ss-fx-body');
   const post=postMeter(doc,spec.title);
   body.append(faders,post.element);
-  meters[spec.key]=post.meter;
+  meters[spec.key]=post;
   module.body.append(top,body);
   // On, toggles, selects.
   for(const item of spec.top){
@@ -224,12 +241,18 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  onPresetState(soon);
  // Live levels (E7): post meters and gain reduction, at the worklet's UI rate.
  onFxLevels(levels=>{
-  for(const [key,meter] of Object.entries(meters)){
+  const drums=levels.drums;
+  for(const [key,post] of Object.entries(meters)){
    const [l,r]=levels.post[key]??[0,0];
-   meter.set(meterDisplayFraction(l),meterDisplayFraction(r));
+   post.meter.set(meterDisplayFraction(l),meterDisplayFraction(r));
+   post.setSplit(Boolean(drums));
+   if(drums){
+    const [dl,dr]=drums.post[key]??[0,0];
+    post.drums.set(meterDisplayFraction(dl),meterDisplayFraction(dr));
+   }
   }
   for(const [key,lcd] of Object.entries(reductions)){
-   const text=formatReduction(levels.reduction[key]);
+   const text=drums?formatSplitReduction(levels.reduction[key],drums.reduction[key]):formatReduction(levels.reduction[key]);
    if(lcd.textContent!==text)lcd.textContent=text;
   }
  });

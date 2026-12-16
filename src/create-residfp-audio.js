@@ -118,12 +118,16 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
     if(bus?.meterTaps&&!meterLoadError){
       try{
-        meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:bus.meterTaps.length,numberOfOutputs:0,channelCount:2});
+        meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:bus.meterTaps.length*2,numberOfOutputs:0,channelCount:2});
         bus.meterTaps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
         meter.port.onmessage=({data})=>{
           if(closed||data?.type!=='fx-peaks')return;
-          onStatus({type:'fx-levels',peaks:data.peaks,reduction:bus.reduction?.()??null});
+          // Inputs: the synth chain's taps, then the drums chain's (live only while split).
+          const half=bus.meterTaps.length*2,split=layout?.state().active==='split';
+          onStatus({type:'fx-levels',peaks:data.peaks.subarray(0,half),reduction:bus.reduction?.()??null,
+            drums:split?{peaks:data.peaks.subarray(half),reduction:layout.drumsReduction()}:null});
         };
+        layout?.setMeter(meter);
       }catch(error){
         meter=null;
         eventLog?.add('fx-meter-failed',{contextId,error:String(error?.message??error)});
