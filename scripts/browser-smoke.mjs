@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 
 const engines = process.env.BROWSER === 'both' || !process.env.BROWSER
   ? ['chromium', 'webkit'] : [process.env.BROWSER];
-const url = 'http://127.0.0.1:8765/';
+// Test hooks give the engine state as data, so nothing here depends on label or status wording.
+const url = 'http://127.0.0.1:8765/?testHooks=1';
 let failures = 0;
 for (const engine of engines) {
   if (!({ chromium, webkit })[engine]) throw new Error('Unsupported browser: ' + engine);
@@ -69,10 +70,10 @@ for (const engine of engines) {
     // S4: each chip opens its panel over the page; Esc closes it and focus returns to the chip.
     const drumSheet = () => page.evaluate(() => { const s = document.querySelector('.ss-dsheet'); return { open: !s.hidden, kind: s.dataset.kind }; });
     // P.Env opens the SYNTH page's pitch sheet (its own instance on DRUMS, SID 4–6 tabs).
-    const drumPitch = () => page.evaluate(() => { const s = document.querySelector('#drumPanel .ss-pitchsheet'); return { open: !s.hidden, tab: s.querySelector('[role=tab][aria-selected=true]')?.textContent }; });
+    const drumPitch = () => page.evaluate(() => { const s = document.querySelector('#drumPanel .ss-pitchsheet'); return { open: !s.hidden, tab: [...s.querySelectorAll('[role=tab]')].findIndex(t => t.getAttribute('aria-selected') === 'true') }; });
     const penvChip = page.locator('.ss-dsid[data-drum-bus="1"] .ss-dsid__chip--penv');
     await penvChip.click();
-    assert.deepEqual(await drumPitch(), { open: true, tab: 'SID 5 Snare' }, 'P.Env opens the pitch sheet on SID 5');
+    assert.deepEqual(await drumPitch(), { open: true, tab: 1 }, 'P.Env opens the pitch sheet on SID 5');
     await page.keyboard.press('Escape');
     assert.equal((await drumPitch()).open, false, 'the pitch sheet closes on Esc');
     assert.equal(await penvChip.evaluate(node => node === document.activeElement), true, 'focus back on the P.Env chip');
@@ -89,10 +90,8 @@ for (const engine of engines) {
     // The engine must actually finish initialization, not merely display its UI.
     const waitReady = async (model, timeout = 25000) => {
       await page.waitForFunction(expected => {
-        const status = document.querySelector('#sidEngineStatus')?.textContent || '';
         const led = document.querySelector('#sidLed')?.dataset.state;
-        return (led === 'on' || led === 'ready') &&
-          (status.includes(String(expected)) || status.includes('SID ready'));
+        return (led === 'on' || led === 'ready') && globalThis.__project6581Test?.sidModel() === expected;
       }, model, { timeout });
       const state = await page.locator('#sidLed').getAttribute('data-state');
       const status = await page.locator('#sidEngineStatus').textContent();
@@ -102,21 +101,19 @@ for (const engine of engines) {
     };
     await waitReady(6581);
     // Step 3 probe: pure sequencing modules load as ES modules in the AudioWorklet.
-    await page.waitForFunction(() => /Worklet sequencer modules: (?!not reported)/
-      .test(document.querySelector('#audioTimingSummary')?.textContent || ''), null, { timeout: 10000 });
-    const sequencerLine = (await page.locator('#audioTimingSummary').textContent())
-      .split('\n').find(line => line.startsWith('Worklet sequencer modules:'));
-    console.log(engine + ' ' + sequencerLine);
-    assert.equal(sequencerLine, 'Worklet sequencer modules: ready (self-test passed)');
-    // Mirror and shadow lines redraw only while Audio timing is open.
+    const timing = () => page.evaluate(() => globalThis.__project6581Test.audioTiming());
+    await page.waitForFunction(() => globalThis.__project6581Test.audioTiming().sequencerModules, null, { timeout: 10000 });
+    const support = (await timing()).sequencerModules;
+    console.log(engine + ' worklet sequencer modules: ' + JSON.stringify(support));
+    assert.equal(support.available, true, 'sequencer modules load in the worklet');
+    assert.equal(support.selfTest?.ok, true, 'sequencer self-test passes');
+    // Mirror and shadow reports are requested only while Audio timing is open.
     await page.evaluate(() => { document.getElementById('audioTimingDetails').open = true; });
     // The first report (the reset) is immediate; the full state follows within ~250 ms.
-    await page.waitForFunction(() => /Worklet sequencer mirror: revision \d+, in sync · transport ✓ · voices 3\/3 · drum lanes 4\/4 · drum buses 3\/3 · allocation ✓/
-      .test(document.querySelector('#audioTimingSummary')?.textContent || ''), null, { timeout: 10000 });
-    const mirrorLine = (await page.locator('#audioTimingSummary').textContent())
-      .split('\n').find(line => line.startsWith('Worklet sequencer mirror:'));
-    console.log(engine + ' ' + mirrorLine);
-    assert.match(mirrorLine, /voices 3\/3 · drum lanes 4\/4 · drum buses 3\/3 · allocation ✓/);
+    const mirrorComplete = m => m?.state === 'in-sync' && m.summary?.transport === true && m.summary.voices === 3
+      && m.summary.drumLanes === 4 && m.summary.drumBuses === 3 && m.summary.instrument === true;
+    await page.waitForFunction('(' + mirrorComplete + ')(globalThis.__project6581Test.audioTiming().sequencerMirror)', null, { timeout: 10000 });
+    console.log(engine + ' worklet sequencer mirror: ' + JSON.stringify((await timing()).sequencerMirror?.summary));
     // Step 3c-3: worklet drum timing is on by default; first run the page timer path (setting off).
     const setWorkletDrums = on => page.evaluate(value => {
       const input = document.getElementById('workletDrumTiming');
@@ -127,30 +124,23 @@ for (const engine of engines) {
     await setWorkletDrums(false);
     // Step 3b: run the drum preview and let the worklet shadow clock compare at least 16 steps.
     await page.evaluate(() => document.getElementById('drumSeqRun').click());
-    await page.waitForFunction(() => {
-      const match = /Drum shadow clock: (\d+) steps/.exec(document.querySelector('#audioTimingSummary')?.textContent || '');
-      return match && Number(match[1]) >= 16;
-    }, null, { timeout: 15000 });
+    await page.waitForFunction(() => globalThis.__project6581Test.audioTiming().drumShadow?.compared >= 16, null, { timeout: 15000 });
     await page.evaluate(() => document.getElementById('drumSeqStop').click());
-    const shadowLine = (await page.locator('#audioTimingSummary').textContent())
-      .split('\n').find(line => line.startsWith('Drum shadow clock:'));
-    console.log(engine + ' ' + shadowLine);
-    const [, compared, matched] = /(\d+) steps · hits match (\d+)\//.exec(shadowLine);
-    assert.equal(matched, compared, 'worklet shadow hits differ from the page');
+    const shadow = (await timing()).drumShadow;
+    console.log(engine + ' drum shadow clock: ' + JSON.stringify(shadow));
+    assert.equal(shadow.hitsMatch, shadow.compared, 'worklet shadow hits differ from the page');
     // Step 3c-2: Prefs → Worklet drum timing on; the worklet plays the preview.
     await setWorkletDrums(true);
-    assert.match(await page.locator('#workletDrumTimingStatus').textContent(), /^On: the audio engine plays the drums/);
+    assert.equal((await timing()).workletDrumTiming?.active, true, 'worklet drum timing is active');
     await page.evaluate(() => document.getElementById('drumSeqRun').click());
     await page.waitForFunction(() => {
-      const text = document.querySelector('#audioTimingSummary')?.textContent || '';
-      const match = /worklet played (\d+) hits/.exec(text);
-      return text.includes('Drum timing: worklet plays the drums') && match && Number(match[1]) >= 16;
+      const t = globalThis.__project6581Test.audioTiming();
+      return t.workletDrumTiming?.playing === true && t.drumShadow?.workletHits >= 16;
     }, null, { timeout: 15000 });
     await page.evaluate(() => document.getElementById('drumSeqStop').click());
-    const workletLine = (await page.locator('#audioTimingSummary').textContent())
-      .split('\n').find(line => line.startsWith('Drum shadow clock:'));
-    console.log(engine + ' ' + workletLine);
-    assert.doesNotMatch(workletLine, /worklet skipped/);
+    const workletShadow = (await timing()).drumShadow;
+    console.log(engine + ' worklet drums: ' + JSON.stringify(workletShadow));
+    assert.deepEqual(Object.keys(workletShadow.workletSkipped ?? {}), [], 'the worklet skipped no drum hits');
     const initialWasmFetches = await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(entry => entry.name.includes('/dist/residfp.wasm')).length);
     assert.equal(initialWasmFetches, 1, 'initial SID startup must fetch WASM once');
@@ -171,11 +161,10 @@ for (const engine of engines) {
       }, String(model));
       try {
         await page.waitForFunction(expected => {
-          const status = document.querySelector('#sidEngineStatus')?.textContent || '';
           const led = document.querySelector('#sidLed')?.dataset.state;
           const selected = document.querySelector('[data-engine="0"] select[data-prop="model"]')?.value;
           return (led === 'on' || led === 'ready') &&
-            status.includes(String(expected)) &&
+            globalThis.__project6581Test?.sidModel() === expected &&
             selected === String(expected);
         }, model, { timeout: 25000 });
       } catch (error) {
@@ -220,11 +209,10 @@ for (const engine of engines) {
     const presetStarted = Date.now();
     await preset.click();
     await page.waitForFunction(() => {
-      const status = document.querySelector('#sidEngineStatus')?.textContent || '';
       return document.querySelector('[data-engine="0"] select[data-prop="model"]')?.value === '8580'
         && (document.querySelector('#sidLed')?.dataset.state === 'on'
           || document.querySelector('#sidLed')?.dataset.state === 'ready')
-        && status.includes('8580')
+        && globalThis.__project6581Test?.sidModel() === 8580
         && document.querySelector('#presetDialog')?.open === false;
     }, null, { timeout: 25000 });
     const presetElapsed = Date.now() - presetStarted;

@@ -41,6 +41,8 @@ export function mountStudioTestHooks({
  setMasterBpm,
  capturePcmWav,
  getMidiClock,
+ getAudioTiming,
+ getSidModel,
  getMasterTempo,
  panic,
  applyDrumKit,
@@ -86,6 +88,14 @@ export function mountStudioTestHooks({
   },
   /** The MIDI clock follower's snapshot: source, bpm, transport, re-anchors, following. */
   midiClock:()=>getMidiClock?.()??null,
+  /** Worklet sequencer reports as data (support, mirror, drum shadow, worklet drum timing). */
+  audioTiming:()=>{
+   const t=getAudioTiming?.()??{};
+   return JSON.parse(JSON.stringify({sequencerModules:t.sequencerModules??null,sequencerMirror:t.sequencerMirror??null,
+    drumShadow:t.drumShadow??null,workletDrumTiming:t.workletDrumTiming??null}));
+  },
+  /** The SID model the running engine was built for (6581 or 8580), or null. */
+  sidModel:()=>getSidModel?.()??null,
   /** The tempo LFOs and the delay use ({bpm, fxBpm}) and the master BPM slider's own value. */
   masterTempo:()=>getMasterTempo?.()??null,
   exportStudioTrace:()=>studioTrace.snapshot(),
