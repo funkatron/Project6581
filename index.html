@@ -21,7 +21,17 @@
  <form id="presetSaveForm" class="preset-save-form" novalidate>
   <div class="preset-dialog-header"><h2 id="presetSaveTitle">Save preset</h2></div>
   <label class="preset-save-name">Name <input id="presetSaveName" type="text" maxlength="64" required autocomplete="off" aria-describedby="presetSaveError"></label>
-  <label class="preset-save-drums"><input id="presetSaveDrums" type="checkbox"> Include drum kit and pattern</label>
+  <div id="presetSaveParts" class="preset-save-parts" role="group" aria-labelledby="presetSavePartsTitle">
+   <div class="preset-save-quick"><span id="presetSavePartsTitle">Save in this preset</span><button id="presetSaveAll" type="button">All</button><button id="presetSaveSoundOnly" type="button">Sound only</button></div>
+   <div class="preset-save-grid">
+    <div class="preset-save-part preset-save-fixed"><span>Synth sound</span><small>Always saved</small></div>
+    <label class="preset-save-part"><input id="presetSaveEffects" type="checkbox" data-part="effects"><span>Synth effects</span><small>Synth chain and master stage</small></label>
+    <label class="preset-save-part"><input id="presetSaveKit" type="checkbox" data-part="kit"><span>Drum kit</span><small>Kit, drum SIDs, drum LFOs, drum effects</small></label>
+    <label class="preset-save-part"><input id="presetSavePattern" type="checkbox" data-part="pattern"><span>Drum pattern</span><small>Steps, rate and length</small></label>
+    <label class="preset-save-part"><input id="presetSavePhrase" type="checkbox" data-part="phrase"><span>Phrase</span><small>Arpeggiator, Game Arp, scale, chord</small></label>
+    <label class="preset-save-part"><input id="presetSaveTempo" type="checkbox" data-part="tempo"><span>Tempo</span><small>Master BPM</small></label>
+   </div>
+  </div>
   <output id="presetSaveError" role="alert"></output>
   <div class="preset-actions"><button id="presetSaveConfirm" type="submit">Save</button><button id="presetSaveCancel" type="button">Cancel</button></div>
  </form>

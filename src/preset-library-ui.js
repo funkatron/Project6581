@@ -1,19 +1,27 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,presetPartsFor,presetPartsOf,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,PRESET_PARTS,presetPartsFor,presetPartsOf,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
-/** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
+/** Save as: the parts ticked the last time, as a JSON list. */
+export const PRESET_SAVE_PARTS_KEY='project6581.preset-save-parts';
+/** The one switch this replaced ('yes' / 'no'); still read once so the old choice carries over. */
 export const PRESET_SAVE_DRUMS_KEY='project6581.preset-save-include-drums';
-/** The remembered choice; off the first time and when storage can't be read (private mode). */
-export function includeDrumsDefault(storage){
- try{return storage?.getItem(PRESET_SAVE_DRUMS_KEY)==='yes'}
- catch{return false}
+/** The parts to tick for a new save: all the first time, then as last used. Unreadable storage gives all. */
+export function savePartsDefault(storage){
+ try{
+  const stored=JSON.parse(storage?.getItem(PRESET_SAVE_PARTS_KEY)??'null');
+  if(Array.isArray(stored))return PRESET_PARTS.filter(part=>part==='sound'||stored.includes(part));
+  if(storage?.getItem(PRESET_SAVE_DRUMS_KEY)==='no')return presetPartsFor({includeDrums:false});
+ }catch{/* all parts */}
+ return [...PRESET_PARTS];
 }
-/** Remembers the choice; when storage can't be written it just isn't remembered. */
-export function rememberIncludeDrums(storage,on){
- try{storage?.setItem(PRESET_SAVE_DRUMS_KEY,on?'yes':'no')}
+/** Remembers the ticked parts; when storage can't be written they just aren't remembered. */
+export function rememberSaveParts(storage,parts){
+ try{storage?.setItem(PRESET_SAVE_PARTS_KEY,JSON.stringify(PRESET_PARTS.filter(part=>parts.includes(part))))}
  catch{/* not remembered */}
 }
+/** Library rows: the short mark and the spoken name of each optional part. */
+export const PRESET_PART_MARKS=Object.freeze({effects:['FX','synth effects'],kit:['KIT','drum kit'],pattern:['PAT','drum pattern'],phrase:['PHR','phrase'],tempo:['BPM','tempo']});
 function browserStorage(){
  try{return window.localStorage}
  catch{return null}
@@ -81,6 +89,18 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   // Plain refreshes (current patch name, unsaved marker) stay in the dialog only.
   if(announce)announceStatus(message);
  }
+ /** The five part marks of a library row: filled for a part the preset holds, outlined for one it leaves alone. */
+ function partMarks(settings){
+  const marks=document.createElement('span');marks.className='preset-parts';marks.setAttribute('role','img');
+  const held=[];
+  for(const [part,[mark,spoken]] of Object.entries(PRESET_PART_MARKS)){
+   const on=presetHasPart(settings,part);
+   const tag=document.createElement('span');tag.className='preset-part'+(on?'':' is-off');tag.textContent=mark;
+   marks.append(tag);if(on)held.push(spoken);
+  }
+  marks.setAttribute('aria-label',held.length?', with '+held.join(', '):', synth sound only');
+  return marks;
+ }
  function renderPresetLibrary(message=null){
   const loading=isLoading();
   const selected=selectedPreset?selectedPreset.kind+':'+selectedPreset.id:null;
@@ -110,7 +130,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
     const button=document.createElement('button');
     button.type='button';button.className='preset-item';
     button.dataset.kind=kind;button.dataset.id=preset.id;
-    button.append(document.createTextNode(preset.name));
+    button.append(document.createTextNode(preset.name),partMarks(preset.settings));
     if(kind==='factory'){
      const category=document.createElement('span');
      category.className='preset-item-category';category.textContent=preset.category;
@@ -311,21 +331,30 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   next[index]={...next[index],settings:snapshotFor(next[index])};
   savePresetList(next);presetDirty=false;renderPresetLibrary('Saved '+next[index].name);
  }));
- // Save as: a dialog over the library with the name and "Include drum kit and pattern".
+ // Save as: a dialog over the library with the name and the parts to save.
  const saveDialog=$('presetSaveDialog');
  function showSaveError(message){
   $('presetSaveError').textContent=message;
   $('presetSaveName').setAttribute('aria-invalid',String(Boolean(message)));
  }
+ const partBoxes=[...$('presetSaveParts').querySelectorAll('input[data-part]')];
+ const tickedParts=()=>PRESET_PARTS.filter(part=>part==='sound'||partBoxes.some(box=>box.dataset.part===part&&box.checked&&!box.disabled));
+ const tickAll=on=>{for(const box of partBoxes)if(!box.disabled)box.checked=on};
+ $('presetSaveAll').addEventListener('click',()=>tickAll(true));
+ $('presetSaveSoundOnly').addEventListener('click',()=>tickAll(false));
  // Save… on a draft row saves that draft's settings; the current sound is left as it is.
  let savingDraft=null;
  function openSaveDialog(draft=null){
   if(isLoading())return;
   savingDraft=draft;
-  const draftHasDrums=!draft||presetHasPart(draft.data.settings,'kit');
   $('presetSaveName').value=draft?.name||currentPreset()?.name||draftName||'My SID Sound';
-  $('presetSaveDrums').checked=draft?draftHasDrums:includeDrumsDefault(browserStorage());
-  $('presetSaveDrums').disabled=Boolean(draft)&&!draftHasDrums;
+  // A draft offers only the parts it holds; saving over your own preset starts as that preset; a new save as last used.
+  const loaded=selectedPreset?.kind==='user'?currentPreset():null;
+  const start=draft?presetPartsOf(draft.data.settings):loaded?presetPartsOf(loaded.settings):savePartsDefault(browserStorage());
+  for(const box of partBoxes){
+   box.checked=start.includes(box.dataset.part);
+   box.disabled=Boolean(draft)&&!box.checked;
+  }
   showSaveError('');
   saveDialog.showModal();
   $('presetSaveName').select();
@@ -335,7 +364,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  $('presetSaveCancel').addEventListener('click',closeSaveDialog);
  // Cancel, Escape and a finished save all close here: back to Save as.
  saveDialog.addEventListener('close',()=>{
-  savingDraft=null;$('presetSaveDrums').disabled=false;
+  savingDraft=null;for(const box of partBoxes)box.disabled=false;
   $('presetSaveAs').focus();
  });
  $('presetSaveForm').addEventListener('submit',event=>{
@@ -345,19 +374,19 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    const name=cleanPresetName($('presetSaveName').value);
    if(userPresets.some(preset=>preset.name.toLowerCase()===name.toLowerCase()))
     throw new Error('That name already exists. Choose a different name or use Save.');
-   const includeDrums=$('presetSaveDrums').checked;
+   const parts=tickedParts();
    if(savingDraft){
     const draft=savingDraft;
-    const settings=stripPresetParts(withPresetParts(draft.data.settings,presetPartsFor({includeDrums:includeDrums&&presetHasPart(draft.data.settings,'kit')})));
+    const settings=stripPresetParts(withPresetParts(draft.data.settings,parts.filter(part=>presetHasPart(draft.data.settings,part))));
     savePresetList([...userPresets,{id:newPresetId(),name,settings}]);
     try{drafts.remove(draft.id)}catch{/* saved; the draft row stays until storage works */}
     renderPresetLibrary(TEXT.draftSaved(name));
     closeSaveDialog();
     return;
    }
-   const preset={id:newPresetId(),name,settings:snapshotPresetSettings({includeDrums})};
+   const preset={id:newPresetId(),name,settings:snapshotPresetSettings({parts})};
    savePresetList([...userPresets,preset]);
-   rememberIncludeDrums(browserStorage(),includeDrums);
+   rememberSaveParts(browserStorage(),parts);
    selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;phraseKept=false;renderPresetLibrary('Saved '+name);
    closeSaveDialog();
   }catch(error){
@@ -385,9 +414,9 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  $('presetExport').addEventListener('click',()=>guardPresetAction(()=>{
   const preset=currentPreset();
   const name=preset?.name||draftName||'Current sound';
-  // A user preset exports with its own choice of drums; anything else with the remembered one.
-  const includeDrums=selectedPreset?.kind==='user'&&preset?presetHasPart(preset.settings,'kit'):includeDrumsDefault(browserStorage());
-  const data=exportPreset({name,settings:snapshotPresetSettings({includeDrums})});
+  // A user preset exports with the parts it holds; anything else with the parts last ticked in Save as.
+  const parts=selectedPreset?.kind==='user'&&preset?presetPartsOf(preset.settings):savePartsDefault(browserStorage());
+  const data=exportPreset({name,settings:snapshotPresetSettings({parts})});
   exportPresetFile(data,'project6581-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json');
  }));
  $('presetExportBank').addEventListener('click',()=>guardPresetAction(()=>{

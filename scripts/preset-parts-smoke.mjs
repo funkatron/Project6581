@@ -93,7 +93,7 @@ async function saveAs(page,name){
  if(!await page.locator('#presetDialog').evaluate(dialog=>dialog.open))await page.locator('#presetOpen').click();
  await page.locator('#presetSaveAs').click();
  await page.locator('#presetSaveName').fill(name);
- await page.locator('#presetSaveDrums').setChecked(true);
+ await page.locator('#presetSaveAll').click();
  await page.locator('#presetSaveConfirm').click();
  await page.locator('#presetClose').click();
 }

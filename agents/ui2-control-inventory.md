@@ -456,7 +456,13 @@ Every v2 page must adopt each control listed for it (see `agents/ui2-architectur
 | #recordToggle | button | Record |  |  | click | midi-buttons.test.js, recording-integration.test.js, sid-startup.test.js, step-sequencer-ui.test.js | midi-buttons.js, midi-map-targets.js, sid-studio.js, index.html |
 | #panic | button | Stop all notes |  |  | click | arp-key-integration.test.js, live-sid-controller.test.js, midi-map-mode.test.js, note-controller-switch.test.js, note-writes.test.js, studio-trace-log.test.js, worklet-note-controller.test.js | midi-map-targets.js, sid-studio.js, worklet-note-controller.js, index.html |
 | #presetSaveName | text | Name |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
-| #presetSaveDrums | checkbox | Include drum kit and pattern |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSaveEffects | checkbox | Synth effects |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSaveKit | checkbox | Drum kit |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSavePattern | checkbox | Drum pattern |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSavePhrase | checkbox | Phrase |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSaveTempo | checkbox | Tempo |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSaveAll | button | All |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
+| #presetSaveSoundOnly | button | Sound only |  |  |  | preset-save-dialog.test.js | preset-library-ui.js, index.html |
 | #presetSaveConfirm | button | Save |  |  |  | preset-save-dialog.test.js | index.html |
 | #presetSaveCancel | button | Cancel |  |  | click | preset-save-dialog.test.js | preset-library-ui.js, index.html |
 | [data-help=drum-kits][data-help-bound=1] | button | Help: drum kits |  |  |  |  |  |

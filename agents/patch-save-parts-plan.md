@@ -70,6 +70,8 @@ Questions 2, 3 and 5 are still open; the plan's answer is used until Edward says
 | P2 | Done. Studio: load applies only the parts held; snapshot, "changed" and drafts go by part. `scripts/preset-parts-smoke.mjs` leaves out each part in turn. Found on the way: an effects edit did not mark the patch as changed until something else did; it does now. | `feat:` |
 | P3 | Save dialog with the tick boxes (art board first), part marks in the library, help text, iPad checklist. | `feat:` |
 
+**P3 built (Edward chose art board option B, 2026-12-16):** the parts are lit buttons in a two-column grid with **All** and **Sound only**; library rows show the five marks, filled or outlined. Save as starts from the loaded preset's parts when it is one of yours, otherwise from the parts last ticked (all the first time). Export of an unsaved or factory sound uses the parts last ticked. Art board: https://claude.ai/artifact/41KZ8L3sS66rGCJ2pttWZf
+
 ## 8. Risks
 
 - **"Changed" and drafts** are where mistakes would show: a patch marked changed when it is not, or a draft that drops a part. P2 gets a smoke per part.
