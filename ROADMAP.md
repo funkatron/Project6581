@@ -482,6 +482,17 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [x] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
 - [x] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
 
+## Planned: separate effect chains and insert effects
+
+**Goal (owner, 2026-12-16):** Synth and drums each get their own effect chain, in an order you choose, with a master stage after them; per-SID insert effects follow. Plan: [agents/fx-chains-plan.md](agents/fx-chains-plan.md).
+
+- [x] Measure what effects cost: Diagnostics → Effects cost (#417).
+- [x] Effects that are off cost nothing (#418); safety limiter and its 6 ms removed (#419).
+- [ ] iPad and Mac numbers from Effects cost (owner).
+- [ ] Phase 1: Synth chain, Drums chain and master stage, reorderable (slices X1–X7).
+- [ ] Phase 2: per-SID insert effects.
+- [ ] Later: compressor and limiter with no delay.
+
 ## Planned: load and save Game Arp sequences
 
 **Goal (owner, 2026-12-13):** Keep Game Arp sequences of your own and load them back, as kits and grooves are for the drums.

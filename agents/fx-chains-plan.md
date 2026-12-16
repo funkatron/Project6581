@@ -1,6 +1,6 @@
 # Insert effects and separate effect chains
 
-Status: draft for Edward, 2026-12-16. Nothing here is built. Section 3 has the questions that decide the shape; answers go in section 2.
+Status: direction approved by Edward 2026-12-16 (answers in section 2). Nothing here is built yet. Q4 is still open, with a proposal.
 
 ## 1. Goal
 
@@ -14,9 +14,13 @@ Two things are wanted:
 ## 2. Decisions
 
 - **Where effects run (Edward, 2026-12-16): hybrid.** The effects stay as browser audio nodes. The SID worklet gains outputs where a source needs its own effects. Only an effect that needs it is written inside a worklet.
-- Everything else is open; see section 3.
+- **Q1 (2026-12-16): groups now, per-SID next.** Build the Synth and Drums chains first. Per-SID inserts are a firm second phase, not a maybe.
+- **Q2 (2026-12-16): B.** The same five effects in each chain, in an order you choose.
+- **Q3 (2026-12-16): A.** A master stage (compressor and limiter) after the two chains, off by default.
+- **Q5 (2026-12-16): A.** A no-delay compressor and limiter come later, after the chains, with a listening comparison.
+- **Q4 is open.** Proposal: drum-chain settings are saved in the preset only.
 
-## 3. Questions for Edward
+## 3. The questions as asked
 
 **Q1. What is an insert on?**
 
@@ -124,12 +128,12 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 - Meters and reduction readouts show the chosen chain. The two-meter display used for split outputs is no longer needed.
 - An art board comes before this is built.
 
-### 6.6 Per-SID inserts (only if Q1 is B or C)
+### 6.6 Per-SID inserts (second phase)
 
 - The engine has to expose each chip's sound; today it exposes the mix and two stems. That is a change to the WASM core and a rebuild.
 - Each SID would get a short insert chain, not the full five: for example drive, a filter or EQ, and a send level to the group's delay.
 - Six short chains cost roughly six times one effect each, on top of the group chains. The iPad measurement decides whether this is affordable.
-- If wanted, it is planned as a second phase after the two chains work.
+- It gets its own plan section and slices once the two chains work and the iPad numbers are in.
 
 ## 7. Slices (assuming the proposed answers)
 
@@ -142,7 +146,8 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X5 | Reordering: order list, rewiring with a fade, move controls. | `feat:` |
 | X6 | Chain delay shown on the FX page; decide on Align chains by ear. | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
-| Later | No-delay compressor and limiter (Q5). Per-SID inserts (Q1 B or C). | |
+| Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
+| Later | No-delay compressor and limiter (Q5). | |
 
 ## 8. Risks
 
