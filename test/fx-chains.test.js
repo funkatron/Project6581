@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+ DEFAULT_FX_ORDER,FX_EFFECTS,defaultFxChain,defaultMasterStage,fxChainActive,fxChainLatencyMs,migrateMasterFx,moveFxEffect,
+ validateFxChain,validateFxOrder,validateMasterStage,validatePresetFxChains
+} from '../src/fx-chains.js';
+import {defaultMasterFx} from '../src/master-fx.js';
+
+const withOn=(...names)=>{const fx=defaultMasterFx();for(const name of names)fx[name].enabled=true;return fx};
+
+test('order: the five effects, each once; missing is the default',()=>{
+ assert.deepEqual(validateFxOrder(undefined),[...DEFAULT_FX_ORDER]);
+ const reversed=[...FX_EFFECTS].reverse();
+ assert.deepEqual(validateFxOrder(reversed),reversed);
+ assert.notEqual(validateFxOrder(reversed),reversed,'a copy');
+ assert.throws(()=>validateFxOrder(['delay']));
+ assert.throws(()=>validateFxOrder(['delay','delay','phaser','compressor','limiter']));
+ assert.throws(()=>validateFxOrder('delay'));
+});
+
+test('chain: defaults are all off in the default order; values are checked',()=>{
+ const chain=defaultFxChain();
+ assert.deepEqual(chain.order,[...DEFAULT_FX_ORDER]);
+ assert.equal(fxChainActive(chain),false);
+ assert.deepEqual(validateFxChain(null),chain);
+ assert.deepEqual(validateFxChain({}),chain);
+ assert.equal('input' in chain,false,'a chain has no input switch');
+ const edited=validateFxChain({order:[...FX_EFFECTS].reverse(),delay:{...chain.delay,enabled:true}});
+ assert.equal(edited.delay.enabled,true);assert.equal(edited.order[0],'limiter');
+ assert.equal(fxChainActive(edited),true);
+ assert.throws(()=>validateFxChain({compressor:{ratio:99}}));
+ assert.throws(()=>validateFxChain([]));
+});
+
+test('master stage and preset effects: compressor and limiter only, off by default',()=>{
+ assert.deepEqual(Object.keys(defaultMasterStage()),['compressor','limiter']);
+ assert.deepEqual(validateMasterStage(undefined),defaultMasterStage());
+ assert.equal(validateMasterStage({limiter:{enabled:true}}).limiter.enabled,true);
+ const preset=validatePresetFxChains(undefined);
+ assert.deepEqual(preset,{synth:defaultFxChain(),master:defaultMasterStage()});
+ assert.equal(validatePresetFxChains({synth:{delay:{enabled:true}}}).synth.delay.enabled,true);
+ assert.throws(()=>validatePresetFxChains('x'));
+});
+
+test('latency: only the effects that are on count',()=>{
+ assert.equal(fxChainLatencyMs(defaultFxChain()),0);
+ assert.equal(fxChainLatencyMs(validateFxChain(withOn('phaser','delay'))),0);
+ assert.ok(Math.abs(fxChainLatencyMs(validateFxChain(withOn('distortion','compressor','limiter')))-14.8)<1e-9);
+});
+
+test('move: one step earlier or later, staying inside the chain',()=>{
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'delay',-1),['distortion','delay','phaser','compressor','limiter']);
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'delay',1),['distortion','phaser','compressor','delay','limiter']);
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'distortion',-1),[...DEFAULT_FX_ORDER]);
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'limiter',1),[...DEFAULT_FX_ORDER]);
+ assert.throws(()=>moveFxEffect(DEFAULT_FX_ORDER,'reverb',1));
+});
+
+test('migration: one group through the effects keeps all five on that chain',()=>{
+ const fx={...withOn('distortion','compressor','limiter'),input:{keys:true,drums:false}};
+ const {synth,drums,master}=migrateMasterFx(fx);
+ assert.equal(drums,null,'the Drums chain is left alone');
+ assert.ok(synth.distortion.enabled&&synth.compressor.enabled&&synth.limiter.enabled);
+ assert.deepEqual(master,defaultMasterStage());
+ const drumsOnly=migrateMasterFx({...fx,input:{keys:false,drums:true}});
+ assert.equal(fxChainActive(drumsOnly.synth),false);
+ assert.ok(drumsOnly.drums.distortion.enabled&&drumsOnly.drums.limiter.enabled);
+});
+
+test('migration: both groups put the compressor and limiter on the master stage',()=>{
+ const fx=withOn('distortion','delay','compressor','limiter');
+ fx.compressor.ratio=8;
+ const {synth,drums,master}=migrateMasterFx(fx);
+ for(const chain of [synth,drums]){
+  assert.ok(chain.distortion.enabled&&chain.delay.enabled);
+  assert.ok(!chain.compressor.enabled&&!chain.limiter.enabled);
+  assert.equal(chain.compressor.ratio,8,'the settings are kept for when it is switched on');
+ }
+ assert.notEqual(synth.delay,drums.delay,'the chains do not share objects');
+ assert.ok(master.compressor.enabled&&master.limiter.enabled);
+ assert.equal(master.compressor.ratio,8);
+});
+
+test('migration: bypass and a missing block switch everything off',()=>{
+ const bypass=migrateMasterFx({...withOn('delay'),input:{keys:false,drums:false}});
+ assert.equal(fxChainActive(bypass.synth),false);
+ assert.equal(bypass.drums,null);
+ assert.equal(bypass.synth.delay.mix,defaultMasterFx().delay.mix,'settings survive');
+ const missing=migrateMasterFx(undefined);
+ assert.equal(fxChainActive(missing.synth),false);
+ assert.equal(fxChainActive(missing.drums),false);
+});
