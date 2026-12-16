@@ -31,12 +31,13 @@ export function rangeOf(input,{curve='linear',step}={}){
  * @param {HTMLInputElement} input existing range input (moved into the skin)
  * @param {object} options label, color (sid1|sid2|sid3|global|kick|snare|hat),
  *   curve (linear|log|db), step (override), defaultValue, format(value) → text,
+ *   spoken(value) → the text a screen reader gets when `format` is abbreviated,
  *   track (px, lengthens the slot), orientation (vertical|horizontal|bar: a horizontal
  *   fader drags left-right and reads its travel from the ticks' width; a bar is a
  *   horizontal fader whose whole box is the touch area), now() for tests
  */
 export function mountFader(input,{label='',color='global',curve='linear',step,defaultValue=null,
- format=value=>String(value),track=null,orientation='vertical',doc=globalThis.document,now=()=>performance.now()}={}){
+ format=value=>String(value),spoken=null,track=null,orientation='vertical',doc=globalThis.document,now=()=>performance.now()}={}){
  const bar=orientation==='bar';
  const horizontal=bar||orientation==='horizontal';
  const range=rangeOf(input,{curve,step});
@@ -69,7 +70,7 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
   root.style.setProperty('--pos',valueToPos(value,range).toFixed(4));
   const text=format(value);
   val.textContent=text;
-  input.setAttribute('aria-valuetext',text);
+  input.setAttribute('aria-valuetext',spoken?spoken(value):text);
  };
 
  const commit=(value,{change=false}={})=>{

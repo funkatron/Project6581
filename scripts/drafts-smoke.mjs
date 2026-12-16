@@ -44,7 +44,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const args=process.argv.slice(2);
 const port=Number(args[args.indexOf('--port')+1])||8781;
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
-const PRESET_KEY='project6581.user-presets.v6';
+const PRESET_KEY='project6581.user-presets.v7';
 const WITH_DRUMS_ID='drafts-with-drums';
 // From Init: this load needs silence (more voices), this one doesn't (as preset-drums-smoke.mjs).
 const FACTORY_SILENCING='deep-bass';
@@ -112,7 +112,7 @@ async function seedWithDrumsPreset(page){
   settings.performance.drumKit=patch.drumKit;
   settings.performance.drumSequence.grid[1][3]=!settings.performance.drumSequence.grid[1][3];
   settings.includesDrums=true;
-  localStorage.setItem(key,JSON.stringify({version:6,presets:[{id,name:'Drafts with drums',settings}]}));
+  localStorage.setItem(key,JSON.stringify({version:7,presets:[{id,name:'Drafts with drums',settings}]}));
  },{key:PRESET_KEY,id:WITH_DRUMS_ID});
  await page.reload({waitUntil:'domcontentloaded'});
  await ready(page);

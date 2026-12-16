@@ -8,7 +8,8 @@ import {defaultMasterFx,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
  * as master-fx.js validates them, and the order they run in. The master stage is
  * {compressor, limiter}, on the sum of both chains.
  *
- * Saved in the preset: {synth: chain, master: stage}. The Drums chain is saved in the kit.
+ * Saved in the preset: {synth: chain, master: stage}, plus {drums: chain} when the preset has
+ * drums. Kits will hold the Drums chain too (plan X1b).
  */
 
 export const FX_EFFECTS=Object.freeze(['distortion','phaser','delay','compressor','limiter']);
@@ -92,11 +93,35 @@ export function fxOutputGains(chains,mutes){
  return {synth:chain('synth'),drums:chain('drums'),master:state.master.mute?0:gain(chains?.master?.level)};
 }
 
-/** What a preset holds: the Synth chain and the master stage. */
+/**
+ * What a preset holds: the Synth chain and the master stage, and the Drums chain when the
+ * preset was saved with drums (`drums` is left out otherwise, and loading leaves that chain alone).
+ */
 export function validatePresetFxChains(value){
  if(value===undefined||value===null)return {synth:defaultFxChain(),master:defaultMasterStage()};
  const root=object(value,'Preset effects');
- return {synth:validateFxChain(root.synth),master:validateMasterStage(root.master)};
+ const chains={synth:validateFxChain(root.synth),master:validateMasterStage(root.master)};
+ if(root.drums!==undefined&&root.drums!==null)chains.drums=validateFxChain(root.drums);
+ return chains;
+}
+
+/** Everything the engine runs: both chains and the master stage. */
+export function defaultFxChains(){
+ return {synth:defaultFxChain(),drums:defaultFxChain(),master:defaultMasterStage()};
+}
+
+export function validateFxChains(value){
+ if(value===undefined||value===null)return defaultFxChains();
+ const root=object(value,'FX chains');
+ return {synth:validateFxChain(root.synth),drums:validateFxChain(root.drums),master:validateMasterStage(root.master)};
+}
+
+/** Bypass: the same chains with every effect switched off. Levels and settings stay. */
+export function bypassFxChains(value){
+ const chains=validateFxChains(value);
+ for(const part of [chains.synth,chains.drums,chains.master])
+  for(const name of FX_EFFECTS)if(part[name])part[name]={...part[name],enabled:false};
+ return chains;
 }
 
 /** True when any effect in the chain is switched on. */

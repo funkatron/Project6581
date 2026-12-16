@@ -58,10 +58,10 @@ import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
 import {mountOutputLayoutPref} from "./output-layout-pref.js?v=__BUILD_ID__";
 import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__";
-import {formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS} from './master-fx-format.js?v=__BUILD_ID__';
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
-import {defaultMasterFx,validateMasterFx} from "./master-fx.js?v=__BUILD_ID__";
+import {DEFAULT_FX_ORDER,bypassFxChains,defaultFxChains,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
+import {FX_BYPASS_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
@@ -194,7 +194,7 @@ function syncMasterTempo(){
  appliedClockBpm=bpm;
  paintMasterTempo($,bpm);
  updateModulation();
- publishMasterFxFromDom();
+ publishFxFromDom();
 }
 // Read when the Audio timing panel or a diagnostics export is built.
 Object.defineProperty(audioTiming,'midiClock',{enumerable:true,get:()=>{
@@ -245,7 +245,7 @@ function traceStudio(type,details={}){
 }
 // The studio reads its own controls leniently (repair-with-defaults.js): a bad value falls back
 // to its default, noted in the trace, instead of stopping the studio. Imports stay strict.
-const PAGE_STATE={'master-fx':[defaultMasterFx,validateMasterFx],preset:[defaultPresetSettings,validatePresetSettings]};
+const PAGE_STATE={'fx-chains':[defaultFxChains,validateFxChains],preset:[defaultPresetSettings,validatePresetSettings]};
 function readPageState(kind,raw){
  const [defaults,validate]=PAGE_STATE[kind];
  const {value,repaired}=repairWithDefaults(raw,defaults(),validate);
@@ -2272,7 +2272,7 @@ function updateModulation({uiOnly=false}={}){
   if(engines[chip].voice.wave==='square')sidController.setPulse(0,live.pulse,chip);
  }
 }
-$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;paintMasterTempo($,clockFollow.bpm());updateModulation();publishMasterFxFromDom();if($('arpSync').checked)restartGenerators();});
+$('masterBpm').addEventListener('input',()=>{const n=Number($('masterBpm').value);if(!Number.isFinite(n)||n<40||n>240)return;paintMasterTempo($,clockFollow.bpm());updateModulation();publishFxFromDom();if($('arpSync').checked)restartGenerators();});
 $('arpSync').addEventListener('change',()=>{restartGenerators();});
 ['volume','cutoff','resonance','mode'].forEach(id=>$(id).addEventListener('input',updateModulation));
 function updateSidLed(){
@@ -2474,7 +2474,7 @@ async function startSid({gesture=false}={}){
     timeout=setTimeout(()=>rejectReady(new Error('SID initialization timed out at: '+sidProgress+' (context: '+context.state+')')),12000);
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
-    if(typeof audio.setMasterFx==='function')audio.setMasterFx(readMasterFxFromDom(),masterFxBpm());
+    if(typeof audio.setFxChains==='function')sendFxToAudio(audio);
     audio.setDcBlock?.(fxDcBlock.enabled);
     outputLayout.apply();
     audio.setReleaseSilence?.(releaseSilence.enabled);
@@ -2862,6 +2862,10 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&sidRecorder?.recording&&!recordBusy)void stopAndSaveRecording();
 });
 // Sound + performance presets. Held/latching notes are intentionally not serialized.
+function presetFxFromDom(includeDrums){
+ const {synth,drums,master}=readFxChainsFromDom();
+ return includeDrums?{synth,drums,master}:{synth,master};
+}
 function snapshotPresetSettings({includeDrums=true}={}){
  return stripPresetDrums(readPageState('preset',{
  includesDrums:includeDrums,
@@ -2873,7 +2877,7 @@ function snapshotPresetSettings({includeDrums=true}={}){
    drumLfos:drumLfoRowsForSave(),
    aftertouch:{routes:aftertouchState.routes.map(route=>({...route}))},
    drumBuses:drumBuses.map(bus=>({filter:{...bus.filter}})),
-   fx:readMasterFxFromDom()
+   fx:presetFxFromDom(includeDrums)
   },
   performance:{
    masterBpm:Number($('masterBpm').value),
@@ -3038,7 +3042,7 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  // A playing phrase is restarted from its step by resumePlayback, not from step 1 here.
  renderKeyboard({restartPreview:!playback.phrase});renderChord();
  enginePanelsUi?.render();renderLfos();renderDrumLfo();updateUnison();updateModulation();
- applyMasterFxToDom(next.sound.fx);
+ applyPresetFxToDom(next.sound.fx);
  void syncEngineChipModels();
  if(!playback.phrase&&(performanceArp.gameOn||performanceArp.rootOn))restartGenerators();
  if(!deferPlayback)resumePlayback(playback);
@@ -3046,26 +3050,6 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  syncDrumKitPicker();
 $('arpStatus').textContent=silenceAudio?'Preset ready · press a key':'Preset ready · held notes may continue';
  return playback;
-}
-function formatMasterFxReadout(fx){
- $('fxDistortionDriveValue').textContent=fx.distortion.drive+' dB';
- $('fxDistortionToneValue').textContent=formatToneHertz(fx.distortion.tone);
- $('fxDistortionPresenceValue').textContent=formatSignedDb(fx.distortion.presence);
- $('fxDistortionMixValue').textContent=Math.round(fx.distortion.mix*100)+'%';
- $('fxDistortionLevelValue').textContent=formatSignedDb(fx.distortion.level);
- $('fxCompressorThresholdValue').textContent=fx.compressor.threshold+' dB';
- $('fxCompressorRatioValue').textContent=fx.compressor.ratio+':1';
- $('fxCompressorMakeupValue').textContent='+'+fx.compressor.makeup+' dB';
- $('fxDelayTimeValue').textContent=fx.delay.timeMs+' ms';
- $('fxDelayFeedbackValue').textContent=Math.round(fx.delay.feedback*100)+'%';
- $('fxDelayMixValue').textContent=Math.round(fx.delay.mix*100)+'%';
- $('fxPhaserRateValue').textContent=formatSweepRate(fx.phaser.rate);
- $('fxPhaserDepthValue').textContent=Math.round(fx.phaser.depth*100)+'%';
- $('fxPhaserFeedbackValue').textContent=Math.round(fx.phaser.feedback*100)+'%';
- $('fxPhaserMixValue').textContent=Math.round(fx.phaser.mix*100)+'%';
- $('fxLimiterInputValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterInput(fx.limiter.input);
- $('fxLimiterCeilingValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterCeiling(fx.limiter.ceiling);
- $('fxLimiterReleaseValue').textContent=MASTER_FX_RANGE_FORMATS.fxLimiterRelease(fx.limiter.release);
 }
 function masterFxBpm(){
  // A MIDI clock's tempo is used as it is, also outside the slider's 40–240.
@@ -3075,100 +3059,37 @@ function masterFxBpm(){
  if(!Number.isFinite(bpm)||bpm<40||bpm>240)return 120;
  return bpm;
 }
-function readInsertFromDom(){
- return {
-  distortion:{
-   enabled:$('fxDistortionEnabled').checked,
-   voice:$('fxDistortionVoice').value,
-   drive:Number($('fxDistortionDrive').value),
-   tone:Number($('fxDistortionTone').value),
-   presence:Number($('fxDistortionPresence').value),
-   mix:Number($('fxDistortionMix').value)/100,
-   level:Number($('fxDistortionLevel').value)
-  },
-  delay:{
-   enabled:$('fxDelayEnabled').checked,
-   sync:$('fxDelaySync').checked,
-   division:Number($('fxDelayDivision').value),
-   timeMs:Number($('fxDelayTime').value),
-   feedback:Number($('fxDelayFeedback').value)/100,
-   mix:Number($('fxDelayMix').value)/100
-  },
-  phaser:{
-   enabled:$('fxPhaserEnabled').checked,
-   mode:$('fxPhaserMode').value,
-   stereo:$('fxPhaserStereo').checked,
-   rate:Number($('fxPhaserRate').value),
-   depth:Number($('fxPhaserDepth').value)/100,
-   feedback:Number($('fxPhaserFeedback').value)/100,
-   mix:Number($('fxPhaserMix').value)/100
-  }
- };
+// The FX controls hold the chains (fx-chains-dom.js). The order has no control yet.
+const fxOrders={synth:[...DEFAULT_FX_ORDER],drums:[...DEFAULT_FX_ORDER]};
+function readFxChainsFromDom(){
+ return readPageState('fx-chains',readFxChainsDom($,fxOrders));
 }
-function readMasterFxFromDom(){
- return readPageState('master-fx',{
-  ...readInsertFromDom(),
-  input:{keys:$('fxInputKeys').checked,drums:$('fxInputDrums').checked},
-  compressor:{
-   enabled:$('fxCompressorEnabled').checked,
-   threshold:Number($('fxCompressorThreshold').value),
-   ratio:Number($('fxCompressorRatio').value),
-   makeup:Number($('fxCompressorMakeup').value)
-  },
-  limiter:{
-   enabled:$('fxLimiterEnabled').checked,
-   input:Number($('fxLimiterInput').value),
-   ceiling:Number($('fxLimiterCeiling').value),
-   release:Number($('fxLimiterRelease').value)
-  }
+function sendFxToAudio(audio){
+ const chains=readFxChainsFromDom();
+ if(typeof audio?.setFxChains==='function')audio.setFxChains($(FX_BYPASS_ID).checked?bypassFxChains(chains):chains,masterFxBpm());
+ if(typeof audio?.setFxMutes==='function')audio.setFxMutes(readFxMutesDom($));
+}
+function publishFxFromDom(){
+ sendFxToAudio(sidAudio);
+}
+/** A preset's effects: the Synth chain and the master stage, and the Drums chain when it has one. */
+function applyPresetFxToDom(fx){
+ const next=validatePresetFxChains(fx);
+ for(const part of ['synth','drums','master']){
+  if(!next[part])continue;
+  writeFxPartDom($,part,next[part]);
+  if(fxOrders[part])fxOrders[part]=[...next[part].order];
+ }
+ publishFxFromDom();
+}
+publishFxFromDom();
+{
+ const ids=fxControlIds();
+ for(const {voice,presence} of fxVoiceIds())$(voice).addEventListener('change',()=>{
+  setControlValue($(presence),distortionPresenceDefault($(voice).value),{emitChange:false});
  });
-}
-function applyMasterFxToDom(fx){
- const next=validateMasterFx(fx);
- setControlChecked($('fxInputKeys'),next.input.keys,{emitChange:false});
- setControlChecked($('fxInputDrums'),next.input.drums,{emitChange:false});
- setControlChecked($('fxDistortionEnabled'),next.distortion.enabled,{emitChange:false});
- setControlValue($('fxDistortionVoice'),next.distortion.voice,{emitChange:false});
- setControlValue($('fxDistortionDrive'),next.distortion.drive,{emitChange:false});
- setControlValue($('fxDistortionTone'),next.distortion.tone,{emitChange:false});
- setControlValue($('fxDistortionPresence'),next.distortion.presence,{emitChange:false});
- setControlValue($('fxDistortionMix'),Math.round(next.distortion.mix*100),{emitChange:false});
- setControlValue($('fxDistortionLevel'),next.distortion.level,{emitChange:false});
- setControlChecked($('fxCompressorEnabled'),next.compressor.enabled,{emitChange:false});
- setControlValue($('fxCompressorThreshold'),next.compressor.threshold,{emitChange:false});
- setControlValue($('fxCompressorRatio'),next.compressor.ratio,{emitChange:false});
- setControlValue($('fxCompressorMakeup'),next.compressor.makeup,{emitChange:false});
- setControlChecked($('fxDelayEnabled'),next.delay.enabled,{emitChange:false});
- setControlChecked($('fxDelaySync'),next.delay.sync,{emitChange:false});
- setControlValue($('fxDelayDivision'),next.delay.division,{emitChange:false});
- setControlValue($('fxDelayTime'),next.delay.timeMs,{emitChange:false});
- setControlValue($('fxDelayFeedback'),Math.round(next.delay.feedback*100),{emitChange:false});
- setControlValue($('fxDelayMix'),Math.round(next.delay.mix*100),{emitChange:false});
- setControlChecked($('fxPhaserEnabled'),next.phaser.enabled,{emitChange:false});
- setControlValue($('fxPhaserMode'),next.phaser.mode,{emitChange:false});
- setControlChecked($('fxPhaserStereo'),next.phaser.stereo,{emitChange:false});
- setControlValue($('fxPhaserRate'),next.phaser.rate,{emitChange:false});
- setControlValue($('fxPhaserDepth'),Math.round(next.phaser.depth*100),{emitChange:false});
- setControlValue($('fxPhaserFeedback'),Math.round(next.phaser.feedback*100),{emitChange:false});
- setControlValue($('fxPhaserMix'),Math.round(next.phaser.mix*100),{emitChange:false});
- setControlChecked($('fxLimiterEnabled'),next.limiter.enabled,{emitChange:false});
- setControlValue($('fxLimiterInput'),next.limiter.input,{emitChange:false});
- setControlValue($('fxLimiterCeiling'),next.limiter.ceiling,{emitChange:false});
- setControlValue($('fxLimiterRelease'),next.limiter.release,{emitChange:false});
- formatMasterFxReadout(next);
- if(typeof sidAudio?.setMasterFx==='function')sidAudio.setMasterFx(next,masterFxBpm());
-}
-function publishMasterFxFromDom(){
- applyMasterFxToDom(readMasterFxFromDom());
-}
-publishMasterFxFromDom();
-for(const id of ['fxInputKeys','fxInputDrums','fxLimiterEnabled','fxDistortionEnabled','fxCompressorEnabled','fxDelayEnabled','fxDelaySync','fxDelayDivision','fxPhaserEnabled','fxPhaserMode','fxPhaserStereo'])$(id).addEventListener('change',publishMasterFxFromDom);
-$('fxDistortionVoice').addEventListener('change',()=>{
- setControlValue($('fxDistortionPresence'),distortionPresenceDefault($('fxDistortionVoice').value),{emitChange:false});
- publishMasterFxFromDom();
-});
-for(const id of ['fxDistortionDrive','fxDistortionTone','fxDistortionPresence','fxDistortionMix','fxDistortionLevel','fxCompressorThreshold','fxCompressorRatio','fxCompressorMakeup','fxDelayTime','fxDelayFeedback','fxDelayMix','fxPhaserRate','fxPhaserDepth','fxPhaserFeedback','fxPhaserMix','fxLimiterInput','fxLimiterCeiling','fxLimiterRelease']){
- $(id).addEventListener('input',publishMasterFxFromDom);
+ for(const id of ids.change)$(id).addEventListener('change',publishFxFromDom);
+ for(const id of ids.input)$(id).addEventListener('input',publishFxFromDom);
 }
 async function applyPresetSettings(value){
  if(sidRecorder?.recording||recordBusy)throw new Error('Finish recording before loading a preset');
@@ -3329,7 +3250,7 @@ if(testHooksEnabled()){
    paintMasterTempo($,clockFollow.bpm());
    transportDom.readDom();
    updateModulation();
-   publishMasterFxFromDom();
+   publishFxFromDom();
    if($('arpSync').checked)restartGenerators();
   },
   capturePcmWav:captureTestHooksPcmWav,

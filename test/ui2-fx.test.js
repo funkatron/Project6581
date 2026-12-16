@@ -1,70 +1,133 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_SECTIONS,fxBypassState} from '../src/ui2/fx-logic.js';
-import {MASTER_FX_RANGE_FORMATS,formatToneHertz,formatSweepRate,formatSignedDb} from '../src/master-fx-format.js';
-import {defaultMasterFx} from '../src/master-fx.js';
+import {FX_CHAINS,FX_SECTIONS,compactValue,fxChainSections,fxDelayText} from '../src/ui2/fx-logic.js';
+import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
+import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
+import {DEFAULT_FX_ORDER,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html');
 const fxPanel=html.slice(html.indexOf('id="fxPanel"'),html.indexOf('</section>',html.indexOf('id="fxPanel"')));
+const controls=[...fxPanel.matchAll(/<(input|select)\b[^>]*>/g)].map(([tag,kind])=>({
+ id:/\bid="([^"]+)"/.exec(tag)[1],kind,type:/\btype="([^"]+)"/.exec(tag)?.[1]??'select',
+ value:/\bvalue="([^"]+)"/.exec(tag)?.[1],checked:/\bchecked\b/.test(tag),label:/aria-label="([^"]+)"/.exec(tag)?.[1]}));
 
-test('every #fxPanel control is on the FX page (no split option anywhere)',()=>{
- const ids=[...fxPanel.matchAll(/<(?:input|select)\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]);
- const page=read('src/ui2/page-fx.js');
- const placed=new Set(['fxInputKeys','fxInputDrums']);
- for(const spec of FX_SECTIONS){
-  for(const item of spec.top)if(item.id)placed.add(item.id);
-  for(const f of spec.faders)if(f.id)placed.add(f.id);
+/** The #fxPanel controls as a fake id lookup, holding the page's starting values. */
+function fakeDom(){
+ const nodes=new Map(controls.map(c=>[c.id,{id:c.id,value:c.value??'',checked:c.checked,dispatchEvent(){}}]));
+ for(const id of ['fxDistortionVoice','fxDrumsDistortionVoice'])nodes.get(id).value='metal';
+ for(const id of ['fxPhaserMode','fxDrumsPhaserMode'])nodes.get(id).value='phaser';
+ for(const id of ['fxDelayDivision','fxDrumsDelayDivision'])nodes.get(id).value='0.75';
+ return id=>nodes.get(id);
+}
+
+test('every #fxPanel control belongs to a chain, a lane or Bypass, and is named',()=>{
+ const placed=new Set([FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_LEVEL_ID)]);
+ for(const chain of FX_CHAINS)for(const spec of fxChainSections(chain)){
+  placed.add(chain.prefix+spec.enabledId);
+  for(const item of spec.top)if(item.id)placed.add(chain.prefix+item.id);
+  for(const f of spec.faders)placed.add(chain.prefix+f.id);
  }
- for(const id of ids)assert.ok(placed.has(id),id);
- assert.ok(page.includes("'fxInputKeys'")&&page.includes("'fxInputDrums'"));
- assert.ok(!/fxBus|split/i.test(fxPanel),'no bus select or split text in the FX panel');
+ const ids=controls.map(c=>c.id);
+ assert.equal(new Set(ids).size,ids.length,'no id twice');
+ for(const id of ids)assert.ok(placed.has(id),id+' is on the page');
+ for(const id of placed)assert.ok(ids.includes(id),id+' exists in index.html');
+ const labels=controls.map(c=>c.label);
+ assert.ok(labels.every(Boolean),'every control has a name');
+ assert.equal(new Set(labels).size,labels.length,'no two controls share a name');
+ assert.ok(!ids.includes('fxInputKeys')&&!ids.includes('fxInputDrums'),'the Input switch is gone');
 });
 
-test('sections run Distortion → Phaser → Delay → Compressor → Limiter, all live',()=>{
- assert.deepEqual(FX_SECTIONS.map(s=>s.title),['Distortion','Phaser','Delay','Compressor','Limiter']);
- const limiter=FX_SECTIONS.at(-1);
- assert.ok(!limiter.later,'the Limiter is live since E6');
- assert.deepEqual(limiter.faders.map(f=>f.id),['fxLimiterInput','fxLimiterCeiling','fxLimiterRelease']);
- for(const key of ['compressor','limiter'])assert.equal(FX_SECTIONS.find(s=>s.key===key).top.find(t=>t.label==='Reduction').kind,'reduction');
- assert.ok(FX_SECTIONS.every(s=>!s.later&&s.faders.every(f=>!f.later)),'nothing left disabled');
+test('chains: Synth and Drums have the five effects, Master the compressor and limiter and no solo',()=>{
+ assert.deepEqual(FX_CHAINS.map(c=>c.key),['synth','drums','master']);
+ assert.deepEqual(FX_SECTIONS.map(s=>s.key),FX_EFFECTS);
+ for(const key of ['synth','drums']){
+  const chain=FX_CHAINS.find(c=>c.key===key);
+  assert.deepEqual(fxChainSections(chain).map(s=>s.key),DEFAULT_FX_ORDER);
+  assert.equal(chain.solo,true);
+ }
+ const master=FX_CHAINS.find(c=>c.key==='master');
+ assert.deepEqual(fxChainSections(master).map(s=>s.key),['compressor','limiter']);
+ assert.equal(master.solo,false);
+ assert.ok(!controls.some(c=>c.id==='fxMasterSolo'));
+ assert.deepEqual(fxChainSections(FX_CHAINS[0],['limiter','delay','distortion','phaser','compressor']).map(s=>s.key),
+  ['limiter','delay','distortion','phaser','compressor'],'sections follow a chain order');
+ assert.equal(new Set(FX_CHAINS.map(c=>c.tint)).size,3,'each chain has its own lane colour');
+ for(const spec of FX_SECTIONS)for(const f of spec.faders)assert.equal(typeof MASTER_FX_RANGE_FORMATS['fx'+f.id],'function',f.id+' has value text');
+ for(const key of ['compressor','limiter'])assert.ok(FX_SECTIONS.find(s=>s.key===key).top.some(t=>t.kind==='reduction'));
 });
 
-test('fader text matches the v1 readouts (formatMasterFxReadout)',()=>{
- const f=MASTER_FX_RANGE_FORMATS;
- const fx=defaultMasterFx();
- assert.equal(f.fxDistortionDrive(fx.distortion.drive),fx.distortion.drive+' dB');
- assert.equal(f.fxDistortionTone(14000),formatToneHertz(14000));
- assert.equal(f.fxDistortionTone(14000),'14.0 kHz');
- assert.equal(f.fxDistortionPresence(14),formatSignedDb(14));
- assert.equal(f.fxDistortionLevel(-3),'-3 dB');
- assert.equal(f.fxDistortionMix(100),'100%');
- assert.equal(f.fxCompressorRatio(4),'4:1');
- assert.equal(f.fxCompressorMakeup(0),'+0 dB');
- assert.equal(f.fxPhaserRate(0.4),formatSweepRate(0.4));
- assert.equal(f.fxDelayTime(375),'375 ms');
- assert.equal(f.fxDelayFeedback(35),'35%');
- assert.equal(f.fxLimiterInput(0),'+0 dB');
- assert.equal(f.fxLimiterCeiling(-0.3),'-0.3 dB');
- assert.equal(f.fxLimiterRelease(120),'120 ms');
- // The v1 panel uses the same functions.
- assert.match(read('src/sid-studio.js'),/import \{formatSignedDb,formatToneHertz,formatSweepRate,MASTER_FX_RANGE_FORMATS\} from '\.\/master-fx-format\.js\?v=__BUILD_ID__';/);
+test('delay text: the sum of what the switched-on effects add',()=>{
+ const synth=FX_CHAINS[0],master=FX_CHAINS[2];
+ const ms=text=>Number.parseFloat(text);
+ assert.equal(ms(fxDelayText(synth,{})),0);
+ assert.equal(ms(fxDelayText(synth,{distortion:true,compressor:true})),FX_EFFECT_LATENCY_MS.distortion+FX_EFFECT_LATENCY_MS.compressor);
+ assert.equal(ms(fxDelayText(master,{distortion:true,limiter:true})),FX_EFFECT_LATENCY_MS.limiter,'an effect the stage lacks adds nothing');
 });
 
-test('Input: one state with the drawer FX toggle (Bypass lit = Keys and Drums off)',()=>{
- assert.deepEqual(fxBypassState({keys:true,drums:true}).next.input,{keys:false,drums:false},'tap Bypass: both off');
- const bypassed=fxBypassState({keys:false,drums:false},{keys:false,drums:true});
- assert.equal(bypassed.lit,false);
- assert.deepEqual(bypassed.next.input,{keys:false,drums:true},'tap Bypass again: restore');
+test('compact value text is shorter and keeps the number',()=>{
+ for(const [id,value] of [['fxDistortionDrive',12],['fxDistortionTone',14000],['fxDistortionTone',900],['fxLimiterRelease',120],['fxPhaserRate',0.4],['fxLimiterCeiling',-0.3]]){
+  const full=MASTER_FX_RANGE_FORMATS[id](value),short=compactValue(full);
+  assert.ok(short.length<full.length,full);
+  assert.ok(!short.includes(' '),short);
+  assert.equal(Number.parseFloat(short),Number.parseFloat(full));
+ }
 });
 
-test('hatching: off or bypassed; delay shows Division or Time by Sync without reflow',()=>{
+test('controls ⇄ chains: the page starts at the defaults, and a written chain reads back',()=>{
+ const $=fakeDom();
+ const orders={synth:[...DEFAULT_FX_ORDER],drums:[...DEFAULT_FX_ORDER]};
+ assert.deepEqual(validateFxChains(readFxChainsDom($,orders)),defaultFxChains(),'index.html holds the defaults');
+ const next=defaultFxChains();
+ next.drums.level=-6;
+ next.drums.delay={enabled:true,sync:false,division:0.5,timeMs:250,feedback:0.4,mix:0.25};
+ next.drums.distortion.voice='fuzz';
+ next.master.limiter={enabled:true,input:3,ceiling:-1,release:200};
+ next.master.level=1.5;
+ next.synth.phaser.stereo=true;
+ for(const part of ['synth','drums','master'])writeFxPartDom($,part,next[part]);
+ assert.deepEqual(validateFxChains(readFxChainsDom($,orders)),next);
+ assert.equal($('fxDrumsDelayMix').value,'25','mix controls are 0–100');
+ assert.equal($('fxDelayMix').value,String(Math.round(next.synth.delay.mix*100)),'the Synth chain was not touched by the Drums chain');
+ const reordered=readFxChainsDom($,{synth:['limiter','compressor','delay','phaser','distortion'],drums:orders.drums});
+ assert.equal(reordered.synth.order[0],'limiter','the order comes from the caller');
+});
+
+test('mutes, and the ids the studio listens on',()=>{
+ const $=fakeDom();
+ assert.deepEqual(readFxMutesDom($),{synth:{mute:false,solo:false},drums:{mute:false,solo:false},master:{mute:false}});
+ $('fxDrumsSolo').checked=true;$('fxMasterMute').checked=true;
+ assert.deepEqual(readFxMutesDom($),{synth:{mute:false,solo:false},drums:{mute:false,solo:true},master:{mute:true}});
+ const {change,input}=fxControlIds();
+ const all=[...change,...input];
+ assert.equal(new Set(all).size,all.length);
+ assert.deepEqual([...all].sort(),controls.map(c=>c.id).sort(),'every control is listened to, once');
+ for(const id of input)assert.equal(controls.find(c=>c.id===id).type,'range',id);
+ for(const id of change)assert.notEqual(controls.find(c=>c.id===id).type,'range',id);
+ for(const {voice,presence} of fxVoiceIds())assert.ok(change.includes(voice)&&input.includes(presence));
+});
+
+test('Bypass switches every effect off and keeps levels and settings',()=>{
+ const chains=defaultFxChains();
+ chains.synth.delay.enabled=true;chains.synth.delay.mix=0.5;chains.drums.compressor.enabled=true;chains.master.limiter.enabled=true;
+ chains.synth.level=-3;
+ const off=bypassFxChains(chains);
+ for(const part of ['synth','drums'])for(const name of FX_EFFECTS)assert.equal(off[part][name].enabled,false);
+ assert.equal(off.master.compressor.enabled||off.master.limiter.enabled,false);
+ assert.equal(off.synth.delay.mix,0.5);
+ assert.equal(off.synth.level,-3);
+ assert.equal(chains.synth.delay.enabled,true,'the input is not changed');
+});
+
+test('wiring: the studio sends chains and mutes; the page and the drawer share one Bypass',()=>{
+ const studio=read('src/sid-studio.js');
+ assert.match(studio,/audio\.setFxChains\(/);
+ assert.match(studio,/audio\.setFxMutes\(readFxMutesDom\(\$\)\)/);
+ assert.match(studio,/bypassFxChains\(chains\)/);
+ assert.ok(!/setMasterFx\(/.test(studio),'the one-chain bridge is no longer used by the studio');
  const page=read('src/ui2/page-fx.js');
- assert.match(page,/sections\[spec\.key\]\?\.module\.setHatched\(spec\.later\|\|bypassed\|\|!on\);/);
- assert.match(page,/setLayoutInert\(sections\.divisionSlot,!sync\);/);
- assert.match(page,/setLayoutInert\(sections\.timeFader,sync\);/);
  assert.match(page,/onPresetState\(soon\);/,'preset loads refresh the skins');
- const boot=read('src/studio-bootstrap.js');
- assert.ok(boot.indexOf('if(version!==2)return;')<boot.indexOf('page-fx.js'));
+ assert.match(page,/onFxLevels\(levels=>\{/);
+ assert.match(read('src/ui2/shell.js'),/\$\('fxBypass'\)/);
 });

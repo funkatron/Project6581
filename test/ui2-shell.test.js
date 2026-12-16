@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAGE_LABELS,scaleAbbrev,keyReadout,fxToggleState,designScale,portraitNote,engineAlert,buildVersion} from '../src/ui2/shell-logic.js';
+import {PAGE_LABELS,scaleAbbrev,keyReadout,designScale,portraitNote,engineAlert,buildVersion} from '../src/ui2/shell-logic.js';
 import {orderedPresetKeys,stepPresetKey,onPresetState} from '../src/preset-library-ui.js';
 import {onMasterLevel,mountMasterLoudnessMeter} from '../src/master-loudness-meter-ui.js';
 import {HELP_CONTENT} from '../src/ui-help-content.js';
@@ -22,14 +22,6 @@ test('KEY readout abbreviates scale names and speaks the full state',()=>{
  assert.equal(scaleAbbrev('Major pentatonic'),'Maj pen');
  assert.deepEqual(keyReadout({keyName:'C♯',scaleName:'Harmonic minor',lock:true}),
   {key:'C♯',scale:'Har min',label:'Key and scale: C♯ harmonic minor, scale lock on'});
-});
-
-test('drawer FX toggle mirrors Bypass: off remembers Keys/Drums, on restores them (or both)',()=>{
- const lit=fxToggleState({keys:true,drums:false});
- assert.deepEqual(lit,{lit:true,available:true,next:{input:{keys:false,drums:false},remember:{keys:true,drums:false}}});
- const off=fxToggleState({keys:false,drums:false},lit.next.remember);
- assert.deepEqual(off,{lit:false,available:true,next:{input:{keys:true,drums:false},remember:null}});
- assert.deepEqual(fxToggleState({keys:false,drums:false},null).next.input,{keys:true,drums:true},'nothing remembered: both on');
 });
 
 test('portrait note: none in landscape; dismissible at scale ≥ 0.75, persistent below',()=>{

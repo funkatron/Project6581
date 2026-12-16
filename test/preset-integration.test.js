@@ -146,7 +146,7 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
   readDrumSequenceFromDom:(_,seq)=>seq,
   engines,lfoState:[],drumLfoStates:[],drumLfoRowsForSave:()=>[],aftertouchState:{routes:[]},transport:{sequence:{},arp:{gameTrigger:'every-step'},scale:{tonic:0,id:'chromatic',lock:false},drumSequence},drumKit,
   drumBuses:[{filter:{}},{filter:{}},{filter:{}}],
-  readMasterFxFromDom:()=>({compressor:{enabled:false,threshold:-18,ratio:4,makeup:0}}),
+  presetFxFromDom:()=>undefined,
   readRoutingFromDom:()=>({keyboard:'all',arp:'all',game:'sid1'}),
   chordSettings:{enabled:true,shape:'minor',inversion:1},
   performanceArp:{rootOn:false,latchOn:false,gameOn:false},

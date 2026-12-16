@@ -158,12 +158,22 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X1b | Synth chain and master stage in presets (schema v7, migration from v6); Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. Lands with or just before X4, when the page can show two chains. | `feat:` |
 | X3 | Art board for the FX page: done. Edward chose option D ([art board](https://claude.ai/artifact/WX8mx8fxgvya8en6sKY3Wz)), see "The FX page" below. | design |
 | X4a | Engine: level for each chain and the master stage, mute and solo for the chains, mute for the master. | `feat:` |
-| X4b | FX page as option D, the app holding the chains, and presets saving the Synth chain and master stage (schema v7). | `feat:` |
+| X4b | Done. FX page as option D, the app holding the chains, and presets saving the Synth chain and master stage (schema v7). See "What X4b built" below. | `feat:` |
 | X1b | Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. | `feat:` |
 | X5 | Reordering: rewiring with a fade, drag in the lanes. | `feat:` |
 | X6 | Decide on Align chains by ear (each chain's delay is already on the page). | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
+
+**What X4b built.**
+
+- The page is option D. Every control of the three parts is a native input in `#fxNatives` (ids `fx…` for the Synth chain, `fxDrums…` for the Drums chain, `fxMaster…` for the master stage); `src/fx-chains-dom.js` reads and writes them, and the studio sends `{synth, drums, master}` to the engine.
+- The lane buttons switch an effect on and off. They show the order but do not move yet (X5).
+- The Input switch is gone. Bypass stays as the FX button by the keyboard (`#fxBypass`): every effect off, levels kept. It is not saved.
+- Preset schema v7: `sound.fx` is `{synth, master}`, plus `drums` when the preset was saved with drums. A preset without drums leaves the Drums chain alone. Banks and files from v3 to v6 are migrated on read.
+- **Until X1b a preset with drums holds the Drums chain itself** (`sound.fx.drums`), so drum effects are not lost on save and a v6 preset's drum effects survive. X1b moves that chain into the kit the preset carries. Kits and grooves do not hold effects yet.
+- With split outputs the Master band is hatched and says it is not used.
+- Meters: the engine now reports the Synth chain, the Drums chain and the master stage apart in every layout (`fx-levels.js`).
 
 **Why X2 came before X1b.** A kit's Drums chain and a preset's Synth chain cannot be folded back into one chain without loss, so the storage could not go first while the engine still ran one chain. With X2 in place the engine takes chains; storage (X1b) and the page (X4) follow.
 
