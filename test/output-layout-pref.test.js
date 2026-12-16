@@ -39,14 +39,14 @@ test('every engine state has a status line',()=>{
  const states=[null,
   {active:'stereo',reason:null,maxChannels:4},{active:'split',reason:null,maxChannels:4},
   {active:'stereo',reason:'channels',maxChannels:2},{active:'stereo',reason:'stems',maxChannels:4},
-  {active:'stereo',reason:'engine',maxChannels:2},{active:'stereo',reason:'diagnostic',maxChannels:4}];
+  {active:'stereo',reason:'engine',maxChannels:2}];
  const seen=new Set();
  for(const wanted of ['stereo','split'])for(const state of states){
   const text=outputLayoutStatus(wanted,state);
   assert.ok(text.length>10,wanted+' '+JSON.stringify(state));
   seen.add(text);
  }
- assert.ok(seen.size>=9,'the states are told apart');
+ assert.ok(seen.size>=8,'the states are told apart');
 });
 
 test('choosing split saves it and switches the running engine',()=>{

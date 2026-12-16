@@ -28,12 +28,11 @@ function setup({maxChannels=4,stems=true}={}){
  const bus=makeBus();
  const safety=fakeNode('safety');
  safety.connect(destination);
- let bypass=false;
  const recordRaw=fakeNode('recordRaw'),recordGuarded=fakeNode('recordGuarded');
- const layout=createOutputLayout({context,node,bus,safety,createBus:()=>makeBus(),guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},
-  createLimiter:()=>fakeNode('limiter'),recordRaw,recordGuarded,diagnosticBypass:()=>bypass});
+ const layout=createOutputLayout({context,node,bus,outputStage:safety,createBus:()=>makeBus(),guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},
+  createOutputStage:()=>fakeNode('stage'),recordRaw,recordGuarded});
  if(stems)layout.setStems(true);
- return {layout,destination,node,bus,safety,recordRaw,recordGuarded,setBypass:value=>{bypass=value}};
+ return {layout,destination,node,bus,safety,recordRaw,recordGuarded};
 }
 
 test('layout names: anything but split is the stereo mix',()=>{
@@ -47,7 +46,6 @@ test('the split needs the FX bus, the stems and four channels',()=>{
  assert.equal(splitUnavailableReason({stems:true,maxChannels:2}),'channels');
  assert.equal(splitUnavailableReason({stems:false,maxChannels:4}),'stems');
  assert.equal(splitUnavailableReason({hasBus:false,stems:true,maxChannels:4}),'engine');
- assert.equal(splitUnavailableReason({stems:true,maxChannels:4,diagnosticBypass:true}),'diagnostic');
  assert.equal(splitUnavailableReason(),'stems');
 });
 
@@ -110,14 +108,10 @@ test('falls back to the stereo mix, keeps the wish, and follows the device',()=>
  assert.ok(safety.to(destination));
 });
 
-test('waits for the stems, and steps aside for the diagnostic bypass',()=>{
- const {layout,setBypass}=setup({stems:false});
+test('waits for the stems',()=>{
+ const {layout}=setup({stems:false});
  assert.equal(layout.set('split').reason,'stems');
  assert.equal(layout.setStems(true).active,'split');
- setBypass(true);
- assert.deepEqual([layout.refresh().active,layout.state().reason],['stereo','diagnostic']);
- setBypass(false);
- assert.equal(layout.refresh().active,'split');
 });
 
 test('dispose returns to stereo and ignores later requests',()=>{
@@ -147,8 +141,8 @@ test('FX meter: the drums taps get their own meter inputs while split and leave 
  const makeBus=()=>({output:fakeNode('busOut'),drumsInput:fakeNode('drumsIn'),mixChain:fakeNode('gate'),mixDry:fakeNode('gate'),
   meterTaps:[fakeNode('tap'),fakeNode('tap')],reduction:()=>({compressor:-3,limiter:-1}),
   setOnly(){},setStemsAvailable(){},apply(){},setDcBlock(){}});
- const layout=createOutputLayout({context,node,bus:makeBus(),safety,createBus:()=>(drumBus=makeBus()),
-  guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},createLimiter:()=>fakeNode('limiter')});
+ const layout=createOutputLayout({context,node,bus:makeBus(),outputStage:safety,createBus:()=>(drumBus=makeBus()),
+  guard:output=>{const guarded=fakeNode('guard');output.connect(guarded);return guarded},createOutputStage:()=>fakeNode('stage')});
  layout.setStems(true);
  layout.setMeter(meter);
  assert.equal(layout.drumsReduction(),null);

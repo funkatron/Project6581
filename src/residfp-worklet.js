@@ -19,7 +19,7 @@ function zeroBusOutput(output){
   for(const channel of output)channel.fill(0);
 }
 // The engine mixes six chips at 1/6 so a full mix cannot clip, which leaves one SID
-// very quiet. Bus outputs get +18 dB; a safety limiter after the FX keeps peaks
+// very quiet. Bus outputs get +18 dB; the output guard after the FX keeps peaks
 // under 0 dBFS (create-residfp-audio.js).
 const BUS_OUTPUT_GAIN=10**(18/20);
 // Middle C (261.63 Hz) as a PAL SID frequency register: Step Hz vibrato depth is set here.
