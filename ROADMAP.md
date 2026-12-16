@@ -488,7 +488,7 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 
 - [ ] Save the current Game Arp sequence (steps, length, style and rate) as a named sequence, and load it back.
 - [ ] Import and export sequences as files.
-- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). Plan: [agents/game-sequences-plan.md](agents/game-sequences-plan.md) (awaiting answers).
+- [ ] Decide how saved sequences fit with presets, which already carry a sequence, and with the kept phrase while auditioning ([drafts plan](agents/drafts-plan.md) D1). Plan: [agents/game-sequences-plan.md](agents/game-sequences-plan.md) (approved 2026-12-16; slices G1–G5).
 
 ## Planned investigation: audio-clock LFO scheduling
 

@@ -1,6 +1,6 @@
 # Game Arp sequences: save, load, import, export
 
-Status: plan, awaiting Edward's answers to section 2. No code yet. ROADMAP: "Planned: load and save Game Arp sequences".
+Status: plan approved by Edward 2026-12-16 (answers in section 2). Slices G1–G5 follow. ROADMAP: "Planned: load and save Game Arp sequences".
 
 ## 1. Goal
 
@@ -8,9 +8,9 @@ Keep Game Arp sequences of your own and load them back, the way kits and grooves
 
 Today the only way to keep a sequence is to save a whole preset, which also saves the sound.
 
-## 2. Decisions needed
+## 2. Decisions (settled, Edward, 2026-12-16)
 
-Each has a proposal. Edward confirms or changes them before any code.
+Q1 = A (steps, length and rate). Q2 = A (copies, not links). Q3 = A (built-ins shown as read-only Factory entries). Q4 = B (sequence drafts, added as slice G4). Q5 as proposed.
 
 **Q1. What does a saved sequence hold?**
 
@@ -31,8 +31,8 @@ Not saved in either case: which SID plays it, the trigger mode, sync and BPM, th
 
 **Q4. Drafts.**
 
-- **A (proposed): none in the first version.** Preset drafts and groove drafts exist because loading replaces a lot of work. A sequence is 16 steps; the library asks before replacing unsaved edits only if this proves to be a problem.
-- B: add sequence drafts like groove drafts.
+- A: none in the first version.
+- **B (chosen): sequence drafts, like groove drafts.** When a library load would replace a sequence you changed since it was last loaded or saved, the changed one is kept as a draft in the dialog. A draft can be loaded back or saved under a name. Preset loads already keep a preset draft, which holds the sequence, so they add no sequence draft (the cover rule of the drafts plan).
 
 **Q5. Loading while the phrase is playing.**
 
@@ -75,14 +75,15 @@ One PR each. Each has automated checks and an iPad/Mac checklist.
 | G1 | `game-sequence-library.js`: validate, read, write, names, file formats, import merge. Unit tests. No UI. | `feat:` |
 | G2 | Dialog and Sequences… button: list, load, save as, save over, rename, delete. Smoke test for save → reload page → load. | `feat:` |
 | G3 | Import, Export, Export all. | `feat:` |
-| G4 | Help text, user docs, ROADMAP ticked. | `docs:` |
+| G4 | Sequence drafts: a `sequence` kind in `drafts.js`, a baseline for "changed since loaded or saved", a Drafts list in the dialog (load, Save…, Clear). | `feat:` |
+| G5 | Help text, user docs, ROADMAP ticked. | `docs:` |
 
 ## 5. Risks
 
 | Risk | Check |
 | --- | --- |
 | Loading a sequence while the worklet plays the Game Arp leaves the worklet on the old steps | G2 smoke: load during playback, then compare the worklet mirror (test hook `audioTiming().sequencerMirror`) |
-| A library load is mistaken for a preset change and creates a preset draft unexpectedly | Decide in G2 with the drafts rules: a library load counts as an edit, so it follows the same rule as editing a step |
+| A library load is mistaken for a preset load and creates a preset draft | A library load counts as an edit of the preset, as changing a step does; only a sequence draft is kept (G4 unit test on `draftsForLoad`) |
 | Storage full | Save reports the failure and keeps the dialog open, as grooves do |
 | Wording in tests | Tests assert ids, state and stored data, never label text |
 
