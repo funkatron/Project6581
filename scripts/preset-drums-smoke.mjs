@@ -13,7 +13,7 @@
  *     unsaved; a master BPM edit does.
  *  K7, the Save preset dialog (Save as):
  *  5. Box off: the stored preset has no drum kit; opening Save as again, the box is still off.
- *  6. Box on: the stored preset has its kit and includesDrums:true; the box is then on.
+ *  6. Box on: the stored preset has its kit and the kit part; the box is then on.
  *  7. A duplicate name shows an error and the dialog stays open.
  *  8. Tab goes name, checkbox, Save, Cancel; Escape closes and returns focus to Save as.
  *  9. Axe on the open dialog: no serious or critical issues. At 1024 × 768 it fits the
@@ -34,7 +34,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const args=process.argv.slice(2);
 const port=Number(args[args.indexOf('--port')+1])||8779;
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
-const PRESET_KEY='project6581.user-presets.v7';
+const PRESET_KEY='project6581.user-presets.v8';
 // From Init: this load needs silence (more voices), this one doesn't.
 const FACTORY_SILENCING='deep-bass';
 const FACTORY_QUIET='showcase-follin-ghouls';
@@ -96,7 +96,7 @@ async function seedUserPresets(page){
  await saveAs(page,SAVED_NAME,false);
  await page.locator('#presetClose').click();
  await page.evaluate(async ({key,lane,step,saved})=>{
-  const {defaultPresetSettings,stripPresetDrums}=await import('./src/preset-library.js');
+  const {defaultPresetSettings,stripPresetParts,withPresetParts,presetPartsFor}=await import('./src/preset-library.js');
   const {factoryDrumKit,kitPatch}=await import('./src/drum-kits.js');
   const withDrums=defaultPresetSettings();
   const patch=kitPatch(factoryDrumKit('electro'));
@@ -105,10 +105,10 @@ async function seedUserPresets(page){
   withDrums.sound.drumBuses=patch.engines.map(engine=>({filter:{...engine.filter}}));
   withDrums.sound.drumLfos=patch.drumLfos;
   withDrums.performance.drumSequence.grid[lane][step]=!withDrums.performance.drumSequence.grid[lane][step];
-  delete withDrums.includesDrums; // as saved before K6
+  delete withDrums.parts; // as saved before K6
   const base=JSON.parse(localStorage.getItem(key)).presets.find(preset=>preset.name===saved).settings;
-  const noDrums=stripPresetDrums({...base,includesDrums:false});
-  localStorage.setItem(key,JSON.stringify({version:7,presets:[
+  const noDrums=stripPresetParts(withPresetParts(base,presetPartsFor({includeDrums:false})));
+  localStorage.setItem(key,JSON.stringify({version:8,presets:[
    {id:'smoke-with-drums',name:'Smoke with drums',settings:withDrums},
    {id:'smoke-no-drums',name:'Smoke no drums',settings:noDrums}
   ]}));
@@ -132,14 +132,14 @@ const saveDialogOpen=page=>page.locator('#presetSaveDialog').evaluate(dialog=>di
 async function saveDialogChecks(page){
  await saveAs(page,'Smoke K7 no drums',false);
  const noDrums=await storedPreset(page,'Smoke K7 no drums');
- check('save, box off: closed, stored without drum kit',!await saveDialogOpen(page)&&noDrums&&!('drumKit' in noDrums.performance)&&noDrums.includesDrums===false);
+ check('save, box off: closed, stored without drum kit',!await saveDialogOpen(page)&&noDrums&&!('drumKit' in noDrums.performance)&&!noDrums.parts.includes('kit'));
  await page.locator('#presetSaveAs').click();
  check('save as again: box still off',!await page.locator('#presetSaveDrums').isChecked());
  await page.locator('#presetSaveCancel').click();
 
  await saveAs(page,'Smoke K7 with drums',true);
  const withDrums=await storedPreset(page,'Smoke K7 with drums');
- check('save, box on: stored with drum kit and includesDrums',Boolean(withDrums?.performance?.drumKit)&&withDrums.includesDrums===true);
+ check('save, box on: stored with drum kit and includesDrums',Boolean(withDrums?.performance?.drumKit)&&withDrums.parts.includes('kit'));
  await page.locator('#presetSaveAs').click();
  check('save as again: box on',await page.locator('#presetSaveDrums').isChecked());
 

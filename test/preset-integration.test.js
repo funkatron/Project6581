@@ -19,7 +19,7 @@ test('preset UI compiles without changing SID native code',()=>{
  assert.match(script,/import \{mountPresetLibrary\} from "\.\/preset-library-ui\.js\?v=__BUILD_ID__";/);
  assert.match(script,/STARTUP_FACTORY_PRESET_ID/);
  assert.match(library,/selectFactoryPreset/);
- assert.match(script,/applyPresetControls\(\{\.\.\.startupPreset\.settings,includesDrums:true\}/);
+ assert.match(script,/applyPresetControls\(\{\.\.\.startupPreset\.settings,parts:\[\.\.\.PRESET_PARTS\]\}/);
  assert.match(script,/dispatchUsesLayer/);
  assert.match(script,/syncEngineChipModels/);
  assert.match(script,/createReSidFpAudio tracks one in-flight setChipModel/);
@@ -140,7 +140,8 @@ test('empty live Arp selections snapshot as Up and Action so presets can still l
  const app={
   $:id=>({value:['arpPattern','gameArpStyle','drumRate'].includes(id)?(id==='drumRate'?'4':''):'1',checked:id!=='drumSync'}),
   readPageState:(kind,raw)=>repairWithDefaults(raw,defaultPresetSettings(),validatePresetSettings).value,
-  stripPresetDrums:value=>value,
+  stripPresetParts:value=>value,
+  presetPartsFor:()=>undefined,
   validateDrumSequence:value=>value,
   validateDrumKit:value=>value,
   readDrumSequenceFromDom:(_,seq)=>seq,

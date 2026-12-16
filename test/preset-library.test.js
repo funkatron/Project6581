@@ -157,7 +157,7 @@ test('C64-inspired prototype bank covers four distinct categories without changi
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
  for(const id of [...legacy,...prototypes.map(([id])=>id)])
   assert.ok(FACTORY_PRESETS.some(p=>p.id===id),'legacy or prototype factory sound removed: '+id);
- assert.equal(PRESET_VERSION,7);
+ assert.equal(PRESET_VERSION,8);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.distortion.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.delay.enabled,false);
@@ -302,7 +302,7 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  }
  for(const preset of FACTORY_PRESETS)
   assert.ok(FACTORY_GROUPS.includes(factoryGroup(preset.category)),preset.id+' has no browser group');
- assert.equal(PRESET_VERSION,7);
+ assert.equal(PRESET_VERSION,8);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.distortion.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.delay.enabled,false);

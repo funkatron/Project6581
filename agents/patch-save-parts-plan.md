@@ -43,7 +43,7 @@ Not in any part that can be left out, so always saved with the synth sound:
 - **Older patches** (v3–v7) load as now:
   - `includesDrums` true or missing → all six parts.
   - `includesDrums` false → `sound`, `effects`, `phrase`, `tempo`.
-- Factory patches hold all six parts, as they do now in effect.
+- Factory patches hold `sound`, `effects`, `phrase` and `tempo`: they have left the drums alone since the kits work (K6), and that stays.
 
 ## 5. Questions for Edward
 
@@ -66,7 +66,7 @@ Questions 2, 3 and 5 are still open; the plan's answer is used until Edward says
 
 | Slice | What | Type |
 |---|---|---|
-| P1 | Data: `parts` in the preset format, schema v8, migration, strip and compare by part (`preset-library.js`), with tests. The dialog still shows one switch, mapped to parts. | `feat:` |
+| P1 | Done. Data: `parts` in the preset format, schema v8, migration, strip and compare by part (`preset-library.js`), with tests. The dialog still shows one switch, mapped to parts (`presetPartsFor`). Loading still goes by drums or no drums; a hand-made file that leaves out another part loads that part at its default until P2. | `feat:` |
 | P2 | Studio: load applies only the parts held; snapshot, "changed" and drafts go by part. Browser smokes for each part left out. | `feat:` |
 | P3 | Save dialog with the tick boxes (art board first), part marks in the library, help text, iPad checklist. | `feat:` |
 

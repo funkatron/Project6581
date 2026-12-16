@@ -14,7 +14,7 @@ import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,A
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
-import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetDrums,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
+import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,presetHasPart,presetPartsFor,PRESET_PARTS,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetParts,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {createDraftStore,draftsForLoad} from "./drafts.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
@@ -2867,8 +2867,8 @@ function presetFxFromDom(includeDrums){
  return includeDrums?{synth,drums,master}:{synth,master};
 }
 function snapshotPresetSettings({includeDrums=true}={}){
- return stripPresetDrums(readPageState('preset',{
- includesDrums:includeDrums,
+ return stripPresetParts(readPageState('preset',{
+ parts:presetPartsFor({includeDrums}),
   sound:{
    engines:engines.map(engine=>({model:engine.model,pan:engine.pan,outputBoostDb:engine.outputBoostDb,
     voice:{...engine.voice},filter:{...engine.filter}})),
@@ -2987,7 +2987,7 @@ function resumePlayback(playback){
  */
 function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  // A preset without drums leaves the drum pattern, kit, SID 4–6 (except pan) and drum LFOs alone.
- const keepDrums=!next.includesDrums;
+ const keepDrums=!presetHasPart(next,'kit');
  const playback=capturePlayback();
  drumChipFilterStamp.fill('');
  // Full panic when routing/voices/models require silence; always reset arp/seq UI state.
@@ -3188,7 +3188,7 @@ const startupPreset=FACTORY_PRESETS.find(preset=>preset.id===STARTUP_FACTORY_PRE
 if(startupPreset){
  // Boot sets up the drums too (pattern, Factory 6581 kit, drum controls), from the default
  // drum fields the startup preset holds in memory, as before presets could leave drums out.
- applyPresetControls({...startupPreset.settings,includesDrums:true},{silenceAudio:false});
+ applyPresetControls({...startupPreset.settings,parts:[...PRESET_PARTS]},{silenceAudio:false});
  presetLibrary.selectFactoryPreset(STARTUP_FACTORY_PRESET_ID);
 }
 $('chip').addEventListener('change',async event=>{

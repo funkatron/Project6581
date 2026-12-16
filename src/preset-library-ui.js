@@ -1,6 +1,6 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,stripPresetDrums,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,presetPartsFor,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
 /** Save as: the last "Include drum kit and pattern" choice in this browser ('yes' / 'no'). */
 export const PRESET_SAVE_DRUMS_KEY='project6581.preset-save-include-drums';
@@ -146,7 +146,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  }
  /** The current sound as `preset` would store it: drums only if it has them, its own phrase if one was kept. */
  function snapshotFor(preset){
-  const current=snapshotPresetSettings({includeDrums:preset.settings.includesDrums});
+  const current=snapshotPresetSettings({includeDrums:presetHasPart(preset.settings,'kit')});
   return phraseKept?keepPlayingPhrase(current,preset.settings):current;
  }
  /** True when the current sound differs from what loading `preset` would apply. */
@@ -193,7 +193,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const preset=currentPreset();
   try{
    drafts.keep({kind:'preset',name:preset?.name??draftName??TEXT.currentSound,
-    data:{settings:snapshotPresetSettings({includeDrums:preset?.settings.includesDrums??true})}});
+    data:{settings:snapshotPresetSettings({includeDrums:preset?presetHasPart(preset.settings,'kit'):true})}});
    return true;
   }catch{return window.confirm(TEXT.draftNotKept)}
  }
@@ -203,9 +203,10 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   */
  function keepDraftsBeforeLoad(incoming){
   const presetChanged=presetDirty;
-  const presetHasDrums=currentPreset()?.settings.includesDrums??true;
+  const current=currentPreset();
+  const presetHasDrums=current?presetHasPart(current.settings,'kit'):true;
   if(!keepPresetDraftIfChanged())return false;
-  return keepOtherDrafts({presetChanged,presetHasDrums,replacesDrums:incoming.includesDrums!==false});
+  return keepOtherDrafts({presetChanged,presetHasDrums,replacesDrums:presetHasPart(incoming,'kit')});
  }
  function findDraft(id){return drafts.list('preset').find(draft=>draft.id===id)||null}
  async function loadDraft(id){
@@ -320,7 +321,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  function openSaveDialog(draft=null){
   if(isLoading())return;
   savingDraft=draft;
-  const draftHasDrums=draft?.data.settings.includesDrums!==false;
+  const draftHasDrums=!draft||presetHasPart(draft.data.settings,'kit');
   $('presetSaveName').value=draft?.name||currentPreset()?.name||draftName||'My SID Sound';
   $('presetSaveDrums').checked=draft?draftHasDrums:includeDrumsDefault(browserStorage());
   $('presetSaveDrums').disabled=Boolean(draft)&&!draftHasDrums;
@@ -346,7 +347,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    const includeDrums=$('presetSaveDrums').checked;
    if(savingDraft){
     const draft=savingDraft;
-    const settings=stripPresetDrums({...draft.data.settings,includesDrums:includeDrums&&draft.data.settings.includesDrums!==false});
+    const settings=stripPresetParts(withPresetParts(draft.data.settings,presetPartsFor({includeDrums:includeDrums&&presetHasPart(draft.data.settings,'kit')})));
     savePresetList([...userPresets,{id:newPresetId(),name,settings}]);
     try{drafts.remove(draft.id)}catch{/* saved; the draft row stays until storage works */}
     renderPresetLibrary(TEXT.draftSaved(name));
@@ -384,7 +385,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   const preset=currentPreset();
   const name=preset?.name||draftName||'Current sound';
   // A user preset exports with its own choice of drums; anything else with the remembered one.
-  const includeDrums=selectedPreset?.kind==='user'&&preset?preset.settings.includesDrums:includeDrumsDefault(browserStorage());
+  const includeDrums=selectedPreset?.kind==='user'&&preset?presetHasPart(preset.settings,'kit'):includeDrumsDefault(browserStorage());
   const data=exportPreset({name,settings:snapshotPresetSettings({includeDrums})});
   exportPresetFile(data,'project6581-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json');
  }));

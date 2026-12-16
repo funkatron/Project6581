@@ -31,16 +31,19 @@ import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
 import {defaultFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
-// Project6581 preset format v7: sound.fx is {synth, master} (the Synth chain and the master stage),
+// Project6581 preset format v8: `parts` lists what the preset holds (agents/patch-save-parts-plan.md);
+// before it, `includesDrums` said whether the kit and the pattern were held.
+// Since v7: sound.fx is {synth, master} (the Synth chain and the master stage),
 // plus {drums} (the Drums chain) in a preset saved with drums.
 // v3–v6 had one chain with an Input switch; it is turned into chains on load (migrateMasterFx).
-export const PRESET_VERSION=7;
-export const PRESET_STORAGE_KEY='project6581.user-presets.v7';
+export const PRESET_VERSION=8;
+export const PRESET_STORAGE_KEY='project6581.user-presets.v8';
+export const LEGACY_PRESET_STORAGE_KEY_V7='project6581.user-presets.v7';
 export const LEGACY_PRESET_STORAGE_KEY_V6='project6581.user-presets.v6';
 export const LEGACY_PRESET_STORAGE_KEY_V5='project6581.user-presets.v5';
 export const LEGACY_PRESET_STORAGE_KEY_V4='project6581.user-presets.v4';
 export const LEGACY_PRESET_STORAGE_KEY_V3='project6581.user-presets.v3';
-export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6,7]);
+export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6,7,8]);
 export const MAX_USER_PRESETS=100;
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
@@ -231,11 +234,13 @@ export function validatePresetSettings(value){
  if(!Array.isArray(sound.lfos)||sound.lfos.length!==3)throw new RangeError('Exactly three LFOs are required');
  const engines=migrateLegacySound(sound);
  const perf=object(root.performance,'performance');
- const arp=object(perf.arp,'arpeggiator'),game=object(perf.game,'Game Arp');
+ const parts=validatePresetParts(root);
+ // A part the preset does not hold is filled with its default here; loading leaves it alone.
+ const spare=parts.length<PRESET_PARTS.length?defaultPresetSettings().performance:null;
+ const arp=object(perf.arp??spare?.arp,'arpeggiator'),game=object(perf.game??spare?.game,'Game Arp');
  const routing=object(perf.routing??DEFAULT_ROUTING,'routing');
  return {
-  // Presets saved before K6 all hold their drums, so a missing flag means "with drums".
-  includesDrums:boolean(root.includesDrums??true,'includes drums'),
+  parts,
   sound:{
    engines,
    instrument:{
@@ -261,10 +266,10 @@ export function validatePresetSettings(value){
    // Aftertouch routes (velocity plan V3); patches saved before them get the vibrato default.
    aftertouch:normalizeAftertouch(sound.aftertouch),
    drumBuses:validateDrumBusEngines(sound.drumBuses),
-   fx:presetFx(sound.fx,root.includesDrums!==false)
+   fx:presetFx(sound.fx,parts.includes('kit'))
   },
   performance:{
-   masterBpm:integer(perf.masterBpm,'master BPM',40,240),
+   masterBpm:integer(perf.masterBpm??spare?.masterBpm,'master BPM',40,240),
    routing:{
     keyboard:choice(routing.keyboard??DEFAULT_ROUTING.keyboard,'keyboard route',ROUTE_OPTIONS),
     arp:choice(routing.arp??DEFAULT_ROUTING.arp,'Root Arp route',ROUTE_OPTIONS),
@@ -301,30 +306,81 @@ export function cleanPresetName(name){
  * through the effects gets it with every effect off, which is what that meant.
  */
 function presetFx(value,includesDrums){
- const old=value&&typeof value==='object'&&!('synth' in value)&&!('master' in value);
+ const old=value&&typeof value==='object'&&!('synth' in value)&&!('master' in value)&&!('drums' in value);
  const {synth,drums,master}=old||value===undefined||value===null?migrateMasterFx(value):validatePresetFxChains(value);
  return includesDrums?{synth,drums:drums??defaultFxChain(),master}:{synth,master};
 }
 /** SID 4–6 (engine indexes 3–5): the drum chips. */
 export const PRESET_DRUM_ENGINE_START=3;
 /**
- * Settings as stored and exported: a preset without drums (`includesDrums:false`) drops the
- * drum pattern, kit, drum buses, drum LFOs and Drums effect chain. With drums, the settings are returned as they are.
+ * The parts a preset can hold (agents/patch-save-parts-plan.md). `sound` is always held; it
+ * includes key routing and the pan of SID 4–6.
  */
-export function stripPresetDrums(settings){
- if(settings.includesDrums!==false)return settings;
- const {drumBuses:_drumBuses,drumLfos:_drumLfos,...sound}=settings.sound;
- const {drumSequence:_drumSequence,drumKit:_drumKit,...performance}=settings.performance;
- if(sound.fx){const {drums:_drums,...fx}=sound.fx;sound.fx=fx}
- return {...settings,includesDrums:false,sound,performance};
+export const PRESET_PARTS=Object.freeze(['sound','effects','kit','pattern','phrase','tempo']);
+/** The parts the one "include drums" switch stands for. */
+export const PRESET_DRUM_PARTS=Object.freeze(['kit','pattern']);
+/** The fields each part owns, as [sound fields, performance fields, fx fields]. */
+const PART_FIELDS=Object.freeze({
+ effects:[[],[],['synth','master']],
+ kit:[['drumBuses','drumLfos'],['drumKit'],['drums']],
+ pattern:[[],['drumSequence'],[]],
+ phrase:[[],['arp','game','scale','chord'],[]],
+ tempo:[[],['masterBpm'],[]]
+});
+/** The parts for the "include drums" switch: everything, or everything but the kit and pattern. */
+export function presetPartsFor({includeDrums=true}={}){
+ return PRESET_PARTS.filter(part=>includeDrums||!PRESET_DRUM_PARTS.includes(part));
 }
 /**
- * The part of the settings a preset load applies, for the unsaved-changes check. Without drums
- * that leaves out the drum fields and, for SID 4–6, everything except pan.
+ * The parts of raw settings, in PRESET_PARTS order. Settings from before v8 have no list:
+ * they hold everything, or everything but the drums when `includesDrums` is false.
+ */
+function validatePresetParts(root){
+ if(root.parts===undefined)return presetPartsFor({includeDrums:boolean(root.includesDrums??true,'includes drums')});
+ if(!Array.isArray(root.parts))throw new TypeError('Preset parts must be a list');
+ for(const part of root.parts)if(!PRESET_PARTS.includes(part))throw new RangeError('Unknown preset part');
+ if(new Set(root.parts).size!==root.parts.length)throw new RangeError('A preset part is listed twice');
+ if(!root.parts.includes('sound'))throw new RangeError('A preset always holds the synth sound');
+ return PRESET_PARTS.filter(part=>root.parts.includes(part));
+}
+/** True when the settings hold `part`. Also reads settings stored before v8 (drafts). */
+export function presetHasPart(settings,part){
+ if(Array.isArray(settings?.parts))return settings.parts.includes(part);
+ return settings?.includesDrums!==false||!PRESET_DRUM_PARTS.includes(part);
+}
+/** The same settings holding `parts` instead of their own. */
+export function withPresetParts(settings,parts){
+ const {includesDrums:_old,...rest}=settings;
+ return {...rest,parts:validatePresetParts({parts})};
+}
+/**
+ * Settings as stored and exported: the fields of every part the preset does not hold are
+ * dropped. Holding everything, the settings are returned as they are.
+ */
+export function stripPresetParts(settings){
+ const parts=validatePresetParts(settings);
+ if(parts.length===PRESET_PARTS.length&&Array.isArray(settings.parts))return settings;
+ const {includesDrums:_old,...rest}=settings;
+ const sound={...settings.sound},performance={...settings.performance};
+ const fx=sound.fx?{...sound.fx}:null;
+ for(const part of PRESET_PARTS){
+  if(parts.includes(part)||!PART_FIELDS[part])continue;
+  const [soundFields,performanceFields,fxFields]=PART_FIELDS[part];
+  for(const field of soundFields)delete sound[field];
+  for(const field of performanceFields)delete performance[field];
+  if(fx)for(const field of fxFields)delete fx[field];
+ }
+ if(fx&&Object.keys(fx).length)sound.fx=fx;
+ else delete sound.fx;
+ return {...rest,parts,sound,performance};
+}
+/**
+ * The part of the settings a preset load applies, for the unsaved-changes check: the fields
+ * of the parts it holds. Without the kit, SID 4–6 count for their pan only.
  */
 export function presetComparableSettings(settings){
- const stored=stripPresetDrums(settings);
- if(stored.includesDrums!==false)return stored;
+ const stored=stripPresetParts(settings);
+ if(stored.parts.includes('kit'))return stored;
  const engines=stored.sound.engines.map((engine,i)=>i<PRESET_DRUM_ENGINE_START?engine:{pan:engine.pan});
  return {...stored,sound:{...stored.sound,engines}};
 }
@@ -348,7 +404,7 @@ export function presetLoadRequiresSilence(previous,next){
  const pi=a.sound.instrument, ni=b.sound.instrument;
  if(pi.voiceCount!==ni.voiceCount||pi.unisonCount!==ni.unisonCount||pi.mode!==ni.mode)return true;
  // A preset without drums leaves SID 4–6 as they are, so their model and voice don't count.
- const chips=b.includesDrums?a.sound.engines.length:PRESET_DRUM_ENGINE_START;
+ const chips=b.parts.includes('kit')?a.sound.engines.length:PRESET_DRUM_ENGINE_START;
  for(let i=0;i<chips;i++){
   const pe=a.sound.engines[i], ne=b.sound.engines[i];
   if(pe.model!==ne.model)return true;
@@ -374,7 +430,7 @@ function applyEnginePatch(engine,patch={}){
 function factory(id,name,category,patch={}){
  const settings=defaultPresetSettings();
  // Factory sounds leave the drums alone (drum kits plan, K6).
- settings.includesDrums=false;
+ settings.parts=presetPartsFor({includeDrums:false});
  if(patch.voice)Object.assign(settings.sound.engines[0].voice,patch.voice);
  if(patch.instrument){
   Object.assign(settings.sound.instrument,patch.instrument);
@@ -1191,7 +1247,7 @@ export function readUserPresets(storage){
  let items=readStoredPresetBank(storage,PRESET_STORAGE_KEY,PRESET_VERSION);
  if(items!==null){unique(items);return items}
  // Older banks: read, bring up to this version, write under the new key and drop the old one.
- for(const [key,version] of [[LEGACY_PRESET_STORAGE_KEY_V6,6],[LEGACY_PRESET_STORAGE_KEY_V5,5],[LEGACY_PRESET_STORAGE_KEY_V4,4],[LEGACY_PRESET_STORAGE_KEY_V3,3]]){
+ for(const [key,version] of [[LEGACY_PRESET_STORAGE_KEY_V7,7],[LEGACY_PRESET_STORAGE_KEY_V6,6],[LEGACY_PRESET_STORAGE_KEY_V5,5],[LEGACY_PRESET_STORAGE_KEY_V4,4],[LEGACY_PRESET_STORAGE_KEY_V3,3]]){
   const old=readStoredPresetBank(storage,key,version);
   if(old===null)continue;
   items=old.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
@@ -1211,7 +1267,7 @@ export function writeUserPresets(storage,presets){
  return safe;
 }
 function storedPreset(preset){
- return {...preset,settings:stripPresetDrums(preset.settings)};
+ return {...preset,settings:stripPresetParts(preset.settings)};
 }
 export function exportPreset(preset){
  return JSON.stringify({type:'project6581-preset',version:PRESET_VERSION,preset:storedPreset(validatePreset(preset))},null,2);
@@ -1229,7 +1285,7 @@ export function importPresetFile(raw){
  if(typeof raw!=='string'||raw.length>2*1024*1024)throw new RangeError('Preset file is too large');
  const file=object(JSON.parse(raw),'preset file');
  if(!IMPORTABLE_PRESET_VERSIONS.includes(file.version))
-  throw new RangeError('Unsupported preset version. Import v3 to v7 JSON only; older formats are not supported.');
+  throw new RangeError('Unsupported preset version. Import v3 to v8 JSON only; older formats are not supported.');
  const rawPresets=file.type==='project6581-preset'?[file.preset]
   :file.type==='project6581-preset-bank'&&Array.isArray(file.presets)?file.presets:null;
  const presets=rawPresets?rawPresets.map(normalizeImportedPreset):null;
