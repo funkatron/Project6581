@@ -99,3 +99,11 @@
 .ss-led{width:var(--fader-pitch);height:44px;min-height:44px;border:1px solid var(--control-edge);background:var(--panel-raised);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.18);gap:4px}
 .ss-led::before{width:11px;height:11px}
 .ss-led:active{background:var(--control);color:var(--control-ink);box-shadow:none}
+
+/* v7: pop-ups (owner, 2026-12-17). Anything that opens from a control and floats over the page:
+   list menus, the app menu, the LFO target picker, DRUMS Pulse and LFO. Black bar body, light
+   text, radius 10, the picker's arrow at the control that opened it (where there is room).
+   Controls that belong to a SID or lane sit on that track's tint (module.js tintBackground). */
+.ss-popover,.ss-picker{background:var(--bar);color:var(--bar-ink);border:0;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.ss-popover__item[aria-selected=true]{background:var(--accent);color:#fff}
+.ss-popover__group{color:#f0a37a}
