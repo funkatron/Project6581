@@ -3,7 +3,7 @@
 // notes 112–119) are steps 9–16 of the selected lane; pads ▲ ▼ change lane.
 // LEDs: Note On, channel 1 (static), velocity = palette index (Novation's
 // Programmer's Reference Guide v1). Only changed pads are sent.
-import {DRUM_LANE_IDS,DRUM_STEP_COUNT} from './drum-step-sequencer.js?v=0.157.0+20261217T184938981Z';
+import {DRUM_LANE_IDS,DRUM_STEP_COUNT} from './drum-step-sequencer.js?v=0.157.2+20261217T185708713Z';
 
 export const SESSION_TOP_NOTE=96;
 export const SESSION_BOTTOM_NOTE=112;

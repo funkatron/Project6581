@@ -7,14 +7,14 @@
 // first).
 // v1 rebuilds the cards (`drum-sids-rendered`) and the LFO (`drum-lfo-rendered`): the open body
 // is adopted again from the new nodes.
-import {mountFader} from './fader.js?v=0.157.0+20261217T184938981Z';
-import {mountReadout} from './readout.js?v=0.157.0+20261217T184938981Z';
-import {mountSwitch} from './switch.js?v=0.157.0+20261217T184938981Z';
-import {mountLedToggle} from './led-toggle.js?v=0.157.0+20261217T184938981Z';
-import {LFO_WAVE_ICONS,WAVE_ICONS,formatRate} from './synth-logic.js?v=0.157.0+20261217T184938981Z';
-import {formatStepPitch} from '../drum-wave-steps-ui.js?v=0.157.0+20261217T184938981Z';
-import {DRUM_SIDS} from './drums-logic.js?v=0.157.0+20261217T184938981Z';
-import {ENGINE_TINTS} from './module.js?v=0.157.0+20261217T184938981Z';
+import {mountFader} from './fader.js?v=0.157.2+20261217T185708713Z';
+import {mountReadout} from './readout.js?v=0.157.2+20261217T185708713Z';
+import {mountSwitch} from './switch.js?v=0.157.2+20261217T185708713Z';
+import {mountLedToggle} from './led-toggle.js?v=0.157.2+20261217T185708713Z';
+import {LFO_WAVE_ICONS,WAVE_ICONS,formatRate} from './synth-logic.js?v=0.157.2+20261217T185708713Z';
+import {formatStepPitch} from '../drum-wave-steps-ui.js?v=0.157.2+20261217T185708713Z';
+import {DRUM_SIDS} from './drums-logic.js?v=0.157.2+20261217T185708713Z';
+import {ENGINE_TINTS} from './module.js?v=0.157.2+20261217T185708713Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TITLES={lfo:'Drum LFO',steps:'Wave steps'};
@@ -146,16 +146,23 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
    set.classList.add('ss-dsheet-steps');
    set.querySelector('legend')?.classList.add('ss-native-hidden');
    const tint=spec().tint,name='SID '+spec().sid;
+   // Top row on the step grid's columns, so its edges line up with the steps below: On over
+   // the labels and step 1, Steps over 2–3, Step over 4–5, Then over 6–8.
    const top=set.querySelector('.drum-steps-top');
    top.classList.add('ss-dsheet-stepstop');
    const on=top.querySelector('[data-steps-prop="enabled"]');
-   on?.classList.add('ss-led');
-   for(const [prop,label] of [['count','Steps'],['stepMs','Step'],['then','Then']]){
+   if(on){
+    const f=field(doc,'Steps','ss-dsheet-stepsfield ss-dsheet-stepsfield--enabled');
+    on.classList.add('ss-led','ss-dsheet-stepson');
+    on.before(f.element);
+    f.slot.append(on);
+   }
+   for(const [prop,label] of [['count','Count'],['stepMs','Step'],['then','Then']]){
     const select=top.querySelector('[data-steps-prop="'+prop+'"]');
     if(!select)continue;
     const f=field(doc,label,'ss-dsheet-stepsfield ss-dsheet-stepsfield--'+prop);
-    top.insertBefore(f.element,select);
-    f.slot.append(mountReadout(select,{label:'',name:name+' wave steps '+label.toLowerCase(),host:f.slot,doc,win}).element);
+    select.before(f.element);
+    f.slot.append(mountReadout(select,{label:'',name:name+' wave steps '+label.toLowerCase(),host:f.slot,doc,win}).element,select);
    }
    const list=set.querySelector('.drum-steps-list');
    list.classList.add('ss-dsheet-steplist');

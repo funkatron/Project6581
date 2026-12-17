@@ -1,7 +1,7 @@
-import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=0.157.0+20261217T184938981Z';
-import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=0.157.0+20261217T184938981Z';
-import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=0.157.0+20261217T184938981Z';
-import {validateFxChain} from './fx-chains.js?v=0.157.0+20261217T184938981Z';
+import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=0.157.2+20261217T185708713Z';
+import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=0.157.2+20261217T185708713Z';
+import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=0.157.2+20261217T185708713Z';
+import {validateFxChain} from './fx-chains.js?v=0.157.2+20261217T185708713Z';
 
 /**
  * Drum kits: the four lanes plus each drum SID's model, bus filter, output boost

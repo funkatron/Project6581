@@ -1,5 +1,5 @@
 // UI v2 FX page (plan X4b, option D): the chains, and the sections of an effect chain. No DOM.
-import {FX_EFFECT_LATENCY_MS} from '../fx-chains.js?v=0.157.0+20261217T184938981Z';
+import {FX_EFFECT_LATENCY_MS} from '../fx-chains.js?v=0.157.2+20261217T185708713Z';
 
 const led=(id,label,name)=>({kind:'led',id,label,name});
 const readout=(id,label,name)=>({kind:'readout',id,label,name});

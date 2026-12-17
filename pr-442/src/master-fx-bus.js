@@ -1,5 +1,5 @@
-import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=0.157.0+20261217T184938981Z';
-import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=0.157.0+20261217T184938981Z';
+import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=0.157.2+20261217T185708713Z';
+import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=0.157.2+20261217T185708713Z';
 
 function stereoGain(context){
  const gain=context.createGain();

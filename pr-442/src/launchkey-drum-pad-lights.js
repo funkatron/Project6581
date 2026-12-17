@@ -5,8 +5,8 @@
 // LEDs: Note On on channel 10 (0x99) = static colour, velocity = palette index
 // (measured on Raiden 2026-12-10; channel 11 (0x9A) would flash continuously,
 // one beat per period, so the hit blink is a short static white instead).
-import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.157.0+20261217T184938981Z';
-import {LANE_COLOURS,PLAYHEAD_ON} from './launchkey-pad-sequencer.js?v=0.157.0+20261217T184938981Z';
+import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=0.157.2+20261217T185708713Z';
+import {LANE_COLOURS,PLAYHEAD_ON} from './launchkey-pad-sequencer.js?v=0.157.2+20261217T185708713Z';
 
 export const DRUM_STATIC_LED=0x99;
 /** Drum-layout pad notes: top row 40–43, 48–51; bottom row 36–39, 44–47. */
