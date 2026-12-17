@@ -121,6 +121,34 @@ export function mountWorkletGameArpTimingPref($,{storage=globalThis.localStorage
  };
 }
 
+export const FX_ALIGN_KEY='project6581.fx-align';
+
+export function fxAlignStatus(enabled){
+ return enabled?'On: the chain with less effect delay waits for the other, so synth and drums stay in time. Playing keys can feel up to 15 ms later.':'Off: each chain plays as soon as its own effects allow. Drums and synth can be a few ms apart when their effects differ.';
+}
+
+/** Prefs: Align chains (off by default). */
+export function mountFxAlignPref($,{storage=globalThis.localStorage,onChange=()=>{}}={}){
+ const input=$('fxAlign');
+ let enabled=false;
+ try{enabled=storage?.getItem(FX_ALIGN_KEY)==='on'}catch{enabled=false}
+ const refresh=()=>{
+  const status=$('fxAlignStatus');
+  if(status)status.textContent=fxAlignStatus(enabled);
+ };
+ if(input){
+  input.checked=enabled;
+  input.addEventListener('change',()=>{
+   enabled=input.checked===true;
+   try{storage?.setItem(FX_ALIGN_KEY,enabled?'on':'off')}catch{/* private mode: keep for this session */}
+   refresh();
+   onChange(enabled);
+  });
+ }
+ refresh();
+ return {get enabled(){return enabled},refresh};
+}
+
 export const FX_DC_BLOCK_KEY='project6581.fx-dc-block';
 
 export function fxDcBlockStatus(enabled){

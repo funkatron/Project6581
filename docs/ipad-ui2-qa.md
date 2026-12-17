@@ -165,6 +165,7 @@ Open DRUMS.
 - [ ] Order: drag a Synth or Drums lane button sideways onto another place. It follows the finger, the target place is outlined, and on release the lane and the boxes below show the new order. A short tap still switches the effect and never moves it. Master buttons do not move.
 - [ ] Order by ear: with Distortion and Compressor on, moving Compressor before Distortion changes the sound. The change makes a short dip, not a click, also while the delay is ringing.
 - [ ] Order is kept: save a patch, change the order, reload the patch: the order comes back. The same for a kit you save (Drums order).
+- [ ] Align chains (Preferences → Sound, off by default): turn on Compressor and Limiter on Drums only and play a phrase with the drums. With Align chains on, synth and drums land together. With it off, the drums are a little late. Switching effects while it is on gives no click.
 - [ ] Every fader is easy to grab at iPad size; values under the faders do not overlap.
 - [ ] An effect that is off has a grey header and dimmed controls; its controls still move.
 - [ ] Faders are clearly taller than before, and taller again with the keyboard slim or hidden. The Drums lane and band are slate blue.

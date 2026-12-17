@@ -129,6 +129,16 @@ export function fxChainActive(chain){
  return FX_EFFECTS.some(name=>chain[name].enabled);
 }
 
+/**
+ * Align chains: the extra delay, in ms, that makes each chain arrive with the slower one.
+ * Off: none. On: the chain with less effect delay waits the difference.
+ */
+export function fxAlignDelaysMs(synth,drums,enabled){
+ if(!enabled)return {synth:0,drums:0};
+ const s=fxChainLatencyMs(synth),d=fxChainLatencyMs(drums),most=Math.max(s,d);
+ return {synth:most-s,drums:most-d};
+}
+
 /** The delay a chain adds with its current effects on, in ms. */
 export function fxChainLatencyMs(chain){
  return FX_EFFECTS.reduce((total,name)=>total+(chain[name].enabled?FX_EFFECT_LATENCY_MS[name]:0),0);

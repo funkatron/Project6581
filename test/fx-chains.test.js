@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- DEFAULT_FX_ORDER,FX_EFFECTS,defaultFxChain,defaultMasterStage,fxChainActive,fxChainLatencyMs,migrateMasterFx,moveFxEffect,
+ DEFAULT_FX_ORDER,FX_EFFECTS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,fxChainActive,fxChainLatencyMs,migrateMasterFx,moveFxEffect,
  validateFxChain,validateFxOrder,validateMasterStage,validatePresetFxChains
 ,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB,fxSignalPath,placeFxEffect} from '../src/fx-chains.js';
 import {defaultMasterFx} from '../src/master-fx.js';
@@ -131,4 +131,13 @@ test('placing an effect moves it to a position and keeps the others in order',()
  assert.deepEqual(placeFxEffect(order,'delay',2),order);
  assert.deepEqual(order,['distortion','phaser','delay','compressor','limiter'],'the input is not changed');
  assert.throws(()=>placeFxEffect(order,'reverb',0),RangeError);
+});
+
+test('Align chains: off adds nothing; on, the chain with less effect delay waits the difference',()=>{
+ const drums=validateFxChain(withOn('compressor','limiter')),synth=validateFxChain(withOn('distortion'));
+ assert.deepEqual(fxAlignDelaysMs(synth,drums,false),{synth:0,drums:0});
+ const on=fxAlignDelaysMs(synth,drums,true);
+ assert.ok(Math.abs(on.synth-9.2)<1e-9);
+ assert.equal(on.drums,0);
+ assert.deepEqual(fxAlignDelaysMs(defaultFxChain(),defaultFxChain(),true),{synth:0,drums:0});
 });

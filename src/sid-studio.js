@@ -88,7 +88,7 @@ import {stepLibraryId} from "./library-step.js?v=__BUILD_ID__";
 import {FACTORY_GROOVES} from "./drum-grooves-factory.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
-import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
+import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountFxAlignPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
@@ -1304,6 +1304,7 @@ $('drumPanel')?.addEventListener('drum-audition',event=>{
  if(['kick','sn','ch','oh'].includes(lane))auditionDrumLane(lane);
 });
 const fxDcBlock=mountFxDcBlockPref($,{onChange:enabled=>sidAudio?.setDcBlock?.(enabled)});
+const fxAlign=mountFxAlignPref($,{onChange:enabled=>sidAudio?.setFxAlign?.(enabled)});
 // Prefs: play every SID as an 8580. Re-initializes the chips, so notes stop and
 // per-chip gains and mutes are re-sent.
 const force8580=mountForce8580Pref($,{onChange:async enabled=>{
@@ -2490,6 +2491,7 @@ async function startSid({gesture=false}={}){
     if(typeof audio.setFxChains==='function')sendFxToAudio(audio);
     audio.setDcBlock?.(fxDcBlock.enabled);
     outputLayout.apply();
+    audio.setFxAlign?.(fxAlign.enabled);
     audio.setReleaseSilence?.(releaseSilence.enabled);
     audio.setKeyLatencyMeasureEnabled(true);
     audio.setTimingEnabled($('audioTimingDetails').open);
