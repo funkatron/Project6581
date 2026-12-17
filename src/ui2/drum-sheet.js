@@ -1,6 +1,7 @@
-// UI v2 DRUMS: the panel the Pulse and LFO chips open (S4 of agents/drums-page-plan.md). One
-// non-modal sheet over the DRUMS page, as the SYNTH pitch sheet: Esc, Close or a tap on the
-// scrim closes it and focus returns to the chip. (P.Env opens the SYNTH pitch sheet itself,
+// UI v2 DRUMS: the pop-up the Pulse and LFO chips open (S4 of agents/drums-page-plan.md). One
+// non-modal pop-up over the DRUMS page: Esc, Close or a tap outside closes it and focus returns
+// to the chip. Pulse opens above its chip; LFO opens beside its SID's column, so that SID's own
+// sliders stay in view (Edward, 2026-12-17). (P.Env opens the SYNTH pitch sheet itself,
 // pitch-sheet.js, from page-drums.js.) Two bodies, each adopting v1 nodes:
 // - pulse: the bus card's Pulse width, PWM depth and PWM rate ranges (present only while the
 //   lane's wave includes pulse);
@@ -14,6 +15,7 @@ import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {LFO_WAVE_ICONS,formatRate} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_SIDS,DRUM_VOICE_FADERS} from './drums-logic.js?v=__BUILD_ID__';
+import {ENGINE_TINTS} from './module.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const PULSE_FADERS=['Pulse width','PWM depth','PWM rate (Hz)'];
@@ -36,6 +38,24 @@ function closeIcon(doc){
  svg.append(path);
  return svg;
 }
+/**
+ * Where the pop-up goes, in px from the host's left and bottom edges.
+ * pulse: just above the chip. lfo: beside the SID's column (right of it when it fits, else left),
+ * bottom edge level with the chip's. Kept inside the host.
+ * @param {object} o kind, host/chip/column ({left,right,top,bottom}), width and height of the pop-up
+ * @returns {{left:number,bottom:number,side:'left'|'right'|'bottom'}} side: the edge the arrow sits on
+ */
+export function placeDrumSheet({kind,host,chip,column=null,width=0,height=0,gap=6,edge=8}){
+ const hostWidth=host.right-host.left,hostHeight=host.bottom-host.top;
+ const fitLeft=left=>Math.max(edge,Math.min(left,hostWidth-width-edge));
+ if(kind==='lfo'&&column){
+  const right=column.right-host.left+gap,left=column.left-host.left-width-gap;
+  const bottom=Math.max(edge,Math.min(host.bottom-chip.bottom,hostHeight-height-edge));
+  const onRight=right+width+edge<=hostWidth||left<edge;
+  return {left:Math.round(fitLeft(onRight?right:left)),bottom:Math.round(bottom),side:onRight?'left':'right'};
+ }
+ return {left:Math.round(fitLeft(chip.left-host.left)),bottom:Math.round(host.bottom-chip.top+gap),side:'bottom'};
+}
 function field(doc,label,className=''){
  const box=el(doc,'div','ss-dsheet__field'+(className?' '+className:''));
  if(label)box.append(el(doc,'span','ss-dsid__lab',label));
@@ -49,9 +69,9 @@ function field(doc,label,className=''){
  * @returns {{open(kind,bus,from), close(), element, readonly isOpen, readonly kind, readonly bus}}
  */
 export function createDrumSheet({host,$=id=>globalThis.document.getElementById(id),onHelp,doc=globalThis.document,win=globalThis.window}={}){
- const scrim=el(doc,'div','ss-pitchsheet__scrim ss-dsheet__scrim');
+ const scrim=el(doc,'div','ss-pitchsheet__scrim ss-dsheet__scrim ss-dsheet__scrim--clear');
  scrim.hidden=true;
- const sheet=el(doc,'section','ss-dsheet');
+ const sheet=el(doc,'section','ss-dsheet ss-dsheet--pop');
  sheet.setAttribute('role','dialog');
  sheet.hidden=true;
  sheet.tabIndex=-1;
@@ -64,7 +84,10 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  close.append(closeIcon(doc));
  head.append(title,el(doc,'span','ss-dsheet__spacer'),help,close);
  const body=el(doc,'div','ss-dsheet__body');
- sheet.append(head,body);
+ // Points at the chip, as the SYNTH LFO picker's arrow does.
+ const arrow=el(doc,'div','ss-picker__arrow ss-dsheet__arrow');
+ arrow.setAttribute('aria-hidden','true');
+ sheet.append(head,body,arrow);
  host.append(scrim,sheet);
 
  let kind=null,bus=0,opener=null;
@@ -130,10 +153,32 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   title.textContent=kind==='pulse'?TITLES[kind]+' · SID '+spec().sid+(bus===2?laneText().replace(/ · (Closed|Open) hat/,(m,w)=>' '+(w==='Open'?'OH':'CH')):''):full;
   sheet.setAttribute('aria-label',full);
   sheet.dataset.kind=kind;
+  // The controls sit on their SID's colour, as in its column (module.js tintBackground, over the panel).
+  sheet.style.setProperty('--dsheet-tint','var('+ENGINE_TINTS[spec().tint]+')');
   help.setAttribute('aria-label','Help: '+TITLES[kind].toLowerCase());
   close.setAttribute('aria-label','Close '+TITLES[kind].toLowerCase());
   if(kind==='pulse')adoptPulse();
   else if(kind==='lfo')adoptLfo();
+  place();
+ }
+ // After every adopt: the LFO pop-up changes size when Sync swaps the Rate fader for a list.
+ function place(){
+  if(!opener?.getBoundingClientRect||!host.getBoundingClientRect||!sheet.getBoundingClientRect)return;
+  const size=sheet.getBoundingClientRect();
+  const spot=placeDrumSheet({kind,host:host.getBoundingClientRect(),chip:opener.getBoundingClientRect(),
+   column:opener.closest?.('.ss-dsid')?.getBoundingClientRect()??null,width:size.width,height:size.height});
+  sheet.style.setProperty('left',spot.left+'px');
+  sheet.style.setProperty('bottom',spot.bottom+'px');
+  const hostBox=host.getBoundingClientRect(),chipBox=opener.getBoundingClientRect();
+  arrow.dataset.side=spot.side;
+  if(spot.side==='bottom'){
+   arrow.style.removeProperty('top');
+   arrow.style.setProperty('left',Math.max(12,Math.min(size.width-28,(chipBox.left+chipBox.right)/2-hostBox.left-spot.left-8))+'px');
+  }else{
+   const top=hostBox.bottom-spot.bottom-size.height;
+   arrow.style.removeProperty('left');
+   arrow.style.setProperty('top',Math.max(12,Math.min(size.height-28,(chipBox.top+chipBox.bottom)/2-top-8))+'px');
+  }
  }
 
  help.addEventListener('click',()=>onHelp?.(HELP[kind]??'drum-sids'));
@@ -154,10 +199,6 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   open(nextKind,nextBus,from=null){
    if(!TITLES[nextKind]||!Number.isInteger(nextBus)||nextBus<0||nextBus>2)return;
    kind=nextKind;bus=nextBus;opener=from;
-   // Pulse is a small pop-up just above its chip (Edward, 2026-12-12); LFO is the wide panel.
-   const pop=kind==='pulse';
-   sheet.classList.toggle('ss-dsheet--pop',pop);
-   scrim.classList.toggle('ss-dsheet__scrim--clear',pop);
    sheet.style.removeProperty('left');sheet.style.removeProperty('bottom');
    scrim.hidden=false;
    sheet.hidden=false;
@@ -165,13 +206,6 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
    // The drum LFO panel shows the selected bus: select it in v1 first (rebuilds and fires events).
    if(kind==='lfo')$('drumBusTab'+bus)?.click();
    adopt();
-   if(pop&&from?.getBoundingClientRect&&host.getBoundingClientRect){
-    const box=host.getBoundingClientRect(),chipBox=from.getBoundingClientRect();
-    const width=sheet.getBoundingClientRect?.().width||0;
-    const left=Math.max(8,Math.min(chipBox.left-box.left,box.width-width-8));
-    sheet.style.setProperty('left',Math.round(left)+'px');
-    sheet.style.setProperty('bottom',Math.round(box.bottom-chipBox.top+6)+'px');
-   }
    // First control a user can reach: a skin button or a visible range (native selects are hidden).
    const first=[...body.querySelectorAll('button,input[type=range]')].find(node=>!node.closest('.ss-retired,[hidden]')&&!node.disabled);
    (first??close).focus?.();

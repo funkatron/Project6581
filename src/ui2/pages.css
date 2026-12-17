@@ -318,15 +318,21 @@
 .ss-dsheet[hidden],.ss-dsheet__scrim[hidden]{display:none}
 .ss-dsheet__head{display:flex;align-items:center;gap:calc(8 * var(--u));padding:0 calc(4 * var(--u)) 0 calc(12 * var(--u))}
 .ss-dsheet__spacer{flex:1}
-/* Pulse: a compact pop-up above its chip (left and bottom set from the chip). */
-.ss-dsheet--pop{right:auto;min-height:0;width:auto}
-.ss-dsheet--pop .ss-dsheet__head{min-height:0;height:calc(32 * var(--u))}
-.ss-dsheet--pop{box-shadow:0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(0,0,0,.4)}
-.ss-dsheet--pop .ss-dsheet__title{font-size:calc(10 * var(--u));white-space:nowrap}
-.ss-dsheet--pop .ss-dsheet__body{padding:calc(8 * var(--u)) calc(10 * var(--u))}
+/* Pulse and LFO pop-ups: the SYNTH pop-up look (.ss-picker): black bar, light title, arrow at the
+   chip. The controls sit on their SID's column colour (--dsheet-tint, set from the SID). */
+.ss-dsheet--pop{right:auto;min-height:0;width:auto;overflow:visible;gap:calc(8 * var(--u));padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));background:var(--bar);color:var(--bar-ink);border:0;border-radius:calc(10 * var(--u));box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.ss-dsheet--pop .ss-dsheet__head{min-height:0;height:auto;margin:0;padding:0;background:transparent;color:var(--bar-ink)}
+.ss-dsheet--pop .ss-dsheet__title{color:var(--bar-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;white-space:nowrap}
+.ss-dsheet--pop .ss-module__help{color:var(--bar-ink);margin-right:0}
+.ss-dsheet--pop .ss-dsheet__close{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;margin:calc(-6 * var(--u)) calc(-8 * var(--u)) calc(-6 * var(--u)) 0;padding:0;border:0;background:transparent;color:var(--bar-ink);box-shadow:none}
+.ss-dsheet--pop .ss-dsheet__close svg{stroke:currentColor}
+.ss-dsheet--pop .ss-dsheet__body{color:var(--ink);background:color-mix(in srgb,var(--dsheet-tint,var(--drum-kick)) 18%,var(--panel));border-radius:calc(4 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u))}
+.ss-dsheet--pop .ss-dsheet-lfoset{background:transparent}
 .ss-dsheet--pop .ss-dsheet__faders .ss-fader{width:calc(48 * var(--u))}
 .ss-dsheet--pop .ss-dsheet__faders .ss-fader__slot{height:calc(130 * var(--u))}
-.ss-dsheet--pop .ss-dsheet__close{width:calc(32 * var(--u));height:calc(32 * var(--u))}
+.ss-dsheet__arrow[data-side=left]{left:calc(-8 * var(--u))}
+.ss-dsheet__arrow[data-side=right]{left:auto;right:calc(-8 * var(--u))}
+.ss-dsheet__arrow[data-side=bottom]{top:auto;bottom:calc(-8 * var(--u))}
 .ss-dsheet__scrim--clear{background:transparent}
 .ss-dsheet__title{margin:0;font:700 calc(11.5 * var(--u))/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
 .ss-dsheet__body{flex:1;min-height:0;display:flex;gap:calc(12 * var(--u));padding:calc(12 * var(--u)) calc(14 * var(--u))}
@@ -341,6 +347,10 @@
 .ss-dsheet-lfoleds{display:flex;flex-direction:column;gap:calc(6 * var(--u));padding-top:calc(22 * var(--u))}
 .ss-dsheet-lfoleds .ss-led{width:calc(44 * var(--u))}
 .ss-dsheet-lforow--2{flex-direction:column}
+.ss-dsheet-lforow--2 .ss-dsheet__field{flex-direction:row;align-items:center;gap:calc(8 * var(--u));min-width:0}
+.ss-dsheet-lforow--2 .ss-dsheet__field>.ss-dsid__lab{flex:none;width:calc(44 * var(--u))}
+.ss-dsheet-lforow--2 .ss-dsheet__slot{flex:1;min-width:0}
+.ss-dsheet-lforow--2 .ss-readout{width:100%}
 .ss-dsheet-lfonote{margin:0;font:600 calc(11 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted)}
 .ss-dsheet-lfonote[hidden]{display:none}
 /* Drum SID columns (S3, drum-sid-column.js): header · readouts · Voice | Filter | Output · chips */
