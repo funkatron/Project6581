@@ -73,6 +73,7 @@ import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {fxDiagnostics,storageUsage,storedSettings,traceStorageFailures} from "./diagnostic-context.js?v=__BUILD_ID__";
+import {createDropoutWatch} from "./dropout-watch.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
 import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,mountClockPortPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createClockPortFilter,readClockPort} from "./midi-clock-port.js?v=__BUILD_ID__";
@@ -239,7 +240,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog],
   fx:(()=>{try{return fxDiagnostics(readFxChainsDom($),readFxMutesDom($),{align:fxAlign.enabled,bypassed:$(FX_BYPASS_ID).checked})}catch(error){return {error:String(error?.message??error)}}})(),
   preferences:storedSettings(globalThis.localStorage),storage:storageUsage(globalThis.localStorage),
-  startupFailures:guard.failed()
+  startupFailures:guard.failed(),dropouts:dropoutWatch.stats()
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext}),null);
@@ -248,6 +249,17 @@ function traceStudio(type,details={}){
  if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
 }
 // A storage write that fails (storage full, private browsing) goes in the activity log.
+// Dropout watch (Diagnostics): the audio clock against real time, once a second, while playing.
+let dropoutContext=null;
+const dropoutWatch=createDropoutWatch({
+ trace:(type,details)=>studioTrace.add(type,details),
+ read:()=>{
+  if(sidContext!==dropoutContext){dropoutContext=sidContext;dropoutWatch.reset()}
+  return sidContext?{audioSeconds:sidContext.currentTime,running:sidContext.state==='running',visible:document.visibilityState==='visible'}:null;
+ },
+ details:()=>({chips:sidAudio?.getDiagnosticChipCount?.()??null,threaded:sidAudio?.threadInfo?.workers??0,visualsPaused:visualPaused()})
+});
+dropoutWatch.start();
 if(typeof globalThis.Storage!=='undefined')traceStorageFailures(globalThis.Storage.prototype,(type,details)=>studioTrace.add(type,details));
 // The studio reads its own controls leniently (repair-with-defaults.js): a bad value falls back
 // to its default, noted in the trace, instead of stopping the studio. Imports stay strict.

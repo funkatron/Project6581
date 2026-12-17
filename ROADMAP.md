@@ -61,7 +61,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope. Plan: [agents/ui-v1-cleanup-plan.md](agents/ui-v1-cleanup-plan.md) (slices C1–C6, no visible change).
 - [x] Diagnostics page redesigned in the v2 look: Log and Output test modules on the left, one large log on the right with an Activity / Audio timing switch. Every action kept. iPad check still open.
 - [x] Diagnostics bundle adds the effects state (what is on in each chain, order, mute/solo, delay, Align chains), every saved setting, storage use and startup failures; the activity log adds MIDI devices plugged in or out and failed storage writes.
-- [ ] Diagnostics: watch for dropouts during normal playing.
+- [x] Diagnostics: watch for dropouts during normal playing (audio clock against real time, once a second; `audio-dropout` in the activity log, totals in the bundle).
 - [ ] Diagnostics: Effects cost for the real setup (both chains and the master stage together).
 - [ ] Diagnostics page layout (art board after the items above).
 
