@@ -87,10 +87,10 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.dry.gain.value,1);
  assert.equal(bus.wet.gain.value,0);
  assert.equal(bus.compressor.ratio.value,1);
- assert.ok(bus.sum.connections.includes(bus.modDry));
+ assert.ok(bus.sum.connections.includes(bus.modIn)&&bus.modIn.connections.includes(bus.modDry));
  assert.ok(bus.modDry.connections.includes(bus.post));
- assert.ok(bus.post.connections.includes(bus.delayDry));
- assert.ok(bus.delayDry.connections.includes(bus.chainSum));
+ assert.ok(bus.post.connections.includes(bus.delayIn)&&bus.delayIn.connections.includes(bus.delayDry));
+ assert.ok(bus.delayDry.connections.includes(bus.delayOut)&&bus.delayOut.connections.includes(bus.chainSum));
  assert.equal(bus.dcBlock.type,'highpass');
  assert.equal(bus.dcBlock.frequency.value,20);
  assert.equal(bus.phaserDcL.type,'highpass');
@@ -121,8 +121,9 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.shaper.curve.length,8193);
  assert.ok(source.connections.includes(bus.mixChain));
  assert.ok(bus.mixChain.connections.includes(bus.chainIn));
- assert.ok(bus.chainIn.connections.includes(bus.distDry));
- assert.ok(bus.chainIn.connections.includes(bus.drive));
+ assert.ok(bus.chainIn.connections.includes(bus.distIn));
+ assert.ok(bus.distIn.connections.includes(bus.distDry));
+ assert.ok(bus.distIn.connections.includes(bus.drive));
  assert.ok(!bus.drive.connections.includes(bus.pre),'idle distortion is not fed');
  assert.ok(bus.pre.connections.includes(bus.shaper));
  assert.ok(bus.shaper.connections.includes(bus.scoop));
@@ -214,11 +215,11 @@ test('Bypass (both inputs off) is a straight wire: the mix reaches the output un
  assert.equal(bus.mixDry.gain.value,1);
  assert.equal(bus.output.gain.value,undefined);
  for(const gate of [bus.mixChain,bus.keysChain,bus.keysDry,bus.drumsChain,bus.drumsDry])assert.equal(gate.gain.value,0);
- assert.ok(!bus.chainOut.connections.includes(bus.compIn),'the chain and compressor are out of the path');
+ assert.ok(!bus.limitOut.connections.includes(bus.end),'the chain is out of the path');
  bus.apply({input:{keys:true,drums:true}});
  assert.equal(bus.mixDry.gain.value,0);
  assert.equal(bus.mixChain.gain.value,1);
- assert.ok(bus.chainOut.connections.includes(bus.compIn));
+ assert.ok(bus.limitOut.connections.includes(bus.end)&&bus.end.connections.includes(bus.output));
 });
 
 test('one input on: that stem runs through the chain, the other goes dry (needs stems)',()=>{
@@ -244,7 +245,8 @@ test('limiter: off is a gain-1 wire after the compressor; on routes through gain
  const source={connections:[],connect(target){source.connections.push(target)}};
  const bus=createMasterFxBus(fakeContext(),source);
  assert.ok(bus.dry.connections.includes(bus.limitIn)&&bus.wet.connections.includes(bus.limitIn));
- assert.ok(bus.limitDry.connections.includes(bus.limitOut)&&bus.limitWet.connections.includes(bus.limitOut)&&bus.limitOut.connections.includes(bus.output));
+ assert.ok(bus.limitDry.connections.includes(bus.limitOut)&&bus.limitWet.connections.includes(bus.limitOut)&&bus.limitOut.connections.includes(bus.end));
+ assert.ok(bus.limitIn.connections.includes(bus.limitFeed)&&bus.limitFeed.connections.includes(bus.limitDry));
  assert.ok(bus.limitGain.connections.includes(bus.limiter)&&bus.limiter.connections.includes(bus.limitClip)&&bus.limitClip.connections.includes(bus.limitWet));
  assert.equal(bus.limitDry.gain.value,1);
  assert.equal(bus.limitWet.gain.value,0);
@@ -297,13 +299,13 @@ test('idle effects are not fed: each is connected only while enabled',()=>{
  const bus=createMasterFxBus(fakeContext(),source);
  const fed=()=>({
   distortion:bus.drive.connections.includes(bus.pre),
-  delay:bus.post.connections.includes(bus.delaySend),
+  delay:bus.delayIn.connections.includes(bus.delaySend),
   compressor:bus.compIn.connections.includes(bus.compressor),
-  limiter:bus.limitIn.connections.includes(bus.limitGain),
-  sweep:bus.sum.connections.length>1
+  limiter:bus.limitFeed.connections.includes(bus.limitGain),
+  sweep:bus.modIn.connections.length>1
  });
  assert.deepEqual(fed(),{distortion:false,delay:false,compressor:false,limiter:false,sweep:false});
- assert.ok(bus.sum.connections.includes(bus.modDry),'the dry wire through the sweep stays');
+ assert.ok(bus.modIn.connections.includes(bus.modDry),'the dry wire through the sweep stays');
  bus.apply({distortion:{enabled:true},delay:{enabled:true},compressor:{enabled:true},limiter:{enabled:true},phaser:{enabled:true}});
  assert.deepEqual(fed(),{distortion:true,delay:true,compressor:true,limiter:true,sweep:true});
  bus.apply({});
@@ -312,7 +314,7 @@ test('idle effects are not fed: each is connected only while enabled',()=>{
 
 test('master stage: off or skipped is a plain wire; on feeds its compressor and limiter',()=>{
  const stage=createMasterStage(fakeContext());
- const fed=()=>[stage.input.connections.includes(stage.compressor),stage.meterTaps[0].connections.some(node=>node.connections?.includes(stage.limiter))];
+ const fed=()=>[stage.input.connections.includes(stage.compressor),stage.meterTaps[0].connections.some(feed=>feed.connections?.some(node=>node.connections?.includes(stage.limiter)))];
  assert.deepEqual(fed(),[false,false]);
  stage.apply({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0},limiter:{enabled:true,input:0,ceiling:-0.3,release:120}});
  assert.deepEqual(fed(),[true,true]);
@@ -333,4 +335,21 @@ test('a chain without a mix source carries its stem alone',()=>{
  bus.apply({input:{keys:true,drums:true}});
  assert.equal(bus.drumsChain.gain.value,1);
  assert.equal(bus.mixChain.gain.value,0);
+});
+
+test('a chain runs its effects in the order given, with the DC blocker after the last of distortion, phaser and delay',()=>{
+ const source={connections:[],connect(target){source.connections.push(target)}};
+ const bus=createMasterFxBus(fakeContext(),source);
+ const follows=(from,to)=>from.connections.includes(to);
+ bus.apply({order:['compressor','delay','distortion','limiter','phaser']});
+ assert.deepEqual(bus.order(),['compressor','delay','distortion','limiter','phaser']);
+ assert.ok(follows(bus.chainIn,bus.compIn)&&!follows(bus.chainIn,bus.distIn));
+ assert.ok(follows(bus.limitIn,bus.delayIn)&&follows(bus.delayOut,bus.distIn)&&follows(bus.sum,bus.limitFeed));
+ assert.ok(follows(bus.limitOut,bus.modIn)&&follows(bus.post,bus.chainSum)&&follows(bus.chainOut,bus.end));
+ assert.ok(!follows(bus.limitIn,bus.limitFeed)&&!follows(bus.limitOut,bus.end)&&!follows(bus.sum,bus.modIn),'the old wires are gone');
+ bus.apply({});
+ assert.ok(follows(bus.chainIn,bus.distIn)&&follows(bus.chainOut,bus.compIn)&&follows(bus.limitOut,bus.end),'no order: the default');
+ // Bypassed, the last effect stays off the output in any order.
+ bus.apply({input:{keys:false,drums:false},order:['limiter','compressor','delay','phaser','distortion']});
+ assert.ok(follows(bus.sum,bus.chainSum)&&!follows(bus.chainOut,bus.end));
 });

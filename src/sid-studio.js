@@ -60,7 +60,7 @@ import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__";
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
-import {DEFAULT_FX_ORDER,bypassFxChains,defaultFxChains,validateFxChain,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
+import {bypassFxChains,defaultFxChains,validateFxChain,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
 import {FX_BYPASS_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
@@ -1045,9 +1045,6 @@ function userKitIndex(id){
  if(index<0)throw new RangeError('Unknown user drum kit '+id);
  return index;
 }
-// The FX controls hold the chains (fx-chains-dom.js). The order has no control yet.
-// Declared here because the kit code below reads the Drums chain while the studio starts.
-const fxOrders={synth:[...DEFAULT_FX_ORDER],drums:[...DEFAULT_FX_ORDER]};
 /** The Drums chain as the FX controls hold it. It belongs to the kit (fx-chains plan X1b). */
 function currentDrumsFx(){return readFxChainsFromDom().drums}
 /** Sets the Drums chain from a kit, groove or draft that holds one; null leaves it as it is. */
@@ -1055,7 +1052,6 @@ function applyDrumsFx(fx){
  if(!fx)return;
  const chain=validateFxChain(fx);
  writeFxPartDom($,'drums',chain);
- fxOrders.drums=[...chain.order];
  publishFxFromDom();
  // The controls were written without events: tell the FX page to repaint.
  $('fxPanel')?.dispatchEvent(new Event('change'));
@@ -3083,7 +3079,7 @@ function masterFxBpm(){
  return bpm;
 }
 function readFxChainsFromDom(){
- return readPageState('fx-chains',readFxChainsDom($,fxOrders));
+ return readPageState('fx-chains',readFxChainsDom($));
 }
 function sendFxToAudio(audio){
  const chains=readFxChainsFromDom();
@@ -3099,7 +3095,6 @@ function applyPresetFxToDom(fx){
  for(const part of ['synth','drums','master']){
   if(!next[part])continue;
   writeFxPartDom($,part,next[part]);
-  if(fxOrders[part])fxOrders[part]=[...next[part].order];
  }
  publishFxFromDom();
 }

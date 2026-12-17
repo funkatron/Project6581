@@ -160,7 +160,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X4a | Engine: level for each chain and the master stage, mute and solo for the chains, mute for the master. | `feat:` |
 | X4b | Done. FX page as option D, the app holding the chains, and presets saving the Synth chain and master stage (schema v7). See "What X4b built" below. | `feat:` |
 | X1b | Done. Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. See "What X1b built" below. | `feat:` |
-| X5 | Reordering: rewiring with a fade, drag in the lanes. | `feat:` |
+| X5 | Done. Reordering: rewiring with a fade, drag in the lanes. See "What X5 built" below. | `feat:` |
 | X6 | Decide on Align chains by ear (each chain's delay is already on the page). | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
@@ -174,6 +174,13 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 - **Until X1b a preset with drums holds the Drums chain itself** (`sound.fx.drums`), so drum effects are not lost on save and a v6 preset's drum effects survive. X1b moves that chain into the kit the preset carries. Kits and grooves do not hold effects yet.
 - With split outputs the Master band is hatched and says it is not used.
 - Meters: the engine now reports the Synth chain, the Drums chain and the master stage apart in every layout (`fx-levels.js`).
+
+**What X5 built.**
+
+- Engine (`master-fx-bus.js`): every effect has its own input and output node, and the bus wires them in the chain's `order`. The DC blocker follows the last of distortion, phaser and delay (`fxSignalPath`), so the default order is wired as before. A new order is applied inside a 12 ms dip to silence and back on the chain's `end` node; with the chain unused (Bypass) it is rewired at once.
+- Store: `#fxSynthOrder` and `#fxDrumsOrder` in `#fxNatives` hold the order as five comma-separated names (`fx-chains-dom.js`). Presets, kits and grooves already carried `order` in the chain.
+- Page: a Synth or Drums lane button can be dragged sideways (pointer events, 8 px before it counts as a drag; a tap still switches the effect). Alt+← / Alt+→ move the focused button, and a status line says the new place. The band's boxes follow the order. The master stage's order is fixed.
+- Meters stay per effect: the tap after the delay is now before the DC blocker.
 
 **What X1b built.**
 

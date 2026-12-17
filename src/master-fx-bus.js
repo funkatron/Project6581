@@ -1,4 +1,5 @@
 import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -28,6 +29,8 @@ function monoGain(context){
 const DISTORTION_LATENCY_SECONDS=0.004;
 /** A DynamicsCompressorNode's fixed look-ahead (6 ms), with a little margin. */
 const DYNAMICS_LOOKAHEAD_SECONDS=0.008;
+/** The dip to silence and back while a chain's effects are rewired in a new order. */
+const REWIRE_FADE_SECONDS=0.012;
 
 /**
  * Sets a gain at `at`, dropping anything scheduled from now on first: a switch-on is scheduled a
@@ -49,8 +52,9 @@ function linkOutput(output,destination){
 }
 
 /**
- * Distortion, then the phaser, then the delay. The chain stays out of the
- * graph until `chainOut` is connected, so it does not run while bypassed.
+ * The distortion (`distIn` → `sum`), the phaser (`modIn` → `post`), the delay (`delayIn` →
+ * `delayOut`) and the DC blocker (`chainSum` → `chainOut`), each on its own. The bus wires them
+ * in the chain's order; nothing here runs until the bus connects it.
  */
 function createInsert(context){
  const now0=context.currentTime||0;
@@ -77,6 +81,11 @@ function createInsert(context){
  const tone=stereoProcessor(context.createBiquadFilter());
  tone.type='lowpass';
  tone.Q.setValueAtTime(0.707,now0);
+ // Each effect has an input node of its own, so the bus can wire the effects in any order.
+ const distIn=stereoGain(context);
+ const modIn=stereoGain(context);
+ const delayIn=stereoGain(context);
+ const delayOut=stereoGain(context);
  const modDry=stereoGain(context);
  const modWet=stereoGain(context);
  const post=stereoGain(context);
@@ -196,9 +205,11 @@ function createInsert(context){
  presence.connect(tone);
  tone.connect(level);
  level.connect(distWet);
+ distIn.connect(distDry);
+ distIn.connect(drive);
  distDry.connect(sum);
  distWet.connect(sum);
- sum.connect(modDry);
+ modIn.connect(modDry);
  // The scream follows the dry sound. When the notes stop, this envelope closes
  // the loop so the feedback cannot keep singing on its own.
  const envTap=monoGain(context);
@@ -230,18 +241,18 @@ function createInsert(context){
  modDry.connect(post);
  merger.connect(modWet);
  modWet.connect(post);
- post.connect(delayDry);
+ delayIn.connect(delayDry);
  delaySend.connect(echo);
  echo.connect(delayWet);
  echo.connect(delayTone);
  delayTone.connect(feedback);
  feedback.connect(echo);
- delayDry.connect(chainSum);
- delayWet.connect(chainSum);
+ delayDry.connect(delayOut);
+ delayWet.connect(delayOut);
  // Each effect is fed only while it is enabled, so an idle one costs no processor time.
  const feedDistortion=linkOutput(drive,pre);
- const feedSweepAudio=linkOutput(sum,splitter),feedSweepEnvelope=linkOutput(sum,envTap);
- const feedDelay=linkOutput(post,delaySend);
+ const feedSweepAudio=linkOutput(modIn,splitter),feedSweepEnvelope=linkOutput(modIn,envTap);
+ const feedDelay=linkOutput(delayIn,delaySend);
  let distortionOn=false;
  function apply(block,bpm){
   const shaped=distortionAudioParams(block.distortion);
@@ -288,7 +299,7 @@ function createInsert(context){
   echo.delayTime.setValueAtTime(echoed.time,now);
  }
  return {
-  apply,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,
+  apply,distIn,modIn,delayIn,delayOut,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,
   modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
   phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserFollowL:left.phaserFollow,phaserDcL:left.phaserDc,phaserStagesL:left.stages,
   flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerDcL:left.flangerDc,flangerL:left.delay,
@@ -303,7 +314,8 @@ function createInsert(context){
 }
 
 /**
- * A compressor, then a limiter (input gain → fast compressor → hard clip at the ceiling). Each
+ * A compressor (`compIn` → `limitIn`) and a limiter (`limitFeed` → `limitOut`: input gain → fast
+ * compressor → hard clip at the ceiling); the caller wires one to the other. Each
  * is fed only while enabled: a DynamicsCompressor costs processor time whenever it has input,
  * also behind a silent wet gain. With both off, `compIn` to `limitOut` is a plain wire.
  */
@@ -314,6 +326,8 @@ function createDynamics(context){
  const makeup=stereoGain(context);
  const compressor=stereoProcessor(context.createDynamicsCompressor());
  const limitIn=stereoGain(context);
+ // The limiter's own input: `limitIn` is where the compressor ends.
+ const limitFeed=stereoGain(context);
  const limitDry=stereoGain(context);
  const limitGain=stereoGain(context);
  const limiter=stereoProcessor(context.createDynamicsCompressor());
@@ -326,14 +340,14 @@ function createDynamics(context){
  makeup.connect(wet);
  dry.connect(limitIn);
  wet.connect(limitIn);
- limitIn.connect(limitDry);
+ limitFeed.connect(limitDry);
  limitGain.connect(limiter);
  limiter.connect(limitClip);
  limitClip.connect(limitWet);
  limitDry.connect(limitOut);
  limitWet.connect(limitOut);
  const feedCompressor=linkOutput(compIn,compressor);
- const feedLimiter=linkOutput(limitIn,limitGain);
+ const feedLimiter=linkOutput(limitFeed,limitGain);
  let compressorOn=false,limiterOn=false;
  /**
   * When a stage is switched on its compressor starts from silence and passes nothing for its
@@ -377,7 +391,7 @@ function createDynamics(context){
   }
  }
  return {
-  apply,compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,
+  apply,compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,
   /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
   reduction:()=>({compressor:compressorOn?Number(compressor.reduction)||0:0,limiter:limiterOn?Number(limiter.reduction)||0:0})
  };
@@ -393,6 +407,7 @@ export function createMasterStage(context){
  const off=validateMasterFx(null);
  let last=off,skipped=false;
  let gain=1;
+ dynamics.limitIn.connect(dynamics.limitFeed);
  const run=()=>{
   dynamics.apply(skipped?off:last);
   dynamics.limitOut.gain.setValueAtTime(skipped?1:gain,context.currentTime||0);
@@ -456,8 +471,51 @@ export function createMasterFxBus(context,source){
  const drumsDry=stereoGain(context);
  const output=stereoGain(context);
  const dynamics=createDynamics(context);
- const {compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut}=dynamics;
- const joinChain=linkOutput(both.chainOut,compIn);
+ const {compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut}=dynamics;
+ // Where each effect starts and ends. The DC blocker ('dc') follows the last of the distortion,
+ // phaser and delay, wherever the order puts them.
+ const stages={
+  distortion:{in:both.distIn,out:both.sum},phaser:{in:both.modIn,out:both.post},delay:{in:both.delayIn,out:both.delayOut},
+  dc:{in:both.chainSum,out:both.chainOut},compressor:{in:compIn,out:limitIn},limiter:{in:limitFeed,out:limitOut}
+ };
+ // The end of the chain: the last effect feeds it only while the chain is in use, so an unused
+ // chain does not run. Its gain dips while the effects are rewired.
+ const end=stereoGain(context);
+ let order=validateFxOrder(null),wires=[],endWire=null,joined=false,rewireTimer=null;
+ function wire(){
+  for(const [from,to] of wires)from.disconnect(to);
+  if(endWire&&joined)endWire.disconnect(end);
+  const path=fxSignalPath(order).map(name=>stages[name]);
+  wires=[[chainIn,path[0].in]];
+  for(let i=1;i<path.length;i++)wires.push([path[i-1].out,path[i].in]);
+  for(const [from,to] of wires)from.connect(to);
+  endWire=path.at(-1).out;
+  if(joined)endWire.connect(end);
+ }
+ function joinChain(next){
+  if(next===joined)return;
+  joined=next;
+  if(next)endWire.connect(end);
+  else endWire.disconnect(end);
+ }
+ /** Rewires at once when nothing can be heard or timed (tests); otherwise inside a short dip. */
+ function setOrder(next){
+  if(next.every((name,i)=>name===order[i]))return;
+  order=[...next];
+  const gain=end.gain,now=context.currentTime||0;
+  if(!joined||typeof gain.linearRampToValueAtTime!=='function'){wire();return}
+  clearTimeout(rewireTimer);
+  gain.cancelScheduledValues?.(now);
+  gain.setValueAtTime(gain.value,now);
+  gain.linearRampToValueAtTime(0,now+REWIRE_FADE_SECONDS);
+  rewireTimer=setTimeout(()=>{
+   wire();
+   const at=context.currentTime||0;
+   gain.cancelScheduledValues?.(at);
+   gain.setValueAtTime(0,at);
+   gain.linearRampToValueAtTime(1,at+REWIRE_FADE_SECONDS);
+  },REWIRE_FADE_SECONDS*1000+4);
+ }
  // No source: a chain fed by a stem input alone (the Drums chain).
  if(source){source.connect(mixChain);source.connect(mixDry)}
  keysInput.connect(keysChain);
@@ -482,9 +540,8 @@ export function createMasterFxBus(context,source){
  dryDcOn.connect(output);
  dryIn.connect(dryDcOff);
  dryDcOff.connect(output);
- chainIn.connect(both.distDry);
- chainIn.connect(both.drive);
- limitOut.connect(output);
+ wire();
+ end.connect(output);
  let stemsAvailable=false;
  let only=null;
  let lastSettings=null;
@@ -495,6 +552,7 @@ export function createMasterFxBus(context,source){
   const fx=validateMasterFx(settings);
   const now=context.currentTime||0;
   const route=fxInputRouting(fx.input,stemsAvailable,only);
+  setOrder(validateFxOrder(settings?.order));
   both.apply(fx,bpm);
   joinChain(route.chain);
   mixChain.gain.setValueAtTime(route.mixChain,now);
@@ -520,17 +578,18 @@ export function createMasterFxBus(context,source){
  }
  apply(null);
  return {
-  output,apply,setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+  output,end,order:()=>[...order],apply,setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
-  compIn,dry,wet,makeup,compressor,limitIn,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
+  compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
+  distIn:both.distIn,modIn:both.modIn,delayIn:both.delayIn,delayOut:both.delayOut,
   chainSum:both.chainSum,dcBlock:both.dcBlock,dcOn:both.dcOn,dcOff:both.dcOff,setDcBlock:enabled=>{
    both.setDcBlock(enabled);
    const now=context.currentTime||0;
    dryDcOn.gain.setValueAtTime(enabled===false?0:1,now);
    dryDcOff.gain.setValueAtTime(enabled===false?1:0,now);
   },dryIn,dryLowCut,dryDcOn,dryDcOff,
-  /** Post-effect meter taps, in chain order (E7). Nothing is connected to them here. */
-  meterTaps:[both.sum,both.post,both.chainOut,limitIn,limitOut],
+  /** Meter taps after the distortion, phaser, delay, compressor and limiter (E7), whatever the order. Nothing is connected to them here. */
+  meterTaps:[both.sum,both.post,both.delayOut,limitIn,limitOut],
   reduction:()=>dynamics.reduction(),
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,

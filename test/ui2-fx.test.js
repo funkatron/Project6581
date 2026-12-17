@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FX_CHAINS,FX_SECTIONS,compactValue,fxChainSections,fxDelayText} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
-import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
+import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {DEFAULT_FX_ORDER,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -23,7 +23,7 @@ function fakeDom(){
 }
 
 test('every #fxPanel control belongs to a chain, a lane or Bypass, and is named',()=>{
- const placed=new Set([FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_LEVEL_ID)]);
+ const placed=new Set([FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_LEVEL_ID),...Object.values(FX_ORDER_ID)]);
  for(const chain of FX_CHAINS)for(const spec of fxChainSections(chain)){
   placed.add(chain.prefix+spec.enabledId);
   for(const item of spec.top)if(item.id)placed.add(chain.prefix+item.id);
@@ -76,21 +76,21 @@ test('compact value text is shorter and keeps the number',()=>{
 
 test('controls ⇄ chains: the page starts at the defaults, and a written chain reads back',()=>{
  const $=fakeDom();
- const orders={synth:[...DEFAULT_FX_ORDER],drums:[...DEFAULT_FX_ORDER]};
- assert.deepEqual(validateFxChains(readFxChainsDom($,orders)),defaultFxChains(),'index.html holds the defaults');
+ assert.deepEqual(validateFxChains(readFxChainsDom($)),defaultFxChains(),'index.html holds the defaults');
  const next=defaultFxChains();
  next.drums.level=-6;
  next.drums.delay={enabled:true,sync:false,division:0.5,timeMs:250,feedback:0.4,mix:0.25};
  next.drums.distortion.voice='fuzz';
+ next.drums.order=['limiter','compressor','delay','phaser','distortion'];
  next.master.limiter={enabled:true,input:3,ceiling:-1,release:200};
  next.master.level=1.5;
  next.synth.phaser.stereo=true;
  for(const part of ['synth','drums','master'])writeFxPartDom($,part,next[part]);
- assert.deepEqual(validateFxChains(readFxChainsDom($,orders)),next);
+ assert.deepEqual(validateFxChains(readFxChainsDom($)),next);
  assert.equal($('fxDrumsDelayMix').value,'25','mix controls are 0–100');
  assert.equal($('fxDelayMix').value,String(Math.round(next.synth.delay.mix*100)),'the Synth chain was not touched by the Drums chain');
- const reordered=readFxChainsDom($,{synth:['limiter','compressor','delay','phaser','distortion'],drums:orders.drums});
- assert.equal(reordered.synth.order[0],'limiter','the order comes from the caller');
+ assert.deepEqual(readFxChainsDom($).synth.order,DEFAULT_FX_ORDER,'nor was its order');
+ assert.equal(readFxChainsDom($).master.order,undefined,'the master stage has no order');
 });
 
 test('mutes, and the ids the studio listens on',()=>{

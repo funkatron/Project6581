@@ -1,4 +1,5 @@
 import {setControlChecked,setControlValue} from './ui-control.js?v=__BUILD_ID__';
+import {validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 
 /**
  * The FX controls as the store of the chains (plan X4b). The native inputs in #fxNatives hold
@@ -7,6 +8,8 @@ import {setControlChecked,setControlValue} from './ui-control.js?v=__BUILD_ID__'
  */
 export const FX_DOM_PREFIX=Object.freeze({synth:'fx',drums:'fxDrums',master:'fxMaster'});
 export const FX_LEVEL_ID=Object.freeze({synth:'fxSynthLevel',drums:'fxDrumsLevel',master:'fxMasterLevel'});
+/** Text inputs that hold a chain's effect order: the five names, comma separated. */
+export const FX_ORDER_ID=Object.freeze({synth:'fxSynthOrder',drums:'fxDrumsOrder'});
 export const FX_MUTE_IDS=Object.freeze(['fxSynthMute','fxSynthSolo','fxDrumsMute','fxDrumsSolo','fxMasterMute']);
 export const FX_BYPASS_ID='fxBypass';
 const MASTER_EFFECTS=Object.freeze(['compressor','limiter']);
@@ -37,7 +40,12 @@ function readPart($,part){
   (out[effect]??={})[field]=value;
  }
  out.level=Number($(FX_LEVEL_ID[part]).value);
+ if(FX_ORDER_ID[part])out.order=readFxOrderDom($,part);
  return out;
+}
+/** A chain's effect order from its control. */
+export function readFxOrderDom($,part){
+ return validateFxOrder($(FX_ORDER_ID[part]).value.split(','));
 }
 /** Writes one validated part ('synth', 'drums' or 'master') to its controls, without events. */
 export function writeFxPartDom($,part,settings){
@@ -47,12 +55,12 @@ export function writeFxPartDom($,part,settings){
   else setControlValue(node,kind==='percent'?Math.round(value*100):value,{emitChange:false});
  }
  setControlValue($(FX_LEVEL_ID[part]),settings.level,{emitChange:false});
+ if(FX_ORDER_ID[part])setControlValue($(FX_ORDER_ID[part]),settings.order.join(','),{emitChange:false});
 }
 
-/** {synth, drums, master} from the controls. The order is not a control yet: `orders` has it. */
-export function readFxChainsDom($,orders){
- return {synth:{order:[...orders.synth],...readPart($,'synth')},drums:{order:[...orders.drums],...readPart($,'drums')},
-  master:readPart($,'master')};
+/** {synth, drums, master} from the controls. */
+export function readFxChainsDom($){
+ return {synth:readPart($,'synth'),drums:readPart($,'drums'),master:readPart($,'master')};
 }
 export function readFxMutesDom($){
  const on=id=>$(id).checked===true;
@@ -61,7 +69,7 @@ export function readFxMutesDom($){
 }
 /** Ids to listen on: `change` for switches and lists, `input` for sliders. */
 export function fxControlIds(){
- const change=[FX_BYPASS_ID,...FX_MUTE_IDS],input=Object.values(FX_LEVEL_ID);
+ const change=[FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_ORDER_ID)],input=Object.values(FX_LEVEL_ID);
  for(const part of Object.keys(FX_DOM_PREFIX))for(const [,,id,kind] of fieldsOf(part))
   (kind==='number'||kind==='percent'?input:change).push(FX_DOM_PREFIX[part]+id);
  return {change,input};
