@@ -131,7 +131,7 @@ export function createMidiInputController({
 
 export function mountMidiInput({
  $,traceInput,keyDown,keyUp,isBlocked=()=>false,pitchPhysicallyHeld=()=>false,
- onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},onCc=()=>false,
+ onPitchBend=()=>{},onDrumHit=()=>{},onControl=()=>{},onProfile=()=>{},onCc=()=>false,onDevice=()=>{},
  // Aftertouch 0..1 after the controller's threshold (Prefs); 0 when it ends or input stops.
  onPressure=()=>{},
  // Launchkey DAW mode: Session pads, and the DAW connection state ({active, padMode, message}).
@@ -364,7 +364,8 @@ export function mountMidiInput({
    setStatus('Receiving from '+(input.name||input.id)+' · '+profile.name+' profile.');
   }else setStatus('Select a MIDI input port.');
  }
- function onStateChange(){
+ function onStateChange(event){
+  onDevice(event?.port??null);
   const prev=portSelect.value;
   if(activeInput&&!access.inputs.has(activeInput.id))releaseAll();
   fillPorts(prev);

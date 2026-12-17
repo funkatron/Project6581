@@ -72,6 +72,7 @@ import {mountSidEnginePanels,publishVoiceGates,querySidEngineCard} from "./sid-e
 import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
+import {fxDiagnostics,storageUsage,storedSettings,traceStorageFailures} from "./diagnostic-context.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
 import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,mountClockPortPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createClockPortFilter,readClockPort} from "./midi-clock-port.js?v=__BUILD_ID__";
@@ -235,7 +236,10 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
   outputLatencyMs:Number.isFinite(sidContext?.outputLatency)?sidContext.outputLatency*1000:null,
-  timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog]
+  timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog],
+  fx:(()=>{try{return fxDiagnostics(readFxChainsDom($),readFxMutesDom($),{align:fxAlign.enabled,bypassed:$(FX_BYPASS_ID).checked})}catch(error){return {error:String(error?.message??error)}}})(),
+  preferences:storedSettings(globalThis.localStorage),storage:storageUsage(globalThis.localStorage),
+  startupFailures:guard.failed()
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext}),null);
@@ -243,6 +247,8 @@ function traceStudio(type,details={}){
  studioTrace.add(type,details);
  if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
 }
+// A storage write that fails (storage full, private browsing) goes in the activity log.
+if(typeof globalThis.Storage!=='undefined')traceStorageFailures(globalThis.Storage.prototype,(type,details)=>studioTrace.add(type,details));
 // The studio reads its own controls leniently (repair-with-defaults.js): a bad value falls back
 // to its default, noted in the trace, instead of stopping the studio. Imports stay strict.
 const PAGE_STATE={'fx-chains':[defaultFxChains,validateFxChains],preset:[defaultPresetSettings,validatePresetSettings]};
@@ -1920,6 +1926,8 @@ const midiInput=guard.part('MIDI',()=>mountMidiInput({
  onProfile:profile=>{midiKnobsActive=profileHasKnobs(profile);paintMidiKnobs();paintMidiMapPrefs();midiMap?.refresh()},
  onCc:handleMappedCc,
  clockListening:()=>tempoSource==='midi-clock',
+ // Devices plugged in or out, for the activity log.
+ onDevice:port=>{if(port)traceStudio('midi-device',{name:port.name||port.id,type:port.type,state:port.state,connection:port.connection})},
  onPorts:list=>{
   const ids=new Set(list.map(port=>port.id));
   for(const id of clockPortIds)if(!ids.has(id))clockPorts.drop(id);
