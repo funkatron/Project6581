@@ -86,3 +86,7 @@
 .ss-led{width:var(--fader-pitch);height:calc(44 * var(--u));min-height:calc(44 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);background:var(--panel-raised);border-radius:calc(4 * var(--u));box-shadow:0 max(1px, calc(1 * var(--u))) 0 rgba(0,0,0,.18);gap:calc(4 * var(--u))}
 .ss-led::before{width:calc(11 * var(--u));height:calc(11 * var(--u))}
 .ss-led:active{background:var(--control);color:var(--control-ink);box-shadow:none}
+.ss-popover,
+.ss-picker{background:var(--bar);color:var(--bar-ink);border:0;border-radius:calc(10 * var(--u));box-shadow:0 calc(12 * var(--u)) calc(32 * var(--u)) rgba(0,0,0,.35)}
+.ss-popover__item[aria-selected=true]{background:var(--accent);color:#fff}
+.ss-popover__group{color:#f0a37a}

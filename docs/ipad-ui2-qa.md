@@ -145,6 +145,7 @@ Open DRUMS.
 - [ ] Pulse chip is dim on a noise drum; add the pulse wave and it lights and opens a small pop-up above it with PW, PWM and Rate; tap outside to close.
 - [ ] P.Env opens the same pitch sheet as SYNTH, on that SID's tab (SID 4 / 5 / 6): Shape, Curve, End; drag points in the graph. The chip shows the shape.
 - [ ] LFO: the light beside the chip switches that SID's drum LFO; the chip opens wave, rate, depth, On, Sync and target for that SID only.
+- [ ] The LFO pop-up opens beside its SID's column (SID 4 and 5 to the right, SID 6 to the left) and that SID's own sliders stay in view. A tap outside, × or Esc closes it. With Sync on, the Rate list replaces the Rate fader and the pop-up stays inside the page.
 - [ ] Each panel closes by tapping outside it or ×; on Raiden also with Esc. Focus returns to the chip.
 - [ ] No timing difference while dragging lane levels and column faders during Preview.
 
