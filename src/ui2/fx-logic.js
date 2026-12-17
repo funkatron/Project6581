@@ -18,18 +18,18 @@ export const FX_CHAINS=Object.freeze([
 /**
  * One section per effect. Control ids are what follows the chain's prefix; `format` names the
  * text function in master-fx-format.js. Every section has a stereo meter after the effect, and
- * the compressor and limiter a Reduction readout (fx-levels.js).
+ * the compressor and limiter a Reduction value (fx-levels.js).
  */
 export const FX_SECTIONS=Object.freeze([
  {key:'distortion',title:'Distortion',short:'Dist',enabledId:'DistortionEnabled',
-  top:[readout('DistortionVoice','Voice','distortion voice')],
+  top:[readout('DistortionVoice','Mode','distortion mode')],
   faders:[{id:'DistortionDrive',label:'Drive'},{id:'DistortionTone',label:'Tone',curve:'log'},{id:'DistortionPresence',label:'Pres'},
    {id:'DistortionMix',label:'Mix'},{id:'DistortionLevel',label:'Level'}]},
  {key:'phaser',title:'Phaser',short:'Phaser',enabledId:'PhaserEnabled',
   top:[readout('PhaserMode','Mode','phaser mode'),led('PhaserStereo','Stereo','phaser stereo')],
   faders:[{id:'PhaserRate',label:'Rate',curve:'log'},{id:'PhaserDepth',label:'Depth'},{id:'PhaserFeedback',label:'Fdbk'},{id:'PhaserMix',label:'Mix'}]},
  {key:'delay',title:'Delay',short:'Delay',enabledId:'DelayEnabled',
-  top:[led('DelaySync','Sync','delay sync to master tempo'),readout('DelayDivision','Division','delay note value')],
+  top:[readout('DelayDivision','Rate','delay rate, a note value'),led('DelaySync','Sync','delay sync to master tempo')],
   faders:[{id:'DelayTime',label:'Time',curve:'log'},{id:'DelayFeedback',label:'Fdbk'},{id:'DelayMix',label:'Mix'}]},
  {key:'compressor',title:'Compressor',short:'Comp',heading:'Comp',enabledId:'CompressorEnabled',
   top:[{kind:'reduction',label:'Reduction',name:'compressor gain reduction'}],
@@ -50,7 +50,10 @@ export function fxDelayText(chain,enabled){
  return (Math.round(ms*10)/10)+' ms';
 }
 
-/** A fader's value text without the spaces and long units, for a narrow fader: "12 dB" → "12", "14.0 kHz" → "14k". */
+/**
+ * A fader's value text as the SYNTH page writes values: no dB unit, "14.0 kHz" → "14k",
+ * "0.40 Hz" kept with its space, "120 ms" → "120ms".
+ */
 export function compactValue(text){
- return String(text).replace(' dB','').replace(/(\.0)? kHz/,'k').replace(' Hz','Hz').replace(' ms','ms');
+ return String(text).replace(' dB','').replace(/(\.0)? kHz/,'k').replace(' ms','ms');
 }

@@ -40,7 +40,7 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 ## U8 FX (`src/ui2/page-fx.js`, `fx-logic.js`, `pages.css`)
 
 - Input: `#fxInputKeys`, `#fxInputDrums` as tall LEDs; Bypass is a proxy (lit = both off; tap = both off, tap again restores) sharing `fxToggleState` with the drawer FX toggle. Decorative SVG join and arrows (`aria-hidden`).
-- Sections from `FX_SECTIONS`: On LEDs, readouts (Voice, Mode, Division), toggles (Stereo, Sync), faders over the `#fxPanel` ranges with text from `master-fx-format.js` (`MASTER_FX_RANGE_FORMATS`, also used by the v1 outputs). Delay Division/Time follow Sync with `setLayoutInert`.
+- Sections from `FX_SECTIONS`: readouts (Mode, Mode, Rate), toggles (Stereo, Sync), faders over the `#fxPanel` ranges with text from `master-fx-format.js` (`MASTER_FX_RANGE_FORMATS`, also used by the v1 outputs). Delay Rate/Time follow Sync: the one not in use is dimmed in place (`is-disabled` + `inert`), both stay in view. Layout C (2026-12-17): no On button in the effect boxes (the lane buttons are the switches), lanes 40 px, Drums in `--fx-drums` (slate blue), a switched-off effect's body at 40 % opacity and still usable.
 - Hatched body while a section's On is off or while bypassed. The Limiter is live since E6 (`#fxLimiterEnabled`, `#fxLimiterInput`, `#fxLimiterCeiling`, `#fxLimiterRelease`). Post meters and the compressor/limiter Reduction readouts are live since E7: `fx-meter-worklet.js` (one stereo input per `bus.meterTaps` point, peaks posted ~29×/s by transfer) → `create-residfp-audio.js` adds `bus.reduction()` (DynamicsCompressor `.reduction`) → `onStatus({type:'fx-levels'})` → `fx-levels.js` `publishFxLevels` → page `onFxLevels`.
 - Preset loads write the native controls without events: the page refreshes every skin on `onPresetState` and on panel change/click (+ next frame).
 
@@ -148,7 +148,10 @@ Plan and design: [drums-page-plan.md](drums-page-plan.md), [drums-page-design.md
 ## A4. Sizing
 - Lengths are written as `calc(N * var(--u))`, where `--u = min(100vw/1366, 100dvh/1024)`, clamped to 0.5–1.4.
 - Do not use `transform: scale` (Safari touch precision).
-- Fader pitch is 44 px. The track is 120 px by default and lengthens to fill its section; a section never grows to fit a fader.
+- Fader pitch is 44 px. The track is 120 px by default and lengthens to fill its section; a section never grows to fit a fader. Where the section sets the height (FX), give a fader at least 96 px of track; spend spare height on the track, not on rows above it.
+- A list (readout) field is 30 px tall on every page, with its label beside it when it shares a row with other controls. A switch in the same row is the same height.
+- Value text follows SYNTH: mono, muted ink, under the control; a space before Hz ("0.40 Hz"), none before ms, s, k or % ("120ms", "14k"), and no dB unit under a fader. A value that is not a control (FX Reduction) is written the same way, without a field around it.
+- A control or section that is not in use stays in place at 40 % opacity (`is-disabled`). Don't hide it and don't reflow. Add `inert` only when using it would do nothing.
 
 ## A5. Pages
 - SYNTH = `tabVoice`, SEQ = `tabPlay`, DRUMS = `tabDrum`, FX = `tabFx`. These are moved into the top-bar page selector.

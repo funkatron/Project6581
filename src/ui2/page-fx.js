@@ -1,12 +1,12 @@
 // UI v2 FX page (plan X4b, art board option D).
 // - Top: a lane per chain (Synth, Drums, Master), tinted like the drum lanes: a level bar
 //   holding the chain's name, mute, solo, then the chain's effects in order as on/off buttons.
-// - Below: a band per chain in the same colour with every effect in view: its On switch,
-//   lists and switches, vertical faders and a meter after the effect. Master is at the right.
+// - Below: a band per chain in the same colour with every effect in view: its lists and
+//   switches, vertical faders and a meter after the effect. Master is at the right. The lane
+//   buttons are the only on/off switches; a switched-off effect's controls are dimmed.
 // Adopts the #fxNatives controls (same nodes, ids and listeners). Levels and the compressor and
-// limiter Reduction readouts arrive through fx-levels.js at UI rate.
+// limiter Reduction values arrive through fx-levels.js at UI rate.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
-import {setLayoutInert} from '../ui-layout.js?v=__BUILD_ID__';
 import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
 import {MASTER_FX_RANGE_FORMATS,formatSignedDb} from '../master-fx-format.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -23,6 +23,11 @@ function el(doc,tag,className='',text=''){
  if(className)node.className=className;
  if(text)node.textContent=text;
  return node;
+}
+/** Dims a control in place and takes it out of touch and focus order. */
+function setDimmed(node,dimmed){
+ node.classList.toggle('is-disabled',dimmed);
+ if(dimmed)node.setAttribute('inert','');else node.removeAttribute('inert');
 }
 function arrow(doc){
  const a=el(doc,'span','ss-fx-arrow','▶');
@@ -125,11 +130,6 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
    module.element.style.setProperty('flex-grow',String(spec.faders.length+1));
    row.append(module.element);
    const state=part.sections[spec.key]={module,spec};
-   const on=$(chain.prefix+spec.enabledId);
-   if(on){
-    module.head.insertBefore(on,module.head.querySelector('.ss-module__help'));
-    keep(mountLedToggle(on,{label:'On',name:chain.title+' '+spec.title.toLowerCase()+' on',className:'ss-led ss-fx-on',doc}));
-   }
    const top=el(doc,'div','ss-fx-top');
    const faders=el(doc,'div','ss-fx-faders');
    const body=el(doc,'div','ss-fx-body');
@@ -149,15 +149,15 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
      if(!select)continue;
      const slot=el(doc,'div','ss-fx-ro');
      slot.append(select);
-     keep(mountReadout(select,{label:item.label,name:chain.title+' '+item.name,vertical:true,doc,win}));
+     const skin=keep(mountReadout(select,{label:item.label,name:chain.title+' '+item.name,vertical:true,doc,win}));
      top.append(slot);
-     if(item.id==='DelayDivision')state.divisionSlot=slot;
+     if(item.id==='DelayDivision')state.division=skin.element??slot;
     }else if(item.kind==='reduction'){
      const slot=el(doc,'div','ss-fx-ro');
      const ro=el(doc,'div','ss-readout ss-readout--v ss-fx-reduction');
      ro.setAttribute('role','img');
      ro.setAttribute('aria-label',chain.title+' '+item.name);
-     const lcd=el(doc,'span','ss-readout__lcd','0.0 dB');
+     const lcd=el(doc,'span','ss-fx-reduction__val','0.0 dB');
      ro.append(el(doc,'span','ss-readout__lab',item.label),lcd);
      slot.append(ro);
      top.append(slot);
@@ -190,8 +190,9 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
     state.module.element.classList.toggle('is-off',!on);
     state.module.setHatched(bypassed||skipped);
     const sync=$(chain.prefix+'DelaySync')?.checked!==false;
-    if(state.divisionSlot)setLayoutInert(state.divisionSlot,!sync);
-    if(state.timeFader)setLayoutInert(state.timeFader,sync);
+    // Dimmed in place, as an unused fader is on SYNTH: nothing moves when Sync changes.
+    if(state.division)setDimmed(state.division,!sync);
+    if(state.timeFader)setDimmed(state.timeFader,sync);
    }
    const text=fxDelayText(chain,bypassed||skipped?{}:enabled);
    if(part.delay.textContent!==text){

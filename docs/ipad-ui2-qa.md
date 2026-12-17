@@ -159,13 +159,15 @@ Open DRUMS.
 
 - [ ] Three lanes at the top: Synth, Drums, Master, each in its own colour. Dragging the bar with the name sets the level; double-tap returns it to +0 dB.
 - [ ] M mutes a chain, S plays it alone (Master has no S). Mute and solo are off again after a reload.
-- [ ] A lane button switches that effect on and off; the On button in the band below follows, and the other way round.
+- [ ] A lane button switches that effect on and off. The effect boxes below have no On button of their own.
 - [ ] Synth effects change only the synth, Drums effects only the drums, Master both.
 - [ ] Every fader is easy to grab at iPad size; values under the faders do not overlap.
-- [ ] An effect that is off has a grey header; its controls still move.
+- [ ] An effect that is off has a grey header and dimmed controls; its controls still move.
+- [ ] Faders are clearly taller than before, and taller again with the keyboard slim or hidden. The Drums lane and band are slate blue.
+- [ ] Lists (Mode, Rate) are the same height as the lists on SYNTH. Lane buttons M and S are still easy to hit at their smaller size.
 - [ ] The time under each chain name grows as effects are switched on, and is 0 ms with all off.
 - [ ] Meters move after each effect during playback; Reduction shows the compressor and limiter working.
-- [ ] Delay: Sync on shows Division, Sync off shows Time, in the same place.
+- [ ] Delay: Rate, Sync and all three faders are always in view. With Sync on, Time is dimmed; with Sync off, Rate is dimmed. Nothing moves.
 - [ ] The FX button by the keyboard switches every effect off (bands hatched) and back on to the same settings.
 - [ ] Save a patch with drums, change effects on all three, reload the patch: all three come back.
 - [ ] Save a patch without drums, change the Drums effects, reload the patch: the Drums effects stay as they are.
@@ -189,7 +191,7 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | SYNTH | Slim keyboard (longer faders) |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
 | DRUMS | Silent open-hat steps are hatched; pads drawer; chip panels open and close; Launchkey knobs move the focused drum SID's column faders |
-| FX | An effect that is off has a grey header; with the drawer FX button off every band is hatched |
+| FX | An effect that is off has a grey header and dimmed controls; with the drawer FX button off every band is hatched |
 
 ## Log
 
