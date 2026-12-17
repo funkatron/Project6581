@@ -1,4 +1,5 @@
 import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {waveStepsMilliseconds} from './drum-wave-steps.js?v=__BUILD_ID__';
 
 export function drumOwnerKey(laneId) {
   if (!DRUM_LANE_IDS.includes(laneId)) throw new RangeError('Unknown drum lane: ' + laneId);
@@ -68,7 +69,9 @@ export function drumReleaseMilliseconds(voice) {
   }
   // Short hats must gate off before the next 1/16 at typical tempos.
   // A 120 ms floor held closed hats into the following open-hat step.
-  return Math.max(40, Math.ceil(Math.max(envelopeMs, peMs)));
+  // Wave steps play to their end before the gate closes.
+  const stepsMs = waveStepsMilliseconds(voice?.waveSteps);
+  return Math.max(40, Math.ceil(Math.max(envelopeMs, peMs, stepsMs)));
 }
 
 export function drumBpm(sequence, masterBpm) {

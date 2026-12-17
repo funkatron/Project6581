@@ -1,4 +1,4 @@
-// UI v2 DRUMS: the pop-up the LFO chip opens (S4 of agents/drums-page-plan.md). One
+// UI v2 DRUMS: the pop-up the LFO chip and the Steps segment open (S4 of agents/drums-page-plan.md). One
 // non-modal pop-up over the DRUMS page: Esc, Close or a tap outside closes it and focus returns
 // to the chip. It opens beside its SID's column, so that SID's own sliders stay in view
 // (Edward, 2026-12-17). (Pitch opens the SYNTH pitch sheet itself, pitch-sheet.js, from
@@ -11,13 +11,14 @@ import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
-import {LFO_WAVE_ICONS,formatRate} from './synth-logic.js?v=__BUILD_ID__';
+import {LFO_WAVE_ICONS,WAVE_ICONS,formatRate} from './synth-logic.js?v=__BUILD_ID__';
+import {formatStepPitch} from '../drum-wave-steps-ui.js?v=__BUILD_ID__';
 import {DRUM_SIDS} from './drums-logic.js?v=__BUILD_ID__';
 import {ENGINE_TINTS} from './module.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
-const TITLES={lfo:'Drum LFO'};
-const HELP={lfo:'drum-lfo'};
+const TITLES={lfo:'Drum LFO',steps:'Wave steps'};
+const HELP={lfo:'drum-lfo',steps:'drum-wave-steps'};
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -45,7 +46,7 @@ function closeIcon(doc){
 export function placeDrumSheet({kind,host,chip,column=null,width=0,height=0,gap=6,edge=8}){
  const hostWidth=host.right-host.left,hostHeight=host.bottom-host.top;
  const fitLeft=left=>Math.max(edge,Math.min(left,hostWidth-width-edge));
- if(kind==='lfo'&&column){
+ if((kind==='lfo'||kind==='steps')&&column){
   const right=column.right-host.left+gap,left=column.left-host.left-width-gap;
   const bottom=Math.max(edge,Math.min(host.bottom-chip.bottom,hostHeight-height-edge));
   const onRight=right+width+edge<=hostWidth||left<edge;
@@ -124,6 +125,69 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   }
   if(lfoHost.parentNode!==body)body.replaceChildren(lfoHost);
  }
+ // Wave steps (drum-wave-steps-ui.js in the bus card): On and the Steps, Step and Then lists on
+ // top; one column per step with its wave (a vertical segmented group), Pitch and PW sliders and
+ // a Gate LED (board "Drum wave steps", A · Faders). Steps past the count are dimmed.
+ function icon(d){
+  const make=tag=>doc.createElementNS?doc.createElementNS(SVG_NS,tag):doc.createElement(tag);
+  const svg=make('svg');
+  svg.setAttribute('viewBox','0 0 24 12');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('class','ss-switch__icon');
+  const path=make('path');
+  path.setAttribute('d',d);
+  svg.append(path);
+  return svg;
+ }
+ function adoptSteps(){
+  const set=$('drumBusPanel'+bus)?.querySelector('.drum-steps');
+  if(!set)return;
+  if(!set.classList.contains('ss-dsheet-steps')){
+   set.classList.add('ss-dsheet-steps');
+   set.querySelector('legend')?.classList.add('ss-native-hidden');
+   const tint=spec().tint,name='SID '+spec().sid;
+   // Top row on the step grid's columns, so its edges line up with the steps below: On over
+   // the labels and step 1, Steps over 2–3, Step over 4–5, Then over 6–8.
+   const top=set.querySelector('.drum-steps-top');
+   top.classList.add('ss-dsheet-stepstop');
+   const on=top.querySelector('[data-steps-prop="enabled"]');
+   if(on){
+    const f=field(doc,'Steps','ss-dsheet-stepsfield ss-dsheet-stepsfield--enabled');
+    on.classList.add('ss-led','ss-dsheet-stepson');
+    on.before(f.element);
+    f.slot.append(on);
+   }
+   for(const [prop,label] of [['count','Count'],['stepMs','Step'],['then','Then']]){
+    const select=top.querySelector('[data-steps-prop="'+prop+'"]');
+    if(!select)continue;
+    const f=field(doc,label,'ss-dsheet-stepsfield ss-dsheet-stepsfield--'+prop);
+    select.before(f.element);
+    f.slot.append(mountReadout(select,{label:'',name:name+' wave steps '+label.toLowerCase(),host:f.slot,doc,win}).element,select);
+   }
+   const list=set.querySelector('.drum-steps-list');
+   list.classList.add('ss-dsheet-steplist');
+   const labels=el(doc,'div','ss-dsheet-steplabels');
+   labels.setAttribute('aria-hidden','true');
+   for(const text of ['','Wave','Pitch','PW','Gate'])labels.append(el(doc,'span','ss-dsid__lab',text));
+   list.prepend(labels);
+   for(const row of list.querySelectorAll('.drum-step')){
+    const num=el(doc,'span','ss-dsheet-stepnum',String(Number(row.dataset.step)+1));
+    num.setAttribute('aria-hidden','true');
+    row.prepend(num);
+    const waves=row.querySelector('.drum-step-waves');
+    waves.classList.add('ss-seg','ss-seg--v');
+    for(const b of waves.querySelectorAll('button')){
+     b.classList.add('ss-seg__opt');
+     if(WAVE_ICONS[b.dataset.wave]){b.title=b.textContent;b.replaceChildren(icon(WAVE_ICONS[b.dataset.wave]))}
+    }
+    const pitch=row.querySelector('[data-step-prop="semitones"]'),pulse=row.querySelector('[data-step-prop="pulse"]');
+    if(pitch)mountFader(pitch,{label:'',color:tint,format:formatStepPitch,defaultValue:0,doc});
+    if(pulse)mountFader(pulse,{label:'',color:tint,format:v=>Math.round(Number(v))+'%',defaultValue:50,doc});
+    row.querySelector('[data-step-prop="gate"]')?.classList.add('ss-led','ss-dsheet-stepgate');
+   }
+  }
+  if(set.parentNode!==body)body.replaceChildren(set);
+ }
  function adopt(){
   if(sheet.hidden)return;
   const full=TITLES[kind]+' · SID '+spec().sid+' '+spec().name;
@@ -134,7 +198,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   sheet.style.setProperty('--dsheet-tint','var('+ENGINE_TINTS[spec().tint]+')');
   help.setAttribute('aria-label','Help: '+TITLES[kind].toLowerCase());
   close.setAttribute('aria-label','Close '+TITLES[kind].toLowerCase());
-  adoptLfo();
+  if(kind==='steps')adoptSteps();else adoptLfo();
   place();
  }
  // After every adopt: the LFO pop-up changes size when Sync swaps the Rate fader for a list.
@@ -171,7 +235,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  $('drumLfoControls')?.addEventListener('drum-lfo-rendered',()=>{if(kind==='lfo')adopt()});
 
  const api={
-  /** kind: lfo; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
+  /** kind: lfo or steps; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
   open(nextKind,nextBus,from=null){
    if(!TITLES[nextKind]||!Number.isInteger(nextBus)||nextBus<0||nextBus>2)return;
    kind=nextKind;bus=nextBus;opener=from;

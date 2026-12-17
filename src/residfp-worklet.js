@@ -425,7 +425,41 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       (previous=p.ms)>=0&&Number.isFinite(p.semitones)&&Math.abs(p.semitones)<=48)||points[0].ms!==0)return;
     this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
       interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0,
-      glide:this.validGlide(data.glide?.semitones,data.glide?.ms)});
+      glide:this.validGlide(data.glide?.semitones,data.glide?.ms),
+      waveSteps:Math.floor(register/0x20)>=DRUM_CHIP_START?this.validWaveSteps(data.steps):null});
+  }
+  // Drum wave steps (drum-wave-steps.js waveStepsCommand): register values per step.
+  validWaveSteps(w){
+    if(!w||typeof w!=='object'||!Array.isArray(w.steps)||w.steps.length<1||w.steps.length>8)return null;
+    const byte=v=>Number.isInteger(v)&&v>=0&&v<=255,pw=v=>Number.isInteger(v)&&v>=0&&v<=4095;
+    if(!Number.isFinite(w.stepMs)||w.stepMs<5||w.stepMs>200||!['lane','hold'].includes(w.then)||!byte(w.laneControl)||!pw(w.lanePulse))return null;
+    if(!w.steps.every(s=>s&&byte(s.control)&&pw(s.pulse)&&Number.isFinite(s.semitones)&&Math.abs(s.semitones)<=48))return null;
+    return {stepMs:w.stepMs,then:w.then,laneControl:w.laneControl,lanePulse:w.lanePulse,
+      steps:w.steps.map(s=>({control:s.control,pulse:s.pulse,semitones:s.semitones})),index:-1,done:false};
+  }
+  /**
+   * Once per block, before the pitch is worked out: write the wave, pulse width and gate of the
+   * step `ms` falls in when it changes; returns the step's pitch offset in semitones. After the
+   * last step the lane's wave and pulse width come back ('lane') or the last step holds.
+   */
+  runWaveSteps(register,w,ms){
+    if(w.done)return w.then==='hold'?w.steps[w.steps.length-1].semitones:0;
+    const e=this.exports;
+    const index=Math.floor(ms/w.stepMs);
+    if(index>=w.steps.length){
+      w.done=true;
+      if(w.then==='hold')return w.steps[w.steps.length-1].semitones;
+      e.sid_write(register+2,w.lanePulse&255);e.sid_write(register+3,w.lanePulse>>8);
+      e.sid_write(register+4,w.laneControl);
+      return 0;
+    }
+    const step=w.steps[index];
+    if(index!==w.index){
+      w.index=index;
+      e.sid_write(register+2,step.pulse&255);e.sid_write(register+3,step.pulse>>8);
+      e.sid_write(register+4,step.control);
+    }
+    return step.semitones;
   }
   // Per-note vibrato (pitch designer): depth in cents, rate in Hz or a tempo division, delay in ms.
   validVibrato(v){
@@ -971,6 +1005,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(state.startFrame===null)state.startFrame=currentFrame;
       const ms=(currentFrame-state.startFrame)*1000/sampleRate;
       const points=state.points;
+      const stepSemitones=state.waveSteps?this.runWaveSteps(register,state.waveSteps,ms):0;
       let semitones=points[0].semitones;
       if(ms>=points[points.length-1].ms){
         semitones=state.end==='zero'?0:points[points.length-1].semitones;
@@ -984,6 +1019,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
           }
         }
       }
+      semitones+=stepSemitones;
       if(state.glide){
         if(state.glide.startFrame===null)state.glide.startFrame=currentFrame;
         semitones+=this.glideOffset(state.glide,currentFrame);

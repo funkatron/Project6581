@@ -3,6 +3,7 @@ import {SID_CHIP_COUNT,isDrumChip,layerShape} from './sid-engines.js?v=__BUILD_I
 import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=__BUILD_ID__';
 import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 import {velocityGain,createSlotLevels} from './velocity-level.js?v=__BUILD_ID__';
+import {waveStepsCommand} from './drum-wave-steps.js?v=__BUILD_ID__';
 
 /** Melodic SIDs whose volume follows velocity (drum chips take velocity per hit, as lane level). */
 const MELODIC_CHIPS=3;
@@ -141,7 +142,10 @@ export class UnisonSidController {
    this.onPitchStop(slot);
    // The gate opens at the glide's start pitch; the worklet then slides to `tuned`.
    this.chip(slot).noteOn(this.voice(slot),glideMs>0?tuned+glideSemitones:tuned,parameters);
-   const envelope=parameters.pitchEnvelope?.enabled===true?parameters.pitchEnvelope:null;
+   let envelope=parameters.pitchEnvelope?.enabled===true?parameters.pitchEnvelope:null;
+   // Drum wave steps run with the pitch envelope in the worklet (drum-wave-steps.js).
+   const steps=isDrumChip(chip)?waveStepsCommand(parameters.waveSteps,parameters):null;
+   if(steps)envelope={...(envelope??FLAT_PITCH_ENVELOPE),steps};
    const wantsVibrato=pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true);
    // Started only when something moves the pitch: an envelope, vibrato, glide or a pitch LFO (`pitchLfo`, set by the page).
    if(envelope||wantsVibrato||this.slotGlide[slot])this.onPitchStart(slot,tuned,envelope??FLAT_PITCH_ENVELOPE,

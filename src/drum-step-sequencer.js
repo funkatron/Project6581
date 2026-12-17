@@ -1,5 +1,6 @@
 import {validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
 
 /** Four-lane × sixteen-step drum grid. No DOM or WASM dependencies. */
 
@@ -129,6 +130,8 @@ function validateLaneVoicePatch(patch, id) {
   if (patch.pitchEnvelope !== undefined) {
     out.pitchEnvelope = validatePitchEnvelope(patch.pitchEnvelope);
   }
+  // Wave steps never stop a load: anything out of range falls back to its default.
+  if (patch.waveSteps !== undefined) out.waveSteps = normalizeWaveSteps(patch.waveSteps);
   return out;
 }
 

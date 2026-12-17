@@ -467,7 +467,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         batcher.flush();
         const baseFrequency=Math.max(0,Math.min(65535,Math.round(440*2**((note-69)/12)*16777216/985248)));
         node.port.postMessage({type:'pitch-envelope-start',register,baseFrequency,
-          points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,vibrato,glide});
+          points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,vibrato,glide,steps:envelope.steps??null});
       },
       retunePitchEnvelope(slot,note,glide=null){
         if(!Number.isInteger(slot)||slot<0||slot>=SID_CHIP_COUNT*3||!Number.isFinite(note))return;

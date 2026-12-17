@@ -3,6 +3,8 @@ import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
 import {drumLaneTimbre} from './drum-lane-trigger.js?v=__BUILD_ID__';
 import {applyDrumVoiceColorTokens} from './drum-voice-colors.js?v=__BUILD_ID__';
 import {DRUM_PITCH_OFFSET_SEMITONES} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {mountWaveStepsEditor} from './drum-wave-steps-ui.js?v=__BUILD_ID__';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
 import {
   DRUM_BUS_LANES,
   DRUM_VOICE_ADSR_FIELDS,
@@ -241,6 +243,20 @@ export function mountDrumSlotVoicePanels({
       });
       waves.append(button);
     }
+    // Steps: the last segment of the wave group; lit while the lane's wave steps are on. UI v2
+    // opens the steps pop-up from it (ui2/drum-sid-column.js); the editor is in the card below.
+    const stepsButton = document.createElement('button');
+    stepsButton.type = 'button';
+    stepsButton.className = 'drum-wave-btn drum-wave-steps';
+    stepsButton.dataset.steps = 'open';
+    stepsButton.textContent = 'Steps';
+    stepsButton.setAttribute('aria-haspopup', 'dialog');
+    const showStepsOn = (enabled) => {
+      stepsButton.dataset.on = String(enabled);
+      stepsButton.setAttribute('aria-label', 'SID ' + (bus.slot + 4) + ' wave steps, ' + (enabled ? 'on' : 'off'));
+    };
+    showStepsOn(normalizeWaveSteps(voice.waveSteps).enabled);
+    waves.append(stepsButton);
     meta.after(waves);
 
     for (const [prop, label, min, max, step] of DRUM_VOICE_ADSR_FIELDS) {
@@ -305,13 +321,24 @@ export function mountDrumSlotVoicePanels({
       });
     }
 
+    const stepsHost = document.createElement('div');
+    stepsHost.className = 'drum-bus-steps drum-bus-controls-full';
+    mountWaveStepsEditor(stepsHost, {
+      name: 'SID ' + (bus.slot + 4) + ' ' + bus.title.toLowerCase(),
+      getSteps: () => effectiveLaneTimbre(factoryPresets, getDrumKit().lanes[laneId]).voice.waveSteps,
+      applySteps: (next) => {
+        commitVoice('waveSteps', next);
+        showStepsOn(next.enabled);
+      },
+    });
+
     const sidHost = document.createElement('div');
     sidHost.className = 'drum-bus-sid-engine';
     sidHost.dataset.drumBus = String(bus.slot);
     const sidNumber = 4 + bus.slot;
     sidHost.setAttribute('aria-label', bus.title + ' SID ' + sidNumber);
 
-    card.append(grid, pitchHost, sidHost);
+    card.append(grid, pitchHost, stepsHost, sidHost);
     bindHelp?.(card);
     return card;
   }
