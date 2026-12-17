@@ -9,6 +9,7 @@ export async function eachState(p,fn){
   await chip.click();await p.waitForTimeout(300);await fn('drum-'+kind+i);
   await p.keyboard.press('Escape');await p.waitForTimeout(200);
  }
+ for(const i of [0,1,2]){await p.locator('.ss-dsid__steps').nth(i).click();await p.waitForTimeout(300);await fn('drum-steps'+i);await p.keyboard.press('Escape');await p.waitForTimeout(200)}
  await p.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__tab[data-hat=oh]').click().catch(()=>{});await p.waitForTimeout(200);await fn('drum-oh');
  await tab('tabVoice');
  await p.click('#ui2StudioMenu');await p.waitForTimeout(150);await fn('studio-menu');

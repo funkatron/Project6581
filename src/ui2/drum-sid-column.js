@@ -77,7 +77,7 @@ function opener(doc,kind,name){
 
 /**
  * @param {object} options spec (a DRUM_SIDS entry), onChip(kind, bus, button) for 'penv' (the
- *   Pitch button) and 'lfo' (the LFO chip), doc, win
+ *   Pitch button), 'lfo' (the LFO chip) and 'steps' (the Steps segment), doc, win
  * @returns {{element, head, lfo, panHost, adopt(voiceCard), refresh()}}
  */
 export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,win=globalThis.window}={}){
@@ -153,7 +153,7 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  let focusKey=null;
  column.addEventListener('focusin',event=>{
   const t=event.target;
-  focusKey=t.dataset?.wave?'[data-wave="'+t.dataset.wave+'"]':t.dataset?.hat?'[data-hat="'+t.dataset.hat+'"]':null;
+  focusKey=t.dataset?.wave?'[data-wave="'+t.dataset.wave+'"]':t.dataset?.hat?'[data-hat="'+t.dataset.hat+'"]':t.dataset?.steps?'[data-steps]':null;
  });
  column.addEventListener('focusout',event=>{
   if(event.relatedTarget&&!column.contains(event.relatedTarget))focusKey=null;
@@ -179,6 +179,12 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
    waveGroup.classList.add('ss-seg');
    for(const b of waveGroup.querySelectorAll('.drum-wave-btn')){
     b.classList.add('ss-dsid__wave','ss-seg__opt');
+    // Steps (the last segment) opens the wave steps pop-up; it is lit while the steps are on.
+    if(b.dataset.steps&&!b.dataset.ssOpen){
+     b.dataset.ssOpen='1';
+     b.classList.add('ss-dsid__steps');
+     b.addEventListener('click',()=>onChip('steps',spec.bus,b));
+    }
     if(!b.querySelector('svg')&&WAVE_ICONS[b.dataset.wave]){
      b.setAttribute('aria-label',b.textContent);
      b.title=b.textContent;

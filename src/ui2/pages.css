@@ -418,6 +418,35 @@
 .ss-dsid__foot .ss-readout{height:100%;min-height:0}
 .ss-dsid__foot .ss-readout__lab{display:none}
 .ss-dsid__foot .ss-readout__lcd{height:100%;line-height:calc(30 * var(--u));box-sizing:border-box;text-overflow:clip}
+/* Steps: the wave row's last segment (text, a little wider); lit while the lane's steps are on. */
+.ss-dsid__waves .ss-dsid__steps{flex:1.2 1 0;font:700 calc(12 * var(--u))/1 var(--font-sans)}
+.ss-dsid__waves .ss-dsid__steps[data-on=true]{background:var(--control);color:var(--control-ink);border-color:var(--control)}
+.ss-dsid__waves .ss-dsid__wave[aria-pressed=true]+.ss-dsid__steps[data-on=true]{box-shadow:inset 1px 0 0 rgba(255,255,255,.35)}
+/* Wave steps pop-up (drum-sheet.js adoptSteps): board A · Faders. */
+.ss-dsheet-steps{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:calc(8 * var(--u));min-width:0}
+.ss-dsheet-stepstop{display:flex;align-items:flex-end;gap:calc(10 * var(--u))}
+.ss-dsheet-stepstop .ss-led{flex:none}
+.ss-dsheet-stepsfield{min-width:calc(86 * var(--u))}
+.ss-dsheet-stepsfield--then{min-width:calc(150 * var(--u))}
+.ss-dsheet-stepsfield .ss-readout{width:100%;height:calc(44 * var(--u))}
+.ss-dsheet-stepsfield .ss-readout__lcd{text-align:center;padding:0 calc(18 * var(--u)) 0 calc(6 * var(--u))}
+.ss-dsheet-steplist{display:flex;gap:calc(4 * var(--u))}
+.ss-dsheet-steplabels,.ss-dsheet-steps .drum-step{display:grid;grid-template-rows:calc(14 * var(--u)) calc(124 * var(--u)) calc(130 * var(--u)) calc(110 * var(--u)) calc(36 * var(--u));row-gap:calc(4 * var(--u));align-items:center}
+.ss-dsheet-steplabels{width:calc(40 * var(--u))}
+.ss-dsheet-steps .drum-step{width:calc(48 * var(--u));justify-items:stretch}
+.ss-dsheet-steps .drum-step[data-used=false]{opacity:.4}
+.ss-dsheet-stepnum{text-align:center;font:700 calc(11 * var(--u))/1 var(--font-mono)}
+.ss-seg--v{flex-direction:column;height:100%}
+.ss-seg--v .ss-seg__opt{min-height:0;border-left-width:max(1px, calc(1 * var(--u)))}
+.ss-seg--v .ss-seg__opt+.ss-seg__opt{border-top-width:0}
+.ss-seg--v .ss-seg__opt:first-child{border-radius:calc(4 * var(--u)) calc(4 * var(--u)) 0 0}
+.ss-seg--v .ss-seg__opt:last-child{border-radius:0 0 calc(4 * var(--u)) calc(4 * var(--u))}
+.ss-seg--v .ss-seg__opt .ss-switch__icon{width:calc(22 * var(--u));height:calc(11 * var(--u));fill:none;stroke:currentColor;stroke-width:1.6}
+.ss-dsheet-steps .drum-step .ss-fader{width:100%;height:100%}
+.ss-dsheet-steps .drum-step .ss-fader__slot{flex:1;height:auto;min-height:0}
+.ss-dsheet-steps .drum-step .ss-fader__lab{display:none}
+.ss-dsheet-stepgate.ss-led{width:100%;height:calc(36 * var(--u));min-height:0;margin:0;padding:0;font-size:0}
+.ss-dsheet-stepgate.ss-led::before{flex:none}
 .ss-drums{position:relative}
 /* ── Drum sound editor (U6): modal over DRUMS ─────────────────────────────── */
 /* Pitch envelope: the v1 editor (graph, points) with readouts for its selects */

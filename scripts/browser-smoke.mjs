@@ -52,7 +52,7 @@ for (const engine of engines) {
     })));
     const columnsBefore = await drumColumns();
     assert.deepEqual(columnsBefore.map(c => [c.bus, c.readouts, c.waves, c.faders]),
-      [['0', 3, 4, 11], ['1', 3, 4, 11], ['2', 3, 4, 11]], 'Sound Pitch Model, waves and A D S R · PW Depth Rate · Cut Res · Vol Pan per SID');
+      [['0', 3, 5, 11], ['1', 3, 5, 11], ['2', 3, 5, 11]], 'Sound Pitch Model, four waves and Steps, and A D S R · PW Depth Rate · Cut Res · Vol Pan per SID');
     assert.equal(await page.locator('.ss-dsid .ss-meter, .ss-dsid .ss-drums-ms, .ss-dsid .ss-led').count(), 0, 'no meter, M/S or On in the drum SID columns');
     const snareCutoff = page.locator('.ss-dsid[data-drum-bus="1"] input[data-filter="cutoff"]');
     const cutoffBefore = Number(await snareCutoff.inputValue());
@@ -78,8 +78,8 @@ for (const engine of engines) {
     await page.keyboard.press('Escape');
     assert.equal((await drumPitch()).open, false, 'the pitch sheet closes on Esc');
     assert.equal(await penvChip.evaluate(node => node === document.activeElement), true, 'focus back on the Pitch button');
-    for (const [kind, bus] of [['lfo', 2]]) {
-      const chipButton = page.locator('.ss-dsid[data-drum-bus="' + bus + '"] [data-chip="' + kind + '"]');
+    for (const [kind, bus] of [['steps', 0], ['lfo', 2]]) {
+      const chipButton = page.locator('.ss-dsid[data-drum-bus="' + bus + '"] ' + (kind === 'steps' ? '.ss-dsid__steps' : '[data-chip="' + kind + '"]'));
       await chipButton.click();
       assert.deepEqual(await drumSheet(), { open: true, kind }, kind + ' panel opens');
       await page.keyboard.press('Escape');
@@ -87,6 +87,14 @@ for (const engine of engines) {
       assert.equal(await chipButton.evaluate(node => node === document.activeElement), true, 'focus back on the ' + kind + ' chip');
     }
     assert.equal(await page.evaluate(() => document.querySelector('.ss-dsheet #drumLfoControls fieldset')?.dataset.sid), '6', 'the LFO panel shows SID 6');
+    // Wave steps: On in the pop-up lights the column's Steps segment and survives a card rebuild.
+    await page.locator('.ss-dsid[data-drum-bus="0"] .ss-dsid__steps').click();
+    assert.equal(await page.locator('.ss-dsheet .drum-step').count(), 8, 'eight step columns');
+    assert.equal(await page.locator('.ss-dsheet .drum-step .ss-fader').count(), 16, 'Pitch and PW sliders per step');
+    await page.locator('.ss-dsheet .drum-steps-on').click();
+    assert.equal(await page.locator('.ss-dsid[data-drum-bus="0"] .ss-dsid__steps').getAttribute('data-on'), 'true', 'Steps lights when on');
+    await page.locator('.ss-dsheet .drum-steps-on').click();
+    await page.keyboard.press('Escape');
     await page.locator('#tabVoice').click();
     // The engine must actually finish initialization, not merely display its UI.
     const waitReady = async (model, timeout = 25000) => {
