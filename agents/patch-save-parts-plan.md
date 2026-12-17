@@ -47,14 +47,14 @@ Not in any part that can be left out, so always saved with the synth sound:
 
 ## 5. Questions for Edward
 
-Questions 2, 3 and 5 are still open; the plan's answer is used until Edward says otherwise.
+All five are decided.
 
 
 1. **Chord.** Decided (Edward, 2026-12-16): Phrase.
-2. **Tempo and the arpeggiator's own tempo.** The arpeggiator and the drum pattern each have a local tempo used when Sync is off. I keep those with Phrase and Drum pattern, and Tempo is the master BPM only. OK?
-3. **Kit without pattern, pattern without kit.** Both are allowed by this plan. A pattern without a kit plays on whatever kit is loaded. OK?
+2. **Tempo and the arpeggiator's own tempo.** Decided (Edward, 2026-12-17): each local tempo stays with its own part (arpeggiator with Phrase, pattern tempo with Drum pattern); Tempo is the master BPM only.
+3. **Kit without pattern, pattern without kit.** Decided (Edward, 2026-12-17): both allowed. A pattern without a kit plays on whatever kit is loaded.
 4. **Starting ticks for a new save.** Decided (Edward, 2026-12-16): all on the first time, then as last used.
-5. **Export.** A patch file holds the parts of the patch. Should Export offer the tick boxes too, or use the patch as saved?
+5. **Export.** Decided (Edward, 2026-12-17): Export writes the patch as saved, with no tick boxes. An unsaved or factory sound exports with the parts last ticked in Save as.
 
 ## 6. How this meets the FX plan
 
