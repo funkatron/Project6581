@@ -1,4 +1,5 @@
-import {createMasterFxBus} from './master-fx-bus.js?v=__BUILD_ID__';
+import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
+import {FX_EFFECTS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
 
 /**
@@ -38,8 +39,44 @@ export const FX_PROBE_CASES=Object.freeze([
  {id:'limiter',label:'Limiter',effects:['limiter']},
  {id:'all',label:'All on',effects:['distortion','phaser','delay','compressor','limiter']},
  {id:'guard',label:'Output guard',effects:[],guard:true},
- {id:'full',label:'All on + guard',effects:['distortion','phaser','delay','compressor','limiter'],guard:true}
+ {id:'full',label:'All on + guard',effects:['distortion','phaser','delay','compressor','limiter'],guard:true},
+ // The real setup (create-residfp-audio.js): Synth chain on the keys, Drums chain on the drums,
+ // the master stage on both, then the guard. 'current' is what the FX page holds now.
+ {id:'setup-off',label:'Setup: all off',setup:'off',guard:true},
+ {id:'setup-current',label:'Setup: current',setup:'current',guard:true},
+ {id:'setup-all',label:'Setup: all on',setup:'all',guard:true}
 ]);
+
+/** Synth chain, Drums chain and master stage for a setup case; null for 'current' without one. */
+export function setupChains(kind,current=null){
+ if(kind==='current'){
+  if(!current?.chains)return null;
+  return {synth:validateFxChain(current.chains.synth),drums:validateFxChain(current.chains.drums),
+   master:validateMasterStage(current.chains.master),align:current.align===true};
+ }
+ const synth=defaultFxChain(),drums=defaultFxChain(),master=defaultMasterStage();
+ if(kind==='all'){
+  for(const chain of [synth,drums])for(const name of FX_EFFECTS)chain[name].enabled=true;
+  master.compressor.enabled=true;master.limiter.enabled=true;
+ }
+ return {synth,drums,master,align:false};
+}
+
+function buildSetup(context,source,chains,only=null){
+ const synth=createMasterFxBus(context,null),drums=createMasterFxBus(context,null);
+ for(const [bus,stem] of [[synth,'keys'],[drums,'drums']]){bus.setStemsAvailable(true);bus.setOnly(stem)}
+ // only: feed one chain alone, to time it (the click test).
+ if(only!=='drums')source.connect(synth.keysInput);
+ if(only!=='keys')source.connect(drums.drumsInput);
+ const input={keys:true,drums:true};
+ synth.apply({...chains.synth,input},120);drums.apply({...chains.drums,input},120);
+ const delays=fxAlignDelaysMs(chains.synth,chains.drums,chains.align);
+ synth.setAlignDelay(delays.synth/1000);drums.setAlignDelay(delays.drums/1000);
+ const master=createMasterStage(context);
+ master.apply(chains.master);
+ synth.output.connect(master.input);drums.output.connect(master.input);
+ return master.output;
+}
 
 export const PROBE_CLICK_FRAME=4096;
 
@@ -69,7 +106,8 @@ export function fillTestSignal(left,right,sampleRate){
 
 function buildGraph(context,source,probeCase){
  let out=source;
- if(!probeCase.direct){
+ if(probeCase.setup)out=buildSetup(context,source,probeCase.chains,probeCase.only??null);
+ else if(!probeCase.direct){
   const bus=createMasterFxBus(context,source);
   bus.apply(probeSettings(probeCase.effects),120);
   out=bus.output;
@@ -103,7 +141,13 @@ async function render({OfflineContext,sampleRate,frames,fill,probeCase,now=()=>0
  * extraLoadPercent is the load above the reference case, which has no effects bus at all.
  */
 export async function runFxProbe({OfflineContext=globalThis.OfflineAudioContext,sampleRate=48000,seconds=10,passes=3,
- now=()=>globalThis.performance.now(),onProgress=()=>{},cases=FX_PROBE_CASES}={}){
+ now=()=>globalThis.performance.now(),onProgress=()=>{},current=null,cases:wanted=FX_PROBE_CASES}={}){
+ // Setup cases carry their chains; 'current' is left out when the page's effects are not given.
+ const cases=wanted.flatMap(probeCase=>{
+  if(!probeCase.setup)return [probeCase];
+  const chains=setupChains(probeCase.setup,current);
+  return chains?[{...probeCase,chains}]:[];
+ });
  if(typeof OfflineContext!=='function')throw new Error('This browser has no offline audio rendering');
  const rows=[];
  // One discarded render first: the browser's first offline render is slower than the rest.
@@ -113,9 +157,14 @@ export async function runFxProbe({OfflineContext=globalThis.OfflineAudioContext,
   onProgress(probeCase.label);
   try{
    const clickFrames=Math.round(sampleRate/2);
-   const click=await render({OfflineContext,sampleRate,frames:clickFrames,probeCase,
-    fill:(left,right)=>{left[PROBE_CLICK_FRAME]=0.5;right[PROBE_CLICK_FRAME]=0.5}});
-   const arrival=firstArrival(click.buffer.getChannelData(0));
+   const clickFill=(left,right)=>{left[PROBE_CLICK_FRAME]=0.5;right[PROBE_CLICK_FRAME]=0.5};
+   const late=async item=>{
+    const arrival=firstArrival((await render({OfflineContext,sampleRate,frames:clickFrames,probeCase:item,fill:clickFill})).buffer.getChannelData(0));
+    return arrival<0?null:(arrival-PROBE_CLICK_FRAME)*1000/sampleRate;
+   };
+   // A setup times each chain alone; its latency is the later of the two.
+   const chains=probeCase.setup?{synth:await late({...probeCase,only:'keys'}),drums:await late({...probeCase,only:'drums'})}:null;
+   const latencyMs=chains?(chains.synth===null&&chains.drums===null?null:Math.max(chains.synth??0,chains.drums??0)):await late(probeCase);
    const frames=Math.round(sampleRate*seconds);
    let best=Infinity;
    for(let pass=0;pass<passes;pass++){
@@ -123,8 +172,7 @@ export async function runFxProbe({OfflineContext=globalThis.OfflineAudioContext,
     best=Math.min(best,ms);
    }
    const renderMsPerSecond=best/seconds;
-   rows.push({id:probeCase.id,label:probeCase.label,
-    latencyMs:arrival<0?null:(arrival-PROBE_CLICK_FRAME)*1000/sampleRate,
+   rows.push({id:probeCase.id,label:probeCase.label,latencyMs,...(chains?{chainLatencyMs:chains}:{}),
     renderMsPerSecond,loadPercent:renderMsPerSecond/10});
   }catch(error){
    rows.push({id:probeCase.id,label:probeCase.label,error:error?.message||String(error)});
@@ -155,6 +203,11 @@ export function formatFxProbe(report,live=null){
  lines.push('load: render time as a share of real time, measured offline on this device ('+report.seconds+' s per case).');
  lines.push('extra: load above the reference.');
  lines.push('An effect that is off is not processed; "All off" is the cost of the routing alone. The output guard is always on.');
+ lines.push('Setup: both chains and the master stage together, as the studio runs them (current: the FX page now, with Align chains). Its latency is the later chain.');
+ for(const row of report.rows)if(row.chainLatencyMs){
+  const ms=value=>value===null?'silent':value.toFixed(2)+' ms';
+  lines.push(row.label+': Synth '+ms(row.chainLatencyMs.synth)+', Drums '+ms(row.chainLatencyMs.drums));
+ }
  if(live)lines.push('Live audio thread now: '+(live.averageLoad*100).toFixed(1)+'% average, '+(live.peakLoad*100).toFixed(1)+'% peak'+
   (live.underrunRatio>0?', '+(live.underrunRatio*100).toFixed(1)+'% of blocks late':''));
  else lines.push('Live audio thread load: this browser does not report it.');

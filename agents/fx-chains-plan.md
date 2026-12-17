@@ -80,6 +80,14 @@ From **Diagnostics → Effects cost** in headless Chrome, 44.1 kHz. These are no
 | All five on | 14.8 ms | about 4.5% |
 | Output guard | 0 ms | under 1% |
 
+The real setup (Effects cost → Setup rows, added 2026-12-17): both chains, the master stage and the guard, headless Chrome.
+
+| Setup | Latency (Synth / Drums) | Load |
+|---|---|---|
+| All off | 0 / 0 ms | about 1.6–2.0% |
+| Drums Compressor + Limiter on | 0 / 12 ms | about 3–4.3% |
+| Everything on, both chains and master | 26.8 / 26.8 ms | about 12–15% |
+
 What follows from them:
 
 - **Processor load is not the constraint** on this machine. A second full chain would add about 4.5% at worst. The iPad has less headroom, so its numbers are needed before six per-SID chains (Q1 B) are promised.

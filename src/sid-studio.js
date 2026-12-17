@@ -243,7 +243,9 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   startupFailures:guard.failed(),dropouts:dropoutWatch.stats()
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
-const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext}),null);
+// Setup: current measures the FX page's effects as they are, with Align chains.
+const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext,
+ getCurrent:()=>{try{return {chains:readFxChainsDom($),align:fxAlign.enabled}}catch{return null}}}),null);
 function traceStudio(type,details={}){
  studioTrace.add(type,details);
  if(diagnosticsUi.isVisible?.())diagnosticsUi.refresh();
