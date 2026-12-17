@@ -386,6 +386,8 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 
 ## Master effects (FX) — shipped
 
+> Since 2026-12-16 the single chain below is two chains (Synth, Drums) and a master stage. See [Planned: separate effect chains and insert effects](#planned-separate-effect-chains-and-insert-effects) and [agents/fx-chains-plan.md](agents/fx-chains-plan.md).
+
 **Goal:** Add a real **Effects** workspace — not decorative mockup buttons — with a focused set of post-SID (or master-bus) processors that musicians can hear while playing and save in presets.
 
 **First processors (owner priority):**
@@ -490,7 +492,8 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [x] Measure what effects cost: Diagnostics → Effects cost (#417).
 - [x] Effects that are off cost nothing (#418); safety limiter and its 6 ms removed (#419).
 - [ ] iPad and Mac numbers from Effects cost (owner).
-- [ ] Phase 1: Synth chain, Drums chain and master stage, reorderable (slices X1–X7).
+- [x] Phase 1: Synth chain, Drums chain and master stage (#421–#424), the Drums chain saved with kits and grooves and the FX page with taller faders (#429), effects reordered by dragging the lane buttons (#430). Device checks open: [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
+- [ ] Decide on aligning the two chains by ear (X6).
 - [ ] Phase 2: per-SID insert effects.
 
 ## Planned: load and save Game Arp sequences
