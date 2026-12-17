@@ -7,6 +7,9 @@ export const THREADED_RENDER_DEFAULTS=Object.freeze({enabled:false,workers:3,lea
 
 const LEAD_MS={8:21,4:11};
 
+/** Added latency in ms for a threaded-render state (its render-ahead). */
+export function threadedLeadMs(state){return LEAD_MS[normalizeThreadedRender(state).leadBlocks]}
+
 export function normalizeThreadedRender(value){
  const source=value&&typeof value==='object'?value:{};
  return {

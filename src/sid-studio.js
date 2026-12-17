@@ -53,7 +53,8 @@ import {bindTransportDom} from "./transport-dom.js?v=__BUILD_ID__";
 import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__BUILD_ID__";
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
-import {createThreadedRenderPref,threadedRenderStatus} from "./threaded-render-pref.js?v=__BUILD_ID__";
+import {createThreadedRenderPref,threadedRenderStatus,threadedLeadMs} from "./threaded-render-pref.js?v=__BUILD_ID__";
+import {mountThreadedSuggest} from "./threaded-suggest.js?v=__BUILD_ID__";
 import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
 import {mountOutputLayoutPref} from "./output-layout-pref.js?v=__BUILD_ID__";
 import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
@@ -253,8 +254,17 @@ function traceStudio(type,details={}){
 // A storage write that fails (storage full, private browsing) goes in the activity log.
 // Dropout watch (Diagnostics): the audio clock against real time, once a second, while playing.
 let dropoutContext=null;
+// When the audio keeps falling behind, offer threaded render (only the player turns it on).
+const threadedSuggest=guard.part('Threaded render suggestion',()=>mountThreadedSuggest({
+ isThreaded:()=>threadedRenderPref.state.enabled,
+ isBusy:()=>sidEngineBusy()||recordBusy||Boolean(sidRecorder?.recording),
+ leadMs:()=>threadedLeadMs(threadedRenderPref.state),
+ accept:()=>requestThreadedRender({enabled:true}),
+ trace:(type,details)=>studioTrace.add(type,details)
+}));
 const dropoutWatch=createDropoutWatch({
  trace:(type,details)=>studioTrace.add(type,details),
+ onShort:run=>threadedSuggest?.offer(run),
  read:()=>{
   if(sidContext!==dropoutContext){dropoutContext=sidContext;dropoutWatch.reset()}
   return sidContext?{audioSeconds:sidContext.currentTime,running:sidContext.state==='running',visible:document.visibilityState==='visible'}:null;
@@ -2877,6 +2887,7 @@ function requestThreadedRender(patch){
 }
 threadedRenderPref.subscribe((next,previous)=>{
  threadedRenderRequested=next.enabled;threadWorkerCount=next.workers;threadLeadBlocks=next.leadBlocks;
+ if(next.enabled)threadedSuggest?.hide();
  syncThreadedRenderControls();
  if(next.enabled!==previous.enabled)rememberOutputDiagnostic({type:'threaded-render',enabled:next.enabled});
  if(next.workers!==previous.workers)rememberOutputDiagnostic({type:'threaded-render-workers',workers:next.workers});
