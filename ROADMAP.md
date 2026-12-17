@@ -63,7 +63,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] Diagnostics bundle adds the effects state (what is on in each chain, order, mute/solo, delay, Align chains), every saved setting, storage use and startup failures; the activity log adds MIDI devices plugged in or out and failed storage writes.
 - [x] Diagnostics: watch for dropouts during normal playing (audio clock against real time, once a second; `audio-dropout` in the activity log, totals in the bundle).
 - [x] Diagnostics: Effects cost for the real setup (both chains and the master stage together: all off, the FX page now, all on; latency per chain).
-- [ ] Diagnostics page layout (art board after the items above).
+- [x] Diagnostics page layout: Log, Output test and Effects cost side by side, one large log below with Activity, Audio timing, Measurement and Effects cost views. Nothing scrolls on a landscape iPad. Lists and buttons at the design-system sizes.
 
 ## Priority 1: factory presets and user preset management
 

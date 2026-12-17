@@ -262,22 +262,22 @@
    <div class="ss-diag__row"><button id="outputDiagnosticTone" type="button">Test tone</button><button id="outputDiagnosticMeasure" type="button">Measure 5 s</button><button id="outputDiagnosticRestart" type="button" class="ss-diag__wide">Restart engine</button></div>
    <p class="ss-diag__hint">For silent live playback. Play the keyboard while measuring.</p>
    <details class="ss-diag__more"><summary>About these tests</summary><p class="ss-diag__hint">Tests are session-only; threaded render settings are saved on this device (also in Prefs). Chip limits freeze excluded chip clocks. Changing workload stops all notes; restore six chips or restart after testing. Threaded render restarts the engine and splits the six chips across worker threads (3 × 2 chips, or 6 × 1 chip for half the load per worker) with the same output, delayed by the render-ahead time (21 ms, or 11 ms with more risk of dropouts); chip limits are unavailable while it is on.</p></details>
-   <pre id="outputDiagnosticReport" class="ss-diag__lcd ss-diag__report" tabindex="0" aria-label="Measurement" aria-live="off">No measurement yet.</pre>
    <p id="outputDiagnosticStatus" class="ss-diag__status" role="status"></p>
   </section>
   <section class="ss-module ss-diag__mod" aria-labelledby="fxProbeTitle">
    <h3 class="ss-module__head" id="fxProbeTitle">Effects cost</h3>
    <div class="ss-diag__row"><button id="fxProbeRun" type="button" class="ss-diag__wide">Measure effects</button></div>
    <p class="ss-diag__hint">Measures the latency and processor load of each master effect on this device. Takes a few seconds; playing audio may stutter while it runs.</p>
-   <pre id="fxProbeReport" class="ss-diag__lcd ss-diag__report ss-diag__report--tall" tabindex="0" aria-label="Effects cost" aria-live="off">No measurement yet.</pre>
    <p id="fxProbeStatus" class="ss-diag__status" role="status"></p>
   </section>
  </div>
  <section class="ss-module ss-diag__mod ss-diag__main" aria-labelledby="diagPanelTitle">
   <h2 class="ss-module__head" id="diagPanelTitle">Diagnostics</h2>
-  <div class="ss-diag__bar"><div class="ss-diag__views" role="group" aria-label="Log view"><button type="button" id="diagnosticsShowActivity" aria-pressed="true" aria-controls="diagnosticsActivityView">Activity</button><button type="button" id="diagnosticsShowTiming" aria-pressed="false" aria-controls="diagnosticsTimingView">Audio timing</button></div><button type="button" id="diagnosticsBack">Back to editor</button></div>
+  <div class="ss-diag__bar"><div class="ss-diag__views" role="group" aria-label="Log view"><button type="button" id="diagnosticsShowActivity" aria-pressed="true" aria-controls="diagnosticsActivityView">Activity</button><button type="button" id="diagnosticsShowTiming" aria-pressed="false" aria-controls="diagnosticsTimingView">Audio timing</button><button type="button" id="diagnosticsShowMeasurement" aria-pressed="false" aria-controls="outputDiagnosticReport">Measurement</button><button type="button" id="diagnosticsShowFxCost" aria-pressed="false" aria-controls="fxProbeReport">Effects cost</button></div><button type="button" id="diagnosticsBack">Back to editor</button></div>
   <pre id="diagnosticsActivityView" class="ss-diag__lcd ss-diag__log" tabindex="0" aria-label="Activity log"></pre>
   <pre id="diagnosticsTimingView" class="ss-diag__lcd ss-diag__log" tabindex="0" aria-label="Audio timing" hidden></pre>
+  <pre id="outputDiagnosticReport" class="ss-diag__lcd ss-diag__log" tabindex="0" aria-label="Measurement" aria-live="off" hidden>No measurement yet.</pre>
+  <pre id="fxProbeReport" class="ss-diag__lcd ss-diag__log" tabindex="0" aria-label="Effects cost" aria-live="off" hidden>No measurement yet.</pre>
  </section>
 </section></div>
 <section class="panel keyboard-panel" id="keyboardPanel" aria-label="Keyboard"><div class="keyboard-heading"><h2>Keyboard <button type="button" class="help-trigger" data-help="keyboard" aria-label="Help: keyboard">?</button></h2><div id="generatorLeds" class="generator-leds" aria-label="Generator status"></div>
