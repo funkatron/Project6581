@@ -82,15 +82,21 @@ export function mountDiagnosticsPanel({
   setWorkspaceTab($,tab);
   if(status)status.textContent='';
  }
+ // The log views: one big screen shows one of them at a time.
+ const VIEWS={activity:['diagnosticsShowActivity','diagnosticsActivityView'],timing:['diagnosticsShowTiming','diagnosticsTimingView'],
+  measurement:['diagnosticsShowMeasurement','outputDiagnosticReport'],fx:['diagnosticsShowFxCost','fxProbeReport']};
  function showView(name){
-  const timing=name==='timing';
-  if(activityView)activityView.hidden=timing;
-  if(timingView)timingView.hidden=!timing;
-  $('diagnosticsShowActivity')?.setAttribute('aria-pressed',String(!timing));
-  $('diagnosticsShowTiming')?.setAttribute('aria-pressed',String(timing));
+  if(!VIEWS[name])return;
+  for(const [key,[buttonId,viewId]] of Object.entries(VIEWS)){
+   const view=$(viewId);
+   if(view)view.hidden=key!==name;
+   $(buttonId)?.setAttribute('aria-pressed',String(key===name));
+  }
  }
- $('diagnosticsShowActivity')?.addEventListener('click',()=>showView('activity'));
- $('diagnosticsShowTiming')?.addEventListener('click',()=>showView('timing'));
+ for(const [key,[buttonId]] of Object.entries(VIEWS))$(buttonId)?.addEventListener('click',()=>showView(key));
+ // A measurement shows its report in the big screen.
+ $('outputDiagnosticMeasure')?.addEventListener('click',()=>showView('measurement'));
+ $('fxProbeRun')?.addEventListener('click',()=>showView('fx'));
  $('diagnosticsOpen')?.addEventListener('click',openPanel);
  $('diagnosticsBack')?.addEventListener('click',closePanel);
  const syncNoteLogging=()=>{
@@ -131,5 +137,5 @@ export function mountDiagnosticsPanel({
  // Main editor tabs exit diagnostics without leaving a stale data-tab value.
  for(const id of ['tabVoice','tabPlay','tabDrum','tabFx','tabLab'])
   $(id)?.addEventListener('click',()=>{if(isVisible())if(status)status.textContent=''});
- return {refresh,isVisible:()=>isVisible(),afterNoteEvent:()=>{if(isVisible())refresh()}};
+ return {refresh,showView,isVisible:()=>isVisible(),afterNoteEvent:()=>{if(isVisible())refresh()}};
 }
