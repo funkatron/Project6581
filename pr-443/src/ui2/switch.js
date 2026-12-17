@@ -2,7 +2,7 @@
 // The buttons are the accessible control (radiogroup, roving tabindex, arrow
 // keys). The select stays in the DOM, hidden, keeping its id; every choice is
 // written to it through ui-control.js, so its `change` listeners run as in v1.
-import {setControlValue} from '../ui-control.js?v=0.158.0+20261217T191548972Z';
+import {setControlValue} from '../ui-control.js?v=0.159.0+20261217T222312306Z';
 
 /** Index reached by an arrow key in a vertical radiogroup (wraps), or -1. */
 export function arrowTarget(key,index,count){

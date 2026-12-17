@@ -8,5 +8,5 @@ Try Find instruments, Audition on keyboard and Use on keyboard.
 This build auditions the first 20 seconds of a single-chip PAL PSID subtune.
 
 Corresponding source and build scripts:
-https://github.com/funkatron/Project6581/tree/0cbea8526711dd3e5469a90ee16200ce0157f9b8
+https://github.com/funkatron/Project6581/tree/d9a50cde147e889804fbea855ffa5f8689d012e1
 libsidplayfp v2.14.0 and libresidfp v1.1.2 are GPL-2.0-or-later.

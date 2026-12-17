@@ -1,7 +1,7 @@
-import {FACTORY_DRUM_KITS,validateKitDefinition} from './drum-kits.js?v=0.158.0+20261217T191548972Z';
-import {validateDrumKit} from './drum-step-sequencer.js?v=0.158.0+20261217T191548972Z';
-import {cleanPresetName,DRUM_LFO_SIDS} from './preset-library.js?v=0.158.0+20261217T191548972Z';
-import {DRUM_ENGINE_INDEX} from './sid-engines.js?v=0.158.0+20261217T191548972Z';
+import {FACTORY_DRUM_KITS,validateKitDefinition} from './drum-kits.js?v=0.159.0+20261217T222312306Z';
+import {validateDrumKit} from './drum-step-sequencer.js?v=0.159.0+20261217T222312306Z';
+import {cleanPresetName,DRUM_LFO_SIDS} from './preset-library.js?v=0.159.0+20261217T222312306Z';
+import {DRUM_ENGINE_INDEX} from './sid-engines.js?v=0.159.0+20261217T222312306Z';
 
 /**
  * User drum kits (drum kits plan, section 7, K8): storage and kit files. No DOM.

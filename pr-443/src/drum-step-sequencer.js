@@ -1,6 +1,6 @@
-import {validatePitchEnvelope} from './pitch-envelope.js?v=0.158.0+20261217T191548972Z';
-import {validateVoiceWave} from './sid-waveform.js?v=0.158.0+20261217T191548972Z';
-import {normalizeWaveSteps} from './drum-wave-steps.js?v=0.158.0+20261217T191548972Z';
+import {validatePitchEnvelope} from './pitch-envelope.js?v=0.159.0+20261217T222312306Z';
+import {validateVoiceWave} from './sid-waveform.js?v=0.159.0+20261217T222312306Z';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=0.159.0+20261217T222312306Z';
 
 /** Four-lane × sixteen-step drum grid. No DOM or WASM dependencies. */
 

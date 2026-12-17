@@ -7,14 +7,14 @@
 // first).
 // v1 rebuilds the cards (`drum-sids-rendered`) and the LFO (`drum-lfo-rendered`): the open body
 // is adopted again from the new nodes.
-import {mountFader} from './fader.js?v=0.158.0+20261217T191548972Z';
-import {mountReadout} from './readout.js?v=0.158.0+20261217T191548972Z';
-import {mountSwitch} from './switch.js?v=0.158.0+20261217T191548972Z';
-import {mountLedToggle} from './led-toggle.js?v=0.158.0+20261217T191548972Z';
-import {LFO_WAVE_ICONS,WAVE_ICONS,formatRate} from './synth-logic.js?v=0.158.0+20261217T191548972Z';
-import {formatStepPitch} from '../drum-wave-steps-ui.js?v=0.158.0+20261217T191548972Z';
-import {DRUM_SIDS} from './drums-logic.js?v=0.158.0+20261217T191548972Z';
-import {ENGINE_TINTS} from './module.js?v=0.158.0+20261217T191548972Z';
+import {mountFader} from './fader.js?v=0.159.0+20261217T222312306Z';
+import {mountReadout} from './readout.js?v=0.159.0+20261217T222312306Z';
+import {mountSwitch} from './switch.js?v=0.159.0+20261217T222312306Z';
+import {mountLedToggle} from './led-toggle.js?v=0.159.0+20261217T222312306Z';
+import {LFO_WAVE_ICONS,WAVE_ICONS,formatRate} from './synth-logic.js?v=0.159.0+20261217T222312306Z';
+import {formatStepPitch} from '../drum-wave-steps-ui.js?v=0.159.0+20261217T222312306Z';
+import {DRUM_SIDS} from './drums-logic.js?v=0.159.0+20261217T222312306Z';
+import {ENGINE_TINTS} from './module.js?v=0.159.0+20261217T222312306Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TITLES={lfo:'Drum LFO',steps:'Wave steps'};

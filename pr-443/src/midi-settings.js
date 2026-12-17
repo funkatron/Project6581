@@ -2,9 +2,9 @@
 // whether input is on, the chosen port, the channel filter, knob pickup, and per-profile
 // settings such as pitch-bend range and MIDI map mode's mappings, so each
 // controller keeps its own.
-import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=0.158.0+20261217T191548972Z';
-import {normalizeVelocityCurve,DEFAULT_VELOCITY_CURVE} from './velocity-curve.js?v=0.158.0+20261217T191548972Z';
-import {DEFAULT_AFTERTOUCH_THRESHOLD,MAX_AFTERTOUCH_THRESHOLD} from './aftertouch.js?v=0.158.0+20261217T191548972Z';
+import {normalizePitchBendRange,normalizeDrumChannel} from './midi-controller-profiles.js?v=0.159.0+20261217T222312306Z';
+import {normalizeVelocityCurve,DEFAULT_VELOCITY_CURVE} from './velocity-curve.js?v=0.159.0+20261217T222312306Z';
+import {DEFAULT_AFTERTOUCH_THRESHOLD,MAX_AFTERTOUCH_THRESHOLD} from './aftertouch.js?v=0.159.0+20261217T222312306Z';
 
 /** Aftertouch threshold 0..0.4 (Prefs offers 0, 5, 10, 20, 30, 40 %); anything else the default. */
 export function normalizeAftertouchThreshold(value){

@@ -1,7 +1,7 @@
 // Opt-in threaded SID render worker (see sid-thread-mix.js). Clocks one range
 // of the six native chips per numbered block requested by the AudioWorklet and
 // returns that range's int32 bus accumulators and chip peaks.
-import {applyThreadOps,readBusAccumulators,THREAD_BLOCK_FRAMES,THREAD_CHIP_COUNT} from './sid-thread-mix.js?v=0.158.0+20261217T191548972Z';
+import {applyThreadOps,readBusAccumulators,THREAD_BLOCK_FRAMES,THREAD_CHIP_COUNT} from './sid-thread-mix.js?v=0.159.0+20261217T222312306Z';
 
 const wasi={fd_write:()=>0,fd_close:()=>0,fd_seek:()=>0,proc_exit:()=>0,environ_sizes_get:()=>0,environ_get:()=>0,args_sizes_get:()=>0,args_get:()=>0};
 let started=false;

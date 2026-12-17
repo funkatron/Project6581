@@ -5,7 +5,7 @@
 import {
  AUDIO_SAMPLE_RATE_CHOICES,normalizeAudioSampleRate,readAudioSampleRate,writeAudioSampleRate,
  requestedSampleRate,formatSampleRate,sampleRateOptionLabel,
-} from './audio-sample-rate-pref.js?v=0.158.0+20261217T191548972Z';
+} from './audio-sample-rate-pref.js?v=0.159.0+20261217T222312306Z';
 
 export function mountAudioSampleRatePref($,{
  storage=globalThis.localStorage,

@@ -3,17 +3,17 @@
 // is adopted (moved, same node, same id and listeners), never duplicated.
 // Pages themselves are rebuilt in U3–U8; until then the v1 panels sit in the
 // page area. Changing page or drawer state never touches audio or the patch.
-import {createStatusFooter} from './status-footer.js?v=0.158.0+20261217T191548972Z';
-import {setControlValue,setControlChecked} from '../ui-control.js?v=0.158.0+20261217T191548972Z';
-import {openHelp} from '../ui-help-dialog.js?v=0.158.0+20261217T191548972Z';
-import {onPresetState} from '../preset-library-ui.js?v=0.158.0+20261217T191548972Z';
-import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.158.0+20261217T191548972Z';
-import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.158.0+20261217T191548972Z';
-import {bindFullscreen} from './fullscreen.js?v=0.158.0+20261217T191548972Z';
-import {createMeter} from './meter.js?v=0.158.0+20261217T191548972Z';
-import {mountFader} from './fader.js?v=0.158.0+20261217T191548972Z';
-import {mountReadout} from './readout.js?v=0.158.0+20261217T191548972Z';
-import {PAGE_LABELS,keyReadout,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.158.0+20261217T191548972Z';
+import {createStatusFooter} from './status-footer.js?v=0.159.0+20261217T222312306Z';
+import {setControlValue,setControlChecked} from '../ui-control.js?v=0.159.0+20261217T222312306Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.159.0+20261217T222312306Z';
+import {onPresetState} from '../preset-library-ui.js?v=0.159.0+20261217T222312306Z';
+import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.159.0+20261217T222312306Z';
+import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.159.0+20261217T222312306Z';
+import {bindFullscreen} from './fullscreen.js?v=0.159.0+20261217T222312306Z';
+import {createMeter} from './meter.js?v=0.159.0+20261217T222312306Z';
+import {mountFader} from './fader.js?v=0.159.0+20261217T222312306Z';
+import {mountReadout} from './readout.js?v=0.159.0+20261217T222312306Z';
+import {PAGE_LABELS,keyReadout,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.159.0+20261217T222312306Z';
 
 export const SLIM_KEY='project6581.ui2-slim';
 

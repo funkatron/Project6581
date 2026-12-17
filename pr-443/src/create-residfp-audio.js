@@ -1,12 +1,12 @@
-import {SID_CHIP_COUNT} from './sid-engines.js?v=0.158.0+20261217T191548972Z';
-import {closeSidContext} from './sid-audio-lifecycle.js?v=0.158.0+20261217T191548972Z';
-import {loadSidWasm} from './sid-wasm-cache.js?v=0.158.0+20261217T191548972Z';
-import {createSidWriteBatcher} from './sid-write-batcher.js?v=0.158.0+20261217T191548972Z';
-import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=0.158.0+20261217T191548972Z';
-import {defaultFxChain,fxAlignDelaysMs,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=0.158.0+20261217T191548972Z';
-import {fxLevelsEvent} from './fx-levels.js?v=0.158.0+20261217T191548972Z';
-import {createOutputLayout} from './output-layout.js?v=0.158.0+20261217T191548972Z';
-import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=0.158.0+20261217T191548972Z';
+import {SID_CHIP_COUNT} from './sid-engines.js?v=0.159.0+20261217T222312306Z';
+import {closeSidContext} from './sid-audio-lifecycle.js?v=0.159.0+20261217T222312306Z';
+import {loadSidWasm} from './sid-wasm-cache.js?v=0.159.0+20261217T222312306Z';
+import {createSidWriteBatcher} from './sid-write-batcher.js?v=0.159.0+20261217T222312306Z';
+import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=0.159.0+20261217T222312306Z';
+import {defaultFxChain,fxAlignDelaysMs,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=0.159.0+20261217T222312306Z';
+import {fxLevelsEvent} from './fx-levels.js?v=0.159.0+20261217T222312306Z';
+import {createOutputLayout} from './output-layout.js?v=0.159.0+20261217T222312306Z';
+import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=0.159.0+20261217T222312306Z';
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
@@ -93,7 +93,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     onContext(context);
     // Do not resume here. A resume started outside a user gesture can stay
     // pending on iPad and swallow later presses that wait on that promise.
-    const version='0.158.0+20261217T191548972Z';
+    const version='0.159.0+20261217T222312306Z';
     const deadline=async(promise,label,seconds=15)=>{
       let timer;
       try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after '+seconds+' seconds')),seconds*1000)})])}
@@ -289,7 +289,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     let threadInfo=null;
     if(threadedRender){
       onProgress('Starting SID render workers…');
-      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,THREAD_LAYOUTS,threadLatencyMs}=await import('./sid-thread-mix.js?v=0.158.0+20261217T191548972Z');
+      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,THREAD_LAYOUTS,threadLatencyMs}=await import('./sid-thread-mix.js?v=0.159.0+20261217T222312306Z');
       const ranges=THREAD_LAYOUTS[threadWorkers]??DEFAULT_THREAD_RANGES;
       const lead=THREAD_LEAD_CHOICES.includes(threadLeadBlocks)?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS;
       const ports=await deadline(Promise.all(ranges.map(([first,count])=>new Promise((resolve,reject)=>{

@@ -3,7 +3,7 @@
 // (Edward, 2026-12-10). Routes use the LFO targets (minus Volume, which velocity
 // owns and which clicks on the 6581) and the LFO scale: full pressure at amount 1
 // moves a target by half its range, like an LFO at full depth.
-import {LFO_TARGETS,LFO_TARGET_ORDER} from './lfo-modulation.js?v=0.158.0+20261217T191548972Z';
+import {LFO_TARGETS,LFO_TARGET_ORDER} from './lfo-modulation.js?v=0.159.0+20261217T222312306Z';
 
 export const AFTERTOUCH_TARGETS=Object.freeze(LFO_TARGET_ORDER.filter(target=>target!=='volume'));
 export const AFTERTOUCH_ROUTE_COUNT=2;

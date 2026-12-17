@@ -2,7 +2,7 @@
 // and the drums on 3–4 (agents/separate-outputs-plan.md). Saved per machine in
 // localStorage, never in patches. The engine falls back to the stereo mix while
 // the split can't be used; the saved choice is kept and applied when it can.
-import {normalizeOutputLayout} from './output-layout.js?v=0.158.0+20261217T191548972Z';
+import {normalizeOutputLayout} from './output-layout.js?v=0.159.0+20261217T222312306Z';
 
 export const OUTPUT_LAYOUT_STORAGE_KEY='project6581.output-layout';
 

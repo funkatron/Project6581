@@ -5,11 +5,11 @@
 // breakpoint handles and inspector stay the v1 code. The sheet lives inside
 // #voicePanel, so edits still count toward the unsaved `*`.
 // Non-modal (plan A7): no focus trap; Close, Esc and a tap on the scrim close it.
-import {mountSwitch} from './switch.js?v=0.158.0+20261217T191548972Z';
-import {mountReadout} from './readout.js?v=0.158.0+20261217T191548972Z';
-import {mountFader} from './fader.js?v=0.158.0+20261217T191548972Z';
-import {mountLedToggle} from './led-toggle.js?v=0.158.0+20261217T191548972Z';
-import {VIBRATO_DIVISIONS,divisionLabel,formatPitchOffset,vibratoTriangle} from '../pitch-vibrato.js?v=0.158.0+20261217T191548972Z';
+import {mountSwitch} from './switch.js?v=0.159.0+20261217T222312306Z';
+import {mountReadout} from './readout.js?v=0.159.0+20261217T222312306Z';
+import {mountFader} from './fader.js?v=0.159.0+20261217T222312306Z';
+import {mountLedToggle} from './led-toggle.js?v=0.159.0+20261217T222312306Z';
+import {VIBRATO_DIVISIONS,divisionLabel,formatPitchOffset,vibratoTriangle} from '../pitch-vibrato.js?v=0.159.0+20261217T222312306Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 const TINTS=['sid1','sid2','sid3'];

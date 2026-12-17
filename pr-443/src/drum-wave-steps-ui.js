@@ -1,6 +1,6 @@
 import {
   WAVE_STEP_MAX, WAVE_STEP_MS, WAVE_STEP_THEN, WAVE_STEP_WAVES, normalizeWaveSteps,
-} from './drum-wave-steps.js?v=0.158.0+20261217T191548972Z';
+} from './drum-wave-steps.js?v=0.159.0+20261217T222312306Z';
 
 // v1 controls for a drum lane's wave steps (drum-wave-steps.js), in the bus card under the
 // pitch envelope. UI v2 adopts them into the DRUMS steps pop-up (ui2/drum-sheet.js). Every

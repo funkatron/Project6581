@@ -3,7 +3,7 @@
 // saved…), cleared after a few seconds. Right: status the app keeps up to date
 // itself (recording, download link, full screen), moved in from the old
 // floating toast. One polite live region, so screen readers hear each message.
-import {STATUS_EVENT} from '../status-messages.js?v=0.158.0+20261217T191548972Z';
+import {STATUS_EVENT} from '../status-messages.js?v=0.159.0+20261217T222312306Z';
 
 export const FOOTER_MESSAGE_MS=6000;
 

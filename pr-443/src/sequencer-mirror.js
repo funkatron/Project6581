@@ -1,4 +1,4 @@
-import {applyTransportPatch,defaultTransport} from './transport-state.js?v=0.158.0+20261217T191548972Z';
+import {applyTransportPatch,defaultTransport} from './transport-state.js?v=0.159.0+20261217T222312306Z';
 
 // Step 3a (worklet sequencing): the main thread keeps a copy of what the
 // worklet will need to sequence on its own clock, without changing playback.

@@ -1,7 +1,7 @@
-import {cleanPresetName,validatePresetSettings} from './preset-library.js?v=0.158.0+20261217T191548972Z';
-import {validateKitDefinition} from './drum-kits.js?v=0.158.0+20261217T191548972Z';
-import {validateDrumGroove} from './drum-groove.js?v=0.158.0+20261217T191548972Z';
-import {validateGameSequence} from './game-sequence-library.js?v=0.158.0+20261217T191548972Z';
+import {cleanPresetName,validatePresetSettings} from './preset-library.js?v=0.159.0+20261217T222312306Z';
+import {validateKitDefinition} from './drum-kits.js?v=0.159.0+20261217T222312306Z';
+import {validateDrumGroove} from './drum-groove.js?v=0.159.0+20261217T222312306Z';
+import {validateGameSequence} from './game-sequence-library.js?v=0.159.0+20261217T222312306Z';
 
 /**
  * Drafts (agents/drafts-plan.md, D2): a changed preset, kit, groove or Game Arp sequence kept when loading another

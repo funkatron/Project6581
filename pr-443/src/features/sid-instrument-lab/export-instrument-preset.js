@@ -1,5 +1,5 @@
-import { defaultPresetSettings, exportPreset } from '../../preset-library.js?v=0.158.0+20261217T191548972Z';
-import { ADSR_MS, WAVE } from '../../sid-registers.js?v=0.158.0+20261217T191548972Z';
+import { defaultPresetSettings, exportPreset } from '../../preset-library.js?v=0.159.0+20261217T222312306Z';
+import { ADSR_MS, WAVE } from '../../sid-registers.js?v=0.159.0+20261217T222312306Z';
 
 const waveformNames = ['triangle', 'sawtooth', 'square', 'noise'];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
