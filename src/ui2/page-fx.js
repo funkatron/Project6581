@@ -17,6 +17,8 @@ import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
 import {FX_CHAINS,compactValue,fxChainSections,fxDelayText} from './fx-logic.js?v=__BUILD_ID__';
+import {placeFxEffect} from '../fx-chains.js?v=__BUILD_ID__';
+import {FX_ORDER_ID,readFxOrderDom} from '../fx-chains-dom.js?v=__BUILD_ID__';
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -28,6 +30,69 @@ function el(doc,tag,className='',text=''){
 function setDimmed(node,dimmed){
  node.classList.toggle('is-disabled',dimmed);
  if(dimmed)node.setAttribute('inert','');else node.removeAttribute('inert');
+}
+/**
+ * Lets a lane button be dragged sideways to another place in its lane (plan X5). A tap still
+ * switches the effect; a drag of more than a few pixels moves it and is not a tap. Alt+← and
+ * Alt+→ move it from the keyboard. `place(index)` gets the new position (0 = first).
+ */
+function dragToReorder(button,holder,row,place){
+ const slots=()=>[...row.querySelectorAll('.ss-fx-chipslot')];
+ let drag=null,dragged=false;
+ const nearest=x=>{
+  let best=0,distance=Infinity;
+  slots().forEach((slot,i)=>{
+   // The dragged slot is measured where it rests, not where the finger has taken it.
+   const box=slot.getBoundingClientRect(),shift=slot===holder?drag.dx:0;
+   const d=Math.abs(x-(box.left-shift+box.width/2));
+   if(d<distance){distance=d;best=i}
+  });
+  return best;
+ };
+ const mark=index=>slots().forEach((slot,i)=>slot.classList.toggle('is-target',i===index&&slot!==holder));
+ button.addEventListener('pointerdown',e=>{
+  if(e.button)return;
+  drag={id:e.pointerId,x:e.clientX,dx:0,moving:false};
+ });
+ button.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.x;
+  if(!drag.moving){
+   if(Math.abs(dx)<8)return;
+   drag.moving=true;
+   button.setPointerCapture?.(e.pointerId);
+   holder.classList.add('is-dragging');
+  }
+  drag.dx=dx;
+  holder.style.transform='translateX('+dx+'px)';
+  mark(nearest(e.clientX));
+ });
+ const end=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const moving=drag.moving,to=moving?nearest(e.clientX):-1;
+  drag=null;
+  holder.style.transform='';
+  holder.classList.remove('is-dragging');
+  mark(-1);
+  if(!moving)return;
+  // The click that follows a drag must not switch the effect.
+  dragged=true;
+  setTimeout(()=>{dragged=false},0);
+  if(e.type==='pointerup')place(to);
+ };
+ button.addEventListener('pointerup',end);
+ button.addEventListener('pointercancel',end);
+ holder.addEventListener('click',e=>{
+  if(!dragged)return;
+  dragged=false;
+  e.stopPropagation();
+  e.preventDefault();
+ },true);
+ button.addEventListener('keydown',e=>{
+  if(!e.altKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+  e.preventDefault();
+  place(slots().indexOf(holder)+(e.key==='ArrowLeft'?-1:1));
+ });
 }
 function arrow(doc){
  const a=el(doc,'span','ss-fx-arrow','▶');
@@ -45,6 +110,37 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  const keep=skin=>{skins.push(skin);return skin};
  // Per chain: {band, delay, sections:{effect:{module, meter, reduction, divisionSlot, timeFader}}}
  const parts={};
+ // Per chain: the lane's row of effect buttons, and the order it shows.
+ const laneRows={};
+ const said=el(doc,'span','ss-fx-said');
+ said.setAttribute('role','status');
+ /** The chain's effects in the order they run (the master stage's is fixed). */
+ const orderOf=chain=>FX_ORDER_ID[chain.key]?readFxOrderDom($,chain.key):chain.effects;
+ function moveEffect(chain,section,to){
+  const input=$(FX_ORDER_ID[chain.key]),before=readFxOrderDom($,chain.key),next=placeFxEffect(before,section.key,to);
+  if(next.join()===before.join())return;
+  input.value=next.join(',');
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+  refresh();
+  said.textContent=chain.title+': '+section.title+' is now effect '+(next.indexOf(section.key)+1)+' of '+next.length;
+ }
+ /** Puts a lane's buttons and its band's boxes in the chain's order; focus stays where it was. */
+ function showOrder(chain){
+  const lane=laneRows[chain.key],keys=orderOf(chain),text=keys.join();
+  if(lane.shown===text)return;
+  lane.shown=text;
+  const focused=doc.activeElement;
+  const nodes=[];
+  for(let i=0;i<5;i++){
+   const holder=lane.holders[keys[i]];
+   if(i){const a=arrow(doc);if(!holder)a.classList.add('is-none');nodes.push(a)}
+   nodes.push(holder??el(doc,'span','ss-fx-chip ss-fx-chip--none'));
+  }
+  lane.order.replaceChildren(...nodes);
+  const part=parts[chain.key];
+  part.row.append(...keys.map(key=>part.sections[key]?.module.element).filter(Boolean));
+  if(focused&&focused!==doc.activeElement&&page.contains(focused))focused.focus?.();
+ }
 
  // ── Lanes ──
  const lanes=el(doc,'div','ss-fx-lanes');
@@ -69,18 +165,15 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   }
   lane.append(ms);
   const order=el(doc,'div','ss-fx-lane__order');
-  // Five slots in every lane, so the Master's two buttons are as wide as the others.
-  const sections=fxChainSections(chain);
-  for(let i=0;i<5;i++){
-   const section=sections[i];
-   if(i){const a=arrow(doc);if(!section)a.classList.add('is-none');order.append(a)}
-   if(!section){order.append(el(doc,'span','ss-fx-chip ss-fx-chip--none'));continue}
+  // The effect buttons; showOrder() places them, in five slots in every lane, so the Master's
+  // two buttons are as wide as the others.
+  const holders={};
+  for(const section of fxChainSections(chain)){
    const box=$(chain.prefix+section.enabledId);
    if(!box)continue;
-   const holder=el(doc,'span','ss-fx-chipslot');
-   order.append(holder);
+   const holder=holders[section.key]=el(doc,'span','ss-fx-chipslot');
    const chip=doc.createElement('input');
-   // A second switch on the same setting as the band's On: it mirrors #box both ways.
+   // A proxy for the effect's own switch in #fxNatives: it mirrors #box both ways.
    chip.type='checkbox';chip.checked=box.checked;
    holder.append(chip);
    const skin=keep(mountLedToggle(chip,{label:section.short,name:chain.title+' '+section.title.toLowerCase()+' on',className:'ss-led ss-fx-chip',doc}));
@@ -92,7 +185,12 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
    const mirror=()=>{chip.checked=box.checked;skin.refresh()};
    box.addEventListener('change',mirror);
    skins.push({refresh:mirror});
+   if(!FX_ORDER_ID[chain.key])continue;
+   holder.classList.add('is-movable');
+   skin.element.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight');
+   dragToReorder(skin.element,holder,order,to=>moveEffect(chain,section,to));
   }
+  laneRows[chain.key]={order,holders,shown:''};
   lane.append(order);
   if(chain.key==='master'){
    const help=el(doc,'button','ss-module__help ss-fx-help','?');
@@ -103,6 +201,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   }
   lanes.append(lane);
  }
+ lanes.append(said);
  page.append(lanes);
 
  // ── Bands ──
@@ -121,7 +220,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   const row=el(doc,'div','ss-fx-band__row');
   band.append(side,row);
   bands.append(band);
-  const part=parts[chain.key]={band,delay,note,sections:{}};
+  const part=parts[chain.key]={band,delay,note,row,sections:{}};
   for(const spec of fxChainSections(chain)){
    const module=createModule({title:spec.title,helpKey:'fx-'+spec.key,onHelp,doc});
    module.element.setAttribute('aria-label',chain.title+' '+spec.title.toLowerCase());
@@ -182,6 +281,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   page.classList.toggle('is-bypassed',bypassed);
   for(const skin of skins)skin.refresh?.();
   for(const chain of FX_CHAINS){
+   showOrder(chain);
    const part=parts[chain.key],enabled={};
    const skipped=chain.key==='master'&&split;
    for(const [key,state] of Object.entries(part.sections)){

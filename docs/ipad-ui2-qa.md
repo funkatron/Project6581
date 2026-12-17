@@ -161,6 +161,9 @@ Open DRUMS.
 - [ ] M mutes a chain, S plays it alone (Master has no S). Mute and solo are off again after a reload.
 - [ ] A lane button switches that effect on and off. The effect boxes below have no On button of their own.
 - [ ] Synth effects change only the synth, Drums effects only the drums, Master both.
+- [ ] Order: drag a Synth or Drums lane button sideways onto another place. It follows the finger, the target place is outlined, and on release the lane and the boxes below show the new order. A short tap still switches the effect and never moves it. Master buttons do not move.
+- [ ] Order by ear: with Distortion and Compressor on, moving Compressor before Distortion changes the sound. The change makes a short dip, not a click, also while the delay is ringing.
+- [ ] Order is kept: save a patch, change the order, reload the patch: the order comes back. The same for a kit you save (Drums order).
 - [ ] Every fader is easy to grab at iPad size; values under the faders do not overlap.
 - [ ] An effect that is off has a grey header and dimmed controls; its controls still move.
 - [ ] Faders are clearly taller than before, and taller again with the keyboard slim or hidden. The Drums lane and band are slate blue.
@@ -191,6 +194,7 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | SYNTH | Slim keyboard (longer faders) |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
 | DRUMS | Silent open-hat steps are hatched; pads drawer; chip panels open and close; Launchkey knobs move the focused drum SID's column faders |
+| FX | Drag a lane button to reorder a chain; the boxes follow |
 | FX | An effect that is off has a grey header and dimmed controls; with the drawer FX button off every band is hatched |
 
 ## Log

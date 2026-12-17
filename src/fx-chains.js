@@ -134,6 +134,27 @@ export function fxChainLatencyMs(chain){
  return FX_EFFECTS.reduce((total,name)=>total+(chain[name].enabled?FX_EFFECT_LATENCY_MS[name]:0),0);
 }
 
+/**
+ * The stages a chain's sound passes, in order: the five effects, with the DC blocker ('dc')
+ * right after the last of the distortion, phaser and delay (they are what can add offset).
+ */
+export function fxSignalPath(order){
+ const path=validateFxOrder(order);
+ const last=Math.max(path.indexOf('distortion'),path.indexOf('phaser'),path.indexOf('delay'));
+ path.splice(last+1,0,'dc');
+ return path;
+}
+
+/** Moves one effect to position `to` (0–4) in a chain's order; the others keep their order. */
+export function placeFxEffect(order,name,to){
+ const next=validateFxOrder(order),from=next.indexOf(name);
+ if(from<0)throw new RangeError('Unknown effect '+name);
+ const target=Math.min(next.length-1,Math.max(0,Math.trunc(Number(to))||0));
+ next.splice(from,1);
+ next.splice(target,0,name);
+ return next;
+}
+
 /** Moves one effect earlier (-1) or later (+1) in a chain's order; at an end it stays. */
 export function moveFxEffect(order,name,step){
  const next=validateFxOrder(order),from=next.indexOf(name),to=from+Math.sign(step);

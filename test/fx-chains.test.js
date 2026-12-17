@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
  DEFAULT_FX_ORDER,FX_EFFECTS,defaultFxChain,defaultMasterStage,fxChainActive,fxChainLatencyMs,migrateMasterFx,moveFxEffect,
  validateFxChain,validateFxOrder,validateMasterStage,validatePresetFxChains
-,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB} from '../src/fx-chains.js';
+,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB,fxSignalPath,placeFxEffect} from '../src/fx-chains.js';
 import {defaultMasterFx} from '../src/master-fx.js';
 
 const withOn=(...names)=>{const fx=defaultMasterFx();for(const name of names)fx[name].enabled=true;return fx};
@@ -116,4 +116,19 @@ test('mute and solo: a muted chain is silent, a solo silences the other chain, t
  assert.equal(fxOutputGains(chains,{master:{mute:true}}).master,0);
  assert.deepEqual(validateFxMutes({synth:{mute:1}}),defaultFxMutes(),'only true counts');
  assert.deepEqual(fxOutputGains(null,null),{synth:1,drums:1,master:1});
+});
+
+test('signal path: the DC blocker follows the last of distortion, phaser and delay',()=>{
+ assert.deepEqual(fxSignalPath(),['distortion','phaser','delay','dc','compressor','limiter']);
+ assert.deepEqual(fxSignalPath(['compressor','delay','distortion','limiter','phaser']),['compressor','delay','distortion','limiter','phaser','dc']);
+ assert.deepEqual(fxSignalPath(['phaser','compressor','limiter','delay','distortion']).at(-1),'dc');
+});
+test('placing an effect moves it to a position and keeps the others in order',()=>{
+ const order=['distortion','phaser','delay','compressor','limiter'];
+ assert.deepEqual(placeFxEffect(order,'limiter',0),['limiter','distortion','phaser','delay','compressor']);
+ assert.deepEqual(placeFxEffect(order,'distortion',3),['phaser','delay','compressor','distortion','limiter']);
+ assert.deepEqual(placeFxEffect(order,'delay',9),['distortion','phaser','compressor','limiter','delay']);
+ assert.deepEqual(placeFxEffect(order,'delay',2),order);
+ assert.deepEqual(order,['distortion','phaser','delay','compressor','limiter'],'the input is not changed');
+ assert.throws(()=>placeFxEffect(order,'reverb',0),RangeError);
 });
