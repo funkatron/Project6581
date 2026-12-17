@@ -11,7 +11,7 @@ const TEXT={
  failed:message=>'Could not measure: '+message
 };
 
-export function mountFxProbe({$,getContext=()=>null,run=runFxProbe,readLoad=readLiveLoad}){
+export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,run=runFxProbe,readLoad=readLiveLoad}){
  const button=$('fxProbeRun'),report=$('fxProbeReport'),status=$('fxProbeStatus');
  if(!button||!report)return null;
  let busy=false,last=null;
@@ -22,7 +22,7 @@ export function mountFxProbe({$,getContext=()=>null,run=runFxProbe,readLoad=read
    const context=getContext();
    const sampleRate=Number(context?.sampleRate)||48000;
    const live=context?.state==='running'?readLoad(context):Promise.resolve(null);
-   const result=await run({sampleRate,onProgress:label=>{if(status)status.textContent=TEXT.running(label)}});
+   const result=await run({sampleRate,current:getCurrent(),onProgress:label=>{if(status)status.textContent=TEXT.running(label)}});
    last={...result,live:await live};
    report.textContent=formatFxProbe(result,last.live);
    if(status)status.textContent=TEXT.done;
