@@ -2,9 +2,9 @@
 // status line. The choice is saved per machine (midi-clock-follow.js) and takes effect at
 // once; the caller restarts running sequencers in onChange.
 
-import {readClockPort,writeClockPort} from './midi-clock-port.js?v=0.157.2+20261217T185708713Z';
+import {readClockPort,writeClockPort} from './midi-clock-port.js?v=0.157.3+20261217T190344310Z';
 import {TEMPO_SOURCES,readTempoSource,writeTempoSource,readClockOffsetMs,writeClockOffsetMs,
- readClockTransport,writeClockTransport,formatBpm} from './midi-clock-follow.js?v=0.157.2+20261217T185708713Z';
+ readClockTransport,writeClockTransport,formatBpm} from './midi-clock-follow.js?v=0.157.3+20261217T190344310Z';
 
 /**
  * What the status line shows, from a follower snapshot:

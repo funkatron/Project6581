@@ -1,11 +1,11 @@
-import {parseMidiMessage} from './midi-message.js?v=0.157.2+20261217T185708713Z';
-import {findDawPorts,createLaunchkeyDaw} from './launchkey-daw.js?v=0.157.2+20261217T185708713Z';
-import {createLaunchkeyLcd,lcdModelByte} from './launchkey-lcd.js?v=0.157.2+20261217T185708713Z';
-import {announceStatus} from './status-messages.js?v=0.157.2+20261217T185708713Z';
-import {profileForPort,pickDefaultInput,performanceInputFor,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=0.157.2+20261217T185708713Z';
-import {createMidiSettings} from './midi-settings.js?v=0.157.2+20261217T185708713Z';
-import {applyVelocityCurve,normalizeVelocityCurve,VELOCITY_CURVES} from './velocity-curve.js?v=0.157.2+20261217T185708713Z';
-import {shapePressure} from './aftertouch.js?v=0.157.2+20261217T185708713Z';
+import {parseMidiMessage} from './midi-message.js?v=0.157.3+20261217T190344310Z';
+import {findDawPorts,createLaunchkeyDaw} from './launchkey-daw.js?v=0.157.3+20261217T190344310Z';
+import {createLaunchkeyLcd,lcdModelByte} from './launchkey-lcd.js?v=0.157.3+20261217T190344310Z';
+import {announceStatus} from './status-messages.js?v=0.157.3+20261217T190344310Z';
+import {profileForPort,pickDefaultInput,performanceInputFor,pitchBendSemitones,PITCH_BEND_RANGES,drumLaneForNote,controlForCc} from './midi-controller-profiles.js?v=0.157.3+20261217T190344310Z';
+import {createMidiSettings} from './midi-settings.js?v=0.157.3+20261217T190344310Z';
+import {applyVelocityCurve,normalizeVelocityCurve,VELOCITY_CURVES} from './velocity-curve.js?v=0.157.3+20261217T190344310Z';
+import {shapePressure} from './aftertouch.js?v=0.157.3+20261217T190344310Z';
 
 /**
  * Aftertouch input (velocity plan V3): channel pressure and poly (per-key or per-pad)

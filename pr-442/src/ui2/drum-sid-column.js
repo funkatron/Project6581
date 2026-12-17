@@ -13,10 +13,10 @@
 // tabs) · Sound, Pitch, Model, LFO · Voice + Pulse over one wave row | Filter over its type
 // picker | Output over Boost. Pitch opens the pitch sheet (onChip 'penv'); the LFO chip opens
 // the drum LFO pop-up (onChip 'lfo'), and its LED toggles the LFO.
-import {mountFader} from './fader.js?v=0.157.2+20261217T185708713Z';
-import {mountReadout} from './readout.js?v=0.157.2+20261217T185708713Z';
-import {WAVE_ICONS,LFO_WAVE_ICONS,LFO_WAVE_NAMES,FILTER_LABELS,formatHz,formatPercent} from './synth-logic.js?v=0.157.2+20261217T185708713Z';
-import {DRUM_VOICE_FADERS} from './drums-logic.js?v=0.157.2+20261217T185708713Z';
+import {mountFader} from './fader.js?v=0.157.3+20261217T190344310Z';
+import {mountReadout} from './readout.js?v=0.157.3+20261217T190344310Z';
+import {WAVE_ICONS,LFO_WAVE_ICONS,LFO_WAVE_NAMES,FILTER_LABELS,formatHz,formatPercent} from './synth-logic.js?v=0.157.3+20261217T190344310Z';
+import {DRUM_VOICE_FADERS} from './drums-logic.js?v=0.157.3+20261217T190344310Z';
 
 const SVG_NS='http://www.w3.org/2000/svg';
 /** The bus filter and volume faders, from the SID card: key, label, name, format, curve. */

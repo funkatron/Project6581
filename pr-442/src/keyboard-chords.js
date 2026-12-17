@@ -1,5 +1,5 @@
-import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=0.157.2+20261217T185708713Z';
-import {layerCapacity,layerShape} from './sid-engines.js?v=0.157.2+20261217T185708713Z';
+import {normalizeScaleState,resolvePerformanceNote,scaleIntervals,TONIC_NAMES} from './western-scales.js?v=0.157.3+20261217T190344310Z';
+import {layerCapacity,layerShape} from './sid-engines.js?v=0.157.3+20261217T190344310Z';
 
 const SHAPES={
  major:[4,7,''],minor:[3,7,'m'],sus2:[2,7,'sus2'],sus4:[5,7,'sus4'],

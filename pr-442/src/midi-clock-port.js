@@ -10,7 +10,7 @@
 //  - A chosen input is matched by id, or by name when no input has that id (ids can change).
 //  - Start, stop, continue and song position count only from the input the clock comes from.
 
-import {isDawName} from './launchkey-daw.js?v=0.157.2+20261217T185708713Z';
+import {isDawName} from './launchkey-daw.js?v=0.157.3+20261217T190344310Z';
 
 export const CLOCK_PORT_KEY='project6581.midi-clock-port';
 export const CLOCK_PORT_QUIET_MS=2000;

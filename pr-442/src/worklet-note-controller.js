@@ -1,6 +1,6 @@
-import {clampVelocity} from './velocity-curve.js?v=0.157.2+20261217T185708713Z';
-import {UnisonSidController} from './unison-sid-controller.js?v=0.157.2+20261217T185708713Z';
-import {slotRegister,noteFrequency} from './note-writes.js?v=0.157.2+20261217T185708713Z';
+import {clampVelocity} from './velocity-curve.js?v=0.157.3+20261217T190344310Z';
+import {UnisonSidController} from './unison-sid-controller.js?v=0.157.3+20261217T190344310Z';
+import {slotRegister,noteFrequency} from './note-writes.js?v=0.157.3+20261217T190344310Z';
 
 // Step G2 (Game Arp in the worklet): one writer for SID 1–3.
 //

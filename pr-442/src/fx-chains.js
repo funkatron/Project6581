@@ -1,4 +1,4 @@
-import {defaultMasterFx,validateMasterFx} from './master-fx.js?v=0.157.2+20261217T185708713Z';
+import {defaultMasterFx,validateMasterFx} from './master-fx.js?v=0.157.3+20261217T190344310Z';
 
 /**
  * Effect chains (agents/fx-chains-plan.md, X1): the data for a Synth chain, a Drums chain and a

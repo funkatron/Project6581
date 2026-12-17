@@ -4,7 +4,7 @@
  * No AudioContext/AudioWorklet is involved. Modern builds clock an isolated
  * SID to each register write; older builds replay on the PCM frame grid.
  */
-import { validateSidEvents } from './analyze-register-events.js?v=0.157.2+20261217T185708713Z';
+import { validateSidEvents } from './analyze-register-events.js?v=0.157.3+20261217T190344310Z';
 
 const PAL_CLOCK = 985248;
 const MAX_SECONDS = 60;
