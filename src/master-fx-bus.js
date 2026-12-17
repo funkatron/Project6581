@@ -29,6 +29,9 @@ function monoGain(context){
 const DISTORTION_LATENCY_SECONDS=0.004;
 /** A DynamicsCompressorNode's fixed look-ahead (6 ms), with a little margin. */
 const DYNAMICS_LOOKAHEAD_SECONDS=0.008;
+// Align chains: the most one chain can wait for the other (all effects: 14.8 ms), and the glide.
+const ALIGN_MAX_SECONDS=0.05;
+const ALIGN_GLIDE_SECONDS=0.01;
 /** The dip to silence and back while a chain's effects are rewired in a new order. */
 const REWIRE_FADE_SECONDS=0.012;
 
@@ -537,11 +540,16 @@ export function createMasterFxBus(context,source){
  for(const gate of [mixDry,keysDry,drumsDry])gate.connect(dryIn);
  dryIn.connect(dryLowCut);
  dryLowCut.connect(dryDcOn);
- dryDcOn.connect(output);
+ // Everything the chain sends out passes the align delay first (Align chains: the chain with
+ // less effect delay waits for the other). 0 unless setAlignDelay says otherwise.
+ const toOutput=stereoGain(context);
+ const align=typeof context.createDelay==='function'?stereoProcessor(context.createDelay(ALIGN_MAX_SECONDS)):null;
+ if(align){toOutput.connect(align);align.connect(output)}else toOutput.connect(output);
+ dryDcOn.connect(toOutput);
  dryIn.connect(dryDcOff);
- dryDcOff.connect(output);
+ dryDcOff.connect(toOutput);
  wire();
- end.connect(output);
+ end.connect(toOutput);
  let stemsAvailable=false;
  let only=null;
  let lastSettings=null;
@@ -577,8 +585,15 @@ export function createMasterFxBus(context,source){
   apply(lastSettings,lastBpm);
  }
  apply(null);
+ /** Align chains: extra delay for this chain, in seconds, glided so it does not click. */
+ function setAlignDelay(seconds){
+  if(!align)return;
+  const next=Math.max(0,Math.min(ALIGN_MAX_SECONDS,Number(seconds)||0)),time=align.delayTime,now=context.currentTime||0;
+  if(typeof time.setTargetAtTime==='function')time.setTargetAtTime(next,now,ALIGN_GLIDE_SECONDS);
+  else time.setValueAtTime(next,now);
+ }
  return {
-  output,end,order:()=>[...order],apply,setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
   compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
   distIn:both.distIn,modIn:both.modIn,delayIn:both.delayIn,delayOut:both.delayOut,

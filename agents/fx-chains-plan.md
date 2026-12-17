@@ -161,7 +161,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X4b | Done. FX page as option D, the app holding the chains, and presets saving the Synth chain and master stage (schema v7). See "What X4b built" below. | `feat:` |
 | X1b | Done. Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. See "What X1b built" below. | `feat:` |
 | X5 | Done. Reordering: rewiring with a fade, drag in the lanes. See "What X5 built" below. | `feat:` |
-| X6 | Decide on Align chains by ear (each chain's delay is already on the page). | `feat:` |
+| X6 | Done. Edward chose (2026-12-17) an **Align chains** preference, off by default. When on, the chain with less effect delay waits the difference (`fxAlignDelaysMs`), through a delay at the end of each chain (`setAlignDelay`, glided over 10 ms). It applies with split outputs too. | `feat:` |
 | X7 | Done. Help (Effects, Effect chains), README, DAW routing, ROADMAP; the iPad checklist was updated with each slice. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
 

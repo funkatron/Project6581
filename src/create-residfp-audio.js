@@ -3,7 +3,7 @@ import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {defaultFxChain,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {defaultFxChain,fxAlignDelaysMs,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
@@ -45,6 +45,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     drumsBus.output.gain.setTargetAtTime(gains.drums,now,0.005);
     master.setGain(gains.master);
   };
+  // Align chains (a preference, off by default): the faster chain waits for the slower one.
+  let alignChains=false;
+  const applyAlign=()=>{
+    if(closed||!bus||!lastChains)return;
+    const ms=fxAlignDelaysMs(lastChains.synth,lastChains.drums,alignChains);
+    bus.setAlignDelay?.(ms.synth/1000);
+    drumsBus.setAlignDelay?.(ms.drums/1000);
+  };
   const applyChains=(chains,bpm)=>{
     if(closed||!bus)return;
     const synth=validateFxChain(chains?.synth),drums=validateFxChain(chains?.drums),stage=validateMasterStage(chains?.master);
@@ -53,6 +61,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     drumsBus.apply(chainSettings(drums),bpm);
     master.apply(stage);
     applyOutputGains();
+    applyAlign();
   };
   // With stems the Synth chain takes the keys alone and the Drums chain gets its input.
   const setStems=available=>{
@@ -372,6 +381,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
       setDcBlock(enabled){bus?.setDcBlock?.(enabled);drumsBus?.setDcBlock?.(enabled)},
+      /** Align chains: the chain with less effect delay waits for the other; a preference, off by default. */
+      setFxAlign(enabled){alignChains=enabled===true;applyAlign()},
       // Prefs: clear a voice's waveform once its release has finished (worklet).
       setReleaseSilence(enabled){if(!closed&&node)node.port.postMessage({type:'release-silence',enabled:enabled===true})},
       beginNoteTrace(){return eventLogEnabled?batcher.pendingCount:null},

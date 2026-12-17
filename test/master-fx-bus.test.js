@@ -219,7 +219,19 @@ test('Bypass (both inputs off) is a straight wire: the mix reaches the output un
  bus.apply({input:{keys:true,drums:true}});
  assert.equal(bus.mixDry.gain.value,0);
  assert.equal(bus.mixChain.gain.value,1);
- assert.ok(bus.limitOut.connections.includes(bus.end)&&bus.end.connections.includes(bus.output));
+ assert.ok(bus.limitOut.connections.includes(bus.end)&&bus.end.connections.includes(bus.toOutput));
+});
+
+test('Align chains: everything a chain sends out passes its align delay, 0 until set',()=>{
+ const bus=createMasterFxBus(fakeContext(),null);
+ assert.ok(bus.toOutput.connections.includes(bus.align)&&bus.align.connections.includes(bus.output));
+ for(const node of [bus.end,bus.dryDcOn,bus.dryDcOff])assert.ok(node.connections.includes(bus.toOutput));
+ bus.setAlignDelay(0.012);
+ assert.ok(Math.abs(bus.align.delayTime.value-0.012)<1e-9);
+ bus.setAlignDelay(-1);
+ assert.equal(bus.align.delayTime.value,0,'never negative');
+ bus.setAlignDelay(1);
+ assert.equal(bus.align.delayTime.value,0.05,'never past the most a chain can add');
 });
 
 test('one input on: that stem runs through the chain, the other goes dry (needs stems)',()=>{
@@ -234,7 +246,7 @@ test('one input on: that stem runs through the chain, the other goes dry (needs 
  assert.equal(bus.keysChain.gain.value,0);
  assert.equal(bus.drumsDry.gain.value,0);
  assert.ok(bus.keysInput.connections.includes(bus.keysChain)&&bus.keysInput.connections.includes(bus.keysDry));
- assert.ok(bus.keysDry.connections.includes(bus.dryIn)&&bus.dryDcOn.connections.includes(bus.output));
+ assert.ok(bus.keysDry.connections.includes(bus.dryIn)&&bus.dryDcOn.connections.includes(bus.toOutput));
  assert.ok(bus.drumsChain.connections.includes(bus.chainIn));
  bus.setStemsAvailable(false);
  assert.equal(bus.mixChain.gain.value,1);
@@ -283,8 +295,8 @@ test('DC blocker also covers the bypassed (dry) sound, on by default, same prefe
  const bus=createMasterFxBus(fakeContext(),source);
  assert.equal(bus.dryLowCut.type,'highpass');
  assert.equal(bus.dryLowCut.frequency.value,20);
- assert.ok(bus.dryLowCut.connections.includes(bus.dryDcOn)&&bus.dryDcOn.connections.includes(bus.output));
- assert.ok(bus.dryDcOff.connections.includes(bus.output));
+ assert.ok(bus.dryLowCut.connections.includes(bus.dryDcOn)&&bus.dryDcOn.connections.includes(bus.toOutput));
+ assert.ok(bus.dryDcOff.connections.includes(bus.toOutput));
  assert.equal(bus.dryDcOn.gain.value,1);
  assert.equal(bus.dryDcOff.gain.value,0);
  bus.setDcBlock(false);
