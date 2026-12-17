@@ -90,3 +90,20 @@
 .ss-picker{background:var(--bar);color:var(--bar-ink);border:0;border-radius:calc(10 * var(--u));box-shadow:0 calc(12 * var(--u)) calc(32 * var(--u)) rgba(0,0,0,.35)}
 .ss-popover__item[aria-selected=true]{background:var(--accent);color:#fff}
 .ss-popover__group{color:#f0a37a}
+.ss-seg{display:flex;align-items:stretch;gap:0}
+.ss-seg__opt{flex:1 1 0;min-width:0;min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:0;background:var(--panel-raised);color:var(--ink);box-shadow:none;font:700 calc(12 * var(--u))/1 var(--font-sans);cursor:pointer;touch-action:manipulation}
+.ss-seg__opt+.ss-seg__opt{border-left-width:0}
+.ss-seg__opt:first-child{border-radius:calc(4 * var(--u)) 0 0 calc(4 * var(--u))}
+.ss-seg__opt:last-child{border-radius:0 calc(4 * var(--u)) calc(4 * var(--u)) 0}
+.ss-seg__opt[aria-pressed=true],
+.ss-seg__opt[aria-checked=true]{background:var(--control);color:var(--control-ink);border-color:var(--control)}
+.ss-seg__opt[aria-pressed=true]+.ss-seg__opt[aria-pressed=true],
+.ss-seg__opt[aria-checked=true]+.ss-seg__opt[aria-checked=true]{box-shadow:inset max(1px, calc(1 * var(--u))) 0 0 rgba(255,255,255,.35)}
+.ss-seg__opt:focus-visible{position:relative;z-index:1;outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:calc(-2 * var(--u))}
+.ss-readout--c .ss-readout__lcd{text-align:center;padding:0 calc(18 * var(--u)) 0 calc(6 * var(--u));font-size:calc(12 * var(--u))}
+.ss-readout--c .ss-readout__lcd::after{right:calc(6 * var(--u))}
+.ss-tabs{display:flex;align-items:stretch;gap:calc(4 * var(--u))}
+.ss-tabs__tab{flex:1 1 0;min-width:0;min-height:0;margin:0 0 calc(-2 * var(--u));padding:0;border:0;border-bottom:calc(4 * var(--u)) solid transparent;border-radius:calc(4 * var(--u)) calc(4 * var(--u)) 0 0;background:none;color:var(--ink-muted);box-shadow:none;font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.ss-tabs__tab[aria-pressed=true],
+.ss-tabs__tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tab-tint,var(--accent));background:color-mix(in srgb,var(--tab-tint,var(--accent)) 16%,transparent)}
+.ss-tabs__tab:focus-visible{outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:calc(-2 * var(--u))}

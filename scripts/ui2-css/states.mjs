@@ -3,14 +3,13 @@ export async function eachState(p,fn){
  const tab=async id=>{await p.evaluate(i=>document.getElementById(i).click(),id);await p.waitForTimeout(250)};
  for(const t of ['tabVoice','tabPlay','tabDrum','tabFx']){await tab(t);await fn(t)}
  await tab('tabDrum');
- // Drum SID columns: each chip opens its panel (pitch envelope, pulse, LFO) on SID 4–6.
- for(const kind of ['penv','pulse','lfo'])for(const i of [0,1,2]){
-  const chip=p.locator('.ss-dsid__chip--'+kind).nth(i);
-  if(await chip.getAttribute('aria-disabled')==='true')continue;
+ // Drum SID columns: Pitch opens the pitch sheet and the LFO chip its panel on SID 4–6.
+ for(const kind of ['penv','lfo'])for(const i of [0,1,2]){
+  const chip=p.locator('.ss-dsid [data-chip="'+kind+'"]').nth(i);
   await chip.click();await p.waitForTimeout(300);await fn('drum-'+kind+i);
   await p.keyboard.press('Escape');await p.waitForTimeout(200);
  }
- await p.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat=oh]').click().catch(()=>{});await p.waitForTimeout(200);await fn('drum-oh');
+ await p.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__tab[data-hat=oh]').click().catch(()=>{});await p.waitForTimeout(200);await fn('drum-oh');
  await tab('tabVoice');
  await p.click('#ui2StudioMenu');await p.waitForTimeout(150);await fn('studio-menu');
  await p.click('#preferencesOpen');await p.waitForTimeout(250);await fn('prefs');

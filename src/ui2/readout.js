@@ -6,10 +6,14 @@
 import {setControlValue} from '../ui-control.js?v=__BUILD_ID__';
 
 /** Where to put the popover: under the field, or above it when there is no room below. */
-export function popoverPlacement(field,{height,viewportHeight,gap=4}){
+export function popoverPlacement(field,{height,viewportHeight,gap=4,margin=8}){
  const below=field.bottom+gap;
- if(below+height<=viewportHeight||field.top-gap-height<0)return {left:field.left,top:below,above:false};
- return {left:field.left,top:field.top-gap-height,above:true};
+ const roomBelow=viewportHeight-margin-below,roomAbove=field.top-gap-margin;
+ if(height<=roomBelow)return {left:field.left,top:below,above:false,maxHeight:null};
+ if(height<=roomAbove)return {left:field.left,top:field.top-gap-height,above:true,maxHeight:null};
+ // Too tall for either side: use the roomier one and scroll the list (never past the bottom).
+ if(roomBelow>=roomAbove)return {left:field.left,top:below,above:false,maxHeight:Math.max(0,roomBelow)};
+ return {left:field.left,top:margin,above:true,maxHeight:Math.max(0,roomAbove)};
 }
 
 /** Option index reached by a key in the list, or -1. */
@@ -112,6 +116,7 @@ export function mountReadout(select,{label='',name=label,vertical=false,host=nul
   const place=popoverPlacement(field,{height,viewportHeight:win?.innerHeight??Infinity});
   list.style.left=place.left+'px';
   list.style.top=place.top+'px';
+  if(place.maxHeight!=null)list.style.maxHeight=place.maxHeight+'px';
   list.style.minWidth=field.width+'px';
   button.setAttribute('aria-expanded','true');
   const outside=event=>{if(list&&!list.contains(event.target)&&!button.contains(event.target))close({focus:false})};

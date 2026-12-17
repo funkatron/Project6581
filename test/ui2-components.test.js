@@ -304,8 +304,15 @@ test('readout: a select without optgroups has no group headers',()=>{
 });
 
 test('popoverPlacement flips above when there is no room below; listTarget clamps',()=>{
- assert.deepEqual(popoverPlacement({left:10,top:100,bottom:144},{height:200,viewportHeight:1024}),{left:10,top:148,above:false});
- assert.deepEqual(popoverPlacement({left:10,top:900,bottom:944},{height:200,viewportHeight:1024}),{left:10,top:696,above:true});
+ assert.deepEqual(popoverPlacement({left:10,top:100,bottom:144},{height:200,viewportHeight:1024}),{left:10,top:148,above:false,maxHeight:null});
+ assert.deepEqual(popoverPlacement({left:10,top:900,bottom:944},{height:200,viewportHeight:1024}),{left:10,top:696,above:true,maxHeight:null});
+ // Too tall for either side: the roomier side, scrolled, never past the viewport bottom.
+ const low=popoverPlacement({left:10,top:700,bottom:744},{height:900,viewportHeight:1024});
+ assert.equal(low.above,true);
+ assert.ok(low.top>=0&&low.top+low.maxHeight<=700);
+ const high=popoverPlacement({left:10,top:200,bottom:244},{height:900,viewportHeight:1024});
+ assert.equal(high.above,false);
+ assert.ok(high.top+high.maxHeight<=1024);
  assert.equal(listTarget('ArrowDown',2,3),2);
  assert.equal(listTarget('ArrowUp',0,3),0);
 });

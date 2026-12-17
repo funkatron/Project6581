@@ -109,13 +109,16 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
   const custom=el(doc,'div','ss-pitchsheet__custom');
   side.append(custom);
   const editorSlot=el(doc,'div','ss-pitchsheet__editor');
-  pane.append(side,editorSlot);
+  // DRUMS: the Pitch offset slider sits beside the envelope (adoptOffset); empty on SYNTH.
+  const offsetSlot=el(doc,'div','ss-pitchsheet__offset');
+  offsetSlot.hidden=true;
+  pane.append(offsetSlot,side,editorSlot);
   envHost.append(pane);
   const pv=el(doc,'div','ss-pitchsheet__pv');
   pv.setAttribute('role','tabpanel');
   pv.setAttribute('aria-labelledby',tab.id);
   pvHost.append(pv);
-  return {tab,pane,side,custom,editorSlot,pv,editor:null,template:null,switches:[],pvParts:null};
+  return {tab,pane,side,custom,editorSlot,offsetSlot,offset:null,pv,editor:null,template:null,switches:[],pvParts:null};
  });
 
  const templateOf=chip=>panes[chip].template;
@@ -129,6 +132,7 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    p.pane.hidden=!on;
    p.pv.hidden=!on;
    p.pvParts?.render();
+   p.offset?.sync();
    for(const sw of p.switches)sw.refresh();
    // Interpolation and End apply to Custom only: hidden in place (no reflow).
    const isCustom=templateOf(chip)?.value==='custom';
@@ -190,6 +194,18 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
    editor.querySelectorAll('.pitch-hint,.pitch-envelope-hint,small,p').forEach(node=>node.classList.add('ss-retired'));
    render();
   },
+  /**
+   * DRUMS: a vertical Pitch slider beside the envelope that drives the v1 pitch offset select
+   * (semitones; call again after the cards are rebuilt).
+   */
+  adoptOffset(chip,select){
+   const p=panes[chip];
+   if(p.offset?.select===select)return;
+   p.offset=select?mountOffsetFader(doc,p.offsetSlot,select,sids[chip]):null;
+   if(!select)p.offsetSlot.replaceChildren();
+   p.offsetSlot.hidden=!select;
+   render();
+  },
   /** Adopts the v1 pitch offset and vibrato fieldset for one SID. */
   adoptVibrato(chip,fieldset){
    const p=panes[chip];
@@ -220,6 +236,32 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
  };
  render();
  return api;
+}
+
+/** A Pitch slider over a semitone offset select (one step per option), as Rate drives the vibrato division. */
+function mountOffsetFader(doc,host,select,{label,tint}){
+ const values=[...select.options].map(option=>option.value);
+ const proxy=doc.createElement('input');
+ proxy.type='range';proxy.min='0';proxy.max=String(Math.max(0,values.length-1));proxy.step='1';
+ const index=()=>Math.max(0,values.indexOf(select.value));
+ proxy.value=String(index());
+ proxy.addEventListener('input',()=>{
+  const value=values[Number(proxy.value)];
+  if(value===undefined||select.value===value)return;
+  select.value=value;
+  select.dispatchEvent(new Event('input',{bubbles:true}));
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ const zero=values.indexOf('0');
+ const fader=mountFader(proxy,{label:'Pitch',color:tint,format:v=>select.options[Number(v)]?.textContent??'',
+  defaultValue:zero<0?0:zero,doc});
+ proxy.setAttribute('aria-label',label+' pitch offset, semitones');
+ host.replaceChildren(el(doc,'div','ss-group__h ss-group__h--glob','Pitch'),fader.element);
+ return {select,sync(){
+  if(proxy.value===String(index()))return;
+  proxy.value=String(index());
+  fader.refresh();
+ }};
 }
 
 const pvTint=chip=>TINTS[chip]??'global';

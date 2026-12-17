@@ -175,6 +175,11 @@
 .ss-pitchsheet__preview polyline{fill:none;stroke:var(--readout-ink);stroke-width:1.5;vector-effect:non-scaling-stroke}
 .ss-pitchsheet__pane{flex:1;min-width:0;display:flex;gap:calc(18 * var(--u));height:100%;align-items:stretch}
 .ss-pitchsheet__pane[hidden]{display:none}
+/* DRUMS: the lane's Pitch offset slider (semitones) left of the shape list. */
+.ss-pitchsheet__offset{flex:none;display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u));padding-right:calc(18 * var(--u));border-right:max(1px, calc(1 * var(--u))) dashed var(--tick)}
+.ss-pitchsheet__offset[hidden]{display:none}
+.ss-pitchsheet__offset .ss-fader{flex:1;min-height:0;width:calc(56 * var(--u))}
+.ss-pitchsheet__offset .ss-fader__slot{flex:1;height:auto;min-height:calc(120 * var(--u))}
 .ss-pitchsheet__side{display:flex;flex-direction:column;gap:calc(6 * var(--u));width:calc(170 * var(--u));flex:none}
 .ss-pitchsheet__shapes{width:100%}
 .ss-pitchsheet__shapes .ss-switch__lab{display:none}
@@ -353,59 +358,66 @@
 .ss-dsheet-lforow--2 .ss-readout{width:100%}
 .ss-dsheet-lfonote{margin:0;font:600 calc(11 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted)}
 .ss-dsheet-lfonote[hidden]{display:none}
-/* Drum SID columns (S3, drum-sid-column.js): header · readouts · Voice | Filter | Output · chips */
-.ss-drums-sids.ss-module{gap:calc(4 * var(--u));padding-bottom:calc(4 * var(--u))}
-.ss-drums-sids .ss-module__body{gap:calc(6 * var(--u));padding:calc(4 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u))}
-.ss-dsid{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:calc(4 * var(--u));padding:calc(4 * var(--u)) calc(8 * var(--u)) calc(5 * var(--u));border-radius:calc(4 * var(--u))}
-.ss-dsid__head{display:flex;align-items:center;justify-content:center;position:relative;border-bottom:calc(2 * var(--u)) solid var(--drum-kick);color:var(--ink-muted)}
+/* Drum SID columns (S3, drum-sid-column.js): header · Sound Pitch Model LFO · Voice+Pulse over the
+   wave row | Filter over its type | Output over Boost (Edward, board D, 2026-12-17). Sliders stay the
+   same width: each group grows with its slider count (4 · 3 · 2 · 2). 4 pt padding throughout. */
+.ss-drums-sids.ss-module{gap:calc(4 * var(--u));padding-left:calc(4 * var(--u));padding-right:calc(4 * var(--u));padding-bottom:calc(4 * var(--u))}
+.ss-drums-sids .ss-module__body{gap:calc(4 * var(--u));padding:calc(4 * var(--u))}
+.ss-dsid{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:calc(4 * var(--u));padding:calc(4 * var(--u)) calc(4 * var(--u)) calc(5 * var(--u));border-radius:calc(4 * var(--u))}
+.ss-dsid__head{height:calc(26 * var(--u));min-height:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-bottom:calc(2 * var(--u)) solid var(--drum-kick);color:var(--ink-muted)}
 .ss-drums-sid--snare .ss-dsid__head{border-bottom-color:var(--drum-snare)}
 .ss-drums-sid--hat .ss-dsid__head{border-bottom-color:var(--drum-hat)}
 .ss-dsid__name{white-space:nowrap}
-/* SID 6: the pill sits at the header's right end and keeps the header's height. */
-.ss-dsid__hat{position:absolute;right:0;top:50%;transform:translateY(-60%)}
-/* Segmented pill (SID 6 Closed hat | Open hat): the v1 Edit CH/OH buttons, adopted. */
-.ss-pill{display:flex;height:calc(18 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(9 * var(--u));overflow:hidden}
-.ss-pill__opt{margin:0;min-height:0;height:100%;padding:0 calc(8 * var(--u));border:0;border-radius:0;background:var(--panel-raised);color:var(--ink);font:700 calc(8.5 * var(--u))/1 var(--font-sans);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;cursor:pointer;touch-action:manipulation;box-shadow:none}
-.ss-pill__opt+.ss-pill__opt{border-left:max(1px, calc(1 * var(--u))) solid var(--control-edge)}
-.ss-pill__opt[aria-pressed=true]{background:var(--control);color:var(--control-ink)}
-.ss-pill__opt:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.ss-dsid__ros{display:grid;grid-template-columns:1.5fr .8fr .8fr .85fr;gap:calc(6 * var(--u))}
+/* SID 6: the name, then the Closed hat | Open hat lane tabs (design system v8 .ss-tabs). */
+.ss-dsid__head--tabs{justify-content:flex-start;align-items:stretch;gap:calc(4 * var(--u))}
+.ss-dsid__head--tabs .ss-dsid__name{display:flex;align-items:center;padding:0 calc(8 * var(--u)) 0 calc(2 * var(--u))}
+.ss-dsid__hat{flex:1;min-width:0;display:flex}
+.ss-dsid__tabs{flex:1;--tab-tint:var(--drum-hat)}
+.ss-dsid__ros{display:grid;grid-template-columns:1.3fr 1.15fr .8fr .8fr;gap:calc(6 * var(--u))}
 .ss-dsid__field{min-width:0;display:flex;flex-direction:column;gap:calc(2 * var(--u))}
 .ss-dsid__lab,.ss-dsid__grptitle{font:700 calc(9 * var(--u))/calc(11 * var(--u)) var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ss-dsid__slot .ss-readout{height:calc(28 * var(--u))}
-.ss-dsid__slot .ss-readout__lcd{height:calc(26 * var(--u))}
+.ss-dsid__slot .ss-readout__lcd{height:calc(26 * var(--u));text-align:left;padding-right:calc(18 * var(--u))}
 .ss-dsid__slot .ss-readout__lab{display:none}
-.ss-dsid__slot .ss-readout__lcd{text-align:left;padding-right:calc(18 * var(--u))}
-.ss-dsid__groups{flex:1;min-height:0;display:flex;align-items:stretch}
-.ss-dsid__grp{display:flex;flex-direction:column;min-height:0;padding:0 calc(3 * var(--u))}
-.ss-dsid__grp+.ss-dsid__grp{border-left:max(1px, calc(1 * var(--u))) dashed var(--tick)}
-.ss-dsid__grp--voice{flex:1 1 auto;min-width:0}
-.ss-dsid__grptitle{text-align:center}
-.ss-dsid__grptitle--lane{color:var(--block-ink);background:var(--drum-hat);border-radius:max(1px, calc(2 * var(--u)))}
-.ss-dsid__grprow{flex:1;min-height:0;display:flex;align-items:stretch}
-.ss-dsid__faders{display:flex;align-items:stretch}
-.ss-dsid__faders .ss-fader,.ss-dsid__pan .ss-fader{width:calc(37 * var(--u));height:100%}
-.ss-dsid__faders .ss-fader__slot,.ss-dsid__pan .ss-fader__slot{flex:1;height:auto;min-height:calc(60 * var(--u))}
-.ss-dsid .ss-fader__lab{min-height:calc(13 * var(--u))}
-.ss-dsid__pan{display:flex}
-.ss-dsid__waves .drum-bus-waves{display:flex;flex-direction:column;gap:calc(3 * var(--u));padding-top:calc(14 * var(--u))}
-.ss-dsid__wave{width:calc(34 * var(--u));height:calc(24 * var(--u));min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(3 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:none;cursor:pointer;touch-action:manipulation}
-.ss-dsid__wave[aria-pressed=true]{background:var(--control);color:var(--control-ink);border-color:var(--control)}
-.ss-dsid__wave .ss-switch__icon{width:calc(22 * var(--u));height:calc(11 * var(--u));fill:none;stroke:currentColor;stroke-width:1.6}
-.ss-dsid__wave:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.ss-dsid__mode .ss-switch{width:calc(34 * var(--u))}
-.ss-dsid__mode .ss-switch__lab{min-height:calc(13 * var(--u))}
-.ss-dsid__chips{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:calc(6 * var(--u))}
-.ss-dsid__lfo{display:flex;gap:max(1px, calc(2 * var(--u)))}
-.ss-dsid__chip{flex:1;min-width:0;height:calc(30 * var(--u));min-height:0;margin:0;padding:0 calc(8 * var(--u));display:flex;align-items:center;gap:calc(6 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.12);font:600 calc(11 * var(--u))/1 var(--font-sans);cursor:pointer;touch-action:manipulation}
-.ss-dsid__chip[aria-disabled=true]{opacity:.45;cursor:default}
-.ss-dsid__chiplab{font:700 calc(9 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);white-space:nowrap}
-.ss-dsid__chiptext{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ss-dsid__chiparr{margin-left:auto;color:var(--ink-muted)}
-.ss-dsid__chip:focus-visible,.ss-dsid__lfoled:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.ss-dsid__lfoled{width:calc(30 * var(--u));height:calc(30 * var(--u));min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);cursor:pointer;touch-action:manipulation}
+.ss-dsid__open{min-height:0;margin:0;box-shadow:none}
+/* LFO: LED + a chip with the LFO's wave, one segmented pair as tall as the readouts. */
+.ss-dsid__field--lfo .ss-dsid__slot{display:flex;align-items:center;height:calc(28 * var(--u))}
+.ss-dsid__lfo{display:flex;width:100%;height:calc(26 * var(--u))}
+.ss-dsid__lfoled,.ss-dsid__lfochip{height:100%;min-height:0;margin:0;box-sizing:border-box;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation}
+.ss-dsid__lfoled{flex:none;width:calc(26 * var(--u));padding:0;display:flex;align-items:center;justify-content:center;border-radius:calc(4 * var(--u)) 0 0 calc(4 * var(--u))}
 .ss-dsid__lfoled::before{content:"";width:calc(10 * var(--u));height:calc(10 * var(--u));border-radius:50%;background:var(--led-off)}
 .ss-dsid__lfoled[aria-pressed=true]::before{background:var(--led-on);box-shadow:0 0 calc(6 * var(--u)) var(--led-on)}
+.ss-dsid__lfochip{flex:1 1 auto;min-width:0;padding:0 calc(6 * var(--u)) 0 calc(7 * var(--u));display:flex;align-items:center;justify-content:space-between;gap:calc(4 * var(--u));border-left:0;border-radius:0 calc(4 * var(--u)) calc(4 * var(--u)) 0;font:700 calc(12 * var(--u))/1 var(--font-sans)}
+.ss-dsid__lfowave{display:flex;align-items:center}
+.ss-dsid__lfoicon{width:calc(28 * var(--u));height:calc(14 * var(--u));display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ss-dsid__chiparr{color:var(--ink-muted)}
+.ss-dsid__lfochip:focus-visible,.ss-dsid__lfoled:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* Faders */
+.ss-dsid__groups{flex:1;min-height:0;display:flex;align-items:stretch}
+.ss-dsid__vp{flex:7 1 0;min-width:0;display:flex;flex-direction:column;gap:calc(6 * var(--u))}
+.ss-dsid__vprow{flex:1;min-height:0;display:flex;align-items:stretch}
+.ss-dsid__grp{display:flex;flex-direction:column;gap:calc(6 * var(--u));min-width:0;min-height:0;padding:0 calc(2 * var(--u))}
+.ss-dsid__grp--voice{flex:4 1 0}
+.ss-dsid__grp--pulse{flex:3 1 0}
+.ss-dsid__grp--filter{flex:2 1 0}
+.ss-dsid__grp--output{flex:2 1 0}
+.ss-dsid__grp+.ss-dsid__grp,.ss-dsid__vp+.ss-dsid__grp{border-left:max(1px, calc(1 * var(--u))) dashed var(--tick)}
+.ss-dsid__grp--pulse.is-idle .ss-dsid__faders{opacity:.4}
+.ss-dsid__grptitle{text-align:center}
+.ss-dsid__grp .ss-dsid__grptitle{flex:none;margin-bottom:calc(-6 * var(--u))}
+.ss-dsid__faders{flex:1;min-height:0;display:flex;align-items:stretch;justify-content:space-around}
+.ss-dsid__vol,.ss-dsid__pan{display:flex}
+.ss-dsid__faders .ss-fader{width:calc(35 * var(--u));height:100%}
+.ss-dsid__faders .ss-fader__slot{flex:1;height:auto;min-height:calc(60 * var(--u))}
+.ss-dsid .ss-fader__lab{min-height:calc(13 * var(--u))}
+/* Footers: the wave row (segmented), the filter type and Boost (centred pickers), all 32 tall. */
+.ss-dsid__foot{flex:none;height:calc(32 * var(--u))}
+.ss-dsid__waves{padding:0 calc(2 * var(--u))}
+.ss-dsid__waves .drum-bus-waves{height:100%}
+.ss-dsid__wave .ss-switch__icon{width:calc(22 * var(--u));height:calc(11 * var(--u));fill:none;stroke:currentColor;stroke-width:1.6}
+.ss-dsid__foot .ss-readout{height:100%;min-height:0}
+.ss-dsid__foot .ss-readout__lab{display:none}
+.ss-dsid__foot .ss-readout__lcd{height:100%;line-height:calc(30 * var(--u));box-sizing:border-box;text-overflow:clip}
 .ss-drums{position:relative}
 /* ── Drum sound editor (U6): modal over DRUMS ─────────────────────────────── */
 /* Pitch envelope: the v1 editor (graph, points) with readouts for its selects */

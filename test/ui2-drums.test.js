@@ -145,14 +145,19 @@ test('drum SID columns adopt every main control from the v1 bus and SID cards (S
   assert.ok(col.includes(selector),selector);
  assert.match(col,/CHIP_FADERS=\[\['cutoff'/);
  assert.match(col,/VOICE_FADERS=\['Attack','Decay','Sustain','Release'\]/);
- // Pulse rows stay in the card for the Pulse panel; the chip is disabled in place, never hidden.
- assert.match(col,/pulse\.button\.setAttribute\('aria-disabled',String\(!hasPulse\)\)/);
+ // Pulse sliders sit in the column: without a pulse wave they are idle (inert), never hidden.
+ assert.match(col,/PULSE_FADERS=\['Pulse width','PWM depth','PWM rate \(Hz\)'\]/);
+ assert.match(col,/pulse\.element\.classList\.toggle\('is-idle',!live\)/);
  assert.doesNotMatch(col,/\.hidden=/,'stable layout: nothing in a column is hidden');
- // Headers like SYNTH's (ss-group__h): no On, M, S or meter (Edward, 2026-12-12); SID 6 adds the pill.
+ // Headers like SYNTH's (ss-group__h): no On, M, S or meter (Edward, 2026-12-12); SID 6 adds
+ // the Closed hat | Open hat lane tabs (design system .ss-tabs).
  assert.match(col,/el\(doc,'div','ss-group__h ss-dsid__head'\)/);
- assert.match(col,/if\(hat\)head\.append\(hatSlot\);/);
+ assert.match(col,/head\.append\(hatSlot\)/);
  assert.doesNotMatch(col,/createMeter|data-prop="enabled"|ss-drums-ms/);
- assert.match(col,/buttons\.className='ss-pill'/);
+ assert.match(col,/buttons\.className='ss-dsid__tabs ss-tabs'/);
+ // Wave choices are one segmented group; Boost and the filter type are centred pickers.
+ assert.match(col,/waveGroup\.classList\.add\('ss-seg'\)/);
+ assert.match(col,/classList\.add\('ss-readout--c'\)/);
 });
 
 test('pattern cells keep the grid value apart from the shown state (level 0 lanes still play)',()=>{
