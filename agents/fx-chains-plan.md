@@ -162,7 +162,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X1b | Done. Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. See "What X1b built" below. | `feat:` |
 | X5 | Done. Reordering: rewiring with a fade, drag in the lanes. See "What X5 built" below. | `feat:` |
 | X6 | Decide on Align chains by ear (each chain's delay is already on the page). | `feat:` |
-| X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
+| X7 | Done. Help (Effects, Effect chains), README, DAW routing, ROADMAP; the iPad checklist was updated with each slice. | `docs:` |
 | Phase 2 | Per-SID inserts: engine outputs per chip, short insert chains, iPad load check first. | |
 
 **What X4b built.**

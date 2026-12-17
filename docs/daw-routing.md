@@ -83,7 +83,7 @@ If something is off, open **Diagnostics** (page footer) → **Audio timing**: th
 With an audio interface (or virtual device) that has 4 or more channels, Prefs → Audio engine → **Outputs** → **Synth 1–2, drums 3–4** sends the synth to channels 1–2 and the drums to channels 3–4, so the DAW can record them on two tracks.
 
 - Choose the device in **Output device** first. The setting can be picked only when that device reports 4 or more channels.
-- Each side runs through its own copy of the effects with the same settings. The compressor and limiter react to each side alone, so the drums no longer duck the synth.
+- Each side runs through its own effect chain (the Synth and Drums lanes on the FX page). The master stage is not used, so the drums do not duck the synth.
 - If the device is unplugged or has fewer channels, the stereo mix plays; the choice is kept and used again when the device returns.
 - Recordings made in Project6581 stay stereo (both sides summed).
 - Not checked on hardware yet. Some browsers report only 2 channels for a multichannel device; the status line under the setting shows the count the browser reports.

@@ -19,7 +19,7 @@ Play the sound of the **Commodore 64** in your browser. Project6581 emulates bot
 | **Synth** | Shape three keyboard SID chips with waveforms, envelopes, filters, and LFOs. Share up to nine oscillators across the chips or layer the chips for each note. |
 | **Seq** | Build a 4-, 8-, or 16-step Game Arp phrase with pitch, gate, and note length. Use Root Arp to cycle through the notes you play. |
 | **Drums** | Program a 16-step pattern for kick, snare, closed hat, and open hat. Shape the sounds on three dedicated SID chips. |
-| **FX** | Route keys, drums, or both through distortion, phaser or flanger, delay, compressor, and limiter. |
+| **FX** | Give the synth and the drums each their own chain of distortion, phaser or flanger, delay, compressor, and limiter, in the order you choose, with a master compressor and limiter after both. |
 
 ## Common tasks
 
