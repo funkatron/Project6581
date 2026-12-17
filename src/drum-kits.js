@@ -119,13 +119,18 @@ function kitSidsWithLfo(boosts,filters,lfoRows){
  return sids;
 }
 
-/** Shoot-'em-up: a laser-dive kick, tight snare, thin pulse hats and a falling zap on OH. */
+/** Wave steps from [wave, semitones, pulse %, gate] rows (drum-wave-steps.js). */
+const steps=(rows,{stepMs=20,then='lane'}={})=>normalizeWaveSteps({enabled:true,count:rows.length,stepMs,then,
+ steps:rows.map(([wave,semitones,pulse=50,gate=true])=>({wave,semitones,pulse,gate}))});
+const NO_PITCH_ENVELOPE={enabled:false,interpolation:'linear',end:'hold',points:[{ms:0,semitones:0}]};
+/** Shoot-'em-up: a laser-dive kick with a noise click, a snare that starts with a pulse blip, thin pulse hats and a falling zap on OH. */
 function arcadeBlaster(){
  return {
   id:'arcade-blaster',name:'Arcade Blaster',
   lanes:{
-   kick:shaped('pulse-kick',36,100,12,{pulse:30,decay:.16,pitchEnvelope:env([[0,36],[10,12],[40,-6],[90,-18]])}),
-   sn:shaped('noise-snare',38,85,24,{decay:.09}),
+   kick:shaped('pulse-kick',36,100,12,{pulse:30,decay:.16,pitchEnvelope:env([[0,36],[10,12],[40,-6],[90,-18]]),
+    waveSteps:steps([['noise',0]],{stepMs:10})}),
+   sn:shaped('noise-snare',38,85,24,{decay:.09,waveSteps:steps([['square',12,50],['square',0,50]],{stepMs:10})}),
    ch:shaped('metal-hat-closed',42,24,48,{pulse:12,decay:.02}),
    oh:shaped('rimshot',60,45,12,{wave:'square',pulse:50,decay:.22,release:.05,pitchEnvelope:env([[0,24],[180,-24]])})
   },
@@ -211,25 +216,24 @@ function scrapyard(){
   sids:kitSids([18,24,24],[filter(1500,60,100,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
  };
 }
-/** Stepped pitch, like C64 table drums: an arpeggio kick, a stepping snare and a sample-and-hold hat filter. */
+/** Stepped pitch and wave, like C64 table drums (wave steps): an arpeggio kick, a stepping snare, a wave-hopping OH and a sample-and-hold hat filter. */
 function glitchBot(){
  return {
   id:'glitch-bot',name:'Glitch Bot',
   lanes:{
-   kick:shaped('clean-kick',36,100,12,{wave:'square',pulse:50,decay:.1,pitchEnvelope:env([[0,24],[20,24],[21,12],[40,12],[41,0],[70,0],[71,-12]])}),
-   sn:shaped('noise-snare',38,85,24,{pitchEnvelope:env([[0,12],[15,12],[16,-12],[60,-12]])}),
+   kick:shaped('clean-kick',36,100,12,{wave:'square',pulse:50,decay:.1,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['noise',24],['square',24,50],['square',12,40],['square',0,30],['triangle',-12]],{then:'hold'})}),
+   sn:shaped('noise-snare',38,85,24,{pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['square',12,50],['noise',-12]],{stepMs:20,then:'hold'})}),
    ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
-   oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.08,pitchEnvelope:env([[0,0],[25,0],[26,7],[50,7],[51,12]])})
+   oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.08,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['triangle',0],['square',7,25],['triangle',12]],{stepMs:30,then:'hold'})})
   },
   sids:kitSidsWithLfo([18,24,24],[filter(4000,20,100,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
    {2:{wave:'sample-hold',sync:true,syncDivision:16,depth:.6,target:'cutoff'}})
  };
 }
 
-/** Wave steps from [wave, semitones, pulse %, gate] rows (drum-wave-steps.js). */
-const steps=(rows,{stepMs=20,then='lane'}={})=>normalizeWaveSteps({enabled:true,count:rows.length,stepMs,then,
- steps:rows.map(([wave,semitones,pulse=50,gate=true])=>({wave,semitones,pulse,gate}))});
-const NO_PITCH_ENVELOPE={enabled:false,interpolation:'linear',end:'hold',points:[{ms:0,semitones:0}]};
 /**
  * C64 tracker drums (2026-12-17), built on wave steps: each hit starts with a noise burst and
  * steps through pulse and triangle. The kick holds its last step, so it ends low; the snare

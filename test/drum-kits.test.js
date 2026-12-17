@@ -161,6 +161,16 @@ test('the Tracker kit plays wave steps on kick, snare and open hat; the kick hol
  assert.equal(kit.lanes.kick.voice.pitchEnvelope.enabled,false,'no pitch envelope under the steps');
 });
 
+test('Arcade Blaster and Glitch Bot play wave steps; Glitch Bot steps carry the pitch alone',()=>{
+ const kit=id=>FACTORY_DRUM_KITS.find(k=>k.id===id);
+ for(const id of ['kick','sn'])assert.equal(kit('arcade-blaster').lanes[id].voice.waveSteps.enabled,true,'arcade '+id);
+ for(const id of ['kick','sn','oh']){
+  const voice=kit('glitch-bot').lanes[id].voice;
+  assert.equal(voice.waveSteps.enabled,true,'glitch '+id);
+  assert.equal(voice.pitchEnvelope.enabled,false,'glitch '+id+' has no pitch envelope under the steps');
+ }
+});
+
 test('every kit lane plays a factory Drums sound and every drum SID is an 8580',()=>{
  for(const kit of FACTORY_DRUM_KITS){
   for(const id of DRUM_LANE_IDS){
