@@ -8,10 +8,11 @@ const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000});
 
 /**
  * @param {object} o now() wall ms; read() → {audioSeconds, running, visible} or null; trace(type, details);
- *   details() extra fields for each logged dropout (chips, threaded render, visuals)
+ *   details() extra fields for each logged dropout (chips, threaded render, visuals);
+ *   onShort(run) after each short window, with the run so far: {seconds, clockRatio, worstRatio}
  * @returns {{sample(), start(), reset(), stats()}}
  */
-export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),...options}={}){
+export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),onShort=()=>{},...options}={}){
  const {threshold,minWindowMs,maxWindowMs}={...DEFAULTS,...options};
  let last=null,run=null;
  const totals={windows:0,short:0,dropouts:0,lostMs:0,worstRatio:null,lastAt:null};
@@ -44,6 +45,7 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
     totals.short++;
     run??={startedAt:Date.now(),wallMs:0,lostMs:0,worst:ratio};
     run.wallMs+=wallMs;run.lostMs+=wallMs-audioMs;run.worst=Math.min(run.worst,ratio);
+    onShort({seconds:run.wallMs/1000,clockRatio:1-run.lostMs/run.wallMs,worstRatio:run.worst});
    }else close();
   },
   /** A new audio context: start again (an open run is logged first). */

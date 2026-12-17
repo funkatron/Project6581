@@ -132,9 +132,12 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 /* Recording status and download link, shown only while they have something to say. */
 
 /* Portrait note. */
-.ss-shell-portrait{position:fixed;z-index:950;left:50%;bottom:var(--space-3);transform:translateX(-50%);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:700 calc(14 * var(--u))/1.2 var(--font-sans)}
-.ss-shell-portrait[hidden],.ss-shell-portrait button[hidden]{display:none}
-.ss-shell-portrait button{min-height:calc(36 * var(--u));padding:0 var(--space-3);border:0;border-radius:var(--radius-3);background:var(--control);color:var(--bar-ink);box-shadow:none;font:inherit}
+/* Notices: one black box at the bottom centre, text then buttons (the portrait note, the threaded render suggestion). */
+.ss-shell-portrait,.ss-shell-note{position:fixed;z-index:950;left:50%;bottom:var(--space-3);transform:translateX(-50%);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-3);background:var(--bar);color:var(--bar-ink);font:700 calc(14 * var(--u))/1.2 var(--font-sans)}
+.ss-shell-portrait[hidden],.ss-shell-portrait button[hidden],.ss-shell-note[hidden]{display:none}
+.ss-shell-note{max-width:min(calc(760 * var(--u)),calc(100vw - 2 * var(--space-3)));box-sizing:border-box}
+.ss-shell-note span{flex:1;font-weight:600}
+.ss-shell-portrait button,.ss-shell-note button{min-height:calc(36 * var(--u));padding:0 var(--space-3);border:0;border-radius:var(--radius-3);background:var(--control);color:var(--bar-ink);box-shadow:none;font:inherit}
 
 /* Help popup (#studioHelp): a design-system sheet — panel colour, module header bar, design buttons. */
 .help-popover{box-sizing:border-box;width:calc(460 * var(--u));max-width:calc(100vw - 48 * var(--u));max-height:calc(100dvh - 120 * var(--u));padding:0 0 calc(16 * var(--u));border:0;border-radius:calc(12 * var(--u));overflow:auto;background:var(--panel);color:var(--ink);font-family:var(--font-sans);box-shadow:0 calc(20 * var(--u)) calc(48 * var(--u)) rgba(0,0,0,.4)}
