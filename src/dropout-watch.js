@@ -4,7 +4,7 @@
 // is logged once, when it ends, as `audio-dropout`. Windows taken while the page is hidden, the
 // audio is not running, or the timer was held up (background tab, sleep) are skipped.
 
-const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000});
+const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,keep:20});
 
 /**
  * @param {object} o now() wall ms; read() → {audioSeconds, running, visible} or null; trace(type, details);
@@ -13,15 +13,20 @@ const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000});
  * @returns {{sample(), start(), reset(), stats()}}
  */
 export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),onShort=()=>{},...options}={}){
- const {threshold,minWindowMs,maxWindowMs}={...DEFAULTS,...options};
+ const {threshold,minWindowMs,maxWindowMs,keep}={...DEFAULTS,...options};
  let last=null,run=null;
+ // The newest dropouts with their context, kept apart from the trace (note lines push old entries out of it).
+ const recent=[];
  const totals={windows:0,short:0,dropouts:0,lostMs:0,worstRatio:null,lastAt:null};
  function close(){
   if(!run)return;
   totals.dropouts++;
   totals.lostMs+=run.lostMs;
   totals.lastAt=run.startedAt;
-  trace('audio-dropout',{seconds:+(run.wallMs/1000).toFixed(1),lostMs:Math.round(run.lostMs),worstRatio:+run.worst.toFixed(3),...details()});
+  const entry={seconds:+(run.wallMs/1000).toFixed(1),lostMs:Math.round(run.lostMs),worstRatio:+run.worst.toFixed(3),...details()};
+  trace('audio-dropout',entry);
+  recent.push({at:new Date(run.startedAt).toISOString(),...entry});
+  if(recent.length>keep)recent.shift();
   run=null;
  }
  let timer=null;
@@ -52,7 +57,7 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
   reset(){close();last=null},
   stats(){
    return {...totals,lostMs:Math.round(totals.lostMs),worstRatio:totals.worstRatio===null?null:+totals.worstRatio.toFixed(3),
-    open:run?{seconds:+(run.wallMs/1000).toFixed(1),worstRatio:+run.worst.toFixed(3)}:null,threshold};
+    open:run?{seconds:+(run.wallMs/1000).toFixed(1),worstRatio:+run.worst.toFixed(3)}:null,threshold,recent:recent.map(entry=>({...entry}))};
   }
  };
  return api;

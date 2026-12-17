@@ -241,7 +241,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog],
   fx:(()=>{try{return fxDiagnostics(readFxChainsDom($),readFxMutesDom($),{align:fxAlign.enabled,bypassed:$(FX_BYPASS_ID).checked})}catch(error){return {error:String(error?.message??error)}}})(),
   preferences:storedSettings(globalThis.localStorage),storage:storageUsage(globalThis.localStorage),
-  startupFailures:guard.failed(),dropouts:dropoutWatch.stats()
+  startupFailures:guard.failed(),dropouts:dropoutWatch.stats(),effectsCost:fxProbeUi?.last?.()??null
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 // Setup: current measures the FX page's effects as they are, with Align chains.
@@ -269,9 +269,16 @@ const dropoutWatch=createDropoutWatch({
   if(sidContext!==dropoutContext){dropoutContext=sidContext;dropoutWatch.reset()}
   return sidContext?{audioSeconds:sidContext.currentTime,running:sidContext.state==='running',visible:document.visibilityState==='visible'}:null;
  },
- details:()=>({chips:sidAudio?.getDiagnosticChipCount?.()??null,threaded:sidAudio?.threadInfo?.workers??0,visualsPaused:visualPaused()})
+ details:()=>({chips:sidAudio?.getDiagnosticChipCount?.()??null,threaded:sidAudio?.threadInfo?.workers??0,visualsPaused:visualPaused(),fx:dropoutFxContext()})
 });
 dropoutWatch.start();
+// The effects at the time of a dropout: what is on in each chain and the delay it adds.
+function dropoutFxContext(){
+ try{
+  const fx=fxDiagnostics(readFxChainsDom($),readFxMutesDom($),{align:fxAlign.enabled,bypassed:$(FX_BYPASS_ID).checked});
+  return {bypassed:fx.bypassed,synth:fx.synth.on.length,drums:fx.drums.on.length,master:fx.master.on.length,latencyMs:Math.max(fx.synth.latencyMs,fx.drums.latencyMs)};
+ }catch{return null}
+}
 if(typeof globalThis.Storage!=='undefined')traceStorageFailures(globalThis.Storage.prototype,(type,details)=>studioTrace.add(type,details));
 // The studio reads its own controls leniently (repair-with-defaults.js): a bad value falls back
 // to its default, noted in the trace, instead of stopping the studio. Imports stay strict.
