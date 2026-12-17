@@ -149,9 +149,16 @@ import {decodeWavMonoPcm} from '../src/drum-audio-analysis.js';
 import {stepMilliseconds} from '../src/arp-composition.js';
 import {SAMPLE_RATE} from '../scripts/drum-sequence-node-render.mjs';
 
-test('twelve factory kits: the four K2 kits, then eight game and industrial kits',()=>{
+test('factory kits: the four K2 kits, eight game and industrial kits, then Tracker',()=>{
  assert.deepEqual(FACTORY_DRUM_KITS.map(kit=>kit.id),['factory-6581','clean-8580','electro','percussion',
-  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot']);
+  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot','tracker']);
+});
+
+test('the Tracker kit plays wave steps on kick, snare and open hat; the kick holds its last step',()=>{
+ const kit=FACTORY_DRUM_KITS.find(k=>k.id==='tracker');
+ for(const id of ['kick','sn','oh'])assert.equal(kit.lanes[id].voice.waveSteps.enabled,true,id);
+ assert.equal(kit.lanes.kick.voice.waveSteps.then,'hold');
+ assert.equal(kit.lanes.kick.voice.pitchEnvelope.enabled,false,'no pitch envelope under the steps');
 });
 
 test('every kit lane plays a factory Drums sound and every drum SID is an 8580',()=>{

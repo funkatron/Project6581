@@ -2,6 +2,7 @@ import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=__BUILD
 import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=__BUILD_ID__';
 import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=__BUILD_ID__';
 import {validateFxChain} from './fx-chains.js?v=__BUILD_ID__';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
 
 /**
  * Drum kits: the four lanes plus each drum SID's model, bus filter, output boost
@@ -225,9 +226,33 @@ function glitchBot(){
  };
 }
 
+/** Wave steps from [wave, semitones, pulse %, gate] rows (drum-wave-steps.js). */
+const steps=(rows,{stepMs=20,then='lane'}={})=>normalizeWaveSteps({enabled:true,count:rows.length,stepMs,then,
+ steps:rows.map(([wave,semitones,pulse=50,gate=true])=>({wave,semitones,pulse,gate}))});
+const NO_PITCH_ENVELOPE={enabled:false,interpolation:'linear',end:'hold',points:[{ms:0,semitones:0}]};
+/**
+ * C64 tracker drums (2026-12-17), built on wave steps: each hit starts with a noise burst and
+ * steps through pulse and triangle. The kick holds its last step, so it ends low; the snare
+ * and open hat go back to their noise.
+ */
+function tracker(){
+ return {
+  id:'tracker',name:'Tracker',
+  lanes:{
+   kick:shaped('clean-kick',36,100,0,{wave:'triangle',decay:.2,sustain:0,release:.05,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['noise',24],['square',0,12],['square',-5,14],['square',-10,16],['triangle',-14],['triangle',-17]],{then:'hold'})}),
+   sn:shaped('noise-snare',38,85,0,{wave:'noise',decay:.14,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['noise',12],['square',0,40],['square',-3,45],['noise',0]])}),
+   ch:shaped('closed-noise-hat',42,30,48,{decay:.025}),
+   oh:shaped('open-noise-hat',46,26,36,{decay:.3,waveSteps:steps([['square',12,50],['noise',0]],{stepMs:30})})
+  },
+  sids:kitSids([18,24,24],[filter(2500,20,100,'lowpass'),filter(4500,30,85,'lowpass'),filter(7000,20,100,'highpass')])
+ };
+}
+
 export const FACTORY_DRUM_KITS=deepFreeze([
  factory6581(),clean8580(),electro(),percussion(),
- arcadeBlaster(),bossFight(),spaceMarch(),lofiNoise(),factoryFloor(),powerStation(),scrapyard(),glitchBot()
+ arcadeBlaster(),bossFight(),spaceMarch(),lofiNoise(),factoryFloor(),powerStation(),scrapyard(),glitchBot(),tracker()
 ].map(validateKitDefinition));
 
 export function factoryDrumKit(id){
