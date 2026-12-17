@@ -16,7 +16,7 @@ test('every v2 module ? opens a help entry (U9)',()=>{
  for(const spec of FX_SECTIONS)keys.add('fx-'+spec.key);
  // The DRUMS chip panel's help keys (drum-sheet.js HELP map).
  for(const key of read('src/ui2/drum-sheet.js').match(/const HELP=\{([^}]+)\}/)[1].match(/'([a-z0-9-]+)'/g))keys.add(key.replace(/'/g,''));
- assert.ok(keys.size>=20,'found the module help keys');
+ assert.ok(keys.size>=19,'found the module help keys');
  for(const key of keys){
   const entry=HELP_CONTENT[key];
   assert.ok(entry,'help entry for '+key);

@@ -6,9 +6,8 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
-test('the panel adopts the v1 nodes for each chip kind',()=>{
+test('the panel adopts the v1 drum LFO panel',()=>{
  const src=read('src/ui2/drum-sheet.js');
- assert.match(src,/PULSE_FADERS=\['Pulse width','PWM depth','PWM rate \(Hz\)'\]/,'Pulse: the three pulse ranges');
  assert.match(src,/\$\('drumLfoControls'\)/,'LFO: the drum LFO panel, id kept');
  // The drum LFO panel shows the selected bus: the v1 tab is selected before adopting.
  assert.match(src,/if\(kind==='lfo'\)\$\('drumBusTab'\+bus\)\?\.click\(\);\n   adopt\(\);/);
@@ -25,17 +24,18 @@ test('the panel re-adopts after v1 rebuilds, and closes by Esc from anywhere, Cl
  assert.match(src,/back\?\.focus\?\.\(\)/,'focus returns to the chip');
 });
 
-test('the DRUMS page opens the panel from the column chips; a disabled chip does nothing',()=>{
+test('the DRUMS page opens the pitch sheet from Pitch and the panel from the LFO chip',()=>{
  const page=read('src/ui2/page-drums.js');
  assert.match(page,/sheet=createDrumSheet\(\{host:page,\$,onHelp,doc,win\}\)/);
- // P.Env opens the SYNTH pitch sheet (SID 4–6 tabs, no vibrato group); Pulse and LFO the drum panel.
+ // Pitch opens the SYNTH pitch sheet (SID 4–6 tabs, no vibrato group, plus the offset slider);
+ // the LFO chip opens the drum panel.
  assert.match(page,/kind==='penv'\?pitch\?\.open\(bus,from\):sheet\?\.open\(kind,bus,from\)/);
  assert.match(page,/pitch=createPitchSheet\(\{doc,host:page,onHelp,vibrato:false,idPrefix:'ui2DrumPitchTab',/);
  assert.match(page,/querySelector\('\.drum-bus-pitch \.pitch-envelope-editor'\)/);
+ assert.match(page,/pitch\??\.adoptOffset\(sid\.spec\.bus,sid\.col\.offsetSelect\)/);
  const col=read('src/ui2/drum-sid-column.js');
- assert.match(col,/if\(c\.button\.getAttribute\('aria-disabled'\)==='true'\)return;/);
- // Chips keep reading the shape and pulse after those nodes move into the panel.
- assert.match(col,/let card=null,hatLane='ch',templateSelect=null,pulseInput=null;/);
+ // The Pitch button keeps reading the offset and shape after those selects move into the sheet.
+ assert.match(col,/let card=null,hatLane='ch',templateSelect=null,offsetSelect=null;/);
 });
 
 test('Pulse opens above its chip; LFO opens beside its SID column and stays inside the page',async()=>{

@@ -1,12 +1,10 @@
-// UI v2 DRUMS: the pop-up the Pulse and LFO chips open (S4 of agents/drums-page-plan.md). One
+// UI v2 DRUMS: the pop-up the LFO chip opens (S4 of agents/drums-page-plan.md). One
 // non-modal pop-up over the DRUMS page: Esc, Close or a tap outside closes it and focus returns
-// to the chip. Pulse opens above its chip; LFO opens beside its SID's column, so that SID's own
-// sliders stay in view (Edward, 2026-12-17). (P.Env opens the SYNTH pitch sheet itself,
-// pitch-sheet.js, from page-drums.js.) Two bodies, each adopting v1 nodes:
-// - pulse: the bus card's Pulse width, PWM depth and PWM rate ranges (present only while the
-//   lane's wave includes pulse);
-// - lfo: `#drumLfoControls` (drum-lfo-panel-ui.js shows the selected bus: the v1 bus tab is
-//   clicked first).
+// to the chip. It opens beside its SID's column, so that SID's own sliders stay in view
+// (Edward, 2026-12-17). (Pitch opens the SYNTH pitch sheet itself, pitch-sheet.js, from
+// page-drums.js; Pulse width and PWM are sliders in the column.) The body adopts v1 nodes:
+// `#drumLfoControls` (drum-lfo-panel-ui.js shows the selected bus: the v1 bus tab is clicked
+// first).
 // v1 rebuilds the cards (`drum-sids-rendered`) and the LFO (`drum-lfo-rendered`): the open body
 // is adopted again from the new nodes.
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -14,13 +12,12 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {LFO_WAVE_ICONS,formatRate} from './synth-logic.js?v=__BUILD_ID__';
-import {DRUM_SIDS,DRUM_VOICE_FADERS} from './drums-logic.js?v=__BUILD_ID__';
+import {DRUM_SIDS} from './drums-logic.js?v=__BUILD_ID__';
 import {ENGINE_TINTS} from './module.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
-const PULSE_FADERS=['Pulse width','PWM depth','PWM rate (Hz)'];
-const TITLES={pulse:'Pulse',lfo:'Drum LFO'};
-const HELP={pulse:'drum-bus-kick',lfo:'drum-lfo'};
+const TITLES={lfo:'Drum LFO'};
+const HELP={lfo:'drum-lfo'};
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -91,28 +88,9 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  host.append(scrim,sheet);
 
  let kind=null,bus=0,opener=null;
- const card=()=>$('drumBusPanel'+bus);
  const spec=()=>DRUM_SIDS[bus];
- const laneText=()=>{
-  if(bus!==2)return '';
-  const lane=card()?.querySelector('.drum-hat-edit-btn[aria-pressed="true"]')?.dataset.hat??
-   doc.querySelector('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[aria-pressed="true"]')?.dataset.hat;
-  return lane==='oh'?' · Open hat':' · Closed hat';
- };
 
  // ── Bodies ──
- function adoptPulse(){
-  const rows=[...(card()?.querySelectorAll('.drum-bus-controls .param-row')??[])];
-  const inputs=PULSE_FADERS.map(label=>rows.find(row=>row.querySelector('.param-label')?.textContent?.trim()===label)?.querySelector('input[type=range]'));
-  if(!inputs.every(Boolean))return;
-  const faders=el(doc,'div','ss-dsid__faders ss-dsheet__faders');
-  PULSE_FADERS.forEach((label,i)=>{
-   const fspec=DRUM_VOICE_FADERS[label];
-   inputs[i].setAttribute('aria-label','SID '+spec().sid+' '+fspec.name.toLowerCase());
-   faders.append(mountFader(inputs[i],{label:fspec.label,color:spec().tint,format:fspec.format,doc}).element);
-  });
-  body.replaceChildren(faders);
- }
  function adoptLfo(){
   const lfoHost=$('drumLfoControls');
   if(!lfoHost)return;
@@ -148,17 +126,15 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  }
  function adopt(){
   if(sheet.hidden)return;
-  // The Pulse pop-up is narrow: SID number only (the full name stays in the aria-label).
-  const full=TITLES[kind]+' · SID '+spec().sid+' '+spec().name+(kind==='lfo'?'':laneText());
-  title.textContent=kind==='pulse'?TITLES[kind]+' · SID '+spec().sid+(bus===2?laneText().replace(/ · (Closed|Open) hat/,(m,w)=>' '+(w==='Open'?'OH':'CH')):''):full;
+  const full=TITLES[kind]+' · SID '+spec().sid+' '+spec().name;
+  title.textContent=full;
   sheet.setAttribute('aria-label',full);
   sheet.dataset.kind=kind;
   // The controls sit on their SID's colour, as in its column (module.js tintBackground, over the panel).
   sheet.style.setProperty('--dsheet-tint','var('+ENGINE_TINTS[spec().tint]+')');
   help.setAttribute('aria-label','Help: '+TITLES[kind].toLowerCase());
   close.setAttribute('aria-label','Close '+TITLES[kind].toLowerCase());
-  if(kind==='pulse')adoptPulse();
-  else if(kind==='lfo')adoptLfo();
+  adoptLfo();
   place();
  }
  // After every adopt: the LFO pop-up changes size when Sync swaps the Rate fader for a list.
@@ -195,7 +171,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  $('drumLfoControls')?.addEventListener('drum-lfo-rendered',()=>{if(kind==='lfo')adopt()});
 
  const api={
-  /** kind: pulse | lfo; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
+  /** kind: lfo; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
   open(nextKind,nextBus,from=null){
    if(!TITLES[nextKind]||!Number.isInteger(nextBus)||nextBus<0||nextBus>2)return;
    kind=nextKind;bus=nextBus;opener=from;

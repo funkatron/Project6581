@@ -63,6 +63,8 @@ export function mountDrumLfoPanel({$, drumLfoStates, getActiveIndex = () => 0, l
       input.type = 'checkbox';
       input.id = 'drumLfoOn' + index;
       input.checked = Boolean(drumLfoStates[index].enabled);
+      // The UI v2 Drum SID column shows each LFO's wave on its LFO chip.
+      input.dataset.wave = String(drumLfoStates[index].wave);
       input.setAttribute('aria-label', 'Drum LFO On, SID ' + n);
       input.addEventListener('change', () => {
         drumLfoStates[index].enabled = input.checked;
@@ -125,6 +127,10 @@ export function mountDrumLfoPanel({$, drumLfoStates, getActiveIndex = () => 0, l
           if (isSwitch) lfo[prop] = input.checked;
           else if (prop === 'rate' && lfo.sync) lfo.syncDivision = Number(input.value);
           else lfo[prop] = isSelect ? input.value : Number(input.value);
+          if (prop === 'wave') {
+            const on = $('drumLfoOn' + active);
+            if (on) on.dataset.wave = input.value;
+          }
           if (prop === 'sync') renderDrumLfo();
           onChange?.();
         });

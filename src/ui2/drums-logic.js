@@ -88,7 +88,7 @@ export const DRUM_VOICE_FADERS=Object.freeze({
  Sustain:{label:'S',name:'Sustain',format:v=>Math.round(Number(v)*100)+'%'},
  Release:{label:'R',name:'Release',format:v=>Number(v).toFixed(2)+'s'},
  'Pulse width':{label:'PW',name:'Pulse width',format:v=>Math.round(Number(v))+'%'},
- 'PWM depth':{label:'PWM',name:'PWM depth',format:v=>Math.round(Number(v))+'%'},
+ 'PWM depth':{label:'Depth',name:'PWM depth',format:v=>Math.round(Number(v))+'%'},
  'PWM rate (Hz)':{label:'Rate',name:'PWM rate',format:v=>Number(v).toFixed(1)+' Hz'}
 });
 

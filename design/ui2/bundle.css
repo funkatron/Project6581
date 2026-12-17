@@ -107,3 +107,27 @@
 .ss-popover,.ss-picker{background:var(--bar);color:var(--bar-ink);border:0;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .ss-popover__item[aria-selected=true]{background:var(--accent);color:#fff}
 .ss-popover__group{color:#f0a37a}
+
+/* v8: segmented groups, centred pickers, lane tabs (owner, 2026-12-17; DRUMS SID columns).
+   Segmented group: 2–5 choices that are one control. Joined buttons, outer corners rounded, one
+   hairline between them; two lit neighbours keep a light divider. Use it before a column of
+   separate buttons when the row is narrow.
+   Centred picker: in a narrow column a picker's value is centred, 12px bold, arrow at the right.
+   Lane tabs: a header that picks which lane the controls below edit. The chosen tab gets a light
+   lane tint and a thick underline in the lane colour (--tab-tint).
+   Picker lists never run past the bottom of the viewport: they open above the field when there is
+   no room below, and scroll when neither side fits (readout.js popoverPlacement). */
+.ss-seg{display:flex;align-items:stretch;gap:0}
+.ss-seg__opt{flex:1 1 0;min-width:0;min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--control-edge);border-radius:0;background:var(--panel-raised);color:var(--ink);box-shadow:none;font:700 12px/1 var(--font-sans);cursor:pointer;touch-action:manipulation}
+.ss-seg__opt+.ss-seg__opt{border-left-width:0}
+.ss-seg__opt:first-child{border-radius:4px 0 0 4px}
+.ss-seg__opt:last-child{border-radius:0 4px 4px 0}
+.ss-seg__opt[aria-pressed=true],.ss-seg__opt[aria-checked=true]{background:var(--control);color:var(--control-ink);border-color:var(--control)}
+.ss-seg__opt[aria-pressed=true]+.ss-seg__opt[aria-pressed=true],.ss-seg__opt[aria-checked=true]+.ss-seg__opt[aria-checked=true]{box-shadow:inset 1px 0 0 rgba(255,255,255,.35)}
+.ss-seg__opt:focus-visible{position:relative;z-index:1;outline:2px solid var(--focus);outline-offset:-2px}
+.ss-readout--c .ss-readout__lcd{text-align:center;padding:0 18px 0 6px;font-size:12px}
+.ss-readout--c .ss-readout__lcd::after{right:6px}
+.ss-tabs{display:flex;align-items:stretch;gap:4px}
+.ss-tabs__tab{flex:1 1 0;min-width:0;min-height:0;margin:0 0 -2px;padding:0;border:0;border-bottom:4px solid transparent;border-radius:4px 4px 0 0;background:none;color:var(--ink-muted);box-shadow:none;font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.ss-tabs__tab[aria-pressed=true],.ss-tabs__tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tab-tint,var(--accent));background:color-mix(in srgb,var(--tab-tint,var(--accent)) 16%,transparent)}
+.ss-tabs__tab:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}

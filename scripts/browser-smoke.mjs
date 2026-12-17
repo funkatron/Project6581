@@ -52,7 +52,7 @@ for (const engine of engines) {
     })));
     const columnsBefore = await drumColumns();
     assert.deepEqual(columnsBefore.map(c => [c.bus, c.readouts, c.waves, c.faders]),
-      [['0', 4, 4, 8], ['1', 4, 4, 8], ['2', 4, 4, 8]], 'readouts, waves and A D S R · Cut Res · Vol Pan per SID');
+      [['0', 3, 4, 11], ['1', 3, 4, 11], ['2', 3, 4, 11]], 'Sound Pitch Model, waves and A D S R · PW Depth Rate · Cut Res · Vol Pan per SID');
     assert.equal(await page.locator('.ss-dsid .ss-meter, .ss-dsid .ss-drums-ms, .ss-dsid .ss-led').count(), 0, 'no meter, M/S or On in the drum SID columns');
     const snareCutoff = page.locator('.ss-dsid[data-drum-bus="1"] input[data-filter="cutoff"]');
     const cutoffBefore = Number(await snareCutoff.inputValue());
@@ -61,24 +61,25 @@ for (const engine of engines) {
     assert.ok(Number(await snareCutoff.inputValue()) > cutoffBefore, 'the SID 5 cutoff fader moves its v1 input');
     const hatSound = () => page.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__field--sound .ss-readout').innerText();
     const closedSound = await hatSound();
-    await page.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="oh"]').click();
-    await page.waitForFunction(() => document.querySelector('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="oh"]')?.getAttribute('aria-pressed') === 'true');
-    assert.notEqual(await hatSound(), closedSound, 'the SID 6 pill shows the open hat\'s sound');
+    await page.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__tab[data-hat="oh"]').click();
+    await page.waitForFunction(() => document.querySelector('.ss-dsid[data-drum-bus="2"] .ss-dsid__tab[data-hat="oh"]')?.getAttribute('aria-pressed') === 'true');
+    assert.notEqual(await hatSound(), closedSound, 'the SID 6 tabs show the open hat\'s sound');
     const columnsAfter = await drumColumns();
     assert.deepEqual(columnsAfter, columnsBefore.map(c => ({ ...c })), 'no duplicates and no width change after a rebuild');
-    await page.locator('.ss-dsid[data-drum-bus="2"] .ss-pill__opt[data-hat="ch"]').click();
+    await page.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__tab[data-hat="ch"]').click();
     // S4: each chip opens its panel over the page; Esc closes it and focus returns to the chip.
     const drumSheet = () => page.evaluate(() => { const s = document.querySelector('.ss-dsheet'); return { open: !s.hidden, kind: s.dataset.kind }; });
-    // P.Env opens the SYNTH page's pitch sheet (its own instance on DRUMS, SID 4–6 tabs).
+    // Pitch opens the SYNTH page's pitch sheet (its own instance on DRUMS, SID 4–6 tabs, offset slider).
     const drumPitch = () => page.evaluate(() => { const s = document.querySelector('#drumPanel .ss-pitchsheet'); return { open: !s.hidden, tab: [...s.querySelectorAll('[role=tab]')].findIndex(t => t.getAttribute('aria-selected') === 'true') }; });
-    const penvChip = page.locator('.ss-dsid[data-drum-bus="1"] .ss-dsid__chip--penv');
+    const penvChip = page.locator('.ss-dsid[data-drum-bus="1"] .ss-dsid__open--penv');
     await penvChip.click();
-    assert.deepEqual(await drumPitch(), { open: true, tab: 1 }, 'P.Env opens the pitch sheet on SID 5');
+    assert.deepEqual(await drumPitch(), { open: true, tab: 1 }, 'Pitch opens the pitch sheet on SID 5');
+    assert.equal(await page.locator('#drumPanel .ss-pitchsheet__pane:not([hidden]) .ss-pitchsheet__offset .ss-fader').count(), 1, 'the pitch offset slider is in the sheet');
     await page.keyboard.press('Escape');
     assert.equal((await drumPitch()).open, false, 'the pitch sheet closes on Esc');
-    assert.equal(await penvChip.evaluate(node => node === document.activeElement), true, 'focus back on the P.Env chip');
+    assert.equal(await penvChip.evaluate(node => node === document.activeElement), true, 'focus back on the Pitch button');
     for (const [kind, bus] of [['lfo', 2]]) {
-      const chipButton = page.locator('.ss-dsid[data-drum-bus="' + bus + '"] .ss-dsid__chip--' + kind);
+      const chipButton = page.locator('.ss-dsid[data-drum-bus="' + bus + '"] [data-chip="' + kind + '"]');
       await chipButton.click();
       assert.deepEqual(await drumSheet(), { open: true, kind }, kind + ' panel opens');
       await page.keyboard.press('Escape');
