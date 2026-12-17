@@ -23,7 +23,7 @@ export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,run=runF
    const sampleRate=Number(context?.sampleRate)||48000;
    const live=context?.state==='running'?readLoad(context):Promise.resolve(null);
    const result=await run({sampleRate,current:getCurrent(),onProgress:label=>{if(status)status.textContent=TEXT.running(label)}});
-   last={...result,live:await live};
+   last={...result,live:await live,measuredAt:new Date().toISOString()};
    report.textContent=formatFxProbe(result,last.live);
    if(status)status.textContent=TEXT.done;
   }catch(error){

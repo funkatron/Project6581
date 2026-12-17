@@ -65,3 +65,24 @@ test('the studio samples once a second, resets on a new context and puts the tot
  assert.match(studio,/if\(sidContext!==dropoutContext\)\{dropoutContext=sidContext;dropoutWatch\.reset\(\)\}/);
  assert.match(studio,/dropouts:dropoutWatch\.stats\(\)/);
 });
+
+test('recent dropouts are kept with their context, newest last, up to the limit',()=>{
+ let t=0,audio=0,slow=true,n=0;
+ const watch=createDropoutWatch({now:()=>t,keep:2,read:()=>({audioSeconds:audio,running:true,visible:true}),details:()=>({threaded:3,tag:++n})});
+ watch.sample();
+ for(let run=0;run<3;run++){
+  for(const ok of [false,true]){slow=!ok;t+=1000;audio+=slow?0.5:1;watch.sample()}
+ }
+ const {recent,dropouts}=watch.stats();
+ assert.equal(dropouts,3);
+ assert.equal(recent.length,2);
+ assert.deepEqual(recent.map(entry=>entry.tag),[2,3]);
+ assert.equal(recent[0].threaded,3);
+ assert.ok(Number.isFinite(Date.parse(recent[0].at)));
+});
+
+test('bundle carries the last Effects cost result and dropout effects context',()=>{
+ const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
+ assert.match(studio,/effectsCost:fxProbeUi\?\.last\?\.\(\)\?\?null/);
+ assert.match(studio,/fx:dropoutFxContext\(\)/);
+});
