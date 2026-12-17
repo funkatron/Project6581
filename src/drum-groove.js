@@ -6,6 +6,7 @@ import {
   validateDrumKit,
   validateDrumSequence,
 } from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {validateFxChain} from './fx-chains.js?v=__BUILD_ID__';
 
 export const DRUM_GROOVE_FORMAT = '6581drum';
 export const DRUM_GROOVE_VERSION = 1;
@@ -61,10 +62,12 @@ export function validateDrumGroove(value) {
   }
   const drumLfos = validateOptionalDrumLfos(root.drumLfos, root.drumLfo);
   const drumSids = validateOptionalDrumSids(root.drumSids);
-  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids};
+  // The kit's Drums effect chain (fx-chains plan X1b). None: loading leaves the chain as it is.
+  const drumFx = root.drumFx === undefined || root.drumFx === null ? null : validateFxChain(root.drumFx);
+  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx};
 }
 
-export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos, drumSids}) {
+export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx}) {
   return validateDrumGroove({
     format: DRUM_GROOVE_FORMAT,
     version: DRUM_GROOVE_VERSION,
@@ -74,6 +77,7 @@ export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLf
     drumEngine,
     drumLfos,
     drumSids,
+    drumFx,
   });
 }
 
@@ -89,6 +93,7 @@ export function serializeDrumGroove(groove) {
   if (v.drumEngine) out.drumEngine = v.drumEngine;
   if (v.drumLfos) out.drumLfos = v.drumLfos;
   if (v.drumSids) out.drumSids = v.drumSids;
+  if (v.drumFx) out.drumFx = v.drumFx;
   return JSON.stringify(out, null, 2);
 }
 

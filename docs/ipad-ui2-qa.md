@@ -131,6 +131,8 @@ Open DRUMS.
 - [ ] Export and Export all: the file saves to the Files app (or tap Download JSON). Delete the kit, then Import… that file from Files: the kit comes back; importing it again asks before replacing.
 - [ ] Reload the page: My kits are still there. Escape (Raiden) or Close returns focus to Kits….
 - [ ] Groove library: Save as… adds the pattern and kit to My grooves; tapping a groove loads it while Preview keeps playing; Save, Rename, Delete, Export, Export all and Import… work as in the Kit library. Reload: My grooves are still there.
+- [ ] Kit effects: on FX, switch a Drums effect on, then save the kit (Save as…). Switch the effect off: the Kit readout shows the name with a *. Choose the saved kit: the effect is back on and the FX page shows it. Choose a factory kit: the drum effects stay as they are.
+- [ ] Groove effects: save a groove with a Drums effect on, switch it off, load the groove: the effect is back on. A factory groove leaves the drum effects alone.
 - [ ] Factory grooves: the Groove library lists them beside My grooves. Tap each while Preview plays: the pattern and kit change in time (Kit shows the groove's kit). Save, Rename and Delete stay off; Save as… keeps a copy under My grooves.
 - [ ] ▲ ▼ beside Kit step through the kits, and ▲ ▼ beside Grooves… through factory grooves, then My grooves (the name shows in the status line). Each step changes the sound in time while Preview plays.
 - [ ] Drafts: edit a lane, then choose another kit → the edit is in Drafts in the Kit library. Tap two cells, then load another groove → one draft in the Groove library and none in the Kit library. Load each draft back, then Save… it; Clear drafts asks first.

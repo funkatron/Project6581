@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {buildDrumGroove, parseDrumGrooveText, serializeDrumGroove} from '../src/drum-groove.js';
 import {defaultDrumKit, defaultDrumSequence, hitsOnStep, validateDrumSequence} from '../src/drum-step-sequencer.js';
 import {drumOwnerKey} from '../src/drum-lane-trigger.js';
+import {defaultFxChain} from '../src/fx-chains.js';
 import {defaultPresetSettings, validatePresetSettings} from '../src/preset-library.js';
 
 test('6581drum groove round-trip', () => {
@@ -75,4 +76,15 @@ test('invalid drumSids throw', () => {
     breakIt(groove);
     assert.throws(() => parseDrumGrooveText(JSON.stringify(groove)), error => error instanceof TypeError || error instanceof RangeError, label);
   }
+});
+
+test('a groove carries the kit\'s Drums chain; one without it has none', () => {
+  const fx = defaultFxChain();
+  fx.delay.enabled = true;
+  const kit = defaultDrumKit();
+  const withFx = parseDrumGrooveText(serializeDrumGroove(buildDrumGroove({name: 'Fx', drumSequence: defaultDrumSequence(), drumKit: kit, drumFx: fx})));
+  assert.equal(withFx.drumFx.delay.enabled, true);
+  const plain = buildDrumGroove({name: 'Plain', drumSequence: defaultDrumSequence(), drumKit: kit});
+  assert.equal(plain.drumFx, null);
+  assert.equal('drumFx' in JSON.parse(serializeDrumGroove(plain)), false);
 });

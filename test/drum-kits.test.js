@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FACTORY_DRUM_KITS,factoryDrumKit,kitPatch,matchKit,validateKitDefinition} from '../src/drum-kits.js';
 import {defaultPresetSettings} from '../src/preset-library.js';
+import {defaultFxChain} from '../src/fx-chains.js';
 import {renderDrumFixture,listFixtures} from '../scripts/drum-sequence-node-render.mjs';
 
 const DRUM_CHIPS=[3,4,5];
@@ -264,4 +265,37 @@ test('after applying any kit, matchKit names that kit, not edited',()=>{
   const engines=defaults().engines.map((engine,chip)=>chip>=3?{...engine,...patch.engines[chip-3]}:engine);
   assert.deepEqual(matchKit(patch.drumKit,engines,patch.drumLfos),{id:kit.id,edited:false});
  }
+});
+
+// Drums effect chain in kits (fx-chains plan X1b).
+function chainWithDelay(){
+ const chain=defaultFxChain();
+ chain.delay.enabled=true;
+ return chain;
+}
+
+test('a kit without effects has no fx: its patch leaves the Drums chain alone',()=>{
+ for(const kit of FACTORY_DRUM_KITS){
+  assert.equal('fx' in kit,false,kit.id);
+  assert.equal('fx' in kitPatch(kit),false,kit.id);
+ }
+ assert.equal('fx' in validateKitDefinition({...factoryKitCopy(),fx:null}),false);
+});
+
+test('a kit keeps its Drums chain, also when every effect is off',()=>{
+ const off=validateKitDefinition({...factoryKitCopy(),fx:defaultFxChain()});
+ assert.deepEqual(off.fx,defaultFxChain());
+ const on=kitPatch({...factoryKitCopy(),fx:chainWithDelay()});
+ assert.equal(on.fx.delay.enabled,true);
+ assert.throws(()=>validateKitDefinition({...factoryKitCopy(),fx:'loud'}));
+});
+
+test('the Drums chain marks a kit edited only when the kit holds one',()=>{
+ const d=defaults();
+ const plain=[factoryKitCopy()];
+ assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,plain,chainWithDelay()),{id:'factory-6581',edited:false});
+ const withFx=[{...factoryKitCopy(),fx:defaultFxChain()}];
+ assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx,defaultFxChain()),{id:'factory-6581',edited:false});
+ assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx,chainWithDelay()),{id:'factory-6581',edited:true});
+ assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx),{id:'factory-6581',edited:false},'no current chain given: not compared');
 });

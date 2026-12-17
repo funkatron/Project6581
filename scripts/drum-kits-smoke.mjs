@@ -224,6 +224,27 @@ async function main(){
   check('storage failure: Save as throws the studio error',failure?.name==='Error',JSON.stringify(failure));
   check('storage failure: list unchanged',(await hooks(page,'userKits')).length===0);
 
+  // The Drums effect chain belongs to the kit (fx-chains plan X1b).
+  const drumsDelay=on=>page.evaluate(on=>{
+   const box=document.getElementById('fxDrumsDelayEnabled');
+   if(on!==null&&box.checked!==on){box.checked=on;box.dispatchEvent(new Event('change',{bubbles:true}))}
+   return box.checked;
+  },on??null);
+  await drumsDelay(true);
+  const fxKit=await hooks(page,'saveKitAs','Fx kit');
+  check('kit with effects: stored with its Drums chain',(await hooks(page,'userKits')).find(kit=>kit.id===fxKit.id)?.fx?.delay?.enabled===true);
+  await drumsDelay(false);
+  match=await hooks(page,'drumKitMatch');
+  check('drum effects edit: kit edited, readout shows the current option',match?.id===fxKit.id&&match.edited===true&&await kitValue(page)===CURRENT_OPTION,JSON.stringify(match));
+  await hooks(page,'applyDrumKit',fxKit.id);
+  match=await hooks(page,'drumKitMatch');
+  check('load the kit: its drum effects are back, not edited',await drumsDelay()===true&&match?.edited===false,JSON.stringify(match));
+  await hooks(page,'applyDrumKit',FACTORY_ID);
+  check('factory kit (no effects in it): Drums chain left as it is',await drumsDelay()===true&&(await hooks(page,'drumKitMatch'))?.id===FACTORY_ID);
+  await drumsDelay(false);
+  await hooks(page,'deleteUserKit',fxKit.id);
+  check('drum pattern still running after kit effects',await hooks(page,'drumRunning')===true);
+
   await kitLibraryChecks(page);
   check('drum pattern still running after the library',await hooks(page,'drumRunning')===true);
   await hooks(page,'drumPreview',false);
