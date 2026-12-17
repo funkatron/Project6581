@@ -159,7 +159,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 | X3 | Art board for the FX page: done. Edward chose option D ([art board](https://claude.ai/artifact/WX8mx8fxgvya8en6sKY3Wz)), see "The FX page" below. | design |
 | X4a | Engine: level for each chain and the master stage, mute and solo for the chains, mute for the master. | `feat:` |
 | X4b | Done. FX page as option D, the app holding the chains, and presets saving the Synth chain and master stage (schema v7). See "What X4b built" below. | `feat:` |
-| X1b | Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. | `feat:` |
+| X1b | Done. Drums chain in kits, carried by grooves and presets with drums; kit drafts and "changed" include it. See "What X1b built" below. | `feat:` |
 | X5 | Reordering: rewiring with a fade, drag in the lanes. | `feat:` |
 | X6 | Decide on Align chains by ear (each chain's delay is already on the page). | `feat:` |
 | X7 | Help, docs, iPad checklist, ROADMAP. | `docs:` |
@@ -174,6 +174,14 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 - **Until X1b a preset with drums holds the Drums chain itself** (`sound.fx.drums`), so drum effects are not lost on save and a v6 preset's drum effects survive. X1b moves that chain into the kit the preset carries. Kits and grooves do not hold effects yet.
 - With split outputs the Master band is hatched and says it is not used.
 - Meters: the engine now reports the Synth chain, the Drums chain and the master stage apart in every layout (`fx-levels.js`).
+
+**What X1b built.**
+
+- A kit holds the Drums chain as `fx` (`validateKitDefinition`, `kitPatch`, `kitFromCurrent`). Saving a kit always writes it, also with every effect off. A kit without `fx` (factory kits, kits saved before) leaves the chain alone when loaded.
+- A groove holds it as `drumFx`, written on every save; factory grooves and older grooves have none and leave the chain alone.
+- Kit and groove drafts hold the chain, and a drum effects edit marks the kit and the groove as changed. In the kit readout the `*` shows only for a kit that holds a chain.
+- Presets are unchanged: a preset that holds the kit part keeps the Drums chain as `sound.fx.drums` (schema v8). There is no kit object in a preset, so the chain stays there instead of moving.
+- Storage versions are unchanged (kits v1, groove files v1): `fx` and `drumFx` are optional fields.
 
 **Why X2 came before X1b.** A kit's Drums chain and a preset's Synth chain cannot be folded back into one chain without loss, so the storage could not go first while the engine still ran one chain. With X2 in place the engine takes chains; storage (X1b) and the page (X4) follow.
 

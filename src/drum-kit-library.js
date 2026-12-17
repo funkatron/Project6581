@@ -6,7 +6,8 @@ import {DRUM_ENGINE_INDEX} from './sid-engines.js?v=__BUILD_ID__';
 /**
  * User drum kits (drum kits plan, section 7, K8): storage and kit files. No DOM.
  * A user kit has the same shape as a factory kit (validateKitDefinition): four lanes and,
- * per drum SID, model, boost, bus filter and drum LFO. Not pan, not the pattern.
+ * per drum SID, model, boost, bus filter and drum LFO, plus the Drums effect chain (`fx`) for
+ * kits saved since fx-chains plan X1b. Not pan, not the pattern.
  */
 
 export const USER_DRUM_KIT_STORAGE_KEY='project6581.user-drum-kits.v1';
@@ -30,14 +31,14 @@ function validateUserKit(kit){
  return {...safe,name:cleanPresetName(safe.name)};
 }
 
-/** A kit from the current drums: lanes, and SID 4–6 model, boost, filter and drum LFO. */
-export function kitFromCurrent({id,name,drumKit,engines,drumLfos}){
+/** A kit from the current drums: lanes, SID 4–6 model, boost, filter and drum LFO, and the Drums chain when `fx` is given. */
+export function kitFromCurrent({id,name,drumKit,engines,drumLfos,fx=null}){
  const lanes=validateDrumKit(drumKit).lanes;
  const sids=DRUM_LFO_SIDS.map((_sid,i)=>{
   const engine=engines[DRUM_ENGINE_INDEX+i];
   return {model:engine.model,outputBoostDb:engine.outputBoostDb,filter:{...engine.filter},lfo:drumLfos[i]};
  });
- return validateUserKit({id,name:cleanPresetName(name),lanes,sids});
+ return validateUserKit({id,name:cleanPresetName(name),lanes,sids,...(fx?{fx}:{})});
 }
 
 const nameKey=name=>name.toLowerCase();

@@ -1,13 +1,22 @@
 import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=__BUILD_ID__';
 import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=__BUILD_ID__';
+import {validateFxChain} from './fx-chains.js?v=__BUILD_ID__';
 
 /**
  * Drum kits: the four lanes plus each drum SID's model, bus filter, output boost
  * and drum LFO (agents/drum-kits-plan.md). Pan stays with the patch. A kit is
  * saved as today's fields (performance.drumKit, sound.engines[3..5],
  * sound.drumBuses, sound.drumLfos); there are no kit keys in presets.
+ *
+ * A kit may also hold the Drums effect chain as `fx` (agents/fx-chains-plan.md, X1b). A kit
+ * without `fx` (a factory kit, or one saved before this) leaves the chain as it is when loaded.
  */
+
+/** The kit's Drums chain, or null when it holds none ("all effects off" is a chain, not null). */
+export function validateKitFx(fx){
+ return fx===undefined||fx===null?null:validateFxChain(fx);
+}
 
 const KIT_ID=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DRUM_SID_COUNT=DRUM_LFO_SIDS.length;
@@ -36,7 +45,8 @@ export function validateKitDefinition(kit){
  if(typeof value.name!=='string'||!value.name.trim())throw new TypeError('Drum kit name must be text');
  if(!Array.isArray(value.sids)||value.sids.length!==DRUM_SID_COUNT)throw new RangeError('Drum kit sids must list SID 4, 5 and 6');
  const lanes=validateDrumKit({name:value.name,lanes:object(value.lanes,'Drum kit lanes')}).lanes;
- return {id:value.id,name:value.name.trim(),lanes,sids:value.sids.map(validateKitSid)};
+ const fx=validateKitFx(value.fx);
+ return {id:value.id,name:value.name.trim(),lanes,sids:value.sids.map(validateKitSid),...(fx?{fx}:{})};
 }
 
 /** Factory 6581: today's default lanes, drum SID engines and drum LFOs. */
@@ -228,13 +238,14 @@ export function findKit(id,kits=FACTORY_DRUM_KITS){
  return kits.find(kit=>kit.id===id)??null;
 }
 
-/** What applying a kit writes: drumKit, SID 4–6 model/boost/filter, and the three drum LFOs. */
+/** What applying a kit writes: drumKit, SID 4–6 model/boost/filter, the three drum LFOs, and `fx` when the kit holds the Drums chain. */
 export function kitPatch(kit){
  const k=validateKitDefinition(kit);
  return {
   drumKit:validateDrumKit({name:k.name,lanes:k.lanes}),
   engines:k.sids.map(sid=>({model:sid.model,outputBoostDb:sid.outputBoostDb,filter:{...sid.filter}})),
-  drumLfos:validateDrumLfos(k.sids.map(sid=>sid.lfo))
+  drumLfos:validateDrumLfos(k.sids.map(sid=>sid.lfo)),
+  ...(k.fx?{fx:k.fx}:{})
  };
 }
 
@@ -257,9 +268,10 @@ function sameValue(a,b){
  * The factory kit named by `drumKit.name`, and whether the current lanes,
  * SID 4–6 model/boost/filter or drum LFOs differ from it. `engines` is the
  * three drum SID engines (or all six; the last three are used). Pan is ignored.
+ * `fx` is the current Drums chain; it counts only for a kit that holds one.
  * Returns null when no factory kit has that name.
  */
-export function matchKit(drumKit,engines,drumLfos,kits=FACTORY_DRUM_KITS){
+export function matchKit(drumKit,engines,drumLfos,kits=FACTORY_DRUM_KITS,fx=null){
  const current=validateDrumKit(drumKit);
  const kit=kits.find(candidate=>candidate.name===current.name);
  if(!kit)return null;
@@ -268,7 +280,9 @@ export function matchKit(drumKit,engines,drumLfos,kits=FACTORY_DRUM_KITS){
  const actual={
   drumKit:current,
   engines:drumEngines.map(engine=>({model:engine.model,outputBoostDb:engine.outputBoostDb,filter:{...engine.filter}})),
-  drumLfos:validateDrumLfos(drumLfos)
+  drumLfos:validateDrumLfos(drumLfos),
+  // Compared only when the kit holds a chain and the caller passes the current one.
+  ...(expected.fx&&fx?{fx:validateFxChain(fx)}:expected.fx?{fx:expected.fx}:{})
  };
  return {id:kit.id,edited:!sameValue(expected,actual)};
 }

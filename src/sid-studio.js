@@ -60,7 +60,7 @@ import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__";
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
-import {DEFAULT_FX_ORDER,bypassFxChains,defaultFxChains,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
+import {DEFAULT_FX_ORDER,bypassFxChains,defaultFxChains,validateFxChain,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
 import {FX_BYPASS_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
@@ -1045,8 +1045,23 @@ function userKitIndex(id){
  if(index<0)throw new RangeError('Unknown user drum kit '+id);
  return index;
 }
+// The FX controls hold the chains (fx-chains-dom.js). The order has no control yet.
+// Declared here because the kit code below reads the Drums chain while the studio starts.
+const fxOrders={synth:[...DEFAULT_FX_ORDER],drums:[...DEFAULT_FX_ORDER]};
+/** The Drums chain as the FX controls hold it. It belongs to the kit (fx-chains plan X1b). */
+function currentDrumsFx(){return readFxChainsFromDom().drums}
+/** Sets the Drums chain from a kit, groove or draft that holds one; null leaves it as it is. */
+function applyDrumsFx(fx){
+ if(!fx)return;
+ const chain=validateFxChain(fx);
+ writeFxPartDom($,'drums',chain);
+ fxOrders.drums=[...chain.order];
+ publishFxFromDom();
+ // The controls were written without events: tell the FX page to repaint.
+ $('fxPanel')?.dispatchEvent(new Event('change'));
+}
 function currentKitDefinition(id,name){
- return kitFromCurrent({id,name,drumKit,engines,drumLfos:drumLfoStates});
+ return kitFromCurrent({id,name,drumKit,engines,drumLfos:drumLfoStates,fx:currentDrumsFx()});
 }
 /** Saves the current lanes, SID 4–6 settings and drum LFOs as a new user kit; returns it. */
 function saveCurrentKitAs(name){
@@ -1107,6 +1122,7 @@ function applyKitDefinition(kit){
  drumKit=validateDrumKit(patch.drumKit);
  applyDrumSidRows(patch.engines);
  patch.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
+ applyDrumsFx(patch.fx);
  syncEngineChipGains();
  enginePanelsUi?.render();
  refreshDrumTuningUi();
@@ -1116,7 +1132,7 @@ function applyKitDefinition(kit){
 }
 /** {id, edited} for the current drum kit, or null when its name matches no factory or user kit. */
 function currentDrumKitMatch(){
- return matchKit(drumKit,engines,drumLfoStates,allDrumKits());
+ return matchKit(drumKit,engines,drumLfoStates,allDrumKits(),currentDrumsFx());
 }
 // Drafts (drafts plan D3, D4): one store for the Preset and Kit libraries.
 const draftStore=createDraftStore(()=>window.localStorage);
@@ -1445,7 +1461,8 @@ function currentGroove(name=currentGrooveName??drumKit.name){
   drumKit:validateDrumKit(drumKit),
   drumEngine:engines[3],
   drumLfos:drumLfoRowsForSave(),
-  drumSids:[3,4,5].map(chip=>({model:engines[chip].model,outputBoostDb:engines[chip].outputBoostDb,filter:{...engines[chip].filter}}))
+  drumSids:[3,4,5].map(chip=>({model:engines[chip].model,outputBoostDb:engines[chip].outputBoostDb,filter:{...engines[chip].filter}})),
+  drumFx:currentDrumsFx()
  });
 }
 const grooveContent=()=>JSON.stringify(currentGroove('groove'));
@@ -2933,6 +2950,7 @@ function applyDrumGroove(groove){
   enginePanelsUi?.render();
  }
  if(groove.drumLfos)groove.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
+ applyDrumsFx(groove.drumFx);
  renderDrumLfo();
  drumPanelUi.render();
  if(drum.running&&drumTimingKey()!==timing)drumRestartIfRunning();
@@ -3064,8 +3082,6 @@ function masterFxBpm(){
  if(!Number.isFinite(bpm)||bpm<40||bpm>240)return 120;
  return bpm;
 }
-// The FX controls hold the chains (fx-chains-dom.js). The order has no control yet.
-const fxOrders={synth:[...DEFAULT_FX_ORDER],drums:[...DEFAULT_FX_ORDER]};
 function readFxChainsFromDom(){
  return readPageState('fx-chains',readFxChainsDom($,fxOrders));
 }
@@ -3094,7 +3110,7 @@ publishFxFromDom();
   setControlValue($(presence),distortionPresenceDefault($(voice).value),{emitChange:false});
  });
  // An effects edit is a change to the preset (or to the kit part, for the Drums chain).
- const edited=()=>{publishFxFromDom();refreshPresetDirty()};
+ const edited=()=>{publishFxFromDom();refreshPresetDirty();syncDrumKitPicker()};
  for(const id of ids.change)$(id).addEventListener('change',edited);
  for(const id of ids.input)$(id).addEventListener('input',edited);
 }

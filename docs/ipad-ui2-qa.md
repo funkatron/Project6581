@@ -131,6 +131,8 @@ Open DRUMS.
 - [ ] Export and Export all: the file saves to the Files app (or tap Download JSON). Delete the kit, then Import… that file from Files: the kit comes back; importing it again asks before replacing.
 - [ ] Reload the page: My kits are still there. Escape (Raiden) or Close returns focus to Kits….
 - [ ] Groove library: Save as… adds the pattern and kit to My grooves; tapping a groove loads it while Preview keeps playing; Save, Rename, Delete, Export, Export all and Import… work as in the Kit library. Reload: My grooves are still there.
+- [ ] Kit effects: on FX, switch a Drums effect on, then save the kit (Save as…). Switch the effect off: the Kit readout shows the name with a *. Choose the saved kit: the effect is back on and the FX page shows it. Choose a factory kit: the drum effects stay as they are.
+- [ ] Groove effects: save a groove with a Drums effect on, switch it off, load the groove: the effect is back on. A factory groove leaves the drum effects alone.
 - [ ] Factory grooves: the Groove library lists them beside My grooves. Tap each while Preview plays: the pattern and kit change in time (Kit shows the groove's kit). Save, Rename and Delete stay off; Save as… keeps a copy under My grooves.
 - [ ] ▲ ▼ beside Kit step through the kits, and ▲ ▼ beside Grooves… through factory grooves, then My grooves (the name shows in the status line). Each step changes the sound in time while Preview plays.
 - [ ] Drafts: edit a lane, then choose another kit → the edit is in Drafts in the Kit library. Tap two cells, then load another groove → one draft in the Groove library and none in the Kit library. Load each draft back, then Save… it; Clear drafts asks first.
@@ -157,13 +159,15 @@ Open DRUMS.
 
 - [ ] Three lanes at the top: Synth, Drums, Master, each in its own colour. Dragging the bar with the name sets the level; double-tap returns it to +0 dB.
 - [ ] M mutes a chain, S plays it alone (Master has no S). Mute and solo are off again after a reload.
-- [ ] A lane button switches that effect on and off; the On button in the band below follows, and the other way round.
+- [ ] A lane button switches that effect on and off. The effect boxes below have no On button of their own.
 - [ ] Synth effects change only the synth, Drums effects only the drums, Master both.
 - [ ] Every fader is easy to grab at iPad size; values under the faders do not overlap.
-- [ ] An effect that is off has a grey header; its controls still move.
+- [ ] An effect that is off has a grey header and dimmed controls; its controls still move.
+- [ ] Faders are clearly taller than before, and taller again with the keyboard slim or hidden. The Drums lane and band are slate blue.
+- [ ] Lists (Mode, Rate) are the same height as the lists on SYNTH. Lane buttons M and S are still easy to hit at their smaller size.
 - [ ] The time under each chain name grows as effects are switched on, and is 0 ms with all off.
 - [ ] Meters move after each effect during playback; Reduction shows the compressor and limiter working.
-- [ ] Delay: Sync on shows Division, Sync off shows Time, in the same place.
+- [ ] Delay: Rate, Sync and all three faders are always in view. With Sync on, Time is dimmed; with Sync off, Rate is dimmed. Nothing moves.
 - [ ] The FX button by the keyboard switches every effect off (bands hatched) and back on to the same settings.
 - [ ] Save a patch with drums, change effects on all three, reload the patch: all three come back.
 - [ ] Save a patch without drums, change the Drums effects, reload the patch: the Drums effects stay as they are.
@@ -187,7 +191,7 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 | SYNTH | Slim keyboard (longer faders) |
 | SEQ | Step faders while the Game Arp plays; Clear latch |
 | DRUMS | Silent open-hat steps are hatched; pads drawer; chip panels open and close; Launchkey knobs move the focused drum SID's column faders |
-| FX | An effect that is off has a grey header; with the drawer FX button off every band is hatched |
+| FX | An effect that is off has a grey header and dimmed controls; with the drawer FX button off every band is hatched |
 
 ## Log
 

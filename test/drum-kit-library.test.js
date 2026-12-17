@@ -7,6 +7,7 @@ import {
   serializeKitBank, serializeKitFile, writeUserKits
 } from '../src/drum-kit-library.js';
 import {createDefaultEngines} from '../src/sid-engines.js';
+import {defaultFxChain} from '../src/fx-chains.js';
 
 function memoryStorage(initial = {}) {
   const items = new Map(Object.entries(initial));
@@ -180,4 +181,18 @@ test('mergeImportedKits refuses a result over 50 kits', () => {
   const existing = Array.from({length: MAX_USER_DRUM_KITS}, (_, i) => userKit('Kit ' + i));
   assert.throws(() => mergeImportedKits(existing, [userKit('One more')]), RangeError);
   assert.equal(mergeImportedKits(existing, [userKit('kit 3')]).kits.length, MAX_USER_DRUM_KITS);
+});
+
+test('kitFromCurrent holds the Drums chain when given, and it survives storage and a kit file', () => {
+  const fx = defaultFxChain();
+  fx.distortion.enabled = true;
+  const kit = kitFromCurrent({id: newUserKitId(), name: 'With effects', ...currentFrom(FACTORY_DRUM_KITS[0]), fx});
+  assert.equal(kit.fx.distortion.enabled, true);
+  const storage = memoryStorage();
+  writeUserKits(storage, [kit]);
+  assert.deepEqual(readUserKits(storage)[0].fx, kit.fx);
+  assert.deepEqual(parseKitFileText(serializeKitFile(kit)).kits[0].fx, kit.fx);
+  const plain = kitFromCurrent({id: newUserKitId(), name: 'No effects', ...currentFrom(FACTORY_DRUM_KITS[0])});
+  assert.equal('fx' in plain, false);
+  assert.equal('fx' in parseKitFileText(serializeKitFile(plain)).kits[0], false);
 });

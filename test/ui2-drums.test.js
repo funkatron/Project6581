@@ -193,7 +193,7 @@ test('User kits (K9): apply and match use factory and user kits; every write goe
  assert.match(studio,/function allDrumKits\(\)\{\s*return \[\.\.\.FACTORY_DRUM_KITS,\.\.\.userDrumKits\];/);
  const apply=studio.slice(studio.indexOf('function applyKitById('),studio.indexOf('function currentDrumKitMatch('));
  assert.match(apply,/findKit\(id,allDrumKits\(\)\)/);
- assert.match(studio,/matchKit\(drumKit,engines,drumLfoStates,allDrumKits\(\)\)/);
+ assert.match(studio,/matchKit\(drumKit,engines,drumLfoStates,allDrumKits\(\),currentDrumsFx\(\)\)/);
  assert.match(studio,/try\{userDrumKits=readUserKits\(localStorage\)\}/);
  assert.equal((studio.match(/writeUserKits\(/g)||[]).length,1,'one write path');
  const save=studio.slice(studio.indexOf('function saveUserKits('),studio.indexOf('function userKitIndex('));
