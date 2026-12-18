@@ -1,6 +1,6 @@
-import {announceStatus} from './status-messages.js?v=0.159.0+20261217T222312306Z';
-import {draftRowLabel} from './drafts.js?v=0.159.0+20261217T222312306Z';
-import {serializeSequenceBank,serializeSequenceFile,suggestSequenceName} from './game-sequence-library.js?v=0.159.0+20261217T222312306Z';
+import {announceStatus} from './status-messages.js?v=0.160.0+20261218T033718707Z';
+import {draftRowLabel} from './drafts.js?v=0.160.0+20261218T033718707Z';
+import {serializeSequenceBank,serializeSequenceFile,suggestSequenceName} from './game-sequence-library.js?v=0.160.0+20261218T033718707Z';
 
 /**
  * Sequence library dialog (agents/game-sequences-plan.md, G2 and G3): Factory sequences

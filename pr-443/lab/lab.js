@@ -1,14 +1,14 @@
-import { captureSidRegisters, MAX_SID_BYTES } from '../src/features/sid-instrument-lab/capture-sid-registers.js?v=0.159.0+20261217T222312306Z';
-import { createWorkerSidBackend } from '../src/features/sid-instrument-lab/capture-worker-backend.js?v=0.159.0+20261217T222312306Z';
-import { parseSidHeader } from '../src/features/sid-instrument-lab/parse-sid-header.js?v=0.159.0+20261217T222312306Z';
+import { captureSidRegisters, MAX_SID_BYTES } from '../src/features/sid-instrument-lab/capture-sid-registers.js?v=0.160.0+20261218T033718707Z';
+import { createWorkerSidBackend } from '../src/features/sid-instrument-lab/capture-worker-backend.js?v=0.160.0+20261218T033718707Z';
+import { parseSidHeader } from '../src/features/sid-instrument-lab/parse-sid-header.js?v=0.160.0+20261218T033718707Z';
 
-import { discoverSidInstruments, createSidInstrumentExcerpt, excerptPitchNote } from '../src/features/sid-instrument-lab/discover-instruments.js?v=0.159.0+20261217T222312306Z';
+import { discoverSidInstruments, createSidInstrumentExcerpt, excerptPitchNote } from '../src/features/sid-instrument-lab/discover-instruments.js?v=0.160.0+20261218T033718707Z';
 
-import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/export-instrument-preset.js?v=0.159.0+20261217T222312306Z';
+import { exportSidInstrumentPreset } from '../src/features/sid-instrument-lab/export-instrument-preset.js?v=0.160.0+20261218T033718707Z';
 
-import { mountReadout } from '../src/ui2/readout.js?v=0.159.0+20261217T222312306Z';
-import { openHelp } from '../src/ui-help-dialog.js?v=0.159.0+20261217T222312306Z';
-import { decodePcmWav } from '../src/lab-audition-keyboard.js?v=0.159.0+20261217T222312306Z';
+import { mountReadout } from '../src/ui2/readout.js?v=0.160.0+20261218T033718707Z';
+import { openHelp } from '../src/ui-help-dialog.js?v=0.160.0+20261218T033718707Z';
+import { decodePcmWav } from '../src/lab-audition-keyboard.js?v=0.160.0+20261218T033718707Z';
 
 const byId = id => document.getElementById(id);
 const file = byId('file');
@@ -31,7 +31,7 @@ const savePreset = byId('save-preset');
 const backend = createWorkerSidBackend();
 const maxCycles = 20 * 985248;
 const SYNTH_CHIP_LEVEL = 10 ** (18 / 20) / (6 * Math.SQRT2); // with the synth's +18 dB bus gain
-const renderUrl = new URL('../src/features/sid-instrument-lab/audition-render-worker.js?v=0.159.0+20261217T222312306Z', import.meta.url);
+const renderUrl = new URL('../src/features/sid-instrument-lab/audition-render-worker.js?v=0.160.0+20261218T033718707Z', import.meta.url);
 let bytes;
 let metadata;
 let cachedTrace;

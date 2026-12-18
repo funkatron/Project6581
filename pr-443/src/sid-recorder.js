@@ -1,4 +1,4 @@
-import {encodeWav} from './wav-encoder.js?v=0.159.0+20261217T222312306Z';
+import {encodeWav} from './wav-encoder.js?v=0.160.0+20261218T033718707Z';
 
 // Safari typically records AAC in audio/mp4. MediaRecorder does not reliably
 // produce MP3, so never label a different codec as .mp3.

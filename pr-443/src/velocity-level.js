@@ -2,7 +2,7 @@
 // chip ($D418), shared by its three voices, and no per-voice volume, so velocity
 // sets the chip volume. In Poly the loudest gated voice on a chip wins (Edward,
 // 2026-12-10). Envelopes are never changed. The level changes only at note-on.
-import {FULL_VELOCITY} from './velocity-curve.js?v=0.159.0+20261217T222312306Z';
+import {FULL_VELOCITY} from './velocity-curve.js?v=0.160.0+20261218T033718707Z';
 
 /** 0..1 level for a velocity: amount 1 follows velocity fully, 0 ignores it. Velocity 127 is always 1. */
 export function velocityGain(velocity=FULL_VELOCITY,amount=1){

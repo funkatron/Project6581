@@ -13,10 +13,10 @@
 // slider's position, so a patch change or a drag never makes the sound jump.
 // Prefs can turn pickup off (`pickup` option): then a knob takes over at once.
 // Knob position is matched in the fader's own travel (cutoff is logarithmic).
-import {valueToPos,posToValue} from './ui2/fader-math.js?v=0.159.0+20261217T222312306Z';
-import {rangeOf} from './ui2/fader.js?v=0.159.0+20261217T222312306Z';
-import {setControlValue} from './ui-control.js?v=0.159.0+20261217T222312306Z';
-import {KNOB_PARAMS} from './midi-controller-profiles.js?v=0.159.0+20261217T222312306Z';
+import {valueToPos,posToValue} from './ui2/fader-math.js?v=0.160.0+20261218T033718707Z';
+import {rangeOf} from './ui2/fader.js?v=0.160.0+20261218T033718707Z';
+import {setControlValue} from './ui-control.js?v=0.160.0+20261218T033718707Z';
+import {KNOB_PARAMS} from './midi-controller-profiles.js?v=0.160.0+20261218T033718707Z';
 
 /** Selector and fader curve for each knob parameter's slider on a melodic SID. */
 export const KNOB_SLIDERS=Object.freeze({

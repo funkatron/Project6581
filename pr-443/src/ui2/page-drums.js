@@ -11,20 +11,20 @@
 //   SID's drum LFO On switch (#drumLfoOn0–2, E1).
 // - Drum SIDs: one column per SID with every main control (drum-sid-column.js, S3).
 // Everything stays inside #drumPanel.
-import {openHelp} from '../ui-help-dialog.js?v=0.159.0+20261217T222312306Z';
-import {bindHelpGesture} from '../ui-help-gesture.js?v=0.159.0+20261217T222312306Z';
-import {setControlChecked} from '../ui-control.js?v=0.159.0+20261217T222312306Z';
-import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.159.0+20261217T222312306Z';
-import {mountFader} from './fader.js?v=0.159.0+20261217T222312306Z';
-import {mountReadout} from './readout.js?v=0.159.0+20261217T222312306Z';
-import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.159.0+20261217T222312306Z';
-import {createModule,tintBackground} from './module.js?v=0.159.0+20261217T222312306Z';
-import {createDrumSidColumn} from './drum-sid-column.js?v=0.159.0+20261217T222312306Z';
-import {createDrumSheet} from './drum-sheet.js?v=0.159.0+20261217T222312306Z';
-import {createPitchSheet} from './pitch-sheet.js?v=0.159.0+20261217T222312306Z';
-import {formatPan} from './synth-logic.js?v=0.159.0+20261217T222312306Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.160.0+20261218T033718707Z';
+import {bindHelpGesture} from '../ui-help-gesture.js?v=0.160.0+20261218T033718707Z';
+import {setControlChecked} from '../ui-control.js?v=0.160.0+20261218T033718707Z';
+import {DRUM_LANE_IDS} from '../drum-step-sequencer.js?v=0.160.0+20261218T033718707Z';
+import {mountFader} from './fader.js?v=0.160.0+20261218T033718707Z';
+import {mountReadout} from './readout.js?v=0.160.0+20261218T033718707Z';
+import {mountLedToggle,createLedIndicator} from './led-toggle.js?v=0.160.0+20261218T033718707Z';
+import {createModule,tintBackground} from './module.js?v=0.160.0+20261218T033718707Z';
+import {createDrumSidColumn} from './drum-sid-column.js?v=0.160.0+20261218T033718707Z';
+import {createDrumSheet} from './drum-sheet.js?v=0.160.0+20261218T033718707Z';
+import {createPitchSheet} from './pitch-sheet.js?v=0.160.0+20261218T033718707Z';
+import {formatPan} from './synth-logic.js?v=0.160.0+20261218T033718707Z';
 import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,
- silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=0.159.0+20261217T222312306Z';
+ silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=0.160.0+20261218T033718707Z';
 
 
 function el(doc,tag,className='',text=''){

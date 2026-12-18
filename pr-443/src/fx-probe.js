@@ -1,6 +1,6 @@
-import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=0.159.0+20261217T222312306Z';
-import {FX_EFFECTS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,validateFxChain,validateMasterStage} from './fx-chains.js?v=0.159.0+20261217T222312306Z';
-import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=0.159.0+20261217T222312306Z';
+import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=0.160.0+20261218T033718707Z';
+import {FX_EFFECTS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,validateFxChain,validateMasterStage} from './fx-chains.js?v=0.160.0+20261218T033718707Z';
+import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=0.160.0+20261218T033718707Z';
 
 /**
  * Effects cost probe (Diagnostics): what each master effect adds in latency and CPU, measured

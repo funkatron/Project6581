@@ -1,6 +1,6 @@
-import {selectRoot,gamePhraseBoundary} from './arp-composition.js?v=0.159.0+20261217T222312306Z';
-import {sequenceEvent} from './game-step-sequencer.js?v=0.159.0+20261217T222312306Z';
-import {DRUM_STEP_COUNT,hitsOnStep} from './drum-step-sequencer.js?v=0.159.0+20261217T222312306Z';
+import {selectRoot,gamePhraseBoundary} from './arp-composition.js?v=0.160.0+20261218T033718707Z';
+import {sequenceEvent} from './game-step-sequencer.js?v=0.160.0+20261218T033718707Z';
+import {DRUM_STEP_COUNT,hitsOnStep} from './drum-step-sequencer.js?v=0.160.0+20261218T033718707Z';
 
 // Pure step logic for the Root Arp, Game Arp and drum clocks: clock state and
 // transport data in; next clock state, note events, key highlights and a status

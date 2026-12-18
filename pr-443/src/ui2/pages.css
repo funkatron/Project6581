@@ -454,8 +454,9 @@
 .ss-dsheet-steps .drum-step .ss-fader{width:100%;height:100%}
 .ss-dsheet-steps .drum-step .ss-fader__slot{flex:1;height:auto;min-height:0}
 .ss-dsheet-steps .drum-step .ss-fader__lab{display:none}
-.ss-dsheet-stepgate.ss-led{width:100%;height:calc(36 * var(--u));min-height:0;margin:0;padding:0;gap:0;font-size:0;line-height:0}
-.ss-dsheet-stepgate.ss-led::before{flex:none}
+/* The LED is pinned to the button's centre so the hidden "Gate" text (aria-label names it) can't push it in any engine. */
+.ss-dsheet-stepgate.ss-led{position:relative;width:100%;height:calc(36 * var(--u));min-height:0;margin:0;padding:0;gap:0;font-size:0;line-height:0;color:transparent;overflow:hidden}
+.ss-dsheet-stepgate.ss-led::before{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);flex:none}
 .ss-drums{position:relative}
 /* ── Drum sound editor (U6): modal over DRUMS ─────────────────────────────── */
 /* Pitch envelope: the v1 editor (graph, points) with readouts for its selects */

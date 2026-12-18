@@ -3,7 +3,7 @@
 // stays in the DOM, hidden, keeping its id; a choice is written through
 // ui-control.js, so its `change` listeners run as in v1. Esc or a tap outside
 // closes the list and focus returns to the field.
-import {setControlValue} from '../ui-control.js?v=0.159.0+20261217T222312306Z';
+import {setControlValue} from '../ui-control.js?v=0.160.0+20261218T033718707Z';
 
 /** Where to put the popover: under the field, or above it when there is no room below. */
 export function popoverPlacement(field,{height,viewportHeight,gap=4,margin=8}){

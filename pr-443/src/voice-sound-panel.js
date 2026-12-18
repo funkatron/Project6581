@@ -1,5 +1,5 @@
-import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.159.0+20261217T222312306Z';
-import {setLayoutInert} from './ui-layout.js?v=0.159.0+20261217T222312306Z';
+import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=0.160.0+20261218T033718707Z';
+import {setLayoutInert} from './ui-layout.js?v=0.160.0+20261218T033718707Z';
 
 export function mountVoiceSoundPanel({
  $,settings,ranges,formatControlValue,applyPitchEnvelope,onVoiceChange

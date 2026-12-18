@@ -1,6 +1,6 @@
-import {cleanPresetName} from './preset-library.js?v=0.159.0+20261217T222312306Z';
-import {DRUM_GROOVE_FORMAT,DRUM_GROOVE_VERSION,serializeDrumGroove,validateDrumGroove} from './drum-groove.js?v=0.159.0+20261217T222312306Z';
-import {FACTORY_GROOVES} from './drum-grooves-factory.js?v=0.159.0+20261217T222312306Z';
+import {cleanPresetName} from './preset-library.js?v=0.160.0+20261218T033718707Z';
+import {DRUM_GROOVE_FORMAT,DRUM_GROOVE_VERSION,serializeDrumGroove,validateDrumGroove} from './drum-groove.js?v=0.160.0+20261218T033718707Z';
+import {FACTORY_GROOVES} from './drum-grooves-factory.js?v=0.160.0+20261218T033718707Z';
 
 /**
  * User grooves (drafts plan D5): storage and groove files. No DOM. Built like the user drum

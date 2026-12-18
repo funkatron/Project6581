@@ -1,5 +1,5 @@
-import {setControlChecked,setControlValue} from './ui-control.js?v=0.159.0+20261217T222312306Z';
-import {validateFxOrder} from './fx-chains.js?v=0.159.0+20261217T222312306Z';
+import {setControlChecked,setControlValue} from './ui-control.js?v=0.160.0+20261218T033718707Z';
+import {validateFxOrder} from './fx-chains.js?v=0.160.0+20261218T033718707Z';
 
 /**
  * The FX controls as the store of the chains (plan X4b). The native inputs in #fxNatives hold

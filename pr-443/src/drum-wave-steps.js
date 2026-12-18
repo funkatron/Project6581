@@ -1,4 +1,4 @@
-import {WAVE_BITS, sidSafeWaveByte} from './sid-waveform.js?v=0.159.0+20261217T222312306Z';
+import {WAVE_BITS, sidSafeWaveByte} from './sid-waveform.js?v=0.160.0+20261218T033718707Z';
 
 // Drum wave steps: a short run of steps at the start of a drum hit. Each step sets the
 // waveform, a pitch offset, the pulse width and the gate for `stepMs`, then the lane's

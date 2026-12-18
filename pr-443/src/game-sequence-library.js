@@ -1,7 +1,7 @@
-import {cleanPresetName} from './preset-library.js?v=0.159.0+20261217T222312306Z';
-import {sequenceForStyle,validateSequence} from './game-step-sequencer.js?v=0.159.0+20261217T222312306Z';
-import {GAME_PATTERNS} from './arp-composition.js?v=0.159.0+20261217T222312306Z';
-import {SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=0.159.0+20261217T222312306Z';
+import {cleanPresetName} from './preset-library.js?v=0.160.0+20261218T033718707Z';
+import {sequenceForStyle,validateSequence} from './game-step-sequencer.js?v=0.160.0+20261218T033718707Z';
+import {GAME_PATTERNS} from './arp-composition.js?v=0.160.0+20261218T033718707Z';
+import {SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=0.160.0+20261218T033718707Z';
 
 /**
  * Game Arp sequences of your own (agents/game-sequences-plan.md, G1): storage and files. No DOM.

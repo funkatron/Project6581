@@ -1,6 +1,6 @@
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.159.0+20261217T222312306Z';
-import {DEFAULT_PITCH_VIBRATO} from './pitch-vibrato.js?v=0.159.0+20261217T222312306Z';
-import {defaultDrumBusEngines} from './drum-bus-engines.js?v=0.159.0+20261217T222312306Z';
+import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.160.0+20261218T033718707Z';
+import {DEFAULT_PITCH_VIBRATO} from './pitch-vibrato.js?v=0.160.0+20261218T033718707Z';
+import {defaultDrumBusEngines} from './drum-bus-engines.js?v=0.160.0+20261218T033718707Z';
 
 export const SID_CHIP_COUNT=6;
 export const MELODIC_CHIP_COUNT=3;

@@ -1,6 +1,6 @@
-import {announceStatus} from './status-messages.js?v=0.159.0+20261217T222312306Z';
-import {parseKitFileText,serializeKitFile,serializeKitBank} from './drum-kit-library.js?v=0.159.0+20261217T222312306Z';
-import {draftRowLabel} from './drafts.js?v=0.159.0+20261217T222312306Z';
+import {announceStatus} from './status-messages.js?v=0.160.0+20261218T033718707Z';
+import {parseKitFileText,serializeKitFile,serializeKitBank} from './drum-kit-library.js?v=0.160.0+20261218T033718707Z';
+import {draftRowLabel} from './drafts.js?v=0.160.0+20261218T033718707Z';
 
 /**
  * Kit library dialog (drum kits plan, section 7, K10): Factory kits (read-only) and My kits,

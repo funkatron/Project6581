@@ -1,5 +1,5 @@
-import {DEFAULT_ROUTING,ROUTE_OPTIONS} from './sid-engines.js?v=0.159.0+20261217T222312306Z';
-import {setControlValue} from './ui-control.js?v=0.159.0+20261217T222312306Z';
+import {DEFAULT_ROUTING,ROUTE_OPTIONS} from './sid-engines.js?v=0.160.0+20261218T033718707Z';
+import {setControlValue} from './ui-control.js?v=0.160.0+20261218T033718707Z';
 
 const FIELDS=['keyboard','arp','game'];
 const FIELD_TO_ID={keyboard:'keyboardRoute',arp:'arpRoute',game:'gameRoute'};
