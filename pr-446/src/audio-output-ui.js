@@ -5,7 +5,7 @@
 import {
  audioOutputSupported,listAudioOutputs,readSavedAudioOutput,writeSavedAudioOutput,
  resolveAudioOutput,currentSinkId,
-} from './audio-output-device.js?v=0.162.1+20261218T152525370Z';
+} from './audio-output-device.js?v=0.162.2+20261218T160825411Z';
 
 function outputName(output,index){
  return output.label||('Output '+(index+1));

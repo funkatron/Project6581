@@ -5,7 +5,7 @@
 import {
  AUDIO_BUFFER_CHOICES,FALLBACK_SAMPLE_RATE,normalizeAudioBuffer,readAudioBuffer,writeAudioBuffer,
  latencyHintFor,readMeasuredBuffers,writeMeasuredBuffers,measureContextLatency,bufferOptionLabel,bufferMeasuredSummary,
-} from './audio-buffer-pref.js?v=0.162.1+20261218T152525370Z';
+} from './audio-buffer-pref.js?v=0.162.2+20261218T160825411Z';
 
 // outputLatency reads 0 until audio has actually run for a moment.
 const REMEASURE_DELAYS_MS=[1500,5000];

@@ -1,7 +1,7 @@
-import {needsAudioResume} from './sid-note-gate.js?v=0.162.1+20261218T152525370Z';
-import {selectRoot} from './arp-composition.js?v=0.162.1+20261218T152525370Z';
-import {countHeldResolvingTo} from './western-scales.js?v=0.162.1+20261218T152525370Z';
-import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=0.162.1+20261218T152525370Z';
+import {needsAudioResume} from './sid-note-gate.js?v=0.162.2+20261218T160825411Z';
+import {selectRoot} from './arp-composition.js?v=0.162.2+20261218T160825411Z';
+import {countHeldResolvingTo} from './western-scales.js?v=0.162.2+20261218T160825411Z';
+import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=0.162.2+20261218T160825411Z';
 
 // Physical keys and the on-screen keyboard. The studio still owns play(), stop(),
 // and the arp clock; this module asks those to run.

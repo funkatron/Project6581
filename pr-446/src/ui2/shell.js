@@ -3,17 +3,17 @@
 // is adopted (moved, same node, same id and listeners), never duplicated.
 // Pages themselves are rebuilt in U3–U8; until then the v1 panels sit in the
 // page area. Changing page or drawer state never touches audio or the patch.
-import {createStatusFooter} from './status-footer.js?v=0.162.1+20261218T152525370Z';
-import {setControlValue,setControlChecked} from '../ui-control.js?v=0.162.1+20261218T152525370Z';
-import {openHelp} from '../ui-help-dialog.js?v=0.162.1+20261218T152525370Z';
-import {onPresetState} from '../preset-library-ui.js?v=0.162.1+20261218T152525370Z';
-import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.162.1+20261218T152525370Z';
-import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.162.1+20261218T152525370Z';
-import {bindFullscreen} from './fullscreen.js?v=0.162.1+20261218T152525370Z';
-import {createMeter} from './meter.js?v=0.162.1+20261218T152525370Z';
-import {mountFader} from './fader.js?v=0.162.1+20261218T152525370Z';
-import {mountReadout} from './readout.js?v=0.162.1+20261218T152525370Z';
-import {PAGE_LABELS,keyReadout,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.162.1+20261218T152525370Z';
+import {createStatusFooter} from './status-footer.js?v=0.162.2+20261218T160825411Z';
+import {setControlValue,setControlChecked} from '../ui-control.js?v=0.162.2+20261218T160825411Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.162.2+20261218T160825411Z';
+import {onPresetState} from '../preset-library-ui.js?v=0.162.2+20261218T160825411Z';
+import {onMasterLevel} from '../master-loudness-meter-ui.js?v=0.162.2+20261218T160825411Z';
+import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=0.162.2+20261218T160825411Z';
+import {bindFullscreen} from './fullscreen.js?v=0.162.2+20261218T160825411Z';
+import {createMeter} from './meter.js?v=0.162.2+20261218T160825411Z';
+import {mountFader} from './fader.js?v=0.162.2+20261218T160825411Z';
+import {mountReadout} from './readout.js?v=0.162.2+20261218T160825411Z';
+import {PAGE_LABELS,keyReadout,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=0.162.2+20261218T160825411Z';
 
 export const SLIM_KEY='project6581.ui2-slim';
 
@@ -47,6 +47,20 @@ function skinMenuItem(doc,button,{glyph,label}){
  l.setAttribute('aria-hidden','true');
  button.append(g,l);
  return button;
+}
+
+/** Diagnostics glyph: an oscilloscope screen with a wave on it, drawn in the text colour. */
+function scopeIcon(doc){
+ const NS='http://www.w3.org/2000/svg';
+ const make=(tag,attrs)=>{
+  const node=doc.createElementNS?doc.createElementNS(NS,tag):doc.createElement(tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  return node;
+ };
+ const svg=make('svg',{viewBox:'0 0 20 16','class':'ss-shell-scope-icon','aria-hidden':'true'});
+ svg.append(make('rect',{x:'1',y:'1',width:'18',height:'14',rx:'2'}),
+  make('path',{d:'M3.5 8 C5.5 2.5 7.5 2.5 9 8 S12.5 13.5 14.5 8 S16 5 16.5 6'}));
+ return svg;
 }
 
 function separator(doc,className='ss-shell-sep'){
@@ -176,16 +190,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   skinMenuItem(doc,mapToggle,{glyph:'⇄',label:'MIDI map'});
   mapToggle.hidden=!win?.navigator?.requestMIDIAccess;
  }
- // Diagnostics: the v1 footer button (its listeners come along), now a Studio menu row
- // instead of a link at the foot of Prefs (Edward, 2026-12-18).
- const diagnostics=$('diagnosticsOpen');
- if(diagnostics){
-  diagnostics.textContent='';
-  diagnostics.classList.remove('footer-diagnostics-link');
-  diagnostics.setAttribute('aria-label','Diagnostics');
-  skinMenuItem(doc,diagnostics,{glyph:'▤',label:'Diagnostics'});
- }
- menu.append(prefs,help,...(mapToggle?[mapToggle]:[]),...(diagnostics?[diagnostics]:[]));
+ menu.append(prefs,help,...(mapToggle?[mapToggle]:[]));
  const studioMenu=bindPopover(doc,win,menuBtn,menu);
  // A choice closes the menu; Prefs, Help and the map then take over.
  menu.addEventListener('click',event=>{if(event.target.closest('button'))studioMenu.close({focus:false})});
@@ -275,6 +280,18 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  if(unbindFullscreen){
   menu.append(fullscreen);
   cleanups.push(unbindFullscreen);
+ }
+ // Diagnostics: the v1 footer button (its listeners come along), now the last Studio menu row
+ // instead of a link at the foot of Prefs (Edward, 2026-12-18). Its icon is a small
+ // oscilloscope: something that takes measurements.
+ const diagnostics=$('diagnosticsOpen');
+ if(diagnostics){
+  diagnostics.textContent='';
+  diagnostics.classList.remove('footer-diagnostics-link');
+  diagnostics.setAttribute('aria-label','Diagnostics');
+  skinMenuItem(doc,diagnostics,{glyph:'',label:'Diagnostics'});
+  diagnostics.querySelector('.ss-shell-menuitem__glyph').append(scopeIcon(doc));
+  menu.append(diagnostics);
  }
  // Version: from the build footer (#buildInfo, which moves into Prefs below).
  const version=buildVersion($('buildInfo')?.textContent);

@@ -1,8 +1,8 @@
-import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=0.162.1+20261218T152525370Z';
-import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=0.162.1+20261218T152525370Z';
-import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=0.162.1+20261218T152525370Z';
-import {validateFxChain} from './fx-chains.js?v=0.162.1+20261218T152525370Z';
-import {normalizeWaveSteps} from './drum-wave-steps.js?v=0.162.1+20261218T152525370Z';
+import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=0.162.2+20261218T160825411Z';
+import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=0.162.2+20261218T160825411Z';
+import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=0.162.2+20261218T160825411Z';
+import {validateFxChain} from './fx-chains.js?v=0.162.2+20261218T160825411Z';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=0.162.2+20261218T160825411Z';
 
 /**
  * Drum kits: the four lanes plus each drum SID's model, bus filter, output boost

@@ -6,8 +6,8 @@
 // double-tap resets to `defaultValue` when the consumer provides one.
 // orientation 'bar' is the design system's level bar (drum lane levels): a horizontal
 // fader drawn as a fill behind its label and value, the whole bar being the touch area.
-import {setControlValue} from '../ui-control.js?v=0.162.1+20261218T152525370Z';
-import {valueToPos,snapValue,createRelativeDrag} from './fader-math.js?v=0.162.1+20261218T152525370Z';
+import {setControlValue} from '../ui-control.js?v=0.162.2+20261218T160825411Z';
+import {valueToPos,snapValue,createRelativeDrag} from './fader-math.js?v=0.162.2+20261218T160825411Z';
 
 export const DOUBLE_TAP_MS=300;
 export const TAP_SLOP_PX=6;

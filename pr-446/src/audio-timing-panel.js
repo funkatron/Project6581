@@ -1,9 +1,9 @@
-import {formatSidDiagnosticReport} from './sid-event-log.js?v=0.162.1+20261218T152525370Z';
-import {formatPlaybackLatencyStatus} from './sid-engine-status-ui.js?v=0.162.1+20261218T152525370Z';
-import {formatChipRenderDiagnosticLines} from './sid-chip-render-diagnostic.js?v=0.162.1+20261218T152525370Z';
-import {formatSequencerMirror} from './sequencer-mirror.js?v=0.162.1+20261218T152525370Z';
-import {formatDrumShadow} from './sequencer-shadow.js?v=0.162.1+20261218T152525370Z';
-import {formatMidiClock} from './midi-clock-follow.js?v=0.162.1+20261218T152525370Z';
+import {formatSidDiagnosticReport} from './sid-event-log.js?v=0.162.2+20261218T160825411Z';
+import {formatPlaybackLatencyStatus} from './sid-engine-status-ui.js?v=0.162.2+20261218T160825411Z';
+import {formatChipRenderDiagnosticLines} from './sid-chip-render-diagnostic.js?v=0.162.2+20261218T160825411Z';
+import {formatSequencerMirror} from './sequencer-mirror.js?v=0.162.2+20261218T160825411Z';
+import {formatDrumShadow} from './sequencer-shadow.js?v=0.162.2+20261218T160825411Z';
+import {formatMidiClock} from './midi-clock-follow.js?v=0.162.2+20261218T160825411Z';
 
 /** One diagnostics line for the worklet sequencer probe (step 3). */
 /** Step G3: who plays the Game Arp, and how the worklet's run went. */

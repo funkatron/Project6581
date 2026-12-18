@@ -1,9 +1,9 @@
-import {SidRegisters} from './sid-registers.js?v=0.162.1+20261218T152525370Z';
-import {SID_CHIP_COUNT,isDrumChip,layerShape} from './sid-engines.js?v=0.162.1+20261218T152525370Z';
-import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=0.162.1+20261218T152525370Z';
-import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=0.162.1+20261218T152525370Z';
-import {velocityGain,createSlotLevels} from './velocity-level.js?v=0.162.1+20261218T152525370Z';
-import {waveStepsCommand} from './drum-wave-steps.js?v=0.162.1+20261218T152525370Z';
+import {SidRegisters} from './sid-registers.js?v=0.162.2+20261218T160825411Z';
+import {SID_CHIP_COUNT,isDrumChip,layerShape} from './sid-engines.js?v=0.162.2+20261218T160825411Z';
+import {glideMilliseconds,normalizePitchVibrato,vibratoCommand} from './pitch-vibrato.js?v=0.162.2+20261218T160825411Z';
+import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=0.162.2+20261218T160825411Z';
+import {velocityGain,createSlotLevels} from './velocity-level.js?v=0.162.2+20261218T160825411Z';
+import {waveStepsCommand} from './drum-wave-steps.js?v=0.162.2+20261218T160825411Z';
 
 /** Melodic SIDs whose volume follows velocity (drum chips take velocity per hit, as lane level). */
 const MELODIC_CHIPS=3;

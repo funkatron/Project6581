@@ -1,6 +1,6 @@
-import {UnisonSidController} from './unison-sid-controller.js?v=0.162.1+20261218T152525370Z';
-import {SID_CHIP_COUNT} from './sid-engines.js?v=0.162.1+20261218T152525370Z';
-import {freqRegister,midiHz} from './sid-registers.js?v=0.162.1+20261218T152525370Z';
+import {UnisonSidController} from './unison-sid-controller.js?v=0.162.2+20261218T160825411Z';
+import {SID_CHIP_COUNT} from './sid-engines.js?v=0.162.2+20261218T160825411Z';
+import {freqRegister,midiHz} from './sid-registers.js?v=0.162.2+20261218T160825411Z';
 
 // Step 3 / PR 2 (worklet sequencing): the note → register-write path as data in,
 // commands out, so the AudioWorklet can run it without the main thread.

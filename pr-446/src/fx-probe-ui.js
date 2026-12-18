@@ -1,4 +1,4 @@
-import {formatFxProbe,readLiveLoad,runFxProbe} from './fx-probe.js?v=0.162.1+20261218T152525370Z';
+import {formatFxProbe,readLiveLoad,runFxProbe} from './fx-probe.js?v=0.162.2+20261218T160825411Z';
 
 /**
  * Effects cost module on the Diagnostics page: one button that runs the probe (fx-probe.js)

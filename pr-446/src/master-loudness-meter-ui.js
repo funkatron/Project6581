@@ -1,4 +1,4 @@
-import {meterDisplayMasterWidth} from './sid-meter-display.js?v=0.162.1+20261218T152525370Z';
+import {meterDisplayMasterWidth} from './sid-meter-display.js?v=0.162.2+20261218T160825411Z';
 
 /** Combined output level from worklet mixed PCM (0–1). */
 export function normalizeMasterPeak(level){

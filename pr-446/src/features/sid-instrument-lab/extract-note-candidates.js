@@ -4,7 +4,7 @@
  * complete per-voice register state at gate-on and records later changes.
  * Filter writes are chip-wide and must be replayed with the original trace.
  */
-import { validateSidEvents } from './analyze-register-events.js?v=0.162.1+20261218T152525370Z';
+import { validateSidEvents } from './analyze-register-events.js?v=0.162.2+20261218T160825411Z';
 
 const BASES = [0, 7, 14];
 

@@ -1,6 +1,6 @@
-import {DRUM_STEP_COUNT,defaultDrumSequence} from './drum-step-sequencer.js?v=0.162.1+20261218T152525370Z';
-import {FACTORY_DRUM_KITS,findKit,kitPatch} from './drum-kits.js?v=0.162.1+20261218T152525370Z';
-import {buildDrumGroove} from './drum-groove.js?v=0.162.1+20261218T152525370Z';
+import {DRUM_STEP_COUNT,defaultDrumSequence} from './drum-step-sequencer.js?v=0.162.2+20261218T160825411Z';
+import {FACTORY_DRUM_KITS,findKit,kitPatch} from './drum-kits.js?v=0.162.2+20261218T160825411Z';
+import {buildDrumGroove} from './drum-groove.js?v=0.162.2+20261218T160825411Z';
 
 /**
  * Factory grooves (agents/factory-grooves-plan.md, G1): built-in patterns, each paired with a

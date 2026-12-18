@@ -6,8 +6,8 @@
 // The tint and tags are an overlay laid over the controls (pointer-events off),
 // so no control reflows; taps are caught in the capture phase before any
 // control's own listeners.
-import {mappableTargets,controlKey,visualFor,controlLabel} from './midi-map-targets.js?v=0.162.1+20261218T152525370Z';
-import {announceStatus} from './status-messages.js?v=0.162.1+20261218T152525370Z';
+import {mappableTargets,controlKey,visualFor,controlLabel} from './midi-map-targets.js?v=0.162.2+20261218T160825411Z';
+import {announceStatus} from './status-messages.js?v=0.162.2+20261218T160825411Z';
 
 /** Control changes map mode never learns: sustain (CC64) keeps holding notes. */
 export const UNLEARNABLE_CCS=Object.freeze([64]);

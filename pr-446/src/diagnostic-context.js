@@ -1,6 +1,6 @@
 // Diagnostics bundle: what the effects are doing, every saved setting, and how much of this
 // browser's storage the studio uses. Pure helpers; sid-studio.js passes the live values.
-import {FX_EFFECTS,fxAlignDelaysMs,fxChainLatencyMs,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=0.162.1+20261218T152525370Z';
+import {FX_EFFECTS,fxAlignDelaysMs,fxChainLatencyMs,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=0.162.2+20261218T160825411Z';
 
 const PREFIX='project6581.';
 // Stored values longer than this are libraries (patches, kits, grooves, drafts), not settings.

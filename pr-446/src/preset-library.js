@@ -1,8 +1,8 @@
-import {normalizePitchVibrato} from './pitch-vibrato.js?v=0.162.1+20261218T152525370Z';
-import {normalizeWaveSteps} from './drum-wave-steps.js?v=0.162.1+20261218T152525370Z';
-import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=0.162.1+20261218T152525370Z';
-import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.162.1+20261218T152525370Z';
-import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=0.162.1+20261218T152525370Z';
+import {normalizePitchVibrato} from './pitch-vibrato.js?v=0.162.2+20261218T160825411Z';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=0.162.2+20261218T160825411Z';
+import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=0.162.2+20261218T160825411Z';
+import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=0.162.2+20261218T160825411Z';
+import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=0.162.2+20261218T160825411Z';
 const FACTORY_PITCH=pitchEnvelopeTemplates();
 /** Octave up and back every 20 ms (one PAL frame) for 140 ms: Hubbard's drum trick (agents/drum-reference-notes.md). */
 function octaveFlipPoints(){
@@ -23,15 +23,15 @@ const DRUM_PITCH=Object.freeze({
   points:[{ms:0,semitones:12},{ms:12,semitones:0}]}),
  octaveFlip:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',points:octaveFlipPoints()})
 });
-import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.162.1+20261218T152525370Z';
-import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=0.162.1+20261218T152525370Z';
-import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=0.162.1+20261218T152525370Z';
-import {normalizeChordSettings} from './keyboard-chords.js?v=0.162.1+20261218T152525370Z';
-import {validateScaleSettings} from './western-scales.js?v=0.162.1+20261218T152525370Z';
-import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=0.162.1+20261218T152525370Z';
-import {validateVoiceWave} from './sid-waveform.js?v=0.162.1+20261218T152525370Z';
-import {normalizeAftertouch} from './aftertouch.js?v=0.162.1+20261218T152525370Z';
-import {defaultFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=0.162.1+20261218T152525370Z';
+import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=0.162.2+20261218T160825411Z';
+import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=0.162.2+20261218T160825411Z';
+import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=0.162.2+20261218T160825411Z';
+import {normalizeChordSettings} from './keyboard-chords.js?v=0.162.2+20261218T160825411Z';
+import {validateScaleSettings} from './western-scales.js?v=0.162.2+20261218T160825411Z';
+import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=0.162.2+20261218T160825411Z';
+import {validateVoiceWave} from './sid-waveform.js?v=0.162.2+20261218T160825411Z';
+import {normalizeAftertouch} from './aftertouch.js?v=0.162.2+20261218T160825411Z';
+import {defaultFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=0.162.2+20261218T160825411Z';
 // Project6581 preset format v8: `parts` lists what the preset holds (agents/patch-save-parts-plan.md);
 // before it, `includesDrums` said whether the kit and the pattern were held.
 // Since v7: sound.fx is {synth, master} (the Synth chain and the master stage),

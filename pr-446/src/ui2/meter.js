@@ -4,7 +4,7 @@
 // no layout reads or writes, so meters stay off the audio path.
 
 // Commodore badge colours, as on the design system's meters.
-import {timeVisualWork} from '../live-output-telemetry.js?v=0.162.1+20261218T152525370Z';
+import {timeVisualWork} from '../live-output-telemetry.js?v=0.162.2+20261218T160825411Z';
 export const METER_COLORS=['#d8262e','#ef7d22','#f6c623','#3ea44a','#2a6fb8'];
 export const UNLIT_OPACITY=0.2;
 

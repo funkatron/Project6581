@@ -1,10 +1,10 @@
-import {startSidStudio} from './sid-studio.js?v=0.162.1+20261218T152525370Z';
-import {resetControlsToMarkup} from './form-defaults.js?v=0.162.1+20261218T152525370Z';
-import {ui2GalleryRequested} from './ui-version.js?v=0.162.1+20261218T152525370Z';
-import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.js?v=0.162.1+20261218T152525370Z';
-import {createElementLookup,createStartupGuard,describeStartupError,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=0.162.1+20261218T152525370Z';
-import {testHooksEnabled} from './studio-test-hooks.js?v=0.162.1+20261218T152525370Z';
-import {mountPreferencesDialog} from './studio-preferences-ui.js?v=0.162.1+20261218T152525370Z';
+import {startSidStudio} from './sid-studio.js?v=0.162.2+20261218T160825411Z';
+import {resetControlsToMarkup} from './form-defaults.js?v=0.162.2+20261218T160825411Z';
+import {ui2GalleryRequested} from './ui-version.js?v=0.162.2+20261218T160825411Z';
+import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.js?v=0.162.2+20261218T160825411Z';
+import {createElementLookup,createStartupGuard,describeStartupError,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=0.162.2+20261218T160825411Z';
+import {testHooksEnabled} from './studio-test-hooks.js?v=0.162.2+20261218T160825411Z';
+import {mountPreferencesDialog} from './studio-preferences-ui.js?v=0.162.2+20261218T160825411Z';
 
 export function bootSidStudio(){
  // The trace exists before anything starts, so a failure anywhere (startup, a page module,
@@ -40,15 +40,15 @@ export function bootSidStudio(){
  // Each UI v2 module mounts on its own: one that fails leaves the others (and the v1 controls
  // underneath it) working.
  const parts=[
-  ['UI v2 shell',()=>import('./ui2/shell.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountUi2Shell(document))],
-  ['SYNTH page',()=>import('./ui2/page-synth.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountSynthPage(document))],
-  ['SEQ page',()=>import('./ui2/page-seq.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountSeqPage(document))],
-  ['DRUMS page',()=>import('./ui2/page-drums.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountDrumsPage(document))],
-  ['Drum pads',()=>import('./ui2/drum-pads.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountDrumPads({doc:document,win:window}))],
-  ['FX page',()=>import('./ui2/page-fx.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountFxPage(document))],
+  ['UI v2 shell',()=>import('./ui2/shell.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountUi2Shell(document))],
+  ['SYNTH page',()=>import('./ui2/page-synth.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountSynthPage(document))],
+  ['SEQ page',()=>import('./ui2/page-seq.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountSeqPage(document))],
+  ['DRUMS page',()=>import('./ui2/page-drums.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountDrumsPage(document))],
+  ['Drum pads',()=>import('./ui2/drum-pads.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountDrumPads({doc:document,win:window}))],
+  ['FX page',()=>import('./ui2/page-fx.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountFxPage(document))],
  ];
  if(ui2GalleryRequested())
-  parts.push(['UI v2 gallery',()=>import('./ui2/gallery.js?v=0.162.1+20261218T152525370Z').then(module=>module.mountUi2Gallery(document))]);
+  parts.push(['UI v2 gallery',()=>import('./ui2/gallery.js?v=0.162.2+20261218T160825411Z').then(module=>module.mountUi2Gallery(document))]);
  mountInOrder(guard,parts)
   .then(()=>reportStartupFailures(document.getElementById('startupPartsStatus'),guard.failed()));
 }

@@ -6,19 +6,19 @@
 //   buttons are the only on/off switches; a switched-off effect's controls are dimmed.
 // Adopts the #fxNatives controls (same nodes, ids and listeners). Levels and the compressor and
 // limiter Reduction values arrive through fx-levels.js at UI rate.
-import {openHelp} from '../ui-help-dialog.js?v=0.162.1+20261218T152525370Z';
-import {onPresetState} from '../preset-library-ui.js?v=0.162.1+20261218T152525370Z';
-import {MASTER_FX_RANGE_FORMATS,formatSignedDb} from '../master-fx-format.js?v=0.162.1+20261218T152525370Z';
-import {mountFader} from './fader.js?v=0.162.1+20261218T152525370Z';
-import {mountReadout} from './readout.js?v=0.162.1+20261218T152525370Z';
-import {mountLedToggle} from './led-toggle.js?v=0.162.1+20261218T152525370Z';
-import {createModule,tintBackground} from './module.js?v=0.162.1+20261218T152525370Z';
-import {createMeter} from './meter.js?v=0.162.1+20261218T152525370Z';
-import {meterDisplayFraction} from '../sid-meter-display.js?v=0.162.1+20261218T152525370Z';
-import {onFxLevels,formatReduction} from '../fx-levels.js?v=0.162.1+20261218T152525370Z';
-import {FX_CHAINS,compactValue,fxChainSections,fxDelayText} from './fx-logic.js?v=0.162.1+20261218T152525370Z';
-import {placeFxEffect} from '../fx-chains.js?v=0.162.1+20261218T152525370Z';
-import {FX_ORDER_ID,readFxOrderDom} from '../fx-chains-dom.js?v=0.162.1+20261218T152525370Z';
+import {openHelp} from '../ui-help-dialog.js?v=0.162.2+20261218T160825411Z';
+import {onPresetState} from '../preset-library-ui.js?v=0.162.2+20261218T160825411Z';
+import {MASTER_FX_RANGE_FORMATS,formatSignedDb} from '../master-fx-format.js?v=0.162.2+20261218T160825411Z';
+import {mountFader} from './fader.js?v=0.162.2+20261218T160825411Z';
+import {mountReadout} from './readout.js?v=0.162.2+20261218T160825411Z';
+import {mountLedToggle} from './led-toggle.js?v=0.162.2+20261218T160825411Z';
+import {createModule,tintBackground} from './module.js?v=0.162.2+20261218T160825411Z';
+import {createMeter} from './meter.js?v=0.162.2+20261218T160825411Z';
+import {meterDisplayFraction} from '../sid-meter-display.js?v=0.162.2+20261218T160825411Z';
+import {onFxLevels,formatReduction} from '../fx-levels.js?v=0.162.2+20261218T160825411Z';
+import {FX_CHAINS,compactValue,fxChainSections,fxDelayText} from './fx-logic.js?v=0.162.2+20261218T160825411Z';
+import {placeFxEffect} from '../fx-chains.js?v=0.162.2+20261218T160825411Z';
+import {FX_ORDER_ID,readFxOrderDom} from '../fx-chains-dom.js?v=0.162.2+20261218T160825411Z';
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);

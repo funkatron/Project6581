@@ -20,7 +20,7 @@
 //  - when the clock is lost, pauses for longer than lostAfterMs, or sends start, the
 //    reference and every count0 are forgotten; the last tempo is held.
 
-import {createMidiClock,MIDI_CLOCK_TICKS_PER_QUARTER} from './midi-clock.js?v=0.162.1+20261218T152525370Z';
+import {createMidiClock,MIDI_CLOCK_TICKS_PER_QUARTER} from './midi-clock.js?v=0.162.2+20261218T160825411Z';
 
 export const TEMPO_SOURCE_KEY='project6581.tempo-source';
 export const CLOCK_OFFSET_KEY='project6581.midi-clock-offset-ms';
