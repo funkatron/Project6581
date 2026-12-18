@@ -14,7 +14,7 @@ const TEXT={
  empty:'No measurement yet.'
 };
 
-export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,getDevice=()=>null,run=runFxProbe,readLoad=readLiveLoad,
+export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,getDevice=()=>null,trace=()=>{},run=runFxProbe,readLoad=readLiveLoad,
  watchLoad=watchLiveLoad,now=()=>globalThis.performance.now(),setTimer=globalThis.setInterval,clearTimer=globalThis.clearInterval}){
  const button=$('fxProbeRun'),report=$('fxProbeReport'),status=$('fxProbeStatus'),liveButton=$('fxProbeLive');
  if(!button||!report)return null;
@@ -59,6 +59,8 @@ export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,getDevic
  async function measure(){
   if(busy)return last;
   busy=true;button.disabled=true;
+  // In the trace, so a dropout during a measurement shows it in its `before` list.
+  trace('effects-cost',{state:'start'});
   try{
    const context=getContext();
    const sampleRate=Number(context?.sampleRate)||48000;
@@ -73,10 +75,11 @@ export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,getDevic
    if(status)status.textContent=TEXT.failed(error?.message||String(error));
   }finally{
    busy=false;button.disabled=false;
+   trace('effects-cost',{state:'done'});
   }
   return last;
  }
  button.addEventListener('click',()=>{void measure()});
  liveButton?.addEventListener('click',()=>{if(timer===null)startLive();else stopLive()});
- return {measure,last:()=>last,startLive,stopLive,watching:()=>timer!==null};
+ return {measure,last:()=>last,startLive,stopLive,watching:()=>timer!==null,measuring:()=>busy};
 }

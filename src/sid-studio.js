@@ -246,7 +246,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 // Setup: current measures the FX page's effects as they are, with Align chains.
-const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext,getDevice:()=>deviceSummary(deviceInfo()),
+const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext,trace:(type,details)=>studioTrace.add(type,details),getDevice:()=>deviceSummary(deviceInfo()),
  getCurrent:()=>{try{return {chains:readFxChainsDom($),align:fxAlign.enabled}}catch{return null}}}),null);
 function traceStudio(type,details={}){
  studioTrace.add(type,details);
@@ -271,7 +271,7 @@ const dropoutWatch=createDropoutWatch({
   return sidContext?{audioSeconds:sidContext.currentTime,running:sidContext.state==='running',visible:document.visibilityState==='visible'}:null;
  },
  details:()=>({chips:sidAudio?.getDiagnosticChipCount?.()??null,threaded:sidAudio?.threadInfo?.workers??0,visualsPaused:visualPaused(),fx:dropoutFxContext(),
-  page:$('workspace')?.dataset.tab??null,playing:dropoutPlaying()}),
+  page:$('workspace')?.dataset.tab??null,playing:dropoutPlaying(),measuringEffects:fxProbeUi?.measuring?.()===true}),
  recent:sinceMs=>dropoutRecentEvents(studioTrace.snapshot().entries,sinceMs,performance.now())
 });
 dropoutWatch.start();
