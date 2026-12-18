@@ -36,6 +36,16 @@
   <div class="preset-actions"><button id="presetSaveConfirm" type="submit">Save</button><button id="presetSaveCancel" type="button">Cancel</button></div>
  </form>
 </dialog>
+<dialog id="diagnosticsSendDialog" aria-labelledby="diagnosticsSendTitle">
+ <form id="diagnosticsSendForm" class="preset-save-form" novalidate>
+  <div class="preset-dialog-header"><h2 id="diagnosticsSendTitle">Send to support</h2></div>
+  <label class="preset-save-name">What went wrong? <textarea id="diagnosticsSendMessage" rows="5" maxlength="4000" required autocomplete="off" aria-describedby="diagnosticsSendStatus"></textarea></label>
+  <label class="preset-save-name">Your email, if you want a reply (optional) <input id="diagnosticsSendReplyTo" type="email" maxlength="254" autocomplete="email" inputmode="email"></label>
+  <p id="diagnosticsSendNote" class="diagnostics-send-note">Sends the diagnostic bundle to help@project6581.com: your device and browser, the studio trace and note log, and the studio's saved settings. No presets or recordings.</p>
+  <output id="diagnosticsSendStatus" role="alert"></output>
+  <div class="preset-actions"><button id="diagnosticsSendConfirm" type="submit">Send</button><button id="diagnosticsSendCancel" type="button">Cancel</button></div>
+ </form>
+</dialog>
 <dialog id="drumKitDialog" aria-labelledby="drumKitDialogTitle">
  <div class="preset-dialog-header"><h2 id="drumKitDialogTitle">Kit library</h2><button type="button" class="help-trigger" data-help="drum-kits" aria-label="Help: drum kits">?</button><button id="drumKitClose" type="button" aria-label="Close kit library">Close</button></div>
  <div class="preset-columns">
@@ -246,7 +256,7 @@
  <div class="ss-diag__side">
   <section class="ss-module ss-diag__mod" aria-labelledby="diagLogTitle">
    <h3 class="ss-module__head" id="diagLogTitle">Log</h3>
-   <div class="ss-diag__row"><label class="ss-diag__toggle ss-diag__wide"><input id="diagnosticsNoteLogging" type="checkbox"> Note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button></div>
+   <div class="ss-diag__row"><label class="ss-diag__toggle ss-diag__wide"><input id="diagnosticsNoteLogging" type="checkbox"> Note events</label><button id="diagnosticsClearTrace" type="button">Clear trace</button><button id="diagnosticsClearAll" type="button">Clear all</button><button id="diagnosticsCopy" type="button">Copy bundle</button><button id="diagnosticsDownload" type="button">Download log</button><button id="diagnosticsSend" type="button">Send to support</button></div>
    <p class="ss-diag__hint">The studio trace is always on. Detailed note events are logged while this page is open.</p>
    <p id="diagnosticsStatus" role="status" class="ss-diag__status"></p>
    <textarea id="diagnosticsCopyFallback" class="diagnostics-copy-fallback" aria-label="Diagnostic bundle for manual copying" readonly hidden></textarea>
