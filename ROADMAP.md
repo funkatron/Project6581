@@ -504,7 +504,7 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 
 - [x] Measure what effects cost: Diagnostics → Effects cost (#417).
 - [x] Effects that are off cost nothing (#418); safety limiter and its 6 ms removed (#419).
-- [ ] iPad and Mac numbers from Effects cost (owner).
+- [ ] iPad and Mac numbers from Effects cost (owner). iPad done (Safari 27, 48 kHz, 2026-12-18): everything on in both chains and the master stage 7.7% load, 26.6 ms; routing alone 4.6%. Mac still to measure.
 - [x] Phase 1: Synth chain, Drums chain and master stage (#421–#424), the Drums chain saved with kits and grooves and the FX page with taller faders (#429), effects reordered by dragging the lane buttons (#430). Device checks open: [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [x] Align chains (X6): a preference, off by default (Edward, 2026-12-17).
 - [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).

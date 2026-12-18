@@ -599,6 +599,7 @@
 .ss-diag__wide{grid-column:1/-1}
 .ss-diag__bar{justify-content:space-between}
 .ss-diag__views{display:flex}
+.ss-diag__device{margin:0 0 0 auto;font:calc(12 * var(--u))/1.3 var(--font-sans);color:var(--ink-muted)}
 .ss-diag__fields{display:grid;gap:calc(6 * var(--u))}
 .ss-diag__field{display:grid;grid-template-columns:calc(92 * var(--u)) minmax(0,1fr);align-items:center;text-align:left;gap:calc(8 * var(--u));white-space:nowrap;min-width:0;font:700 calc(10 * var(--u))/calc(12 * var(--u)) var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted)}
 .ss-diag :is(button,select,.ss-diag__toggle){box-sizing:border-box;min-height:calc(34 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:none;touch-action:manipulation}
