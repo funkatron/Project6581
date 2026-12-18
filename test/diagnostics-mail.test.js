@@ -26,7 +26,7 @@ test('client posts the message, optional reply address and bundle as JSON',async
  let seen;
  const fetchImpl=async(url,init)=>{seen={url,init};return new Response(JSON.stringify({ok:true}),{status:200})};
  const result=await sendDiagnosticsMail({message:'  Clicks on iPad  ',replyTo:' a@b.co ',bundle,fetchImpl});
- assert.deepEqual(result,{ok:true});
+ assert.deepEqual(result,{ok:true,status:200});
  assert.equal(seen.url,DIAGNOSTICS_MAIL_ENDPOINT);
  assert.equal(seen.init.method,'POST');
  assert.deepEqual(JSON.parse(seen.init.body),{message:'Clicks on iPad',bundle,replyTo:'a@b.co'});
@@ -43,12 +43,14 @@ test('client omits a blank reply address and refuses a blank message without cal
 
 test('client reports server error codes and network failures without throwing',async()=>{
  const failing=status=>async()=>new Response(JSON.stringify({ok:false,error:'rate-limited'}),{status});
- assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:failing(429)}),{ok:false,error:'rate-limited'});
- assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:async()=>new Response('<html>',{status:502})}),{ok:false,error:'send-failed'});
- assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:async()=>{throw new TypeError('offline')}}),{ok:false,error:'network'});
+ assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:failing(429)}),{ok:false,error:'rate-limited',status:429,detail:null});
+ assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:async()=>new Response('<html>',{status:502})}),{ok:false,error:'send-failed',status:502,detail:null});
+ assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:async()=>{throw new TypeError('offline')}}),{ok:false,error:'network',status:null,detail:null});
+ const withDetail=async()=>new Response(JSON.stringify({ok:false,error:'send-failed',detail:'E_X'}),{status:502});
+ assert.deepEqual(await sendDiagnosticsMail({message:'x',bundle,fetchImpl:withDetail}),{ok:false,error:'send-failed',status:502,detail:'E_X'});
 });
 
-test('worker emails the bundle to the support address only, as an attachment',async()=>{
+test('worker emails the bundle to the verified support inbox only, as an attachment',async()=>{
  const sent=[];
  const response=await worker.fetch(post({message:'Drums late\nsecond line',replyTo:'me@example.com',bundle,to:'attacker@example.com'}),mailEnv(sent));
  assert.equal(response.status,200);
@@ -98,7 +100,7 @@ test('worker answers 429 when rate limited and 502 when sending fails, without s
  assert.equal(sent.length,0);
  const failed=await worker.fetch(post({message:'x',bundle}),mailEnv(sent,{fail:true}));
  assert.equal(failed.status,502);
- assert.deepEqual(await failed.json(),{ok:false,error:'send-failed'});
+ assert.deepEqual(await failed.json(),{ok:false,error:'send-failed',detail:'E_SENDER_NOT_VERIFIED'});
 });
 
 test('email subject is one short line and the sender never becomes From',()=>{

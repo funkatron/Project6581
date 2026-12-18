@@ -1,9 +1,11 @@
 // Diagnostics mail relay. The static site can't send email, so the "Send to support" dialog posts
-// {message, replyTo?, bundle} here and this Worker emails the bundle to the support address as a
+// {message, replyTo?, bundle} here and this Worker emails the bundle to the support inbox as a
 // JSON attachment through Cloudflare Email Sending. The recipient is fixed in code: this is not
 // an open relay, and nothing in the request can change who receives the mail.
 
-export const SUPPORT_ADDRESS='help@project6581.com';
+// Email Sending on this plan only delivers to verified destination addresses, and help@project6581.com
+// is a forward, not a destination. So the bundle goes to the inbox that help@ forwards to.
+export const SUPPORT_ADDRESS='coj@funkatron.com';
 export const SENDER_ADDRESS='diagnostics@project6581.com';
 // The studio runs on GitHub Pages; PR previews share its origin.
 export const ALLOWED_ORIGINS=['https://funkatron.github.io'];
@@ -98,7 +100,7 @@ export async function handle(request,env){
  }catch(error){
   // Log the code only: the message and bundle stay out of the logs.
   console.error('diagnostics send failed',error?.code??'unknown');
-  return reply(502,{ok:false,error:'send-failed'},origin);
+  return reply(502,{ok:false,error:'send-failed',detail:typeof error?.code==='string'?error.code:null},origin);
  }
 }
 

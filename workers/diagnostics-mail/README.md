@@ -1,6 +1,6 @@
 # Diagnostics mail Worker
 
-Receives the studio's **Send to support** request and emails the diagnostic bundle (as a JSON attachment) to `help@project6581.com` through Cloudflare Email Sending.
+Receives the studio's **Send to support** request and emails the diagnostic bundle (as a JSON attachment) to the support inbox, coj@funkatron.com, through Cloudflare Email Sending. `help@project6581.com` forwards to the same inbox, but Email Sending on this plan only delivers to verified destination addresses, so the Worker sends to the inbox directly.
 
 ## One-time setup
 
@@ -19,7 +19,7 @@ Receives the studio's **Send to support** request and emails the diagnostic bund
 | 403 | `origin-not-allowed` | Not called from the studio's origin |
 | 413 | `bundle-too-large` | Bundle over 4 MiB |
 | 429 | `rate-limited` | More than 3 sends a minute from one IP address |
-| 502 | `send-failed` | Email Sending refused the message |
+| 502 | `send-failed` | Email Sending refused the message; `detail` carries its error code when there is one |
 
 ## Limits and privacy
 

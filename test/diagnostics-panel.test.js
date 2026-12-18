@@ -86,7 +86,8 @@ test('Send to support asks for a message, sends the bundle and closes on success
  const $=id=>ids.includes(id)?node(id):null;
  const posts=[];
  const fetchImpl=async(url,init)=>{posts.push(JSON.parse(init.body));return new Response(JSON.stringify({ok:true}),{status:200})};
- mountDiagnosticsPanel({$,studioTrace:createStudioTraceLog(),sidEventLog:createSidEventLog(),getReportContext:()=>({build:'t'}),fetchImpl,mailEndpoint:'https://example.test/'});
+ const trace=createStudioTraceLog();
+ mountDiagnosticsPanel({$,studioTrace:trace,sidEventLog:createSidEventLog(),getReportContext:()=>({build:'t'}),fetchImpl,mailEndpoint:'https://example.test/'});
  await node('diagnosticsSend').fire('click');
  assert.equal(node('diagnosticsSendDialog').open,true);
  await node('diagnosticsSendForm').fire('submit');
@@ -102,6 +103,8 @@ test('Send to support asks for a message, sends the bundle and closes on success
  assert.equal(node('diagnosticsSendDialog').open,false);
  assert.equal(node('diagnosticsSendMessage').value,'');
  assert.equal(node('diagnosticsSendConfirm').disabled,false);
+ assert.equal(trace.snapshot().entries.at(-1).type,'support-send');
+ assert.equal(trace.snapshot().entries.at(-1).status,200);
 });
 
 test('Send to support keeps the dialog and message open when sending fails',async()=>{
@@ -114,8 +117,9 @@ test('Send to support keeps the dialog and message open when sending fails',asyn
   return nodes.get(id);
  };
  const ids=['diagPanel','diagnosticsSend','diagnosticsSendDialog','diagnosticsSendForm','diagnosticsSendMessage','diagnosticsSendReplyTo','diagnosticsSendStatus','diagnosticsSendConfirm','diagnosticsSendCancel','diagnosticsStatus'];
- mountDiagnosticsPanel({$:id=>ids.includes(id)?node(id):null,studioTrace:createStudioTraceLog(),sidEventLog:createSidEventLog(),
-  fetchImpl:async()=>new Response(JSON.stringify({ok:false,error:'rate-limited'}),{status:429})});
+ const trace=createStudioTraceLog();
+ mountDiagnosticsPanel({$:id=>ids.includes(id)?node(id):null,studioTrace:trace,sidEventLog:createSidEventLog(),
+  fetchImpl:async()=>new Response(JSON.stringify({ok:false,error:'send-failed',detail:'E_X'}),{status:502})});
  await node('diagnosticsSend').fire('click');
  node('diagnosticsSendMessage').value='Still broken';
  await node('diagnosticsSendForm').fire('submit');
@@ -123,4 +127,9 @@ test('Send to support keeps the dialog and message open when sending fails',asyn
  assert.equal(node('diagnosticsSendMessage').value,'Still broken');
  assert.notEqual(node('diagnosticsSendStatus').textContent,'');
  assert.equal(node('diagnosticsSendConfirm').disabled,false);
+ const logged=trace.snapshot().entries.at(-1);
+ assert.equal(logged.type,'support-send-failed');
+ assert.equal(logged.error,'send-failed');
+ assert.equal(logged.status,502);
+ assert.equal(logged.detail,'E_X');
 });
