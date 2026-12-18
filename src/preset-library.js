@@ -451,6 +451,11 @@ function applyEnginePatch(engine,patch={}){
  if(patch.model)engine.model=patch.model;
  if(patch.pan!==undefined)engine.pan=patch.pan;
 }
+/** Wave steps for a factory SID 1–3 sound: rows of [wave, semitones, pulse %, gate]. */
+function waveSteps(rows,{stepMs=20,then='lane'}={}){
+ return {enabled:true,count:rows.length,stepMs,then,
+  steps:rows.map(([wave,semitones=0,pulse=50,gate=true])=>({wave,semitones,pulse,gate}))};
+}
 function factory(id,name,category,patch={}){
  const settings=defaultPresetSettings();
  // Factory sounds leave the drums alone (drum kits plan, K6).
@@ -1239,6 +1244,77 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('high-tom','High Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.05,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:2200,resonance:21,volume:84},performance:{game:{enabled:false}}}),
  // Sweep Kick: a long boom. Starts two and a half octaves up, lands in 45 ms, then sags a fifth.
  factory('sweep-kick','Sweep Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.32,sustain:0,release:.08,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:30},{ms:45,semitones:0},{ms:220,semitones:-7}]}},filter:{cutoff:900,resonance:14,volume:92},performance:{game:{enabled:false}}}),
+ // ── Wave steps on SID 1–3 (each SID's Step segment on SYNTH). All three SIDs layered; every
+ // note starts with its steps, then each SID plays its own wave (or holds the last step) until
+ // the key is let go.
+ // Tracker Steps Lead: SID 1 spits noise and runs octave, fifth, root on pulse; SID 2 is a fast
+ // major arpeggio on saw; SID 3 clicks into a pulse an octave down.
+ factory('tracker-steps-lead','Tracker Steps Lead','Lead',{
+  instrument:{voiceCount:9,unisonCount:3,mode:'mono',detune:12},
+  engines:[
+   {model:6581,pan:-30,voice:{wave:'square',attack:0,decay:.2,sustain:.7,release:.18,pulse:30,pwmDepth:18,pwmRate:3.2,
+    waveSteps:waveSteps([['noise',24,50],['square',12,20],['square',7,30],['square',0,40]],{stepMs:20})},
+    filter:{cutoff:2600,resonance:30,volume:86,mode:'lowpass'}},
+   {model:6581,pan:30,voice:{wave:'sawtooth',attack:0,decay:.16,sustain:.6,release:.16,
+    waveSteps:waveSteps([['sawtooth',0],['sawtooth',4],['sawtooth',7],['sawtooth',12],['sawtooth',7],['sawtooth',4]],{stepMs:40})},
+    filter:{cutoff:3400,resonance:22,volume:72,mode:'lowpass'}},
+   {model:8580,pan:0,voice:{wave:'triangle',attack:0,decay:.3,sustain:.8,release:.2,
+    waveSteps:waveSteps([['noise',0],['square',-12,12]],{stepMs:10})},
+    filter:{cutoff:1800,resonance:10,volume:78,mode:'lowpass'}}
+  ],
+  performance:{routing:{keyboard:'layer',arp:'layer',game:'layer'},arp:{enabled:false},game:{enabled:false}}
+ }),
+ // Step Arp Keys: each key plays a broken chord. SID 1 climbs root-third-fifth-octave on pulse,
+ // SID 2 falls from the octave on saw, SID 3 adds a noise tick to a triangle body.
+ factory('step-arp-keys','Step Arp Keys','Pluck',{
+  instrument:{voiceCount:9,unisonCount:3,mode:'poly',detune:8},
+  engines:[
+   {model:6581,pan:-36,voice:{wave:'square',attack:0,decay:.4,sustain:.25,release:.3,pulse:25,
+    waveSteps:waveSteps([['square',0,25],['square',4,25],['square',7,25],['square',12,25],['square',16,25],['square',19,25],['square',24,25]],{stepMs:30,then:'hold'})},
+    filter:{cutoff:3000,resonance:28,volume:82,mode:'lowpass'}},
+   {model:6581,pan:36,voice:{wave:'sawtooth',attack:0,decay:.4,sustain:.25,release:.3,
+    waveSteps:waveSteps([['sawtooth',12],['sawtooth',7],['sawtooth',4],['sawtooth',0]],{stepMs:30})},
+    filter:{cutoff:2400,resonance:18,volume:70,mode:'lowpass'}},
+   {model:8580,pan:0,voice:{wave:'triangle',attack:0,decay:.5,sustain:.35,release:.35,
+    waveSteps:waveSteps([['noise',12]],{stepMs:10})},
+    filter:{cutoff:5000,resonance:8,volume:76,mode:'lowpass'}}
+  ],
+  performance:{routing:{keyboard:'layer',arp:'layer',game:'layer'},arp:{enabled:false},game:{enabled:false}}
+ }),
+ // Noise Pluck Bass: SID 1 snaps noise into a thin pulse, then saw; SID 2 thumps a pulse and holds
+ // a triangle an octave down (Then: Hold keeps the sub); SID 3 widens its pulse step by step.
+ factory('noise-pluck-bass','Noise Pluck Bass','Bass',{
+  instrument:{voiceCount:9,unisonCount:3,mode:'mono',detune:6},
+  engines:[
+   {model:6581,pan:-20,voice:{wave:'sawtooth',attack:0,decay:.18,sustain:.55,release:.1,
+    waveSteps:waveSteps([['noise',24],['square',0,12],['square',0,24]],{stepMs:10})},
+    filter:{cutoff:900,resonance:46,volume:84,mode:'lowpass'}},
+   {model:6581,pan:20,voice:{wave:'triangle',attack:0,decay:.3,sustain:.8,release:.12,
+    waveSteps:waveSteps([['square',-12,10],['triangle',-12]],{stepMs:20,then:'hold'})},
+    filter:{cutoff:1200,resonance:12,volume:88,mode:'lowpass'}},
+   {model:8580,pan:0,voice:{wave:'square',attack:0,decay:.24,sustain:.6,release:.1,pulse:45,
+    waveSteps:waveSteps([['square',0,6],['square',0,12],['square',0,20],['square',0,28],['square',0,36],['square',0,45]],{stepMs:30,then:'hold'})},
+    filter:{cutoff:700,resonance:30,volume:70,mode:'lowpass'}}
+  ],
+  performance:{routing:{keyboard:'layer',arp:'layer',game:'layer'},arp:{enabled:false},game:{enabled:false}}
+ }),
+ // Glitch Stutter: gaps (gate off) between steps re-trigger the notes. SID 1 stutters a pulse
+ // through octaves, SID 2 answers in the gaps with noise, SID 3 holds a saw an octave down.
+ factory('glitch-stutter','Glitch Stutter','FX',{
+  instrument:{voiceCount:9,unisonCount:3,mode:'mono',detune:0},
+  engines:[
+   {model:6581,pan:-40,voice:{wave:'square',attack:0,decay:.1,sustain:.8,release:.04,pulse:35,
+    waveSteps:waveSteps([['square',0,35],['square',0,35,false],['square',12,20],['square',12,20,false],['square',7,35],['square',7,35,false],['square',24,15],['square',0,35]],{stepMs:60})},
+    filter:{cutoff:3200,resonance:40,volume:80,mode:'lowpass'}},
+   {model:6581,pan:40,voice:{wave:'noise',attack:0,decay:.1,sustain:.5,release:.04,
+    waveSteps:waveSteps([['noise',0,50,false],['noise',12],['noise',0,50,false],['noise',24],['noise',0,50,false],['noise',36],['noise',0,50,false],['noise',12,50,false]],{stepMs:60,then:'hold'})},
+    filter:{cutoff:6000,resonance:20,volume:52,mode:'highpass'}},
+   {model:8580,pan:0,voice:{wave:'sawtooth',attack:0,decay:.4,sustain:.7,release:.2,
+    waveSteps:waveSteps([['sawtooth',-12]],{stepMs:10,then:'hold'})},
+    filter:{cutoff:1400,resonance:36,volume:74,mode:'lowpass'}}
+  ],
+  performance:{routing:{keyboard:'layer',arp:'layer',game:'layer'},arp:{enabled:false},game:{enabled:false}}
+ }),
  // Arcade Tom: a square-wave tom that falls more than an octave while it rings.
  factory('arcade-tom','Arcade Tom','Drums',{voice:{wave:'square',pulse:50,attack:0,decay:.28,sustain:0,release:.07,pitchEnvelope:{enabled:true,interpolation:'linear',end:'hold',points:[{ms:0,semitones:7},{ms:260,semitones:-12}]}},filter:{cutoff:2400,resonance:18,volume:80},performance:{game:{enabled:false}}}),
 ]);
