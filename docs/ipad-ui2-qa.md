@@ -52,7 +52,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] KEY: key, scale and lock change and match the SEQ page's Key & scale controls. BPM: the fader drags relative, double-tap = 120, the readout follows.
 - [ ] Rec and Panic work; recording status and the download link appear under the bar.
 - [ ] ☰ → Full screen enters and exits. Exit using Safari’s gesture and confirm the menu item resets. Check Enable Audio, the keyboard and Prefs in landscape before and after entering full screen.
-- [ ] Prefs shows Engine status, Recording format and About (build info, Audio timing); ☰ Studio → **Diagnostics** opens the diagnostics panel; Preferences and the ☰ Studio button light red when the engine needs a retry.
+- [ ] Prefs shows Engine status, Recording format and About (build info, Audio timing); ☰ Studio → **Diagnostics** (the last row, oscilloscope icon) opens the diagnostics panel; Preferences and the ☰ Studio button light red when the engine needs a retry.
 - [ ] Output without the safety limiter (removed for its 6 ms delay): play loud chords and full-velocity kicks with all effects off. No crackle or harsh clipping, and the loudness is as before. Keys should feel slightly more immediate.
 - [ ] Threaded render suggestion: on a computer that can't keep up (or with six chips under load), after a few seconds of dropouts a black notice at the bottom offers threaded render. Turn on restarts the engine threaded; Not now hides it until reload.
 - [ ] Diagnostics in landscape: Log, Output test and Effects cost sit side by side with the log below; nothing scrolls. Measure 5 s and Measure effects switch the log to their own view.

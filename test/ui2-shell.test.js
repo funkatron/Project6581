@@ -107,7 +107,10 @@ test('Prefs follows the design system under ?ui=2: panel sheet, module headers, 
 test('top bar: rare buttons live in the Studio menu; the patch name never reaches the page tabs',()=>{
  const shell=read('src/ui2/shell.js'),css=read('src/ui2/shell.css');
  assert.match(shell,/left\.append\(menuBtn,save,patch,prev,next\);/,'bar: menu, Save, patch, ▲ ▼');
- assert.match(shell,/menu\.append\(prefs,help,\.\.\.\(mapToggle\?\[mapToggle\]:\[\]\),\.\.\.\(diagnostics\?\[diagnostics\]:\[\]\)\);/,'menu: Preferences, Help, MIDI map, Diagnostics');
+ assert.match(shell,/menu\.append\(prefs,help,\.\.\.\(mapToggle\?\[mapToggle\]:\[\]\)\);/,'menu: Preferences, Help, MIDI map');
+ // Diagnostics is the last row, after Full screen and above the version.
+ assert.ok(shell.indexOf('menu.append(diagnostics)')>shell.indexOf('menu.append(fullscreen)'));
+ assert.ok(shell.indexOf('menu.append(diagnostics)')<shell.indexOf('menu.append(tag)'));
  // Diagnostics is a Studio menu row, no longer a link at the foot of Prefs.
  assert.match(shell,/const diagnostics=\$\('diagnosticsOpen'\);/);
  assert.doesNotMatch(shell,/\$\('diagnosticsOpen'\)\?\.addEventListener\('click',\(\)=>prefsDialog\.close\(\)\)/);

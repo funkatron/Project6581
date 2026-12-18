@@ -69,6 +69,7 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 .ss-shell-menuitem__glyph{flex:none;width:calc(20 * var(--u));text-align:center;font:700 calc(16 * var(--u))/1 var(--font-sans)}
 .ss-shell-menu .ss-shell-menuitem.is-alert .ss-shell-menuitem__glyph{color:var(--led-on)}
 .ss-shell-menu .ss-shell-menuitem[aria-pressed=true]{background:var(--control);color:var(--control-ink)}
+.ss-shell-scope-icon{display:block;width:calc(18 * var(--u));height:calc(15 * var(--u));margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ss-shell-menu .ss-shell-fullscreen__icon{width:calc(15 * var(--u));height:calc(15 * var(--u));gap:calc(4 * var(--u));margin:0 calc(2 * var(--u))}
 .ss-shell-menu .ss-shell-version{margin:calc(4 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u));color:var(--bar-ink);opacity:.6}
 .ss-shell-patch__dirty{margin-left:calc(3 * var(--u));color:var(--accent)}
