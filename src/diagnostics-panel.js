@@ -165,11 +165,18 @@ export function mountDiagnosticsPanel({getDevice=()=>null,
   if(sendConfirm)sendConfirm.disabled=true;
   if(sendStatus)sendStatus.textContent='Sending…';
   refresh();
-  const result=await sendDiagnosticsMail({
-   message:sendMessage.value,replyTo:sendReplyTo?.value??'',
-   bundle:buildBundle(studioTrace,sidEventLog,getReportContext),
+  let bundle=null,result;
+  try{bundle=buildBundle(studioTrace,sidEventLog,getReportContext)}catch(error){
+   result={ok:false,error:'bundle-build',status:null,detail:String(error?.message??error).slice(0,200)};
+  }
+  if(bundle!==null)result=await sendDiagnosticsMail({
+   message:sendMessage.value,replyTo:sendReplyTo?.value??'',bundle,
    endpoint:mailEndpoint,...(fetchImpl?{fetchImpl}:{})
   });
+  // The send outcome goes in the studio trace, so a failure shows in Activity and in the next bundle.
+  studioTrace.add(result.ok?'support-send':'support-send-failed',
+   {...(result.ok?{}:{error:result.error}),status:result.status,detail:result.detail,bundleChars:bundle?.length??null});
+  refresh();
   sending=false;
   if(sendConfirm)sendConfirm.disabled=false;
   if(result.ok){
