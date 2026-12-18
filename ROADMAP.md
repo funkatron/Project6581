@@ -507,7 +507,7 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [ ] iPad and Mac numbers from Effects cost (owner).
 - [x] Phase 1: Synth chain, Drums chain and master stage (#421–#424), the Drums chain saved with kits and grooves and the FX page with taller faders (#429), effects reordered by dragging the lane buttons (#430). Device checks open: [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [x] Align chains (X6): a preference, off by default (Edward, 2026-12-17).
-- [ ] Phase 2: per-SID insert effects.
+- [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).
 
 ## Planned: load and save Game Arp sequences
 
