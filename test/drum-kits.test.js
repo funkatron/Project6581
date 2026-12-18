@@ -149,9 +149,39 @@ import {decodeWavMonoPcm} from '../src/drum-audio-analysis.js';
 import {stepMilliseconds} from '../src/arp-composition.js';
 import {SAMPLE_RATE} from '../scripts/drum-sequence-node-render.mjs';
 
-test('twelve factory kits: the four K2 kits, then eight game and industrial kits',()=>{
+test('factory kits: the four K2 kits, eight game and industrial kits, then Tracker',()=>{
  assert.deepEqual(FACTORY_DRUM_KITS.map(kit=>kit.id),['factory-6581','clean-8580','electro','percussion',
-  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot']);
+  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot','tracker','demo-scene']);
+});
+
+test('the Tracker kit plays wave steps on kick, snare and open hat; the kick holds its last step',()=>{
+ const kit=FACTORY_DRUM_KITS.find(k=>k.id==='tracker');
+ for(const id of ['kick','sn','oh'])assert.equal(kit.lanes[id].voice.waveSteps.enabled,true,id);
+ assert.equal(kit.lanes.kick.voice.waveSteps.then,'hold');
+ assert.equal(kit.lanes.kick.voice.pitchEnvelope.enabled,false,'no pitch envelope under the steps');
+});
+
+test('Demo Scene plays wave steps on every lane',()=>{
+ const kit=FACTORY_DRUM_KITS.find(k=>k.id==='demo-scene');
+ for(const id of DRUM_LANE_IDS)assert.equal(kit.lanes[id].voice.waveSteps.enabled,true,id);
+});
+
+test('the clap and flam lanes use gate gaps to retrigger inside one hit',()=>{
+ for(const [kitId,lane] of [['power-station','sn'],['lofi-noise','sn'],['space-march','sn'],['boss-fight','sn']]){
+  const voice=FACTORY_DRUM_KITS.find(k=>k.id===kitId).lanes[lane].voice;
+  const used=voice.waveSteps.steps.slice(0,voice.waveSteps.count);
+  assert.ok(used.some(step=>!step.gate)&&used.some(step=>step.gate),kitId+' '+lane);
+ }
+});
+
+test('Arcade Blaster and Glitch Bot play wave steps; Glitch Bot steps carry the pitch alone',()=>{
+ const kit=id=>FACTORY_DRUM_KITS.find(k=>k.id===id);
+ for(const id of ['kick','sn'])assert.equal(kit('arcade-blaster').lanes[id].voice.waveSteps.enabled,true,'arcade '+id);
+ for(const id of ['kick','sn','oh']){
+  const voice=kit('glitch-bot').lanes[id].voice;
+  assert.equal(voice.waveSteps.enabled,true,'glitch '+id);
+  assert.equal(voice.pitchEnvelope.enabled,false,'glitch '+id+' has no pitch envelope under the steps');
+ }
 });
 
 test('every kit lane plays a factory Drums sound and every drum SID is an 8580',()=>{
