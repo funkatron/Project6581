@@ -426,9 +426,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.pitchEnvelopes.set(register,{baseFrequency,points:points.map(p=>({ms:p.ms,semitones:p.semitones})),
       interpolation,end,startFrame:null,lastFrequency:null,vibrato:this.validVibrato(data.vibrato),vibratoPhase:0,
       glide:this.validGlide(data.glide?.semitones,data.glide?.ms),
-      waveSteps:Math.floor(register/0x20)>=DRUM_CHIP_START?this.validWaveSteps(data.steps):null});
+      waveSteps:this.validWaveSteps(data.steps)});
   }
-  // Drum wave steps (drum-wave-steps.js waveStepsCommand): register values per step.
+  // Wave steps (drum-wave-steps.js waveStepsCommand) on any SID: register values per step. On SID 1–3
+  // the note's pitch-envelope-stop (key up) ends them, so a step never opens a released note's gate.
   validWaveSteps(w){
     if(!w||typeof w!=='object'||!Array.isArray(w.steps)||w.steps.length<1||w.steps.length>8)return null;
     const byte=v=>Number.isInteger(v)&&v>=0&&v<=255,pw=v=>Number.isInteger(v)&&v>=0&&v<=4095;

@@ -143,8 +143,9 @@ export class UnisonSidController {
    // The gate opens at the glide's start pitch; the worklet then slides to `tuned`.
    this.chip(slot).noteOn(this.voice(slot),glideMs>0?tuned+glideSemitones:tuned,parameters);
    let envelope=parameters.pitchEnvelope?.enabled===true?parameters.pitchEnvelope:null;
-   // Drum wave steps run with the pitch envelope in the worklet (drum-wave-steps.js).
-   const steps=isDrumChip(chip)?waveStepsCommand(parameters.waveSteps,parameters):null;
+   // Wave steps (drum-wave-steps.js) run with the pitch envelope in the worklet, on every SID:
+   // drum lanes and, since 2026-12-18, SID 1–3 notes (they stop with the note's pitch-envelope-stop).
+   const steps=waveStepsCommand(parameters.waveSteps,parameters);
    if(steps)envelope={...(envelope??FLAT_PITCH_ENVELOPE),steps};
    const wantsVibrato=pitch&&(pitch.vibratoDepth>0||parameters.pitchLfo===true);
    // Started only when something moves the pitch: an envelope, vibrato, glide or a pitch LFO (`pitchLfo`, set by the page).

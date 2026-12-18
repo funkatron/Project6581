@@ -63,10 +63,17 @@ function field(doc,label,className=''){
 }
 
 /**
- * @param {object} options host (the DRUMS page element), $ (id lookup), onHelp, doc, win
+ * The SYNTH page reuses the steps pop-up for SID 1–3 (its Step segment): it passes its own sids,
+ * findSteps, column and rerender (a v1 node and the event it fires after rebuilding).
+ * @param {object} options host (the DRUMS page element), $ (id lookup), onHelp, doc, win;
+ *   sids: [{sid,name,tint}] by index (DRUM_SIDS); findSteps(index): that SID's `.drum-steps`
+ *   fieldset; column: the selector of the opener's column; rerender: {target,event}, or false
+ *   (the page calls refresh()); help: help keys by kind
  * @returns {{open(kind,bus,from), close(), element, readonly isOpen, readonly kind, readonly bus}}
  */
-export function createDrumSheet({host,$=id=>globalThis.document.getElementById(id),onHelp,doc=globalThis.document,win=globalThis.window}={}){
+export function createDrumSheet({host,$=id=>globalThis.document.getElementById(id),onHelp,doc=globalThis.document,win=globalThis.window,
+ sids=DRUM_SIDS,findSteps=index=>$('drumBusPanel'+index)?.querySelector('.drum-steps'),column='.ss-dsid',
+ rerender=null,help:helpKeys=HELP}={}){
  const scrim=el(doc,'div','ss-pitchsheet__scrim ss-dsheet__scrim ss-dsheet__scrim--clear');
  scrim.hidden=true;
  const sheet=el(doc,'section','ss-dsheet ss-dsheet--pop');
@@ -89,7 +96,8 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  host.append(scrim,sheet);
 
  let kind=null,bus=0,opener=null;
- const spec=()=>DRUM_SIDS[bus];
+ const stepSets=[];
+ const spec=()=>sids[bus];
 
  // ── Bodies ──
  function adoptLfo(){
@@ -140,8 +148,11 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   return svg;
  }
  function adoptSteps(){
-  const set=$('drumBusPanel'+bus)?.querySelector('.drum-steps');
+  // Opening another SID's steps takes the body's fieldset out of the page: keep it, so that
+  // SID's steps come back when its pop-up opens again (v1 does not rebuild the card for that).
+  const set=findSteps(bus)??stepSets[bus];
   if(!set)return;
+  stepSets[bus]=set;
   if(!set.classList.contains('ss-dsheet-steps')){
    set.classList.add('ss-dsheet-steps');
    set.querySelector('legend')?.classList.add('ss-native-hidden');
@@ -190,7 +201,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  }
  function adopt(){
   if(sheet.hidden)return;
-  const full=TITLES[kind]+' · SID '+spec().sid+' '+spec().name;
+  const full=TITLES[kind]+' · SID '+spec().sid+(spec().name?' '+spec().name:'');
   title.textContent=full;
   sheet.setAttribute('aria-label',full);
   sheet.dataset.kind=kind;
@@ -206,7 +217,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   if(!opener?.getBoundingClientRect||!host.getBoundingClientRect||!sheet.getBoundingClientRect)return;
   const size=sheet.getBoundingClientRect();
   const spot=placeDrumSheet({kind,host:host.getBoundingClientRect(),chip:opener.getBoundingClientRect(),
-   column:opener.closest?.('.ss-dsid')?.getBoundingClientRect()??null,width:size.width,height:size.height});
+   column:opener.closest?.(column)?.getBoundingClientRect()??null,width:size.width,height:size.height});
   sheet.style.setProperty('left',spot.left+'px');
   sheet.style.setProperty('bottom',spot.bottom+'px');
   const hostBox=host.getBoundingClientRect(),chipBox=opener.getBoundingClientRect();
@@ -221,7 +232,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   }
  }
 
- help.addEventListener('click',()=>onHelp?.(HELP[kind]??'drum-sids'));
+ help.addEventListener('click',()=>onHelp?.(helpKeys[kind]??'drum-sids'));
  close.addEventListener('click',()=>api.close());
  scrim.addEventListener('click',()=>api.close());
  // Esc closes from anywhere while open: v1 rebuilds can drop focus to the page body.
@@ -230,14 +241,15 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   event.preventDefault();
   api.close();
  };
- const panel=$('drumPanel');
- panel?.addEventListener('drum-sids-rendered',()=>{if(kind!=='lfo')adopt()});
+ // rerender false: the page calls refresh() itself once it has adopted the rebuilt nodes.
+ const rebuilt=rerender===false?null:rerender??{target:$('drumPanel'),event:'drum-sids-rendered'};
+ rebuilt?.target?.addEventListener(rebuilt.event,()=>{if(kind!=='lfo')adopt()});
  $('drumLfoControls')?.addEventListener('drum-lfo-rendered',()=>{if(kind==='lfo')adopt()});
 
  const api={
-  /** kind: lfo or steps; bus 0–2 (SID 4–6); from: the chip, focused again on close. */
+  /** kind: lfo or steps; bus: an index into sids (0–2: SID 4–6 on DRUMS); from: the chip, focused again on close. */
   open(nextKind,nextBus,from=null){
-   if(!TITLES[nextKind]||!Number.isInteger(nextBus)||nextBus<0||nextBus>2)return;
+   if(!TITLES[nextKind]||!Number.isInteger(nextBus)||!sids[nextBus])return;
    kind=nextKind;bus=nextBus;opener=from;
    sheet.style.removeProperty('left');sheet.style.removeProperty('bottom');
    scrim.hidden=false;
@@ -259,6 +271,8 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
    kind=null;opener=null;
    back?.focus?.();
   },
+  /** Adopt the open body again (after a v1 rebuild). */
+  refresh(){adopt()},
   element:sheet,
   get isOpen(){return !sheet.hidden},
   get kind(){return kind},

@@ -63,7 +63,16 @@ report('drum SID columns',await page.evaluate(audit,'.ss-drums-sids'));
 for(const [kind,bus] of [['penv',0],['penv',1],['penv',2],['lfo',2],['steps',0]]){
  await page.locator('.ss-dsid[data-drum-bus="'+bus+'"] '+(kind==='steps'?'.ss-dsid__steps':'[data-chip="'+kind+'"]')).click();
  await page.waitForTimeout(300);
- report('drum '+kind+' panel SID '+(bus+4),await page.evaluate(audit,'.ss-dsheet'));
+ report('drum '+kind+' panel SID '+(bus+4),await page.evaluate(audit,'#drumPanel .ss-dsheet'));
+ await page.keyboard.press('Escape');
+ await page.waitForTimeout(200);
+}
+// SYNTH: the steps pop-up from each SID's Step segment.
+await page.evaluate(()=>document.getElementById('tabVoice').click());
+for(const chip of [0,1,2]){
+ await page.locator('.ss-synth-group[data-engine="'+chip+'"] .ss-synth-step').click();
+ await page.waitForTimeout(300);
+ report('synth steps panel SID '+(chip+1),await page.evaluate(audit,'#voicePanel .ss-dsheet'));
  await page.keyboard.press('Escape');
  await page.waitForTimeout(200);
 }

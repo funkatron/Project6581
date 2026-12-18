@@ -24,6 +24,7 @@ import {WAVE_ICONS,ASSIGN_LABELS,DETUNE_DEFAULT,ENVELOPE_BOX,formatCents,synthFa
  LFO_TARGET_LABELS_LONG} from './synth-logic.js?v=__BUILD_ID__';
 import {createLfoPicker} from './lfo-picker.js?v=__BUILD_ID__';
 import {createPitchSheet,pitchSummary} from './pitch-sheet.js?v=__BUILD_ID__';
+import {createDrumSheet} from './drum-sheet.js?v=__BUILD_ID__';
 import {pitchReadoutSummary} from '../pitch-vibrato.js?v=__BUILD_ID__';
 import {mountMonitor} from './monitor.js?v=__BUILD_ID__';
 import {LFO_TARGETS} from '../lfo-modulation.js?v=__BUILD_ID__';
@@ -319,6 +320,13 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   r.button.setAttribute('aria-label',engineName(chip)+' pitch: '+(text==='Off'?'off':text+', envelope '+pitchSummary(template,sheet.points(chip)))+'. Opens the pitch designer');
  });
  const sheet=createPitchSheet({doc,host:page,onHelp,onChange:()=>renderPitchReadouts()});
+ // Wave steps: the Step segment opens the DRUMS steps pop-up (drum-sheet.js) beside its SID's
+ // oscillator group, on that SID's tint (board "Wave steps on SYNTH", A).
+ const stepsSheet=createDrumSheet({host:page,$,onHelp,doc,win,
+  sids:SYNTH_CHIPS.map(chip=>({sid:chip+1,name:'',tint:engineTint(chip)})),
+  findSteps:chip=>stepsSets[chip],column:'.ss-synth-group',
+  rerender:false,help:{steps:'synth-wave-steps'}});
+ const stepsSets=[];
  SYNTH_CHIPS.forEach(chip=>{
   const button=el(doc,'button','ss-readout ss-synth-penv');
   button.type='button';
@@ -385,7 +393,30 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   };
   if(wave){
    const sw=mountSwitch(wave,{label:'Wave',name:name+' waveform',icons:WAVE_ICONS,inset:true,doc});
+   sw.element.classList.add('ss-synth-wave');
    column.osc.run.append(sw.element);
+   // One joined vertical group, as on the drum SIDs: the four waves, then Step (lit while the
+   // wave steps are on; opens their pop-up). The radios keep their own radiogroup.
+   const steps=card.querySelector('fieldset.drum-steps');
+   stepsSets[chip]=steps??null;
+   const seg=el(doc,'div','ss-seg ss-seg--v ss-synth-waveseg');
+   const radios=sw.element.querySelector('.ss-switch__opts');
+   for(const b of sw.buttons)b.classList.add('ss-seg__opt');
+   radios.before(seg);
+   seg.append(radios);
+   if(steps){
+    const on=steps.querySelector('[data-steps-prop="enabled"]');
+    const step=el(doc,'button','ss-seg__opt ss-synth-step','Step');
+    step.type='button';
+    step.dataset.steps='1';
+    step.setAttribute('aria-haspopup','dialog');
+    step.setAttribute('aria-label',name+' wave steps');
+    const lit=()=>step.dataset.on=String(on?.getAttribute('aria-pressed')==='true');
+    steps.addEventListener('drum-steps-change',lit);
+    lit();
+    step.addEventListener('click',()=>stepsSheet.open('steps',chip,step));
+    seg.append(step);
+   }
   }
   for(const spec of specs.oscillator)adoptFader(spec,column.osc.run);
   for(const spec of specs.envelope)adoptFader(spec,column.env.run);
@@ -605,11 +636,11 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  };
  bindBandInputs();
  for(const type of ['input','change'])detuneInput.addEventListener(type,updateBands);
- enginesHost.addEventListener('sid-engines-rendered',()=>{adopted=adoptAll();bindBandInputs();updateBands()});
+ enginesHost.addEventListener('sid-engines-rendered',()=>{adopted=adoptAll();bindBandInputs();updateBands();stepsSheet.refresh()});
  lfoHost?.addEventListener('lfo-panel-rendered',adoptLfos);
  adoptLfos();
 
- return {element:page,assign,detune,voiceCount,unison,stopLevels,stopGates,stopMuteSolo,sheet,monitor,get lfos(){return lfoColumns},
+ return {element:page,assign,detune,voiceCount,unison,stopLevels,stopGates,stopMuteSolo,sheet,stepsSheet,monitor,get lfos(){return lfoColumns},
   get columns(){return adopted},
   /** Re-adopts from the current cards (the render event does this automatically). */
   readopt(){adopted=adoptAll();return adopted}};

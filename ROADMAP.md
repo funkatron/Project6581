@@ -471,7 +471,7 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [x] Kits travel with grooves, and with presets saved with **Include drum kit and pattern**; old grooves keep their saved kit. Groove files now carry SID 4–6 model, boost and filter (`drumSids`, K4b); grooves saved before that still load (SID 4 only, from `drumEngine`).
 - [x] Eight game and industrial kits (12 factory kits in all): Arcade Blaster, Boss Fight, Space March, Lo-Fi Noise, Factory Floor, Power Station, Scrapyard and Glitch Bot. Each lane reshapes a factory drum sound (combined SID waves, ADSR, pulse width, stepped or falling pitch envelopes); Factory Floor and Glitch Bot also move a drum filter with an LFO. Drafts until the listening pass (K5).
 - [x] Eleven factory grooves, each a pattern with a factory kit, read-only beside My grooves in the Groove library; groove ▲ ▼ step through them first ([plan](agents/factory-grooves-plan.md)). Edward's first listening pass revised eight of them (G2).
-- [ ] Drum "wave steps": a per-hit table of up to 8 frames (waveform, pitch, pulse width), so drum sounds can switch waveform frame by frame like classic SID drums. See [drum reference notes](agents/drum-reference-notes.md).
+- [x] Drum "wave steps": a per-hit table of up to 8 frames (waveform, pitch, pulse width, gate), so drum sounds can switch waveform frame by frame like classic SID drums. See [drum reference notes](agents/drum-reference-notes.md). The Steps segment in each drum SID's wave row opens them; factory kits use them (#443). SID 1–3 got the same steps for synth notes: the **Step** segment under each SID's waves (board "Wave steps on SYNTH", A).
 - [x] User kits: save the current lanes as a named kit; import/export. My kits in the Kit picker and the **Kit library** (Kits…) with Save, Save as…, Rename, Delete, Export, Export all and Import… (K8 #367, K9 #368, K10 #369). iPad check open.
 - [x] Synth presets leave out the drums unless saved with **Include drum kit and pattern** (remembered); factory sounds no longer change the drums (K6 #365, K7 #366). iPad check open.
 
@@ -489,6 +489,14 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [x] A **Drafts** section in each load/save dialog (Preset library, Kit library, grooves), most recent first; keep up to **20** drafts, dropping the oldest.
 - [x] **Save draft** in one click: it asks for a name (the draft's name, ready to edit) and saves it as a normal preset, kit or groove.
 - [x] Loading keeps the drum pattern and the synth sequence playing, so sounds can be switched mid-phrase.
+
+## Planned: advanced mode (full SID control)
+
+**Pinned (owner, 2026-12-18):** a mode for detailed work on everything the SID can do, beyond the everyday pages.
+
+- [ ] A full-sheet designer with tabs, like the pitch designer: wave steps as their own tab (board "Wave steps on SYNTH", option D), beside the pitch envelope and vibrato.
+- [ ] Edit each oscillator of a SID on its own (wave, pulse width, ring and sync per voice), not only the SID as a whole.
+- [ ] Today's pop-ups stay for quick edits: the SYNTH Step segment and the drum Steps segment open the steps pop-up.
 
 ## Planned: separate effect chains and insert effects
 

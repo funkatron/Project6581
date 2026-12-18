@@ -6,6 +6,7 @@ import {defaultWaveSteps,normalizeWaveSteps,waveStepsCommand,waveStepsMillisecon
 import {drumReleaseMilliseconds} from '../src/drum-lane-trigger.js';
 import {createDrumPlayer} from '../src/drum-player.js';
 import {defaultDrumKit,validateDrumKit} from '../src/drum-step-sequencer.js';
+import {UnisonSidController} from '../src/unison-sid-controller.js';
 
 const on=(extra={})=>({...defaultWaveSteps(),enabled:true,...extra});
 
@@ -91,11 +92,35 @@ test('the worklet plays each step for its length, then gives the lane its wave b
  assert.equal(controls().length,3,'written once');
 });
 
-test('steps are ignored on melodic SIDs and when malformed',()=>{
+test('a SID 1–3 note plays its steps, and letting go of the key stops them',()=>{
+ const h=worklet();
+ const steps=waveStepsCommand(on({count:2,stepMs:20,steps:[{wave:'noise',semitones:0,pulse:50,gate:true},{wave:'square',semitones:0,pulse:50,gate:true}]}),{wave:'sawtooth',pulse:50});
+ h.send({type:'pitch-envelope-start',register:0,baseFrequency:1000,points:[{ms:0,semitones:0}],interpolation:'linear',end:'hold',steps});
+ const controls=()=>h.writes.filter(([reg])=>reg===4).map(([,value])=>value);
+ h.render(0);
+ assert.deepEqual(controls(),[0x81]);
+ h.send({type:'pitch-envelope-stop',register:0});
+ h.render(960);
+ h.render(1920);
+ assert.deepEqual(controls(),[0x81],'no step after the key is let go');
+});
+
+test('malformed steps are ignored',()=>{
  const h=worklet();
  const steps=waveStepsCommand(on({count:1}),{wave:'triangle'});
- h.send({type:'pitch-envelope-start',register:0,baseFrequency:1000,points:[{ms:0,semitones:0}],interpolation:'linear',end:'hold',steps});
  h.send({type:'pitch-envelope-start',register:0x80,baseFrequency:1000,points:[{ms:0,semitones:0}],interpolation:'linear',end:'hold',steps:{...steps,stepMs:'x'}});
  h.render(0);
- assert.equal(h.writes.filter(([reg])=>reg===4||reg===0x84).length,0);
+ assert.equal(h.writes.filter(([reg])=>reg===0x84).length,0);
+});
+
+test('a SID 1–3 note sends its steps with its pitch start; no steps, no pitch start',()=>{
+ const starts=[];
+ const sid=new UnisonSidController(()=>{},{voiceCount:3,unisonCount:1,mode:'poly',onPitchStart:(slot,note,envelope)=>starts.push(envelope)});
+ const sound={wave:'sawtooth',attack:.01,decay:.1,sustain:.8,release:.2,pulse:50};
+ sid.noteOn(60,sound,{chipMask:[0]});
+ assert.equal(starts.length,0);
+ sid.noteOn(64,{...sound,waveSteps:on({count:3})},{chipMask:[0]});
+ assert.equal(starts.length,1);
+ assert.equal(starts[0].steps.steps.length,3);
+ assert.equal(starts[0].steps.laneControl,0x21,'Then: back to the sawtooth, gate on');
 });

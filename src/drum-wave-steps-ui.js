@@ -12,10 +12,11 @@ export const formatStepPitch = (value) => (value > 0 ? '+' : '') + Math.round(va
 
 /**
  * @param {HTMLElement} host
- * @param {object} options getSteps() → the lane's waveSteps; applySteps(next); name ('SID 4 kick')
+ * @param {object} options getSteps() → the lane's waveSteps; applySteps(next); name ('SID 4 kick');
+ *   laneLabel: the Then option that goes back to the sound's own wave ('Lane wave' on drums)
  * @returns {{element:HTMLElement, sync():void}}
  */
-export function mountWaveStepsEditor(host, {getSteps, applySteps, name = 'Drum', doc = globalThis.document} = {}) {
+export function mountWaveStepsEditor(host, {getSteps, applySteps, name = 'Drum', laneLabel = THEN_NAMES.lane, doc = globalThis.document} = {}) {
   const el = (tag, className = '', text = '') => {
     const node = doc.createElement(tag);
     if (className) node.className = className;
@@ -56,7 +57,7 @@ export function mountWaveStepsEditor(host, {getSteps, applySteps, name = 'Drum',
   };
   const count = select('count', 'count', Array.from({length: WAVE_STEP_MAX}, (_, i) => [i + 1, String(i + 1)]));
   const length = select('stepMs', 'step length', WAVE_STEP_MS.map((ms) => [ms, ms + ' ms']));
-  const then = select('then', 'then', WAVE_STEP_THEN.map((value) => [value, THEN_NAMES[value]]));
+  const then = select('then', 'then', WAVE_STEP_THEN.map((value) => [value, value === 'lane' ? laneLabel : THEN_NAMES[value]]));
   const top = el('div', 'drum-steps-top');
   top.append(on, count, length, then);
 
