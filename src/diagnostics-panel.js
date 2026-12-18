@@ -1,6 +1,7 @@
 import {formatSidDiagnosticReport} from './sid-event-log.js?v=__BUILD_ID__';
 import {formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
 import {formatDiagnosticActivityText} from './diagnostics-format.js?v=__BUILD_ID__';
+import {sendDiagnosticsMail,describeSendError,DIAGNOSTICS_MAIL_ENDPOINT} from './diagnostics-mail.js?v=__BUILD_ID__';
 
 const EDITOR_TABS=['voice','play','drum','fx','lab'];
 
@@ -44,7 +45,8 @@ function downloadText(filename,text){
 }
 
 export function mountDiagnosticsPanel({getDevice=()=>null,
- $,studioTrace,sidEventLog,getReportContext,updateAudioTimingReport
+ $,studioTrace,sidEventLog,getReportContext,updateAudioTimingReport,
+ mailEndpoint=DIAGNOSTICS_MAIL_ENDPOINT,fetchImpl
 }={}){
  if(!$||!studioTrace||!sidEventLog)throw new TypeError('mountDiagnosticsPanel requires $, studioTrace, and sidEventLog');
  const panel=$('diagPanel');
@@ -137,6 +139,45 @@ export function mountDiagnosticsPanel({getDevice=()=>null,
   const stamp=new Date().toISOString().replace(/\.\d{3}Z$/,'Z').replace(/:/g,'-');
   downloadText(`project6581-diagnostics-${stamp}.json`,buildBundle(studioTrace,sidEventLog,getReportContext));
   if(status)status.textContent='Diagnostic bundle downloaded.';
+ });
+ // Send to support: asks what went wrong, then emails the same bundle that Download log saves.
+ const sendDialog=$('diagnosticsSendDialog');
+ const sendMessage=$('diagnosticsSendMessage');
+ const sendReplyTo=$('diagnosticsSendReplyTo');
+ const sendStatus=$('diagnosticsSendStatus');
+ const sendConfirm=$('diagnosticsSendConfirm');
+ let sending=false;
+ $('diagnosticsSend')?.addEventListener('click',()=>{
+  if(sendStatus)sendStatus.textContent='';
+  sendDialog?.showModal?.();
+  sendMessage?.focus();
+ });
+ $('diagnosticsSendCancel')?.addEventListener('click',()=>{if(!sending)sendDialog?.close()});
+ $('diagnosticsSendForm')?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(sending)return;
+  if(!sendMessage?.value.trim()){
+   if(sendStatus)sendStatus.textContent=describeSendError('message-required');
+   sendMessage?.focus();
+   return;
+  }
+  sending=true;
+  if(sendConfirm)sendConfirm.disabled=true;
+  if(sendStatus)sendStatus.textContent='Sending…';
+  refresh();
+  const result=await sendDiagnosticsMail({
+   message:sendMessage.value,replyTo:sendReplyTo?.value??'',
+   bundle:buildBundle(studioTrace,sidEventLog,getReportContext),
+   endpoint:mailEndpoint,...(fetchImpl?{fetchImpl}:{})
+  });
+  sending=false;
+  if(sendConfirm)sendConfirm.disabled=false;
+  if(result.ok){
+   sendMessage.value='';
+   if(sendStatus)sendStatus.textContent='';
+   sendDialog?.close();
+   if(status)status.textContent='Diagnostic bundle sent to support.';
+  }else if(sendStatus)sendStatus.textContent=describeSendError(result.error);
  });
  // Main editor tabs exit diagnostics without leaving a stale data-tab value.
  for(const id of ['tabVoice','tabPlay','tabDrum','tabFx','tabLab'])

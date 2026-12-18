@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createStudioTraceLog} from '../src/studio-trace-log.js';
+import {createSidEventLog} from '../src/sid-event-log.js';
 
 test('diagnostics panel is footer-driven and not in the tab bar',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -68,4 +70,57 @@ test('opening Diagnostics shows which device this is, on every view',async()=>{
  assert.equal(node('diagnosticsDevice').hidden,false);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/<div class="ss-diag__bar">.*<p id="diagnosticsDevice"/);
+});
+
+test('Send to support asks for a message, sends the bundle and closes on success',async()=>{
+ const {mountDiagnosticsPanel}=await import('../src/diagnostics-panel.js');
+ const nodes=new Map();
+ const node=id=>{
+  if(!nodes.has(id)){const attrs={},listeners={};nodes.set(id,{id,hidden:false,value:'',textContent:'',disabled:false,open:false,attrs,listeners,
+   setAttribute(k,v){attrs[k]=v},getAttribute(k){return attrs[k]},addEventListener(t,f){(listeners[t]??=[]).push(f)},focus(){},
+   showModal(){this.open=true},close(){this.open=false},
+   async fire(t,event={preventDefault(){}}){for(const f of listeners[t]??[])await f(event)}})}
+  return nodes.get(id);
+ };
+ const ids=['diagPanel','diagnosticsSend','diagnosticsSendDialog','diagnosticsSendForm','diagnosticsSendMessage','diagnosticsSendReplyTo','diagnosticsSendStatus','diagnosticsSendConfirm','diagnosticsSendCancel','diagnosticsStatus'];
+ const $=id=>ids.includes(id)?node(id):null;
+ const posts=[];
+ const fetchImpl=async(url,init)=>{posts.push(JSON.parse(init.body));return new Response(JSON.stringify({ok:true}),{status:200})};
+ mountDiagnosticsPanel({$,studioTrace:createStudioTraceLog(),sidEventLog:createSidEventLog(),getReportContext:()=>({build:'t'}),fetchImpl,mailEndpoint:'https://example.test/'});
+ await node('diagnosticsSend').fire('click');
+ assert.equal(node('diagnosticsSendDialog').open,true);
+ await node('diagnosticsSendForm').fire('submit');
+ assert.equal(posts.length,0);
+ assert.equal(node('diagnosticsSendDialog').open,true);
+ node('diagnosticsSendMessage').value='Notes stick';
+ node('diagnosticsSendReplyTo').value='me@example.com';
+ await node('diagnosticsSendForm').fire('submit');
+ assert.equal(posts.length,1);
+ assert.equal(posts[0].message,'Notes stick');
+ assert.equal(posts[0].replyTo,'me@example.com');
+ assert.equal(typeof JSON.parse(posts[0].bundle).studioTrace,'object');
+ assert.equal(node('diagnosticsSendDialog').open,false);
+ assert.equal(node('diagnosticsSendMessage').value,'');
+ assert.equal(node('diagnosticsSendConfirm').disabled,false);
+});
+
+test('Send to support keeps the dialog and message open when sending fails',async()=>{
+ const {mountDiagnosticsPanel}=await import('../src/diagnostics-panel.js');
+ const nodes=new Map();
+ const node=id=>{
+  if(!nodes.has(id)){const listeners={};nodes.set(id,{id,hidden:false,value:'',textContent:'',disabled:false,open:false,listeners,
+   setAttribute(){},getAttribute(){},addEventListener(t,f){(listeners[t]??=[]).push(f)},focus(){},showModal(){this.open=true},close(){this.open=false},
+   async fire(t,event={preventDefault(){}}){for(const f of listeners[t]??[])await f(event)}})}
+  return nodes.get(id);
+ };
+ const ids=['diagPanel','diagnosticsSend','diagnosticsSendDialog','diagnosticsSendForm','diagnosticsSendMessage','diagnosticsSendReplyTo','diagnosticsSendStatus','diagnosticsSendConfirm','diagnosticsSendCancel','diagnosticsStatus'];
+ mountDiagnosticsPanel({$:id=>ids.includes(id)?node(id):null,studioTrace:createStudioTraceLog(),sidEventLog:createSidEventLog(),
+  fetchImpl:async()=>new Response(JSON.stringify({ok:false,error:'rate-limited'}),{status:429})});
+ await node('diagnosticsSend').fire('click');
+ node('diagnosticsSendMessage').value='Still broken';
+ await node('diagnosticsSendForm').fire('submit');
+ assert.equal(node('diagnosticsSendDialog').open,true);
+ assert.equal(node('diagnosticsSendMessage').value,'Still broken');
+ assert.notEqual(node('diagnosticsSendStatus').textContent,'');
+ assert.equal(node('diagnosticsSendConfirm').disabled,false);
 });
