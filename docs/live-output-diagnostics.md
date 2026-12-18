@@ -84,6 +84,7 @@ Diagnostics watches the audio clock against real time once a second. When the au
 
 - `seconds`, `lostMs`, `worstRatio`: how long it lasted, how much audio was lost, and the worst second (0.9 = 10% short).
 - `pageLateMs`: how late the page's own once-a-second check ran. A large value means the page itself was busy at the same time (a redraw, a preset load); near 0 means the audio fell behind on its own.
+- `stalls`: whether the whole page was held up during the same seconds. `frameGapMaxMs` is the longest time between two animation frames (null when none went over 50 ms), `framesOver50ms` how many did. `longTasks` lists script that ran over 50 ms (`{count, maxMs, totalMs}`), or null where the browser does not report it (Safari). A frame gap about as long as `lostMs` means the tab as a whole stopped, usually the system or browser rather than the studio; a gap with long tasks means the studio's own script was busy; no gap means the audio fell behind on its own.
 - `page`: the page that was open (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
 - `playing`: whether drums, the arp or a phrase were playing.
 - `fx`: how many effects were on in each chain, and their delay.
