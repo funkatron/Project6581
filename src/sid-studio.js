@@ -75,7 +75,7 @@ import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {fxDiagnostics,storageUsage,storedSettings,traceStorageFailures} from "./diagnostic-context.js?v=__BUILD_ID__";
-import {createDropoutWatch} from "./dropout-watch.js?v=__BUILD_ID__";
+import {createDropoutWatch,dropoutRecentEvents} from "./dropout-watch.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
 import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,mountClockPortPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createClockPortFilter,readClockPort} from "./midi-clock-port.js?v=__BUILD_ID__";
@@ -270,9 +270,15 @@ const dropoutWatch=createDropoutWatch({
   if(sidContext!==dropoutContext){dropoutContext=sidContext;dropoutWatch.reset()}
   return sidContext?{audioSeconds:sidContext.currentTime,running:sidContext.state==='running',visible:document.visibilityState==='visible'}:null;
  },
- details:()=>({chips:sidAudio?.getDiagnosticChipCount?.()??null,threaded:sidAudio?.threadInfo?.workers??0,visualsPaused:visualPaused(),fx:dropoutFxContext()})
+ details:()=>({chips:sidAudio?.getDiagnosticChipCount?.()??null,threaded:sidAudio?.threadInfo?.workers??0,visualsPaused:visualPaused(),fx:dropoutFxContext(),
+  page:$('workspace')?.dataset.tab??null,playing:dropoutPlaying()}),
+ recent:sinceMs=>dropoutRecentEvents(studioTrace.snapshot().entries,sinceMs,performance.now())
 });
 dropoutWatch.start();
+// What was playing at the time of a dropout.
+function dropoutPlaying(){
+ return {drums:drum.running===true,arp:performanceArp.gameOn===true,phrase:Boolean(synthPhrasePlaying())};
+}
 // The effects at the time of a dropout: what is on in each chain and the delay it adds.
 function dropoutFxContext(){
  try{
@@ -2041,6 +2047,8 @@ releaseMidiNotes=midiInput.releaseAll;
   let tab=workspace.dataset.tab;
   new MutationObserver(()=>{
    if(workspace.dataset.tab===tab)return;
+   // Page changes go in the trace: a dropout entry lists what happened just before it.
+   studioTrace.add('page',{tab:workspace.dataset.tab});
    const wasDrums=tab==='drum',isDrums=workspace.dataset.tab==='drum';
    tab=workspace.dataset.tab;
    if(wasDrums===isDrums||!midiKnobsActive)return;
