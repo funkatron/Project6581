@@ -76,6 +76,7 @@ import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_I
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {fxDiagnostics,storageUsage,storedSettings,traceStorageFailures} from "./diagnostic-context.js?v=__BUILD_ID__";
 import {createDropoutWatch,dropoutRecentEvents} from "./dropout-watch.js?v=__BUILD_ID__";
+import {createPageStalls} from "./page-stalls.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
 import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,mountClockPortPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createClockPortFilter,readClockPort} from "./midi-clock-port.js?v=__BUILD_ID__";
@@ -263,7 +264,11 @@ const threadedSuggest=guard.part('Threaded render suggestion',()=>mountThreadedS
  accept:()=>requestThreadedRender({enabled:true}),
  trace:(type,details)=>studioTrace.add(type,details)
 }));
+// Page stalls: whether the whole page was held up at the same time as a dropout.
+const pageStalls=createPageStalls();
+pageStalls.start();
 const dropoutWatch=createDropoutWatch({
+ stalls:(fromMs,toMs)=>pageStalls.between(fromMs,toMs),
  trace:(type,details)=>studioTrace.add(type,details),
  onShort:run=>threadedSuggest?.offer(run),
  read:()=>{

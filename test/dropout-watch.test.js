@@ -40,7 +40,7 @@ test('a run of short windows is logged once, when the audio keeps up again',()=>
  assert.equal(s.logged.length,1);
  const [type,d]=s.logged[0];
  assert.equal(type,'audio-dropout');
- assert.deepEqual(d,{seconds:2,lostMs:300,worstRatio:0.8,pageLateMs:0,chips:6,before:[]});
+ assert.deepEqual(d,{seconds:2,lostMs:300,worstRatio:0.8,pageLateMs:0,stalls:null,chips:6,before:[]});
  assert.equal(watch.stats().dropouts,1);
  assert.equal(watch.stats().lostMs,300);
 });
@@ -118,4 +118,33 @@ test('the studio traces page changes and gives each dropout its page, playback a
  assert.match(studio,/recent:sinceMs=>dropoutRecentEvents\(studioTrace\.snapshot\(\)\.entries,sinceMs,performance\.now\(\)\)/);
  assert.match(studio,/page:\$\('workspace'\)\?\.dataset\.tab\?\?null,playing:dropoutPlaying\(\),measuringEffects:fxProbeUi\?\.measuring\?\.\(\)===true/);
  assert.match(studio,/mountFxProbe\(\{\$,getContext:\(\)=>sidContext,trace:\(type,details\)=>studioTrace\.add\(type,details\)/);
+});
+
+test('a dropout asks for page stalls over the seconds that fell short',()=>{
+ const s={wall:0,audio:0,logged:[],asked:[]};
+ const watch=createDropoutWatch({now:()=>s.wall,read:()=>({audioSeconds:s.audio,running:true,visible:true}),
+  trace:(type,d)=>s.logged.push(d),stalls:(from,to)=>{s.asked.push([from,to]);return {frameGapMaxMs:60}}});
+ const step=(wallMs,audioMs)=>{s.wall+=wallMs;s.audio+=audioMs/1000;watch.sample()};
+ watch.sample();
+ step(1000,1000);
+ step(1000,900);step(1000,900);
+ step(1000,1000);
+ assert.deepEqual(s.asked,[[1000,3000]]);
+ assert.deepEqual(s.logged[0].stalls,{frameGapMaxMs:60});
+});
+
+test('a failing stalls reader leaves stalls null',()=>{
+ let wall=0,audio=0;const logged=[];
+ const watch=createDropoutWatch({now:()=>wall,read:()=>({audioSeconds:audio,running:true,visible:true}),
+  trace:(type,d)=>logged.push(d),stalls:()=>{throw new Error('x')}});
+ watch.sample();
+ wall+=1000;audio+=0.5;watch.sample();
+ wall+=1000;audio+=1;watch.sample();
+ assert.equal(logged[0].stalls,null);
+});
+
+test('the studio gives the dropout watch its page stalls',()=>{
+ const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
+ assert.match(studio,/const pageStalls=createPageStalls\(\);\npageStalls\.start\(\);/);
+ assert.match(studio,/stalls:\(fromMs,toMs\)=>pageStalls\.between\(fromMs,toMs\)/);
 });

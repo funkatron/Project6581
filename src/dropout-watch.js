@@ -9,6 +9,8 @@
 //   other than notes), taken when the run starts, before note lines push them out of the trace;
 // - pageLateMs: how late the page's own once-a-second check ran during the run. A late check
 //   means the page itself was busy (a large redraw, a preset load), not only the audio.
+// - stalls: page stalls over the same seconds (stalls(fromMs, toMs), from page-stalls.js): the
+//   longest gap between animation frames, and long tasks where the browser reports them.
 
 const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,keep:20,beforeMs:5000,intervalMs:1000});
 
@@ -16,10 +18,11 @@ const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,ke
  * @param {object} o now() wall ms; read() → {audioSeconds, running, visible} or null; trace(type, details);
  *   details() extra fields for each logged dropout (chips, threaded render, visuals);
  *   recent(sinceMs) studio events since that wall time, for `before` (list of {type, ...});
+ *   stalls(fromMs, toMs) page stalls over the run's seconds, or null;
  *   onShort(run) after each short window, with the run so far: {seconds, clockRatio, worstRatio}
  * @returns {{sample(), start(), reset(), stats()}}
  */
-export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),recent:recentEvents=()=>[],onShort=()=>{},...options}={}){
+export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),recent:recentEvents=()=>[],stalls=()=>null,onShort=()=>{},...options}={}){
  const {threshold,minWindowMs,maxWindowMs,keep,beforeMs,intervalMs}={...DEFAULTS,...options};
  let last=null,run=null;
  // The newest dropouts with their context, kept apart from the trace (note lines push old entries out of it).
@@ -30,8 +33,10 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
   totals.dropouts++;
   totals.lostMs+=run.lostMs;
   totals.lastAt=run.startedAt;
+  let pageStalls=null;
+  try{pageStalls=stalls(run.fromMs,run.toMs)??null}catch{pageStalls=null}
   const entry={seconds:+(run.wallMs/1000).toFixed(1),lostMs:Math.round(run.lostMs),worstRatio:+run.worst.toFixed(3),
-   pageLateMs:Math.round(run.pageLateMs),...details(),before:run.before};
+   pageLateMs:Math.round(run.pageLateMs),stalls:pageStalls,...details(),before:run.before};
   trace('audio-dropout',entry);
   recent.push({at:new Date(run.startedAt).toISOString(),...entry});
   if(recent.length>keep)recent.shift();
@@ -59,9 +64,9 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
     if(!run){
      let before=[];
      try{before=recentEvents(prev.at-beforeMs).slice(-8)}catch{before=[]}
-     run={startedAt:Date.now(),wallMs:0,lostMs:0,worst:ratio,pageLateMs:0,before};
+     run={startedAt:Date.now(),fromMs:prev.at,toMs:at,wallMs:0,lostMs:0,worst:ratio,pageLateMs:0,before};
     }
-    run.wallMs+=wallMs;run.lostMs+=wallMs-audioMs;run.worst=Math.min(run.worst,ratio);
+    run.toMs=at;run.wallMs+=wallMs;run.lostMs+=wallMs-audioMs;run.worst=Math.min(run.worst,ratio);
     run.pageLateMs=Math.max(run.pageLateMs,wallMs-intervalMs);
     onShort({seconds:run.wallMs/1000,clockRatio:1-run.lostMs/run.wallMs,worstRatio:run.worst});
    }else close();
