@@ -1,5 +1,5 @@
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {FX_EFFECTS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_EFFECTS,FX_EFFECT_LATENCY_MS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,fxChainLatencyMs,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
 
 /**
@@ -44,8 +44,57 @@ export const FX_PROBE_CASES=Object.freeze([
  // the master stage on both, then the guard. 'current' is what the FX page holds now.
  {id:'setup-off',label:'Setup: all off',setup:'off',guard:true},
  {id:'setup-current',label:'Setup: current',setup:'current',guard:true},
- {id:'setup-all',label:'Setup: all on',setup:'all',guard:true}
+ {id:'setup-all',label:'Setup: all on',setup:'all',guard:true},
+ // Your setup part by part: each chain and the master stage alone, then each effect that is on alone.
+ {id:'parts',parts:true,guard:true}
 ]);
+
+const EFFECT_LABELS=Object.freeze({distortion:'Distortion',phaser:'Phaser',delay:'Delay',compressor:'Compressor',limiter:'Limiter'});
+const MASTER_EFFECTS=Object.freeze(['compressor','limiter']);
+const effectLabel=(chain,name)=>name==='phaser'&&chain.phaser.mode==='flanger'?'Flanger':EFFECT_LABELS[name];
+const keepOnly=(chain,names)=>{
+ const copy=structuredClone(chain);
+ for(const name of Object.keys(EFFECT_LABELS))if(copy[name]&&!names.includes(name))copy[name].enabled=false;
+ return copy;
+};
+
+/**
+ * Setup cases for the current FX page, part by part: the Synth chain, the Drums chain and the
+ * master stage each alone (the rest off), then each effect that is on, alone with its own
+ * settings. A part with nothing on is left out. [] when `current` is not given.
+ */
+export function partCases(current){
+ const now=setupChains('current',current);
+ if(!now)return [];
+ const off=setupChains('off');
+ const cases=[];
+ for(const [key,title] of [['synth','Synth'],['drums','Drums']]){
+  const on=FX_EFFECTS.filter(name=>now[key][name].enabled);
+  if(!on.length)continue;
+  cases.push({id:'part-'+key,label:title+' chain',setup:'current',chains:{...off,[key]:now[key]}});
+  if(on.length>1)for(const name of on)
+   cases.push({id:'part-'+key+'-'+name,label:title+': '+effectLabel(now[key],name),setup:'current',chains:{...off,[key]:keepOnly(now[key],[name])}});
+ }
+ const onMaster=MASTER_EFFECTS.filter(name=>now.master[name].enabled);
+ if(onMaster.length){
+  cases.push({id:'part-master',label:'Master stage',setup:'current',chains:{...off,master:now.master}});
+  if(onMaster.length>1)for(const name of onMaster)
+   cases.push({id:'part-master-'+name,label:'Master: '+EFFECT_LABELS[name],setup:'current',chains:{...off,master:keepOnly(now.master,[name])}});
+ }
+ return cases;
+}
+
+/** The delay each part of the current setup adds, worked out from the settings (no measurement): ms. */
+export function setupLatencyMs(current){
+ const now=setupChains('current',current);
+ if(!now)return null;
+ const align=fxAlignDelaysMs(now.synth,now.drums,now.align);
+ const master=MASTER_EFFECTS.reduce((total,name)=>total+(now.master[name].enabled?FX_EFFECT_LATENCY_MS[name]:0),0);
+ const synth=fxChainLatencyMs(now.synth)+align.synth,drums=fxChainLatencyMs(now.drums)+align.drums;
+ const on=chain=>FX_EFFECTS.filter(name=>chain[name].enabled).map(name=>effectLabel(chain,name));
+ return {synth,drums,master,total:Math.max(synth,drums)+master,
+  on:{synth:on(now.synth),drums:on(now.drums),master:MASTER_EFFECTS.filter(name=>now.master[name].enabled).map(name=>EFFECT_LABELS[name])}};
+}
 
 /** Synth chain, Drums chain and master stage for a setup case; null for 'current' without one. */
 export function setupChains(kind,current=null){
@@ -144,6 +193,7 @@ export async function runFxProbe({OfflineContext=globalThis.OfflineAudioContext,
  now=()=>globalThis.performance.now(),onProgress=()=>{},current=null,cases:wanted=FX_PROBE_CASES}={}){
  // Setup cases carry their chains; 'current' is left out when the page's effects are not given.
  const cases=wanted.flatMap(probeCase=>{
+  if(probeCase.parts)return partCases(current).map(part=>({...part,guard:probeCase.guard,part:true}));
   if(!probeCase.setup)return [probeCase];
   const chains=setupChains(probeCase.setup,current);
   return chains?[{...probeCase,chains}]:[];
@@ -173,14 +223,16 @@ export async function runFxProbe({OfflineContext=globalThis.OfflineAudioContext,
    }
    const renderMsPerSecond=best/seconds;
    rows.push({id:probeCase.id,label:probeCase.label,latencyMs,...(chains?{chainLatencyMs:chains}:{}),
-    renderMsPerSecond,loadPercent:renderMsPerSecond/10});
+    ...(probeCase.part?{part:true}:{}),renderMsPerSecond,loadPercent:renderMsPerSecond/10});
   }catch(error){
-   rows.push({id:probeCase.id,label:probeCase.label,error:error?.message||String(error)});
+   rows.push({id:probeCase.id,label:probeCase.label,...(probeCase.part?{part:true}:{}),error:error?.message||String(error)});
   }
  }
  const base=rows.find(row=>row.id==='direct'&&!row.error);
  for(const row of rows)if(!row.error)row.extraLoadPercent=base?row.loadPercent-base.loadPercent:null;
- return {sampleRate,seconds,rows};
+ // parts: how many part rows were asked for; null when the FX page's effects were not given.
+ const parts=wanted.some(probeCase=>probeCase.parts)&&current?.chains?cases.filter(probeCase=>probeCase.part).length:null;
+ return {sampleRate,seconds,rows,parts};
 }
 
 const pad=(text,width)=>String(text).padEnd(width);
@@ -192,19 +244,22 @@ export function formatFxProbe(report,live=null){
   'Effects cost at '+report.sampleRate+' Hz',
   pad('',21)+padLeft('latency',9)+padLeft('load',8)+padLeft('extra',8)
  ];
+ let partsHead=false;
  for(const row of report.rows){
+  if(row.part&&!partsHead){partsHead=true;lines.push('','Your setup, part by part (the rest off)')}
   if(row.error){lines.push(pad(row.label,21)+' failed: '+row.error);continue}
   const latency=row.latencyMs===null?'silent':row.latencyMs.toFixed(2)+' ms';
   const extra=row.extraLoadPercent===null||row.id==='direct'?'':(row.extraLoadPercent>=0?'+':'')+row.extraLoadPercent.toFixed(2)+'%';
   lines.push(pad(row.label,21)+padLeft(latency,9)+padLeft(row.loadPercent.toFixed(2)+'%',8)+padLeft(extra,8));
  }
+ if(report.parts===0)lines.push('','Your setup, part by part: no effects are on.');
  lines.push('');
  lines.push('latency: how late a click comes out.');
  lines.push('load: render time as a share of real time, measured offline on this device ('+report.seconds+' s per case).');
  lines.push('extra: load above the reference.');
  lines.push('An effect that is off is not processed; "All off" is the cost of the routing alone. The output guard is always on.');
  lines.push('Setup: both chains and the master stage together, as the studio runs them (current: the FX page now, with Align chains). Its latency is the later chain.');
- for(const row of report.rows)if(row.chainLatencyMs){
+ for(const row of report.rows)if(row.chainLatencyMs&&!row.part){
   const ms=value=>value===null?'silent':value.toFixed(2)+' ms';
   lines.push(row.label+': Synth '+ms(row.chainLatencyMs.synth)+', Drums '+ms(row.chainLatencyMs.drums));
  }
@@ -234,4 +289,46 @@ export function readLiveLoad(context,{interval=1,timeoutMs=2500,setTimer=globalT
   catch{finish(null);return}
   setTimer(()=>finish(null),timeoutMs);
  });
+}
+
+/**
+ * Keeps reading the live audio thread's load once a second, where the browser reports it
+ * (AudioContext.renderCapacity). Returns stop(), or null where the browser has no reading.
+ */
+export function watchLiveLoad(context,onUpdate){
+ const capacity=context?.renderCapacity;
+ if(!capacity||typeof capacity.start!=='function')return null;
+ const handler=event=>onUpdate({averageLoad:Number(event.averageLoad)||0,peakLoad:Number(event.peakLoad)||0,underrunRatio:Number(event.underrunRatio)||0});
+ try{capacity.addEventListener('update',handler);capacity.start({updateInterval:1})}
+ catch{try{capacity.removeEventListener('update',handler)}catch{/* best effort */}return null}
+ return ()=>{try{capacity.removeEventListener('update',handler);capacity.stop()}catch{/* best effort */}};
+}
+
+const percent=value=>(value*100).toFixed(1)+'%';
+const ms=value=>value.toFixed(1)+' ms';
+
+/**
+ * The live block at the top of the Effects cost read-out.
+ * @param {object} o load: renderCapacity reading or null (unsupported: false); clockRatio: audio
+ *   clock over wall clock for the last second, or null; setup: setupLatencyMs(); outputMs: the
+ *   device's own output latency in ms, or null; running: whether the audio is running.
+ */
+export function formatLiveView({load=null,clockRatio=null,setup=null,outputMs=null,running=true}={}){
+ const lines=['Live (updates every second)'];
+ if(!running){lines.push('Audio is not running: play a note to start it.');return lines.join('\n')}
+ if(load===false)lines.push('Audio thread load: this browser does not report it.');
+ else if(load)lines.push('Audio thread load: '+percent(load.averageLoad)+' average, '+percent(load.peakLoad)+' peak'+
+  (load.underrunRatio>0?', '+percent(load.underrunRatio)+' of blocks late':', no late blocks'));
+ else lines.push('Audio thread load: waiting for a reading…');
+ if(clockRatio!==null)lines.push('Audio keeping up: '+percent(Math.min(1,clockRatio))+(clockRatio<0.97?'  (falling behind: sound drops out)':''));
+ if(setup){
+  const list=names=>names.length?names.join(', '):'off';
+  lines.push('Effects on now:');
+  lines.push(pad('  Synth chain',16)+padLeft(ms(setup.synth),9)+'  '+list(setup.on.synth));
+  lines.push(pad('  Drums chain',16)+padLeft(ms(setup.drums),9)+'  '+list(setup.on.drums));
+  lines.push(pad('  Master stage',16)+padLeft(ms(setup.master),9)+'  '+list(setup.on.master));
+  lines.push('Effects delay: '+ms(setup.total)+(outputMs!==null?' + device output '+ms(outputMs)+' = '+ms(setup.total+outputMs):''));
+  lines.push('Chain delays include Align chains when it is on. Change an effect and watch the figures move.');
+ }
+ return lines.join('\n');
 }

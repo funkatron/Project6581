@@ -97,6 +97,7 @@ export function mountDiagnosticsPanel({
  // A measurement shows its report in the big screen.
  $('outputDiagnosticMeasure')?.addEventListener('click',()=>showView('measurement'));
  $('fxProbeRun')?.addEventListener('click',()=>showView('fx'));
+ $('fxProbeLive')?.addEventListener('click',()=>showView('fx'));
  $('diagnosticsOpen')?.addEventListener('click',openPanel);
  $('diagnosticsBack')?.addEventListener('click',closePanel);
  const syncNoteLogging=()=>{
