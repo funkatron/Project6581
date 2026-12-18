@@ -214,3 +214,19 @@ test('Watch live adds the live block on top of the report and stops when it is h
  assert.equal(nodes.fxProbeLive.attrs['aria-pressed'],'false');
  assert.equal(nodes.fxProbeReport.textContent,'No measurement yet.');
 });
+
+test('a measurement is marked in the trace and reports itself as running',async()=>{
+ const make=()=>{const listeners=[];return {hidden:false,textContent:'',disabled:false,setAttribute(){},getClientRects:()=>[1],
+  addEventListener:(t,fn)=>listeners.push(fn),click(){listeners.forEach(fn=>fn())}}};
+ const nodes={fxProbeRun:make(),fxProbeReport:make(),fxProbeStatus:make()};
+ const traced=[];let release;let seenWhileRunning=null;
+ const ui=mountFxProbe({$:id=>nodes[id],trace:(type,d)=>traced.push(type+':'+d.state),
+  run:()=>new Promise(resolve=>{release=resolve})});
+ const done=ui.measure();
+ seenWhileRunning=ui.measuring();
+ release({sampleRate:48000,seconds:1,rows:[],parts:null});
+ await done;
+ assert.equal(seenWhileRunning,true);
+ assert.equal(ui.measuring(),false);
+ assert.deepEqual(traced,['effects-cost:start','effects-cost:done']);
+});

@@ -116,5 +116,6 @@ test('the studio traces page changes and gives each dropout its page, playback a
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  assert.match(studio,/studioTrace\.add\('page',\{tab:workspace\.dataset\.tab\}\)/);
  assert.match(studio,/recent:sinceMs=>dropoutRecentEvents\(studioTrace\.snapshot\(\)\.entries,sinceMs,performance\.now\(\)\)/);
- assert.match(studio,/page:\$\('workspace'\)\?\.dataset\.tab\?\?null,playing:dropoutPlaying\(\)/);
+ assert.match(studio,/page:\$\('workspace'\)\?\.dataset\.tab\?\?null,playing:dropoutPlaying\(\),measuringEffects:fxProbeUi\?\.measuring\?\.\(\)===true/);
+ assert.match(studio,/mountFxProbe\(\{\$,getContext:\(\)=>sidContext,trace:\(type,details\)=>studioTrace\.add\(type,details\)/);
 });

@@ -87,5 +87,6 @@ Diagnostics watches the audio clock against real time once a second. When the au
 - `page`: the page that was open (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
 - `playing`: whether drums, the arp or a phrase were playing.
 - `fx`: how many effects were on in each chain, and their delay.
+- `measuringEffects`: true when Diagnostics → Effects cost was measuring. Its offline rendering competes with playback for the processor, so a dropout then is expected; `before` also lists `effects-cost` start and done.
 - `before`: up to 8 things the studio did in the 5 s before it started (page changes, preset and kit loads, settings), with how many seconds before.
 - `chips`, `threaded`, `visualsPaused`: the engine settings at the time.
