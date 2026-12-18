@@ -117,6 +117,7 @@ test('a setup row reports its later chain as its latency and lists both chains',
   {id:'setup-current',label:'Setup: current',latencyMs:12,chainLatencyMs:{synth:0,drums:12},loadPercent:3,extraLoadPercent:2.9}]});
  assert.match(text,/Setup: current +12\.00 ms/);
  assert.match(text,/Setup: current: Synth 0\.00 ms, Drums 12\.00 ms/);
+ assert.match(formatFxProbe({sampleRate:48000,seconds:1,rows:[]},null,'iPad · Safari 27.0.1'),/^Effects cost at 48000 Hz on iPad · Safari 27\.0\.1/);
 });
 
 /** A setup with distortion and delay on the Synth chain, nothing on Drums, the master limiter on. */

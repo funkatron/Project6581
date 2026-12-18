@@ -14,7 +14,7 @@ const TEXT={
  empty:'No measurement yet.'
 };
 
-export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,run=runFxProbe,readLoad=readLiveLoad,
+export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,getDevice=()=>null,run=runFxProbe,readLoad=readLiveLoad,
  watchLoad=watchLiveLoad,now=()=>globalThis.performance.now(),setTimer=globalThis.setInterval,clearTimer=globalThis.clearInterval}){
  const button=$('fxProbeRun'),report=$('fxProbeReport'),status=$('fxProbeStatus'),liveButton=$('fxProbeLive');
  if(!button||!report)return null;
@@ -64,8 +64,9 @@ export function mountFxProbe({$,getContext=()=>null,getCurrent=()=>null,run=runF
    const sampleRate=Number(context?.sampleRate)||48000;
    const live=context?.state==='running'?readLoad(context):Promise.resolve(null);
    const result=await run({sampleRate,current:getCurrent(),onProgress:label=>{if(status)status.textContent=TEXT.running(label)}});
-   last={...result,live:await live,measuredAt:new Date().toISOString()};
-   reportText=formatFxProbe(result,last.live);
+   const device=getDevice();
+   last={...result,live:await live,device,measuredAt:new Date().toISOString()};
+   reportText=formatFxProbe(result,last.live,device);
    show();
    if(status)status.textContent=TEXT.done;
   }catch(error){

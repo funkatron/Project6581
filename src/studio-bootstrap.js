@@ -1,3 +1,4 @@
+import {deviceInfo} from './device-info.js?v=__BUILD_ID__';
 import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
 import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
@@ -33,7 +34,7 @@ export function bootSidStudio(){
    field:document.getElementById('startupDiagnosticsReport'),
    clipboard:navigator.clipboard,
    getReport:()=>formatStudioTraceReport(studioTrace.snapshot(),{
-    build:document.getElementById('buildInfo')?.textContent,browser:navigator.userAgent,route:location.pathname,
+    build:document.getElementById('buildInfo')?.textContent,browser:navigator.userAgent,device:deviceInfo(),route:location.pathname,
    }),
   });
  }

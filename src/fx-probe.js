@@ -239,9 +239,9 @@ const pad=(text,width)=>String(text).padEnd(width);
 const padLeft=(text,width)=>String(text).padStart(width);
 
 /** The report as fixed-width text for the Diagnostics read-out. */
-export function formatFxProbe(report,live=null){
+export function formatFxProbe(report,live=null,device=null){
  const lines=[
-  'Effects cost at '+report.sampleRate+' Hz',
+  'Effects cost at '+report.sampleRate+' Hz'+(device?' on '+device:''),
   pad('',21)+padLeft('latency',9)+padLeft('load',8)+padLeft('extra',8)
  ];
  let partsHead=false;

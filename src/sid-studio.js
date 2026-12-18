@@ -1,3 +1,4 @@
+import {deviceInfo,deviceSummary} from "./device-info.js?v=__BUILD_ID__";
 import {distortionPresenceDefault} from './master-fx.js?v=__BUILD_ID__';
 import {synthSidMute} from './synth-sid-mute.js?v=__BUILD_ID__';
 import {createSidEventLog} from './sid-event-log.js?v=__BUILD_ID__';
@@ -222,7 +223,7 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
  getSidAudio:()=>sidAudio,getSidContext:()=>sidContext,
  getReportContext:()=>({
-  build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
+  build:$('buildInfo').textContent,browser:navigator.userAgent,device:deviceInfo(),route:location.pathname,
   selectedSidModel:Number($('chip').value),activeSidModel,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
   baseLatencyMs:Number.isFinite(sidContext?.baseLatency)?sidContext.baseLatency*1000:null,
@@ -231,8 +232,8 @@ const {updateAudioTimingReport}=mountAudioTimingPanel({
  })
 });
 const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
- $,studioTrace,sidEventLog,getReportContext:()=>({
-  build:$('buildInfo').textContent,browser:navigator.userAgent,route:location.pathname,
+ $,getDevice:()=>deviceSummary(deviceInfo()),studioTrace,sidEventLog,getReportContext:()=>({
+  build:$('buildInfo').textContent,browser:navigator.userAgent,device:deviceInfo(),route:location.pathname,
   selectedSidModel:Number($('chip').value),activeSidModel,forcedSidModel:force8580.model,audioOutput:audioOutput.snapshot(),outputLayout:outputLayout.snapshot(),audioBuffer:audioBuffer.snapshot(),audioSampleRate:audioSampleRate.snapshot(),
   threadedRender:sidAudio?.threadInfo??null,
   contextState:sidContext?.state??'unavailable',sampleRate:sidContext?.sampleRate??null,
@@ -245,7 +246,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 // Setup: current measures the FX page's effects as they are, with Align chains.
-const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext,
+const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext,getDevice:()=>deviceSummary(deviceInfo()),
  getCurrent:()=>{try{return {chains:readFxChainsDom($),align:fxAlign.enabled}}catch{return null}}}),null);
 function traceStudio(type,details={}){
  studioTrace.add(type,details);

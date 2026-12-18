@@ -43,7 +43,7 @@ function downloadText(filename,text){
  setTimeout(()=>URL.revokeObjectURL(url),0);
 }
 
-export function mountDiagnosticsPanel({
+export function mountDiagnosticsPanel({getDevice=()=>null,
  $,studioTrace,sidEventLog,getReportContext,updateAudioTimingReport
 }={}){
  if(!$||!studioTrace||!sidEventLog)throw new TypeError('mountDiagnosticsPanel requires $, studioTrace, and sidEventLog');
@@ -62,6 +62,9 @@ export function mountDiagnosticsPanel({
   if(timingView&&$('audioTimingSummary'))timingView.textContent=$('audioTimingSummary').textContent;
  }
  function openPanel(){
+  // Which device this is, on every view (iPad Safari reports itself as a Mac).
+  const device=$('diagnosticsDevice');
+  if(device){const text=getDevice();device.textContent=text?'Device: '+text:'';device.hidden=!text}
   const workspace=$('workspace');
   const current=workspace?.dataset.tab;
   if(current&&EDITOR_TABS.includes(current))returnTab=current;
