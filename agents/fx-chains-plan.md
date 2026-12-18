@@ -155,7 +155,7 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 - The engine has to expose each chip's sound; today it exposes the mix and two stems. That is a change to the WASM core and a rebuild.
 - Each SID would get a short insert chain, not the full five: for example drive, a filter or EQ, and a send level to the group's delay.
 - Six short chains cost roughly six times one effect each, on top of the group chains. The iPad measurement decides whether this is affordable.
-- It gets its own plan section and slices once the two chains work and the iPad numbers are in.
+- Planned (not scheduled) in [fx-sid-inserts-plan.md](fx-sid-inserts-plan.md): Drive + EQ on all six SIDs, saved in the patch (SID 1–3) and the kit (SID 4–6), with a pop-up from each SID.
 
 ## 7. Slices (assuming the proposed answers)
 

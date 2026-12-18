@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_PROBE_CASES,PROBE_CLICK_FRAME,setupChains,fillTestSignal,firstArrival,formatFxProbe,probeSettings,readLiveLoad,runFxProbe} from '../src/fx-probe.js';
+import {FX_PROBE_CASES,PROBE_CLICK_FRAME,setupChains,fillTestSignal,firstArrival,formatFxProbe,formatLiveView,partCases,probeSettings,readLiveLoad,runFxProbe,setupLatencyMs,watchLiveLoad} from '../src/fx-probe.js';
+import {mountFxProbe} from '../src/fx-probe-ui.js';
 import {validateMasterFx} from '../src/master-fx.js';
 
 test('probe settings switch on only the named effects and stay valid',()=>{
- for(const probeCase of FX_PROBE_CASES.filter(item=>!item.setup)){
+ for(const probeCase of FX_PROBE_CASES.filter(item=>!item.setup&&!item.parts)){
   const fx=validateMasterFx(probeSettings(probeCase.effects));
   for(const name of ['distortion','compressor','delay','limiter'])
    assert.equal(fx[name].enabled,probeCase.effects.includes(name),probeCase.id+' '+name);
@@ -116,4 +117,99 @@ test('a setup row reports its later chain as its latency and lists both chains',
   {id:'setup-current',label:'Setup: current',latencyMs:12,chainLatencyMs:{synth:0,drums:12},loadPercent:3,extraLoadPercent:2.9}]});
  assert.match(text,/Setup: current +12\.00 ms/);
  assert.match(text,/Setup: current: Synth 0\.00 ms, Drums 12\.00 ms/);
+});
+
+/** A setup with distortion and delay on the Synth chain, nothing on Drums, the master limiter on. */
+function sampleSetup(align=false){
+ const off=setupChains('off');
+ off.synth.distortion.enabled=true;off.synth.delay.enabled=true;off.master.limiter.enabled=true;
+ return {chains:{synth:off.synth,drums:off.drums,master:off.master},align};
+}
+
+test('part cases: each chain and the master stage alone, then each effect that is on',()=>{
+ assert.deepEqual(partCases(null),[]);
+ const cases=partCases(sampleSetup());
+ assert.deepEqual(cases.map(item=>item.label),['Synth chain','Synth: Distortion','Synth: Delay','Master stage']);
+ const [chain,distortion]=cases;
+ assert.ok(chain.chains.synth.distortion.enabled&&chain.chains.synth.delay.enabled);
+ assert.ok(!chain.chains.master.limiter.enabled,'a chain part has the master stage off');
+ assert.ok(distortion.chains.synth.distortion.enabled&&!distortion.chains.synth.delay.enabled);
+ assert.ok(cases[3].chains.master.limiter.enabled&&!cases[3].chains.synth.distortion.enabled);
+ assert.ok(cases.every(item=>item.label.length<=21&&item.setup==='current'));
+ assert.deepEqual(partCases({chains:{},align:false}),[],'nothing on: no parts');
+});
+
+test('the probe lists the parts after the setup rows and says when nothing is on',async()=>{
+ const Off=class{constructor(c,frames,rate){this.sampleRate=rate;this.destination={}}
+  createBuffer(){return {getChannelData:()=>new Float32Array(8)}}
+  createBufferSource(){return {connect(){},start(){}}}
+  startRendering(){return Promise.resolve({getChannelData:()=>new Float32Array(8)})}};
+ const cases=FX_PROBE_CASES.filter(item=>item.parts);
+ const report=await runFxProbe({OfflineContext:Off,seconds:1,passes:1,cases,now:()=>0,current:sampleSetup()});
+ assert.equal(report.parts,4);
+ assert.ok(report.rows.every(row=>row.part));
+ assert.match(formatFxProbe(report),/Your setup, part by part \(the rest off\)\nSynth chain/);
+ const none=await runFxProbe({OfflineContext:Off,seconds:1,passes:1,cases,now:()=>0,current:{chains:{},align:false}});
+ assert.equal(none.parts,0);
+ assert.match(formatFxProbe(none),/part by part: no effects are on/);
+ assert.equal((await runFxProbe({OfflineContext:Off,seconds:1,passes:1,cases,now:()=>0})).parts,null);
+});
+
+test('setup latency is worked out from the settings, with Align chains',()=>{
+ assert.equal(setupLatencyMs(null),null);
+ const plain=setupLatencyMs(sampleSetup());
+ assert.equal(plain.synth,2.8);assert.equal(plain.drums,0);assert.equal(plain.master,6);
+ assert.ok(Math.abs(plain.total-8.8)<1e-9);
+ assert.deepEqual(plain.on,{synth:['Distortion','Delay'],drums:[],master:['Limiter']});
+ const aligned=setupLatencyMs(sampleSetup(true));
+ assert.equal(aligned.drums,2.8,'Align chains delays the drums to match');
+});
+
+test('the live view reads load, keeping up and the effects delay',()=>{
+ const setup=setupLatencyMs(sampleSetup());
+ const text=formatLiveView({load:{averageLoad:0.2,peakLoad:0.5,underrunRatio:0},clockRatio:0.9,setup,outputMs:10});
+ assert.match(text,/20\.0% average, 50\.0% peak, no late blocks/);
+ assert.match(text,/Audio keeping up: 90\.0% +\(falling behind/);
+ assert.match(text,/Synth chain +2\.8 ms +Distortion, Delay/);
+ assert.match(text,/Drums chain +0\.0 ms +off/);
+ assert.match(text,/Effects delay: 8\.8 ms \+ device output 10\.0 ms = 18\.8 ms/);
+ assert.match(formatLiveView({load:false}),/does not report it/);
+ assert.match(formatLiveView({running:false}),/not running/);
+});
+
+test('watching live load reports every update and stops',()=>{
+ assert.equal(watchLiveLoad({},()=>{}),null);
+ const listeners=new Set();let stopped=false;
+ const capacity={start(){},stop(){stopped=true},addEventListener:(t,fn)=>listeners.add(fn),removeEventListener:(t,fn)=>listeners.delete(fn)};
+ const seen=[];
+ const stop=watchLiveLoad({renderCapacity:capacity},reading=>seen.push(reading.averageLoad));
+ for(const fn of listeners)fn({averageLoad:0.1});
+ for(const fn of listeners)fn({averageLoad:0.3});
+ stop();
+ assert.deepEqual(seen,[0.1,0.3]);
+ assert.ok(stopped&&listeners.size===0);
+});
+
+test('Watch live adds the live block on top of the report and stops when it is hidden',()=>{
+ const make=id=>{const listeners=[];return {id,hidden:false,textContent:'',attrs:{},disabled:false,
+  setAttribute(k,v){this.attrs[k]=v},getClientRects(){return this.hidden?[]:[1]},
+  addEventListener:(t,fn)=>listeners.push(fn),click(){listeners.forEach(fn=>fn())}}};
+ const nodes={fxProbeRun:make('run'),fxProbeReport:make('report'),fxProbeStatus:make('status'),fxProbeLive:make('live')};
+ let tick=null,cleared=false,wall=0;
+ const context={state:'running',currentTime:0,outputLatency:0.01};
+ const ui=mountFxProbe({$:id=>nodes[id],getContext:()=>context,getCurrent:()=>sampleSetup(),watchLoad:()=>null,
+  now:()=>wall,setTimer:fn=>{tick=fn;return 1},clearTimer:()=>{cleared=true}});
+ nodes.fxProbeLive.click();
+ assert.equal(nodes.fxProbeLive.attrs['aria-pressed'],'true');
+ assert.ok(ui.watching());
+ wall=1000;context.currentTime=1;tick();
+ const text=nodes.fxProbeReport.textContent;
+ assert.match(text,/^Live \(updates every second\)/);
+ assert.match(text,/does not report it/);
+ assert.match(text,/Audio keeping up: 100\.0%/);
+ assert.match(text,/No measurement yet\.$/);
+ nodes.fxProbeReport.hidden=true;tick();
+ assert.ok(cleared&&!ui.watching());
+ assert.equal(nodes.fxProbeLive.attrs['aria-pressed'],'false');
+ assert.equal(nodes.fxProbeReport.textContent,'No measurement yet.');
 });
