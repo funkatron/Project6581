@@ -1,6 +1,6 @@
 # Per-SID insert effects (FX Phase 2)
 
-Status: **planned, not scheduled.** Edward, 2026-12-18: "I want you to plan this, but we may not implement it right away." Nothing here is built. Slice P0 (the iPad numbers) gates everything else.
+Status: **planned, not scheduled.** Edward, 2026-12-18: "I want you to plan this, but we may not implement it right away." Nothing here is built. Slice P0 is done (below): the iPad passed the go/no-go rule.
 
 Parent plan: [fx-chains-plan.md](fx-chains-plan.md), section 6.6. Phase 1 (Synth chain, Drums chain, master stage, Align chains) has shipped.
 
@@ -156,6 +156,8 @@ No new localStorage keys. Drafts already store whole presets and kits, so they c
 Each slice leaves `npm run lint` and `npm test` passing. Versions: `feat:` bumps minor, the rest patch, docs nothing; run `node scripts/sync-package-version.mjs` after the commit, as AGENTS.md says.
 
 ### P0. iPad numbers (owner gate)
+
+**Done 2026-12-18 (iPad, Safari 27, 48 kHz):** "Setup: all on" 7.7% load (rule: under 25%), 26.6 ms; routing alone 4.6%; each chain alone +1.4–1.6% over that, the master stage +2.0%. Dropouts in that session: 2 of about 1 s, one with every effect off, so not caused by the effects. Edward: record only, keep the plan unscheduled.
 
 - **Who:** Edward. No code.
 - **What:** on iPad and Mac, Diagnostics → Effects cost, run the existing rows, note "Setup: all on" load % and latency.
