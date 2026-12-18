@@ -76,7 +76,7 @@ On older Windows MIDI drivers only one app can open a port at a time. Project658
 3. Press Play in the DAW: the drums start on beat 1, the notes play, and the DAW's meter for the recording track moves.
 4. Record 8 bars. In the recording, compare the two kicks: a steady gap is fixed with **Clock offset**; a gap that grows means the clock isn't being followed (check Clock port).
 
-If something is off, open **Diagnostics** (page footer) → **Audio timing**: the **Tempo source** line has the BPM, jitter, lost count and port. Copy it into the report.
+If something is off, open **Audio timing** (Prefs → About in UI v2; the page footer in v1): the **Tempo source** line has the BPM, jitter, lost count and port. Copy it into the report.
 
 ## Separate outputs for synth and drums
 

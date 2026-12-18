@@ -2,7 +2,7 @@
  
 Observed on v0.73.2: YouTube and a separate Web Audio oscillator are audible; SID reports running, meters move, and exported WAV plays, but live synth output is silent. The final safety limiter is a hypothesis, not a confirmed cause. WAV can fall back to raw worklet capture; moving meters and valid WAV do not prove speaker output.
 
-## Preview test (Prefs → About and diagnostics → Diagnostics → Live output diagnostics)
+## Preview test (☰ Studio → Diagnostics → Live output diagnostics)
 
 - Lower physical volume; start the synth and test output tone. This uses the existing synth context directly.
 - Start a latched phrase or drums; measure for five seconds. Save the pre/post-route peaks, audio/wall clock ratio and render times. Clock ratio is approximate; it is not an underrun counter.

@@ -176,7 +176,16 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   skinMenuItem(doc,mapToggle,{glyph:'⇄',label:'MIDI map'});
   mapToggle.hidden=!win?.navigator?.requestMIDIAccess;
  }
- menu.append(prefs,help,...(mapToggle?[mapToggle]:[]));
+ // Diagnostics: the v1 footer button (its listeners come along), now a Studio menu row
+ // instead of a link at the foot of Prefs (Edward, 2026-12-18).
+ const diagnostics=$('diagnosticsOpen');
+ if(diagnostics){
+  diagnostics.textContent='';
+  diagnostics.classList.remove('footer-diagnostics-link');
+  diagnostics.setAttribute('aria-label','Diagnostics');
+  skinMenuItem(doc,diagnostics,{glyph:'▤',label:'Diagnostics'});
+ }
+ menu.append(prefs,help,...(mapToggle?[mapToggle]:[]),...(diagnostics?[diagnostics]:[]));
  const studioMenu=bindPopover(doc,win,menuBtn,menu);
  // A choice closes the menu; Prefs, Help and the map then take over.
  menu.addEventListener('click',event=>{if(event.target.closest('button'))studioMenu.close({focus:false})});
@@ -330,11 +339,10 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  if(footer){
   if(aboutSlot)aboutSlot.append(footer);
   else{
-   const about=prefsSection(doc,'About and diagnostics','ui2AboutPrefsTitle');
+   const about=prefsSection(doc,'About','ui2AboutPrefsTitle');
    about.append(footer);
    prefsDialog.append(about);
   }
-  $('diagnosticsOpen')?.addEventListener('click',()=>prefsDialog.close());
  }
  statusFooter.adopt(fullscreenStatus);
 
