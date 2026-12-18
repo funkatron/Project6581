@@ -151,7 +151,7 @@ import {SAMPLE_RATE} from '../scripts/drum-sequence-node-render.mjs';
 
 test('factory kits: the four K2 kits, eight game and industrial kits, then Tracker',()=>{
  assert.deepEqual(FACTORY_DRUM_KITS.map(kit=>kit.id),['factory-6581','clean-8580','electro','percussion',
-  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot','tracker']);
+  'arcade-blaster','boss-fight','space-march','lofi-noise','factory-floor','power-station','scrapyard','glitch-bot','tracker','demo-scene']);
 });
 
 test('the Tracker kit plays wave steps on kick, snare and open hat; the kick holds its last step',()=>{
@@ -159,6 +159,19 @@ test('the Tracker kit plays wave steps on kick, snare and open hat; the kick hol
  for(const id of ['kick','sn','oh'])assert.equal(kit.lanes[id].voice.waveSteps.enabled,true,id);
  assert.equal(kit.lanes.kick.voice.waveSteps.then,'hold');
  assert.equal(kit.lanes.kick.voice.pitchEnvelope.enabled,false,'no pitch envelope under the steps');
+});
+
+test('Demo Scene plays wave steps on every lane',()=>{
+ const kit=FACTORY_DRUM_KITS.find(k=>k.id==='demo-scene');
+ for(const id of DRUM_LANE_IDS)assert.equal(kit.lanes[id].voice.waveSteps.enabled,true,id);
+});
+
+test('the clap and flam lanes use gate gaps to retrigger inside one hit',()=>{
+ for(const [kitId,lane] of [['power-station','sn'],['lofi-noise','sn'],['space-march','sn'],['boss-fight','sn']]){
+  const voice=FACTORY_DRUM_KITS.find(k=>k.id===kitId).lanes[lane].voice;
+  const used=voice.waveSteps.steps.slice(0,voice.waveSteps.count);
+  assert.ok(used.some(step=>!step.gate)&&used.some(step=>step.gate),kitId+' '+lane);
+ }
 });
 
 test('Arcade Blaster and Glitch Bot play wave steps; Glitch Bot steps carry the pitch alone',()=>{

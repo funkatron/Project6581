@@ -123,111 +123,119 @@ function kitSidsWithLfo(boosts,filters,lfoRows){
 const steps=(rows,{stepMs=20,then='lane'}={})=>normalizeWaveSteps({enabled:true,count:rows.length,stepMs,then,
  steps:rows.map(([wave,semitones,pulse=50,gate=true])=>({wave,semitones,pulse,gate}))});
 const NO_PITCH_ENVELOPE={enabled:false,interpolation:'linear',end:'hold',points:[{ms:0,semitones:0}]};
-/** Shoot-'em-up: a laser-dive kick with a noise click, a snare that starts with a pulse blip, thin pulse hats and a falling zap on OH. */
+/** Shoot-'em-up: a laser-dive kick with a noise click, a "pew" snare (saw falling in octaves into noise), thin pulse hats and a two-note coin pickup on OH. */
 function arcadeBlaster(){
  return {
   id:'arcade-blaster',name:'Arcade Blaster',
   lanes:{
    kick:shaped('pulse-kick',36,100,12,{pulse:30,decay:.16,pitchEnvelope:env([[0,36],[10,12],[40,-6],[90,-18]]),
     waveSteps:steps([['noise',0]],{stepMs:10})}),
-   sn:shaped('noise-snare',38,85,24,{decay:.09,waveSteps:steps([['square',12,50],['square',0,50]],{stepMs:10})}),
+   sn:shaped('noise-snare',38,85,24,{decay:.12,waveSteps:steps([['sawtooth',36],['sawtooth',24],['sawtooth',12],['sawtooth',0]],{stepMs:10})}),
    ch:shaped('metal-hat-closed',42,24,48,{pulse:12,decay:.02}),
-   oh:shaped('rimshot',60,45,12,{wave:'square',pulse:50,decay:.22,release:.05,pitchEnvelope:env([[0,24],[180,-24]])})
+   oh:shaped('rimshot',71,28,12,{wave:'square',pulse:50,decay:.3,sustain:.4,release:.08,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['square',0,50],['square',5,50]],{stepMs:60,then:'hold'})})
   },
   sids:kitSids([12,24,24],[filter(5000,10,100,'lowpass'),filter(3000,30,85,'bandpass'),filter(8000,10,100,'lowpass')])
  };
 }
-/** End-of-level boss: a long booming kick, an explosion snare and a war drum on OH. */
+/** End-of-level boss: a long booming kick, an explosion snare that crumbles in bursts and a war drum on OH. */
 function bossFight(){
  return {
   id:'boss-fight',name:'Boss Fight',
   lanes:{
    kick:shaped('low-thud-kick',36,100,0,{decay:.45,sustain:.2,release:.1,pitchEnvelope:env([[0,24],[30,0],[200,-12]],'curve')}),
-   sn:shaped('noise-clap',38,90,12,{decay:.6,release:.3,pitchEnvelope:env([[0,12],[400,-24]])}),
+   sn:shaped('noise-clap',38,48,12,{decay:.6,release:.3,pitchEnvelope:env([[0,12],[400,-24]]),
+    waveSteps:steps([['noise',0],['noise',0,50,false],['noise',0],['noise',0,50,false],['noise',-5],['noise',-5,50,false],['noise',-12]],{stepMs:30,then:'hold'})}),
    ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
    oh:shaped('high-tom',50,70,0,{decay:.3,pitchEnvelope:env([[0,12],[250,-12]])})
   },
   sids:kitSids([24,24,18],[filter(2500,40,100,'lowpass'),filter(3500,50,90,'lowpass'),filter(6000,10,100,'lowpass')])
  };
 }
-/** Alien invaders: a square march thump, a blip, pulse ticks and a wobbling saucer on OH. */
+/** Alien invaders: a square march thump, a radar ping with falling echoes, pulse ticks and a wobbling saucer with a pulse-width sweep on OH. */
 function spaceMarch(){
  return {
   id:'space-march',name:'Space March',
   lanes:{
    kick:shaped('low-tom',36,100,0,{wave:'square',pulse:50,decay:.12,pitchEnvelope:env([[0,0],[60,-3]])}),
-   sn:shaped('rimshot',37,70,24,{wave:'triangle',decay:.06,pitchEnvelope:env([[0,12],[30,0]])}),
+   sn:shaped('rimshot',37,70,24,{wave:'triangle',decay:.06,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['triangle',24],['triangle',24,50,false],['triangle',12],['triangle',12,50,false],['triangle',0]],{stepMs:40,then:'hold'})}),
    ch:shaped('metal-hat-closed',42,22,36,{pulse:25}),
-   oh:shaped('mid-tom',64,50,12,{wave:'triangle+square',decay:.35,pitchEnvelope:env([[0,0],[40,2],[80,0],[120,2],[160,0],[200,2],[240,0]],'curve')})
+   oh:shaped('mid-tom',64,30,12,{wave:'triangle+square',decay:.5,pitchEnvelope:env([[0,0],[40,2],[80,0],[120,2],[160,0],[200,2],[240,0]],'curve'),
+    waveSteps:steps([['square',0,10],['square',0,25],['square',0,40],['square',0,55],['square',0,70],['square',0,55],['square',0,40],['square',0,25]],{stepMs:60})})
   },
   sids:kitSids([18,24,24],[filter(3000,20,100,'lowpass'),filter(7000,10,85,'lowpass'),filter(9000,10,100,'lowpass')])
  };
 }
-/** Only noise: the filters make the kick, snare and hats. */
+/** Only noise: the filters make the kick, snare and hats. The kick falls in noise steps; the snare is a flam. */
 function lofiNoise(){
  return {
   id:'lofi-noise',name:'Lo-Fi Noise',
   lanes:{
-   kick:shaped('noise-snare',24,100,0,{wave:'noise',decay:.14,pitchEnvelope:env([[0,12],[80,-12]])}),
-   sn:shaped('clean-snare',38,85,12,{wave:'noise',decay:.1}),
+   kick:shaped('noise-snare',24,100,0,{wave:'noise',decay:.14,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['noise',12],['noise',6],['noise',0],['noise',-6],['noise',-12]],{stepMs:20,then:'hold'})}),
+   sn:shaped('clean-snare',38,85,12,{wave:'noise',decay:.1,waveSteps:steps([['noise',12],['noise',12,50,false],['noise',0]],{stepMs:20})}),
    ch:shaped('closed-noise-hat',42,30,48,{decay:.025}),
    oh:shaped('open-noise-hat',46,26,36,{decay:.25})
   },
   sids:kitSids([24,24,24],[filter(300,70,100,'lowpass'),filter(1200,60,90,'bandpass'),filter(5000,40,100,'highpass')])
  };
 }
-/** Industrial: a hammer kick (triangle + pulse, sharp pitch drop), an anvil clang (saw + pulse), steam hiss and a long hydraulic hiss. */
+/** Industrial: a hammer kick (triangle + pulse, sharp pitch drop), an anvil clang that rings by hopping saw and pulse, steam hiss and a valve clunk before a long hydraulic hiss. */
 function factoryFloor(){
  return {
   id:'factory-floor',name:'Factory Floor',
   lanes:{
    kick:shaped('low-thud-kick',36,100,12,{wave:'triangle+square',pulse:35,decay:.24,sustain:.1,pitchEnvelope:env([[0,24],[6,12],[30,0],[150,-5]])}),
-   sn:shaped('rimshot',40,90,24,{wave:'sawtooth+square',pulse:35,decay:.35,release:.15,pitchEnvelope:env([[0,0],[8,7],[20,0]])}),
+   sn:shaped('rimshot',40,90,24,{wave:'sawtooth+square',pulse:35,decay:.35,release:.15,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['square',7,10],['sawtooth',0],['square',12,90],['sawtooth',0],['square',7,20],['sawtooth',0]],{stepMs:10})}),
    ch:shaped('closed-noise-hat',42,30,48,{decay:.05}),
-   oh:shaped('open-noise-hat',46,28,48,{attack:.02,decay:.9,release:.4})
+   oh:shaped('open-noise-hat',46,28,48,{attack:.02,decay:.9,release:.4,
+    waveSteps:steps([['square',-36,50],['square',-36,50,false],['noise',0]],{stepMs:30})})
   },
   sids:kitSidsWithLfo([18,24,24],[filter(3000,35,100,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
    {2:{wave:'sine',rate:.5,depth:.5,target:'cutoff'}})
  };
 }
-/** EBM: a squelchy PWM kick, a ringing clap and saw + pulse hats. */
+/** EBM: a squelchy PWM kick, a ringing clap of four quick hits and saw + pulse hats. */
 function powerStation(){
  return {
   id:'power-station',name:'Power Station',
   lanes:{
    kick:shaped('pulse-kick',36,100,12,{pulse:15,pwmDepth:20,pwmRate:8,decay:.22,pitchEnvelope:env([[0,24],[20,0],[100,-12]])}),
-   sn:shaped('noise-clap',39,85,36,{decay:.2}),
+   sn:shaped('noise-clap',39,85,36,{decay:.2,waveSteps:steps([['noise',0],['noise',0,50,false],['noise',0],['noise',0,50,false],['noise',0],['noise',0,50,false],['noise',0]],{stepMs:10})}),
    ch:shaped('metal-hat-closed',42,22,48,{wave:'sawtooth+square',pulse:20,decay:.04}),
    oh:shaped('metal-hat-open',46,20,48,{wave:'sawtooth+square',pulse:20,decay:.4})
   },
   sids:kitSids([18,24,24],[filter(900,80,100,'lowpass'),filter(1800,70,85,'bandpass'),filter(4000,50,100,'highpass')])
  };
 }
-/** Junk percussion: an oil drum, a pipe hit, a rattling chain and a wobbling sheet of metal. */
+/** Junk percussion: an oil drum, a pipe hit, a rattling chain (stuttering noise and pulse) and a wobbling sheet of metal. */
 function scrapyard(){
  return {
   id:'scrapyard',name:'Scrapyard',
   lanes:{
    kick:shaped('mid-tom',40,100,0,{wave:'triangle+sawtooth',decay:.3,pitchEnvelope:env([[0,5],[40,0],[300,-2]])}),
    sn:shaped('rimshot',52,80,12,{wave:'triangle+square',pulse:40,decay:.25,pitchEnvelope:env([[0,0],[5,12],[15,0]])}),
-   ch:shaped('metal-hat-closed',42,24,48,{wave:'square',pulse:8,decay:.06}),
+   ch:shaped('metal-hat-closed',42,24,48,{wave:'square',pulse:8,decay:.06,
+    waveSteps:steps([['noise',0],['square',3,8,false],['noise',0],['square',-2,12,false],['noise',0],['square',1,6]],{stepMs:10})}),
    oh:shaped('metal-hat-open',46,24,48,{wave:'sawtooth+square',pulse:60,decay:.7,release:.3,pitchEnvelope:env([[0,0],[200,-1],[400,1],[600,-1]],'curve')})
   },
   sids:kitSids([18,24,24],[filter(1500,60,100,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
  };
 }
-/** Stepped pitch and wave, like C64 table drums (wave steps): an arpeggio kick, a stepping snare, a wave-hopping OH and a sample-and-hold hat filter. */
+/** Stepped pitch and wave, like C64 table drums (wave steps): a stuttering arpeggio kick, a buzzing noise/pulse snare, an 8-step octave arpeggio on OH and a sample-and-hold hat filter. */
 function glitchBot(){
  return {
   id:'glitch-bot',name:'Glitch Bot',
   lanes:{
    kick:shaped('clean-kick',36,100,12,{wave:'square',pulse:50,decay:.1,pitchEnvelope:NO_PITCH_ENVELOPE,
-    waveSteps:steps([['noise',24],['square',24,50],['square',12,40],['square',0,30],['triangle',-12]],{then:'hold'})}),
+    waveSteps:steps([['noise',24],['square',24,50,false],['square',24,50],['square',12,40],['square',12,40,false],['square',0,30],['triangle',-12]],{then:'hold'})}),
    sn:shaped('noise-snare',38,85,24,{pitchEnvelope:NO_PITCH_ENVELOPE,
-    waveSteps:steps([['square',12,50],['noise',-12]],{stepMs:20,then:'hold'})}),
+    waveSteps:steps([['noise',12],['square',12,10],['noise',0],['square',0,20],['noise',-12],['square',-12,30]],{stepMs:10,then:'hold'})}),
    ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
-   oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.08,pitchEnvelope:NO_PITCH_ENVELOPE,
-    waveSteps:steps([['triangle',0],['square',7,25],['triangle',12]],{stepMs:30,then:'hold'})})
+   oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.3,sustain:.3,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['sawtooth',0],['sawtooth',12],['square',7,25],['square',19,25],['sawtooth',12],['sawtooth',24],['square',19,40],['triangle',31]],{then:'hold'})})
   },
   sids:kitSidsWithLfo([18,24,24],[filter(4000,20,100,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
    {2:{wave:'sample-hold',sync:true,syncDivision:16,depth:.6,target:'cutoff'}})
@@ -254,9 +262,30 @@ function tracker(){
  };
 }
 
+/**
+ * C64 demo drums (2026-12-18), every lane on wave steps: a noise-click kick that sweeps its pulse
+ * as it falls into triangle, a snare that hops noise and saw, a two-step bright hat tick and a
+ * minor-chord arpeggio with a pulse-width sweep on OH.
+ */
+function demoScene(){
+ return {
+  id:'demo-scene',name:'Demo Scene',
+  lanes:{
+   kick:shaped('clean-kick',36,100,0,{wave:'triangle',decay:.18,sustain:0,release:.05,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['noise',12],['square',0,20],['square',-3,30],['square',-6,40],['square',-9,50],['triangle',-12],['triangle',-15],['triangle',-18]],{stepMs:10,then:'hold'})}),
+   sn:shaped('noise-snare',38,85,0,{wave:'noise',decay:.16,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['noise',24],['sawtooth',7],['noise',12],['sawtooth',0],['noise',0]],{stepMs:10})}),
+   ch:shaped('closed-noise-hat',42,30,36,{decay:.03,waveSteps:steps([['noise',12],['noise',0]],{stepMs:10})}),
+   oh:shaped('mid-tom',60,45,0,{wave:'square',pulse:50,decay:.4,sustain:.4,release:.1,pitchEnvelope:NO_PITCH_ENVELOPE,
+    waveSteps:steps([['square',0,15],['square',3,25],['square',7,35],['square',12,45],['square',0,55],['square',3,65],['square',7,75],['square',12,85]],{stepMs:30,then:'hold'})})
+  },
+  sids:kitSids([18,24,24],[filter(3000,30,100,'lowpass'),filter(5000,40,85,'lowpass'),filter(6000,50,100,'bandpass')])
+ };
+}
+
 export const FACTORY_DRUM_KITS=deepFreeze([
  factory6581(),clean8580(),electro(),percussion(),
- arcadeBlaster(),bossFight(),spaceMarch(),lofiNoise(),factoryFloor(),powerStation(),scrapyard(),glitchBot(),tracker()
+ arcadeBlaster(),bossFight(),spaceMarch(),lofiNoise(),factoryFloor(),powerStation(),scrapyard(),glitchBot(),tracker(),demoScene()
 ].map(validateKitDefinition));
 
 export function factoryDrumKit(id){
