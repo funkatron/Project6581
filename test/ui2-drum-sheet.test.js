@@ -15,7 +15,8 @@ test('the panel adopts the v1 drum LFO panel',()=>{
 
 test('the panel re-adopts after v1 rebuilds, and closes by Esc from anywhere, Close or the scrim',()=>{
  const src=read('src/ui2/drum-sheet.js');
- assert.match(src,/panel\?\.addEventListener\('drum-sids-rendered',\(\)=>\{if\(kind!=='lfo'\)adopt\(\)\}\)/);
+ assert.match(src,/\{target:\$\('drumPanel'\),event:'drum-sids-rendered'\}/,'DRUMS: the drum cards rebuild');
+ assert.match(src,/rebuilt\?\.target\?\.addEventListener\(rebuilt\.event,\(\)=>\{if\(kind!=='lfo'\)adopt\(\)\}\)/);
  assert.match(src,/addEventListener\('drum-lfo-rendered',\(\)=>\{if\(kind==='lfo'\)adopt\(\)\}\)/);
  assert.match(src,/doc\.addEventListener\('keydown',onDocKey\)/);
  assert.match(src,/doc\.removeEventListener\('keydown',onDocKey\)/);
@@ -56,4 +57,19 @@ test('Pulse opens above its chip; LFO opens beside its SID column and stays insi
  assert.ok(tall.bottom>=8&&tall.bottom+580<=600-8);
  const wide=placeDrumSheet({kind:'pulse',host,chip:{left:950,right:1000,top:640,bottom:670},width:200,height:100});
  assert.ok(wide.left+200<=1000-8);
+});
+
+test('SYNTH reuses the steps pop-up for SID 1–3, beside its oscillator group',()=>{
+ const page=read('src/ui2/page-synth.js');
+ assert.match(page,/createDrumSheet\(\{host:page,\$,onHelp,doc,win,/);
+ assert.match(page,/column:'\.ss-synth-group'/);
+ assert.match(page,/rerender:false,help:\{steps:'synth-wave-steps'\}/);
+ // The page adopts the rebuilt cards first, then the open pop-up takes the new steps.
+ assert.match(page,/adopted=adoptAll\(\);bindBandInputs\(\);updateBands\(\);stepsSheet\.refresh\(\)/);
+ assert.match(page,/stepsSheet\.open\('steps',chip,step\)/);
+ // Lit from the editor's own On, on every change.
+ assert.match(page,/steps\.addEventListener\('drum-steps-change',lit\)/);
+ const sheet=read('src/ui2/drum-sheet.js');
+ // A SID's steps come back after another SID's pop-up took them out of the page.
+ assert.match(sheet,/const set=findSteps\(bus\)\?\?stepSets\[bus\];/);
 });

@@ -68,7 +68,7 @@ for (const engine of engines) {
     assert.deepEqual(columnsAfter, columnsBefore.map(c => ({ ...c })), 'no duplicates and no width change after a rebuild');
     await page.locator('.ss-dsid[data-drum-bus="2"] .ss-dsid__tab[data-hat="ch"]').click();
     // S4: each chip opens its panel over the page; Esc closes it and focus returns to the chip.
-    const drumSheet = () => page.evaluate(() => { const s = document.querySelector('.ss-dsheet'); return { open: !s.hidden, kind: s.dataset.kind }; });
+    const drumSheet = () => page.evaluate(() => { const s = document.querySelector('#drumPanel .ss-dsheet'); return { open: !s.hidden, kind: s.dataset.kind }; });
     // Pitch opens the SYNTH page's pitch sheet (its own instance on DRUMS, SID 4–6 tabs, offset slider).
     const drumPitch = () => page.evaluate(() => { const s = document.querySelector('#drumPanel .ss-pitchsheet'); return { open: !s.hidden, tab: [...s.querySelectorAll('[role=tab]')].findIndex(t => t.getAttribute('aria-selected') === 'true') }; });
     const penvChip = page.locator('.ss-dsid[data-drum-bus="1"] .ss-dsid__open--penv');
@@ -86,16 +86,29 @@ for (const engine of engines) {
       assert.equal((await drumSheet()).open, false, kind + ' panel closes on Esc');
       assert.equal(await chipButton.evaluate(node => node === document.activeElement), true, 'focus back on the ' + kind + ' chip');
     }
-    assert.equal(await page.evaluate(() => document.querySelector('.ss-dsheet #drumLfoControls fieldset')?.dataset.sid), '6', 'the LFO panel shows SID 6');
+    assert.equal(await page.evaluate(() => document.querySelector('#drumPanel .ss-dsheet #drumLfoControls fieldset')?.dataset.sid), '6', 'the LFO panel shows SID 6');
     // Wave steps: On in the pop-up lights the column's Steps segment and survives a card rebuild.
     await page.locator('.ss-dsid[data-drum-bus="0"] .ss-dsid__steps').click();
-    assert.equal(await page.locator('.ss-dsheet .drum-step').count(), 8, 'eight step columns');
-    assert.equal(await page.locator('.ss-dsheet .drum-step .ss-fader').count(), 16, 'Pitch and PW sliders per step');
-    await page.locator('.ss-dsheet .drum-steps-on').click();
+    assert.equal(await page.locator('#drumPanel .ss-dsheet .drum-step').count(), 8, 'eight step columns');
+    assert.equal(await page.locator('#drumPanel .ss-dsheet .drum-step .ss-fader').count(), 16, 'Pitch and PW sliders per step');
+    await page.locator('#drumPanel .ss-dsheet .drum-steps-on').click();
     assert.equal(await page.locator('.ss-dsid[data-drum-bus="0"] .ss-dsid__steps').getAttribute('data-on'), 'true', 'Steps lights when on');
-    await page.locator('.ss-dsheet .drum-steps-on').click();
+    await page.locator('#drumPanel .ss-dsheet .drum-steps-on').click();
     await page.keyboard.press('Escape');
     await page.locator('#tabVoice').click();
+    // SYNTH: Step (the last wave segment) opens the same steps pop-up for its SID and lights.
+    const synthStep = page.locator('.ss-synth-group[data-engine="1"] .ss-synth-step');
+    await synthStep.click();
+    const synthSheet = page.locator('#voicePanel .ss-dsheet');
+    assert.equal(await synthSheet.isVisible(), true, 'SYNTH steps pop-up opens');
+    assert.equal(await synthSheet.locator('.drum-step').count(), 8, 'SYNTH: eight step columns');
+    await synthSheet.locator('.drum-steps-on').click();
+    assert.equal(await synthStep.getAttribute('data-on'), 'true', 'SYNTH Step lights when on');
+    await synthSheet.locator('.drum-steps-on').click();
+    assert.equal(await synthStep.getAttribute('data-on'), 'false', 'SYNTH Step goes dark when off');
+    await page.keyboard.press('Escape');
+    assert.equal(await synthSheet.isVisible(), false, 'SYNTH steps pop-up closes on Esc');
+    assert.equal(await synthStep.evaluate(node => node === document.activeElement), true, 'focus back on Step');
     // The engine must actually finish initialization, not merely display its UI.
     const waitReady = async (model, timeout = 25000) => {
       await page.waitForFunction(expected => {

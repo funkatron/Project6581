@@ -456,3 +456,17 @@ test('drum SIDs load switched on even when a patch saved one off',async()=>{
  assert.equal(loaded.sound.engines[3].voice.enabled,true);
  assert.equal(loaded.sound.engines[0].voice.enabled,false);
 });
+
+test('a SID 1–3 patch keeps its wave steps; patches without them stay as they were',()=>{
+ const settings=defaultPresetSettings();
+ const plain=validatePresetSettings(JSON.parse(JSON.stringify(settings)));
+ assert.equal('waveSteps' in plain.sound.engines[0].voice,false);
+ settings.sound.engines[1].voice.waveSteps={enabled:true,count:3,stepMs:40,then:'hold',steps:[{wave:'noise',semitones:99,pulse:50,gate:true}]};
+ const saved=validatePresetSettings(JSON.parse(JSON.stringify(settings)));
+ const steps=saved.sound.engines[1].voice.waveSteps;
+ assert.equal(steps.enabled,true);
+ assert.equal(steps.count,3);
+ assert.equal(steps.then,'hold');
+ assert.equal(steps.steps[0].semitones,48,'out-of-range values are clamped, not rejected');
+ assert.equal(steps.steps.length,8);
+});

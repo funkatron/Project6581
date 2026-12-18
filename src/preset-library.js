@@ -1,4 +1,5 @@
 import {normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
+import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
 import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
 import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
 import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
@@ -158,7 +159,9 @@ function validateEngine(engine,index){
    pulse:numeric(voice.pulse,'pulse width',5,95),pwmDepth:numeric(voice.pwmDepth,'PWM depth',0,45),
    pwmRate:numeric(voice.pwmRate,'PWM rate',.1,12),
    pitchEnvelope:validatePitchEnvelope(voice.pitchEnvelope),
-   ...normalizePitchVibrato(voice)
+   ...normalizePitchVibrato(voice),
+   // SID 1–3 wave steps, only once set: patches saved before them stay as they were.
+   ...(!isDrumChip(index)&&voice.waveSteps!==undefined?{waveSteps:normalizeWaveSteps(voice.waveSteps)}:{})
   },
   filter:{
    cutoff:numeric(filter.cutoff,'cutoff',50,10000),

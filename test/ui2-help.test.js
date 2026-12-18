@@ -16,6 +16,8 @@ test('every v2 module ? opens a help entry (U9)',()=>{
  for(const spec of FX_SECTIONS)keys.add('fx-'+spec.key);
  // The DRUMS chip panel's help keys (drum-sheet.js HELP map).
  for(const key of read('src/ui2/drum-sheet.js').match(/const HELP=\{([^}]+)\}/)[1].match(/'([a-z0-9-]+)'/g))keys.add(key.replace(/'/g,''));
+ // The SYNTH Step pop-up's own help key.
+ for(const match of read('src/ui2/page-synth.js').matchAll(/help:\{steps:'([a-z0-9-]+)'\}/g))keys.add(match[1]);
  assert.ok(keys.size>=19,'found the module help keys');
  for(const key of keys){
   const entry=HELP_CONTENT[key];
@@ -26,7 +28,7 @@ test('every v2 module ? opens a help entry (U9)',()=>{
 
 test('FX sections and the DRUMS modules and panel each have their own help',()=>{
  assert.match(read('src/ui2/page-fx.js'),/helpKey:'fx-'\+spec\.key/);
- assert.match(read('src/ui2/drum-sheet.js'),/help\.addEventListener\('click',\(\)=>onHelp\?\.\(HELP\[kind\]\?\?'drum-sids'\)\)/);
+ assert.match(read('src/ui2/drum-sheet.js'),/help\.addEventListener\('click',\(\)=>onHelp\?\.\(helpKeys\[kind\]\?\?'drum-sids'\)\)/);
  const drums=read('src/ui2/page-drums.js');
  // Lane levels moved into the Pattern lane heads (drum-seq help covers them).
  assert.doesNotMatch(drums,/title:'Lane levels'/);

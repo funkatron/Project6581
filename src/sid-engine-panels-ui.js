@@ -1,4 +1,5 @@
 import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=__BUILD_ID__';
+import {mountWaveStepsEditor} from './drum-wave-steps-ui.js?v=__BUILD_ID__';
 import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=__BUILD_ID__';
 import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=__BUILD_ID__';
 import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=__BUILD_ID__';
@@ -337,6 +338,20 @@ export function mountSidEnginePanels({
     getEnvelope:()=>engine.voice.pitchEnvelope,
     applyEnvelope:envelope=>{engine.voice.pitchEnvelope=envelope;onEngineChange?.(index);}
    });
+   // Wave steps on SID 1–3 (drum-wave-steps.js): the UI v2 Step segment opens them in a pop-up.
+   if(!isDrumChip){
+    const stepsHost=document.createElement('div');
+    stepsHost.className='sid-engine-steps';
+    mountWaveStepsEditor(stepsHost,{
+     name:'SID '+(index+1),laneLabel:'SID wave',
+     getSteps:()=>engine.voice.waveSteps,
+     applySteps:next=>{
+      engine.voice.waveSteps=next;
+      onEngineChange?.(index);
+     }
+    });
+    voiceHost.append(stepsHost);
+   }
   }
   card.append(header,controlGrid);
   card.querySelectorAll('input[data-filter]').forEach(inp=>inp.addEventListener('input',()=>{
