@@ -273,11 +273,13 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  const kitDrums=['pulse-kick','clean-kick','clean-snare','rimshot','metal-hat-closed','metal-hat-open','mid-tom','high-tom'];
  // Pitch-envelope sounds outside the SFX bank (Laser Fall is in SFX_FACTORY_IDS).
  const pitchSounds={'dive-bass':'Bass','scoop-lead':'Leads','sweep-kick':'Drums','arcade-tom':'Drums'};
- const extra=kitDrums.length+Object.keys(pitchSounds).length+LAYER_FACTORY_IDS.length;
+ // Wave steps on SID 1–3.
+ const stepSounds={'tracker-steps-lead':'Leads','step-arp-keys':'Keys','noise-pluck-bass':'Bass','glitch-stutter':'FX'};
+ const extra=kitDrums.length+Object.keys(pitchSounds).length+LAYER_FACTORY_IDS.length+Object.keys(stepSounds).length;
  const allNew=Object.values(newIds).flat();
  assert.equal(allNew.length,24);
  assert.equal(FACTORY_PRESETS.length,67+extra);
- assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...Object.keys(pitchSounds),...LAYER_FACTORY_IDS]));
+ assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...Object.keys(pitchSounds),...LAYER_FACTORY_IDS,...Object.keys(stepSounds)]));
  assert.equal(new Set(FACTORY_PRESETS.map(p=>p.name.toLowerCase())).size,67+extra);
  for(const id of kitDrums)assert.equal(FACTORY_PRESETS.find(p=>p.id===id)?.category,'Drums',id);
  for(const [id,category] of Object.entries(pitchSounds)){
@@ -469,4 +471,16 @@ test('a SID 1–3 patch keeps its wave steps; patches without them stay as they 
  assert.equal(steps.then,'hold');
  assert.equal(steps.steps[0].semitones,48,'out-of-range values are clamped, not rejected');
  assert.equal(steps.steps.length,8);
+});
+
+test('wave-step factory sounds play steps on all three layered SIDs',()=>{
+ for(const [id,group] of Object.entries({'tracker-steps-lead':'Leads','step-arp-keys':'Keys','noise-pluck-bass':'Bass','glitch-stutter':'FX'})){
+  const preset=FACTORY_PRESETS.find(p=>p.id===id);
+  assert.equal(factoryGroup(preset?.category),group,id);
+  assert.equal(preset.settings.performance.routing.keyboard,'layer',id);
+  for(const engine of preset.settings.sound.engines.slice(0,3)){
+   assert.equal(engine.voice.waveSteps.enabled,true,id);
+   assert.ok(engine.voice.waveSteps.count>=1,id);
+  }
+ }
 });
