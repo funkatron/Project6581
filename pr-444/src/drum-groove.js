@@ -1,0 +1,108 @@
+import {cleanPresetName, validateDrumEngineSlice, validateDrumLfos} from './preset-library.js?v=0.161.0+20261218T040218903Z';
+import {
+  defaultDrumKit,
+  defaultDrumSequence,
+  validateDrumEngineBoost,
+  validateDrumKit,
+  validateDrumSequence,
+} from './drum-step-sequencer.js?v=0.161.0+20261218T040218903Z';
+import {validateFxChain} from './fx-chains.js?v=0.161.0+20261218T040218903Z';
+
+export const DRUM_GROOVE_FORMAT = '6581drum';
+export const DRUM_GROOVE_VERSION = 1;
+
+function object(v, name) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new TypeError(name + ' must be an object');
+  return v;
+}
+
+/**
+ * Drum LFOs, one per drum SID. A groove saved before E1 has one `drumLfo`,
+ * which played on all three drum chips: it loads on all three. None: null.
+ */
+function validateOptionalDrumLfos(list, legacy) {
+  if ((list === undefined || list === null) && (legacy === undefined || legacy === null)) return null;
+  return validateDrumLfos(list, legacy);
+}
+
+/**
+ * SID 4–6 model, boost and bus filter (the kit's per-SID fields, src/drum-kits.js), so a groove
+ * brings back the whole kit. Optional: grooves saved before it have only `drumEngine` (SID 4).
+ */
+function validateOptionalDrumSids(list) {
+  if (list === undefined || list === null) return null;
+  if (!Array.isArray(list) || list.length !== 3) throw new RangeError('Groove drumSids must list SID 4, 5 and 6');
+  return list.map((row, i) => {
+    const sid = object(row, 'Groove SID ' + (i + 4));
+    const engine = validateDrumEngineSlice({
+      model: sid.model,
+      outputBoostDb: validateDrumEngineBoost(sid.outputBoostDb),
+      filter: object(sid.filter, 'Groove SID ' + (i + 4) + ' filter'),
+    });
+    return {model: engine.model, outputBoostDb: engine.outputBoostDb, filter: {...engine.filter}};
+  });
+}
+
+/** Validate standalone groove file (pattern + kit + optional SID 4 slice + optional SID 4–6 rows). */
+export function validateDrumGroove(value) {
+  const root = object(value, 'groove');
+  const format = root.format;
+  if (format !== DRUM_GROOVE_FORMAT) throw new RangeError('Groove format must be ' + DRUM_GROOVE_FORMAT);
+  const version = Number(root.version);
+  if (version !== DRUM_GROOVE_VERSION) throw new RangeError('Unsupported groove version');
+  const name = cleanPresetName(root.name ?? 'Drum groove');
+  const drumSequence = validateDrumSequence(root.drumSequence ?? defaultDrumSequence());
+  const drumKit = validateDrumKit(root.drumKit ?? defaultDrumKit());
+  let drumEngine = null;
+  if (root.drumEngine !== undefined && root.drumEngine !== null) {
+    drumEngine = validateDrumEngineSlice({
+      ...object(root.drumEngine, 'drumEngine'),
+      outputBoostDb: validateDrumEngineBoost(root.drumEngine.outputBoostDb),
+    });
+  }
+  const drumLfos = validateOptionalDrumLfos(root.drumLfos, root.drumLfo);
+  const drumSids = validateOptionalDrumSids(root.drumSids);
+  // The kit's Drums effect chain (fx-chains plan X1b). None: loading leaves the chain as it is.
+  const drumFx = root.drumFx === undefined || root.drumFx === null ? null : validateFxChain(root.drumFx);
+  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx};
+}
+
+export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx}) {
+  return validateDrumGroove({
+    format: DRUM_GROOVE_FORMAT,
+    version: DRUM_GROOVE_VERSION,
+    name: name ?? drumKit?.name ?? 'Drum groove',
+    drumSequence,
+    drumKit,
+    drumEngine,
+    drumLfos,
+    drumSids,
+    drumFx,
+  });
+}
+
+export function serializeDrumGroove(groove) {
+  const v = validateDrumGroove(groove);
+  const out = {
+    format: v.format,
+    version: v.version,
+    name: v.name,
+    drumSequence: v.drumSequence,
+    drumKit: v.drumKit,
+  };
+  if (v.drumEngine) out.drumEngine = v.drumEngine;
+  if (v.drumLfos) out.drumLfos = v.drumLfos;
+  if (v.drumSids) out.drumSids = v.drumSids;
+  if (v.drumFx) out.drumFx = v.drumFx;
+  return JSON.stringify(out, null, 2);
+}
+
+export function parseDrumGrooveText(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new SyntaxError('Groove file is not valid JSON');
+  }
+  return validateDrumGroove(raw);
+}
