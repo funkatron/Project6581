@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createDropoutWatch} from '../src/dropout-watch.js';
+import {createDropoutWatch,dropoutRecentEvents} from '../src/dropout-watch.js';
 
 function rig(){
  const s={wall:0,audio:0,running:true,visible:true,logged:[]};
@@ -40,7 +40,7 @@ test('a run of short windows is logged once, when the audio keeps up again',()=>
  assert.equal(s.logged.length,1);
  const [type,d]=s.logged[0];
  assert.equal(type,'audio-dropout');
- assert.deepEqual(d,{seconds:2,lostMs:300,worstRatio:0.8,chips:6});
+ assert.deepEqual(d,{seconds:2,lostMs:300,worstRatio:0.8,pageLateMs:0,chips:6,before:[]});
  assert.equal(watch.stats().dropouts,1);
  assert.equal(watch.stats().lostMs,300);
 });
@@ -85,4 +85,36 @@ test('bundle carries the last Effects cost result and dropout effects context',(
  const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
  assert.match(studio,/effectsCost:fxProbeUi\?\.last\?\.\(\)\?\?null/);
  assert.match(studio,/fx:dropoutFxContext\(\)/);
+});
+
+test('a dropout keeps what the studio did just before it and how late the page ran',()=>{
+ const s={wall:0,audio:0,logged:[],asked:[]};
+ const watch=createDropoutWatch({now:()=>s.wall,read:()=>({audioSeconds:s.audio,running:true,visible:true}),
+  trace:(type,d)=>s.logged.push(d),details:()=>({page:'fx'}),
+  recent:since=>{s.asked.push(since);return [{type:'preset-apply',secondsBefore:2}]}});
+ const step=(wallMs,audioMs)=>{s.wall+=wallMs;s.audio+=audioMs/1000;watch.sample()};
+ watch.sample();
+ step(1000,1000);
+ step(1400,1000);step(1000,900);
+ step(1000,1000);
+ assert.deepEqual(s.asked,[1000-5000],'asked once, from 5 s before the window that fell short');
+ const [entry]=s.logged;
+ assert.deepEqual(entry.before,[{type:'preset-apply',secondsBefore:2}]);
+ assert.equal(entry.pageLateMs,400);
+ assert.equal(entry.page,'fx');
+ assert.equal(watch.stats().recent[0].pageLateMs,400);
+});
+
+test('recent events leave out notes and count back from now',()=>{
+ const entries=[{type:'note-on',atMs:9000,note:60},{type:'preset-apply',atMs:8000,id:'x'},{type:'page',atMs:2000,tab:'fx'},{type:'drum-kit',atMs:9500,id:'k'}];
+ assert.deepEqual(dropoutRecentEvents(entries,5000,10000),[
+  {type:'preset-apply',secondsBefore:2,id:'x'},{type:'drum-kit',secondsBefore:0.5,id:'k'}]);
+ assert.deepEqual(dropoutRecentEvents(undefined,0,0),[]);
+});
+
+test('the studio traces page changes and gives each dropout its page, playback and recent events',()=>{
+ const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
+ assert.match(studio,/studioTrace\.add\('page',\{tab:workspace\.dataset\.tab\}\)/);
+ assert.match(studio,/recent:sinceMs=>dropoutRecentEvents\(studioTrace\.snapshot\(\)\.entries,sinceMs,performance\.now\(\)\)/);
+ assert.match(studio,/page:\$\('workspace'\)\?\.dataset\.tab\?\?null,playing:dropoutPlaying\(\)/);
 });

@@ -3,17 +3,24 @@
 // clock falls behind (the same clock ratio as Output test → Measure 5 s). A run of short windows
 // is logged once, when it ends, as `audio-dropout`. Windows taken while the page is hidden, the
 // audio is not running, or the timer was held up (background tab, sleep) are skipped.
+//
+// To tell what caused one, each dropout also keeps:
+// - before: what the studio did in the seconds before it started (recent(), studio trace lines
+//   other than notes), taken when the run starts, before note lines push them out of the trace;
+// - pageLateMs: how late the page's own once-a-second check ran during the run. A late check
+//   means the page itself was busy (a large redraw, a preset load), not only the audio.
 
-const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,keep:20});
+const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,keep:20,beforeMs:5000,intervalMs:1000});
 
 /**
  * @param {object} o now() wall ms; read() → {audioSeconds, running, visible} or null; trace(type, details);
  *   details() extra fields for each logged dropout (chips, threaded render, visuals);
+ *   recent(sinceMs) studio events since that wall time, for `before` (list of {type, ...});
  *   onShort(run) after each short window, with the run so far: {seconds, clockRatio, worstRatio}
  * @returns {{sample(), start(), reset(), stats()}}
  */
-export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),onShort=()=>{},...options}={}){
- const {threshold,minWindowMs,maxWindowMs,keep}={...DEFAULTS,...options};
+export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),recent:recentEvents=()=>[],onShort=()=>{},...options}={}){
+ const {threshold,minWindowMs,maxWindowMs,keep,beforeMs,intervalMs}={...DEFAULTS,...options};
  let last=null,run=null;
  // The newest dropouts with their context, kept apart from the trace (note lines push old entries out of it).
  const recent=[];
@@ -23,7 +30,8 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
   totals.dropouts++;
   totals.lostMs+=run.lostMs;
   totals.lastAt=run.startedAt;
-  const entry={seconds:+(run.wallMs/1000).toFixed(1),lostMs:Math.round(run.lostMs),worstRatio:+run.worst.toFixed(3),...details()};
+  const entry={seconds:+(run.wallMs/1000).toFixed(1),lostMs:Math.round(run.lostMs),worstRatio:+run.worst.toFixed(3),
+   pageLateMs:Math.round(run.pageLateMs),...details(),before:run.before};
   trace('audio-dropout',entry);
   recent.push({at:new Date(run.startedAt).toISOString(),...entry});
   if(recent.length>keep)recent.shift();
@@ -32,7 +40,7 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
  let timer=null;
  const api={
   /** Samples once a second from now on (not a sequencer: a missed tick only widens a window). */
-  start(setTimer=globalThis.setInterval){if(timer===null)timer=setTimer(()=>api.sample(),1000)},
+  start(setTimer=globalThis.setInterval){if(timer===null)timer=setTimer(()=>api.sample(),intervalMs)},
   /** Call about once a second. */
   sample(){
    const at=now(),state=read();
@@ -48,8 +56,13 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
    if(totals.worstRatio===null||ratio<totals.worstRatio)totals.worstRatio=ratio;
    if(ratio<threshold){
     totals.short++;
-    run??={startedAt:Date.now(),wallMs:0,lostMs:0,worst:ratio};
+    if(!run){
+     let before=[];
+     try{before=recentEvents(prev.at-beforeMs).slice(-8)}catch{before=[]}
+     run={startedAt:Date.now(),wallMs:0,lostMs:0,worst:ratio,pageLateMs:0,before};
+    }
     run.wallMs+=wallMs;run.lostMs+=wallMs-audioMs;run.worst=Math.min(run.worst,ratio);
+    run.pageLateMs=Math.max(run.pageLateMs,wallMs-intervalMs);
     onShort({seconds:run.wallMs/1000,clockRatio:1-run.lostMs/run.wallMs,worstRatio:run.worst});
    }else close();
   },
@@ -61,4 +74,16 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
   }
  };
  return api;
+}
+
+// Note lines are left out of `before`: they are most of the trace and say nothing about the cause.
+const NOTE_EVENTS=new Set(['note-on','note-off','note-skipped']);
+
+/**
+ * Studio trace lines since `sinceMs` other than notes, oldest first, each as
+ * {type, secondsBefore, ...details}, where secondsBefore counts back from `nowMs`.
+ */
+export function dropoutRecentEvents(entries,sinceMs,nowMs){
+ return (entries??[]).filter(entry=>entry&&!NOTE_EVENTS.has(entry.type)&&Number.isFinite(entry.atMs)&&entry.atMs>=sinceMs)
+  .map(({atMs,type,...details})=>({type,secondsBefore:+((nowMs-atMs)/1000).toFixed(1),...details}));
 }

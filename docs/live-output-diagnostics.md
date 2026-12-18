@@ -77,3 +77,15 @@ On Raiden with drums and an arp: at 11 ms, a lot more popping than at 21 ms with
 - iPad Safari regression check of normal playback and recording (threaded render and the 8580 pref are off by default).
 - Polish: detect a sustained clock shortfall and suggest threaded render, showing the added latency.
 - Why overload produces total silence rather than crackle in Chrome on Linux is not established.
+
+## Dropouts while playing
+
+Diagnostics watches the audio clock against real time once a second. When the audio falls behind by more than 3% it logs an `audio-dropout` line, and Copy bundle keeps the last 20 under `dropouts.recent`. Each one has:
+
+- `seconds`, `lostMs`, `worstRatio`: how long it lasted, how much audio was lost, and the worst second (0.9 = 10% short).
+- `pageLateMs`: how late the page's own once-a-second check ran. A large value means the page itself was busy at the same time (a redraw, a preset load); near 0 means the audio fell behind on its own.
+- `page`: the page that was open (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
+- `playing`: whether drums, the arp or a phrase were playing.
+- `fx`: how many effects were on in each chain, and their delay.
+- `before`: up to 8 things the studio did in the 5 s before it started (page changes, preset and kit loads, settings), with how many seconds before.
+- `chips`, `threaded`, `visualsPaused`: the engine settings at the time.
