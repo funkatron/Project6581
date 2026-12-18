@@ -1,6 +1,6 @@
 # Diagnostics mail Worker
 
-Receives the studio's **Send to support** request and emails the diagnostic bundle (as a JSON attachment) to the support inbox, coj@funkatron.com, through Cloudflare Email Sending. `help@project6581.com` forwards to the same inbox, but Email Sending on this plan only delivers to verified destination addresses, so the Worker sends to the inbox directly.
+Receives the studio's **Send to support** request and emails the diagnostic bundle (as a JSON attachment) to the support address, help@project6581.com, through Cloudflare Email Sending. Email Sending on this plan only delivers to verified destination addresses, so `help@project6581.com` is added under Email Routing → Destination addresses (the verification link arrives through its forward to the owner's inbox). Keep it verified, or sends fail with `recipient_plan_restricted`.
 
 ## One-time setup
 

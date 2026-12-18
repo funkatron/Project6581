@@ -5,7 +5,7 @@
   "workers_dev": false,
   "routes": [{"pattern": "diagnostics.project6581.com", "custom_domain": true}],
   // Sends only to the support inbox (a verified Email Routing destination); the code also fixes the recipient.
-  "send_email": [{"name": "EMAIL", "allowed_destination_addresses": ["coj@funkatron.com"]}],
+  "send_email": [{"name": "EMAIL", "allowed_destination_addresses": ["help@project6581.com"]}],
   // At most 3 sends per minute from one IP address.
   "ratelimits": [{"name": "LIMITER", "namespace_id": "6581", "simple": {"limit": 3, "period": 60}}]
 }

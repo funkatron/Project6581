@@ -3,9 +3,9 @@
 // JSON attachment through Cloudflare Email Sending. The recipient is fixed in code: this is not
 // an open relay, and nothing in the request can change who receives the mail.
 
-// Email Sending on this plan only delivers to verified destination addresses, and help@project6581.com
-// is a forward, not a destination. So the bundle goes to the inbox that help@ forwards to.
-export const SUPPORT_ADDRESS='coj@funkatron.com';
+// Email Sending on this plan only delivers to verified destination addresses, so help@project6581.com
+// is also added as a verified destination in Email Routing (it forwards on to the owner's inbox).
+export const SUPPORT_ADDRESS='help@project6581.com';
 export const SENDER_ADDRESS='diagnostics@project6581.com';
 // The studio runs on GitHub Pages; PR previews share its origin.
 export const ALLOWED_ORIGINS=['https://funkatron.github.io'];
