@@ -49,6 +49,20 @@ function skinMenuItem(doc,button,{glyph,label}){
  return button;
 }
 
+/** Diagnostics glyph: an oscilloscope screen with a wave on it, drawn in the text colour. */
+function scopeIcon(doc){
+ const NS='http://www.w3.org/2000/svg';
+ const make=(tag,attrs)=>{
+  const node=doc.createElementNS?doc.createElementNS(NS,tag):doc.createElement(tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  return node;
+ };
+ const svg=make('svg',{viewBox:'0 0 20 16','class':'ss-shell-scope-icon','aria-hidden':'true'});
+ svg.append(make('rect',{x:'1',y:'1',width:'18',height:'14',rx:'2'}),
+  make('path',{d:'M3.5 8 C5.5 2.5 7.5 2.5 9 8 S12.5 13.5 14.5 8 S16 5 16.5 6'}));
+ return svg;
+}
+
 function separator(doc,className='ss-shell-sep'){
  const sep=el(doc,'span',className);
  sep.setAttribute('role','separator');
@@ -267,6 +281,18 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   menu.append(fullscreen);
   cleanups.push(unbindFullscreen);
  }
+ // Diagnostics: the v1 footer button (its listeners come along), now the last Studio menu row
+ // instead of a link at the foot of Prefs (Edward, 2026-12-18). Its icon is a small
+ // oscilloscope: something that takes measurements.
+ const diagnostics=$('diagnosticsOpen');
+ if(diagnostics){
+  diagnostics.textContent='';
+  diagnostics.classList.remove('footer-diagnostics-link');
+  diagnostics.setAttribute('aria-label','Diagnostics');
+  skinMenuItem(doc,diagnostics,{glyph:'',label:'Diagnostics'});
+  diagnostics.querySelector('.ss-shell-menuitem__glyph').append(scopeIcon(doc));
+  menu.append(diagnostics);
+ }
  // Version: from the build footer (#buildInfo, which moves into Prefs below).
  const version=buildVersion($('buildInfo')?.textContent);
  if(version){
@@ -330,11 +356,10 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  if(footer){
   if(aboutSlot)aboutSlot.append(footer);
   else{
-   const about=prefsSection(doc,'About and diagnostics','ui2AboutPrefsTitle');
+   const about=prefsSection(doc,'About','ui2AboutPrefsTitle');
    about.append(footer);
    prefsDialog.append(about);
   }
-  $('diagnosticsOpen')?.addEventListener('click',()=>prefsDialog.close());
  }
  statusFooter.adopt(fullscreenStatus);
 
