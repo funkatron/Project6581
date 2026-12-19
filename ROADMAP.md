@@ -233,6 +233,16 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** Project6581 can be launched from a home screen or desktop as a focused standalone experience and used offline, while retaining consistent audio, user presets and the existing public web URL.
 
+## Planned: a website for SID Studio (not scheduled)
+
+**Goal:** A public website that introduces SID Studio and lets people hear it before they open it. It lives in its own repository (and possibly its own domain) and links to the app. The app stays at its current URL.
+
+- [ ] **Introduce the app:** what SID Studio is, screenshots of SYNTH, SEQ, DRUMS and FX, what it runs on (iPad Safari, desktop Chrome), and a clear **Open the studio** link.
+- [ ] **Sounds and demos:** listening samples of factory sounds and drum kits, plus short demo clips of playing. Reuse the recordings in [docs/listening-samples](docs/listening-samples) and [factory-audition-recordings.md](docs/factory-audition-recordings.md) where they fit.
+- [ ] Decide the repository name, domain and hosting before any build work, then write a plan (agents/) to the planning standard in AGENTS.md.
+
+**Completion checks:** The website is public, links to the live app, and has working sound samples on iPad Safari and desktop browsers.
+
 ## Planned investigation: local SID tune playback
 
 **Goal:** Find out whether Project6581 can open a local `.sid` file and play its subtunes reliably on iPad and desktop.
