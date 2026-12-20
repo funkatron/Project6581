@@ -65,10 +65,12 @@ project6581-site/
   LICENSE              site code: MIT; media: © Meade Street LLC (state both in README)
   AGENTS.md            from project-template, plus "follow the handbook" link
   wrangler.jsonc       Workers Static Assets config (5.2)
+  package.json         pins wrangler (Workers Builds uses this version); scripts: check
   public/
     index.html         the page (5.4)
     privacy.html       privacy note (handbook "Privacy and legal")
     404.html           short "not found" page with a link home
+    _headers           cache and security headers (5.2); not served as a file
     css/site.css       all styles (5.6)
     js/samples.js      sample player (5.7), the only script
     fonts/             self-hosted WOFF2 files
@@ -81,20 +83,57 @@ project6581-site/
 
 ### 5.2 Cloudflare
 
+Checked against Cloudflare's docs on 2026-12-20 (Workers static assets, Workers Builds, Worker Previews, Custom Domains, limits).
+
 `wrangler.jsonc`:
 
 ```jsonc
 {
   "name": "project6581-site",
   "compatibility_date": "<the day S2 runs>",
-  "assets": { "directory": "./public", "not_found_handling": "404-page" }
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
 }
 ```
 
-- Workers Builds connected to the repo; production branch `main`; preview builds on for pull requests (each PR gets a preview URL, which the handbook requires).
-- Custom domain **project6581.com** on the Worker; `www.project6581.com` redirects to the apex (Cloudflare redirect rule).
-- No Worker script: assets only.
-- Deploys happen on merge to `main`, and only with Edward's OK (handbook).
+How it serves:
+- **No Worker script, assets only.** Static asset requests are free and unlimited on every plan, and storage is free. The free plan allows 20,000 files per version and 25 MiB per file; the site is far under both.
+- **Clean URLs.** With `auto-trailing-slash` (the default), `privacy.html` is served at **`/privacy`**, and a request for `/privacy.html` is redirected there. So every internal link uses `/privacy`, never the `.html` name. `check.mjs` (5.8) enforces it.
+- **404.** `not_found_handling: "404-page"` serves `public/404.html` with status 404 for any path with no file.
+- **Caching.** Cloudflare's default for assets is `Cache-Control: public, max-age=0, must-revalidate` with an `ETag`, so browsers revalidate every file. `public/_headers` sets long caching only for files whose names change when their content changes (put a short hash or version in media, font, audio and CSS file names, for example `site.3f2a.css`), and adds basic security headers:
+
+```txt
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/media/*
+  Cache-Control: public, max-age=31536000, immutable
+/audio/*
+  Cache-Control: public, max-age=31536000, immutable
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+https://:sub.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex
+```
+
+HTML keeps the default (always revalidated), so a merge shows up at once. The last rule keeps the workers.dev and Preview hosts out of search results.
+- **Video needs care: no byte ranges.** Workers static assets ignore the `Range` header: they return `200` with the whole file, never `206 Partial Content`. Cloudflare's docs name Safari video playback as a client that needs ranges, so the hero clip may not play or loop on iPad Safari. Decide in S2 (section 8), then test on Edward's iPad in S7:
+  1. **Recommended: a tiny Worker for `/media/*.mp4` only.** Add `"main": "src/worker.js"`, `"binding": "ASSETS"` and `"run_worker_first": ["/media/*.mp4"]`. The Worker fetches the file with `env.ASSETS.fetch()` and answers a `Range` request with `206`, `Content-Range` and `Accept-Ranges: bytes` (about 40 lines plus a test). Every other path stays a free static request. Video requests count toward the free plan's 100,000 Worker requests a day; past that they get `429`, so the poster image must look right on its own.
+  2. Put the clip in an R2 bucket on a `media.project6581.com` custom domain (R2 serves ranges). No code, but a second product and a second place to upload files.
+  3. No video: an animated AVIF/WebP, or the poster image plus the **Hear it** button. Simplest, but a weaker hero.
+
+Deploying (Workers Builds):
+- Connect the GitHub repo to the Worker in the dashboard. Production branch `main`. **Build command: none.** **Deploy command:** `npx wrangler deploy` (the default). Each merge to `main` deploys at once, so merging is the deploy, and Edward OKs every merge (handbook).
+- **Previews:** turn on **Enable Preview Builds** (Settings → Build → Branch control). New Workers use Worker Previews: the preview command is `npx wrangler preview`, which needs **Wrangler 4.135.0 or later** pinned in `package.json` (Workers Builds uses that version). Each branch gets a stable Preview URL, and Cloudflare posts it on the pull request. A Preview needs a host: `workers_dev: true` puts Preview URLs on `workers.dev`. They are public to anyone with the link; protect them with Cloudflare Access only if Edward wants.
+- **Custom domain:** the domain was bought through Cloudflare, so its zone and DNS are already there. Add **project6581.com** as a Custom Domain on the Worker (Settings → Domains & Routes). Cloudflare creates the DNS record and the certificate. It fails if the hostname already has a CNAME record, so check DNS first.
+- **www:** Custom Domains match one exact hostname, so `www` needs its own setup: a proxied DNS `A` record `www → 192.0.2.1` (a placeholder address; Cloudflare answers before any origin) and a Single Redirect rule: hostname equals `www.project6581.com` → `concat("https://project6581.com", http.request.uri.path)`, status 301, keep the query string.
+- **Analytics:** off. Cloudflare Web Analytics only if Edward asks (S9), and then the privacy page changes too.
 
 ### 5.3 Constants used in the page
 
@@ -124,7 +163,7 @@ Every block holds something to look at. All copy is DRAFT until S6.
 | 7 | Proof | Module "From testers": two quote cards with an accent left rule, name and what they make under each. Hidden until there is at least one quote (Edward supplies, with permission). | Quote cards |
 | 8 | How it's made | Module "How it's made": a wide crop of the FX page, then three columns: **reSIDfp** (the SID emulation, compiled to WebAssembly), **Open source** (GPL v2, `SOURCE_URL`), **Why we made it** (the intake line). No AI line and no hardware line (intake). | FX page, wide crop |
 | 9 | About | Inside the tall footer: the six tint stripes, then "Made by Meade Street, a small studio in Indiana." in large display type (handbook decision 4 default, DRAFT). | none |
-| 10 | Footer | Same dark band as block 9: © Meade Street LLC · `CONTACT` · Source and license (`SOURCE_URL`) · Privacy (`/privacy.html`) · "Commodore 64 is a trademark of its owner; Project6581 is not affiliated." | none |
+| 10 | Footer | Same dark band as block 9: © Meade Street LLC · `CONTACT` · Source and license (`SOURCE_URL`) · Privacy (`/privacy`) · "Commodore 64 is a trademark of its owner; Project6581 is not affiliated." | none |
 
 `404.html`: the bar, a label "404", the display heading "This page / is silent." over a flat orange line, "There's nothing at this address.", **Go to the home page**, then the footer. `privacy.html`: the bar, a "Privacy" heading and three modules (This site, Email signup, The app), then the footer; its text is DRAFT and must say only what the site really does.
 
@@ -140,7 +179,7 @@ Plain HTML, no script:
   <input id="email" name="email" type="email" autocomplete="email" required>
   <input type="hidden" name="embed" value="1">
   <button type="submit">Notify me</button>
-  <p class="signup__note">One email when apps are out. Unsubscribe any time. <a href="/privacy.html">Privacy</a></p>
+  <p class="signup__note">One email when apps are out. Unsubscribe any time. <a href="/privacy">Privacy</a></p>
 </form>
 ```
 
@@ -175,6 +214,8 @@ Run with `node scripts/check.mjs`; exits non-zero on failure. CI runs it on ever
 - Every `<img>` has `alt`, `width` and `height`; the page has `lang`, `<title>`, meta description, canonical and Open Graph tags.
 - No file contains `DRAFT` once S6 is done (flag `--final`).
 - The page mentions the six-SID lead message ("six SID" appears in `index.html`, case-insensitive).
+- No internal link ends in `.html` (Cloudflare serves `/privacy`; 5.2).
+- Every file under `media/`, `fonts/`, `audio/` and `css/` has a hash or version in its name, since `_headers` caches them for a year.
 
 ## 6. Steps
 
@@ -184,7 +225,7 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 
 **S1. Repo.** Edward creates `funkatron/project6581-site` from `funkatron/project-template` (agent offers the form). PR: README, LICENSE, AGENTS.md link to handbook, `public/index.html` placeholder ("Project6581: coming soon" + `APP_URL` link), `public/404.html`. Done when `python3 -m http.server -d public` serves both pages locally.
 
-**S2. Cloudflare.** Add `wrangler.jsonc` (5.2). In the Cloudflare dashboard (Edward, or the agent through the Cloudflare connector where it can): create the Worker from the repo with Workers Builds, production branch `main`, preview builds on. Attach custom domain `project6581.com`; add the `www` redirect. Done when https://project6581.com/ serves the placeholder over HTTPS, `curl -sI https://www.project6581.com/` returns a 301 to the apex, and a test PR shows a preview URL.
+**S2. Cloudflare.** Add `wrangler.jsonc`, `package.json` (Wrangler 4.135.0 or later) and `public/_headers` (5.2). In the Cloudflare dashboard (Edward, or the agent through the Cloudflare connector where it can): create the Worker from the repo with Workers Builds, production branch `main`, no build command, Preview Builds on. Attach the Custom Domain `project6581.com`; add the `www` DNS record and redirect rule. Settle the video question (5.2) with Edward. Done when https://project6581.com/ serves the placeholder over HTTPS, `/privacy` serves the privacy page and its `.html` name redirects there, an unknown path returns the 404 page with status 404, `curl -sI https://www.project6581.com/x` returns a 301 to `https://project6581.com/x`, and a test PR shows a Preview URL in its comments.
 
 **S3. Art boards (everything first, with options).** Handbook rule: nothing is built that hasn't been chosen on an art board. Make Design artifacts that draw the whole page, every block in 5.4, plus `privacy.html` and `404.html`, at 390 px (phone) and 1280 px (desktop), in light and dark, with real app screenshots. Show **two or three options for each choice**, side by side:
 - overall direction (for example: dark studio panel look, light print-poster look, C64 blue-screen nod),
@@ -216,7 +257,7 @@ Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edw
 
 ## 7. Risks
 
-- **R1. Cloudflare product changes.** If Workers Builds can't do preview URLs for this repo, use Pages with Git integration instead (same `public/` folder, build command `exit 0`, output `public`). Check first: the preview URL in S2.
+- **R1. Cloudflare product changes.** If Workers Builds can't make Preview URLs for this repo, use Pages with Git integration instead (same `public/` folder, build command `exit 0`, output `public`). Check first: the Preview URL in S2. Cloudflare's docs change often (Worker Previews arrived in September 2026), so re-read 5.2's pages at S2.
 - **R2. Buttondown embed blocked or changed.** If the form post fails, check the current embed docs before adding any script. The form must stay plain HTML.
 - **R3. Fonts.** The display face must allow self-hosting and web embedding. Check the license file before adding it to `fonts/`.
 - **R4. Trademarks.** "Commodore", "C64" and "SID" only describe what it emulates. Never in the logo, the product name styling or the domain. The footer disclaimer stays.
@@ -225,6 +266,7 @@ Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edw
 - **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
 - **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
 - **R9. Real names in screenshots.** The preset library lists factory presets named after real composers. Before S7, crop the library shot so no person's name shows, or ask Edward whether naming them is fine.
+- **R10. Video on iPad.** Static assets don't serve byte ranges, and Safari needs them for video (5.2). Until the chosen fix is tested on Edward's iPad, the hero must look right as a still poster.
 
 ## 8. Still to do (checklist)
 
@@ -239,6 +281,8 @@ Tick items here as they are done, in the PR that does them. Edward reviews every
 - [ ] Tester quotes, with each tester's permission. Block 7 stays hidden until there is one. **(Edward)**
 - [ ] Which 6–8 samples go in "Hear it". **(Edward)**
 - [ ] Make the site repo public at go-live, or keep it private (S9). **(Edward)**
+- [ ] Hero video on iPad: a tiny range Worker (recommended), R2, or no video (5.2, R10). Before S7. **(Edward)**
+- [ ] Preview URLs: public on workers.dev (default), or behind Cloudflare Access. **(Edward)**
 
 ### Copy to approve (S6, one block at a time)
 
@@ -277,6 +321,8 @@ The art boards use placeholder screenshots of the current app on the Init preset
 - [ ] Each font's `OFL.txt` is in `fonts/` (R3).
 - [ ] Checked on Edward's iPad and a phone, light and dark. **(Edward)**
 - [ ] Privacy page and 404 checked in dark mode (the art boards show privacy in light only).
+- [ ] Hero clip plays and loops on Edward's iPad from the live site, not just locally (R10). **(Edward)**
+- [ ] Response headers checked with `curl -sI`: long cache on hashed files, `max-age=0` on HTML, `X-Robots-Tag: noindex` on workers.dev.
 
 ### After go-live
 
