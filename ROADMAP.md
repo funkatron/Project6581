@@ -89,7 +89,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 
 **Headroom rule (Edward, 2026-12-20):** no factory synth patch or drum kit peaks above **-6 dBFS before the effects**, to leave headroom. `test/factory-headroom.test.js` enforces it: synth patches can't boost SID 1–3, and nine voices at full volume on SID 1–3 stay at -6.02 dBFS (the engine sums six SIDs and divides by 6); each factory kit is rendered on an all-lanes groove and its factory grooves, after the engine settles. Measured 2026-12-20: the kits peak at -9.4 to -15.2 dBFS. A patch and a kit together can still sum above -6.
 - [ ] **Planned: input trim per bus before the effects** (Edward, 2026-12-20). A Synth trim and a Drums trim (dB) on the two buses the FX chains read, with a pre-FX meter marked at -6 dB, so drums and synth balance in one place instead of through +18/+24 dB drum SID boosts. Must also apply to the plain (no-FX) output and recordings. Plan and art board first.
-- [ ] **Start-up pop:** the engine's first moment after loading peaks about +7.7 dBFS in an offline render (all chips start up together). Check whether it reaches the app's output, and fix it if so.
+- [x] **Start-up pop:** the engine's first moment after loading peaked about +12 dBFS at the output (all chips start up together), and a SID model switch popped too. Done: the worklet stays silent for 350 ms while restarted chips settle, then fades in over 100 ms, and a preset load no longer restarts a SID that already runs the model it asks for.
 
 **Goal:** Maintain and validate the expanded bank of **24 original presets**, six per category, and expand only after listening on iPad.
 

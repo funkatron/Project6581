@@ -22,6 +22,12 @@ function zeroBusOutput(output){
 // very quiet. Bus outputs get +18 dB; the output guard after the FX keeps peaks
 // under 0 dBFS (create-residfp-audio.js).
 const BUS_OUTPUT_GAIN=10**(18/20);
+// Start-up pop (Edward, 2026-12-20: audible in the app). A chip that (re)starts jumps, then
+// its output slides back over about 400 ms. After the engine starts, a whole-engine model
+// switch or a real per-SID model change, the output (main and both FX stems) stays silent
+// while the chips settle, then fades in.
+const SETTLE_MUTE_MS=350;
+const SETTLE_FADE_MS=100;
 // Middle C (261.63 Hz) as a PAL SID frequency register: Step Hz vibrato depth is set here.
 const VIBRATO_STEP_REFERENCE=Math.round(261.6256*16777216/985248);
 function copyBusStem(output,exports,ptr,frames){
@@ -144,6 +150,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     // Prefs: forced model (8580) for every chip. Requested models are kept so the
     // override can be removed and so replies report what the page asked for.
     this.forceModel=null;this.requestedModel=null;this.requestedChipModels=new Array(SID_CHIP_COUNT).fill(null);
+    // The model each chip runs, when known (null after sid_init): a same-model request is a no-op.
+    this.chipModels=new Array(SID_CHIP_COUNT).fill(null);
+    this.settleMute=0;this.settleFade=0;this.settleFadeTotal=1;
     this.releaseSilenceEnabled=false;this.releaseSilencer=null;
     // Gate bits of SID 1–3 voices, for the Active voices lights. Hold keeps short notes visible for one meter update.
     this.voiceGates=[0,0,0];this.voiceGateHold=[0,0,0];
@@ -298,6 +307,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.exports=this.scaleVolume(this.drumVolume(this.drumIdleGate(this.drumVoices(this.trackReleases(active)))));
       this.drumPrimed.fill(false);this.drumPrimes=[];
       for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
+      this.chipModels.fill(this.effectiveModel(model));this.startSettle();
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
       this.port.postMessage({type:'fx-stems',available:typeof e.sid_keys_pcm_ptr==='function'&&typeof e.sid_drums_pcm_ptr==='function'});
@@ -570,10 +580,31 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Reinitialization restores six native chips; retain the session's diagnostic limit.
       if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
+      this.chipModels.fill(this.effectiveModel(model));this.startSettle();
       this.port.postMessage({type:'model-ready',model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
   }
   effectiveModel(model){return this.forceModel??model}
+  /** Silences the output while restarted chips settle, then fades it in (SETTLE_MUTE_MS, SETTLE_FADE_MS). */
+  startSettle(){
+    this.settleMute=Math.round(SETTLE_MUTE_MS*sampleRate/1000);
+    this.settleFadeTotal=Math.max(1,Math.round(SETTLE_FADE_MS*sampleRate/1000));
+    this.settleFade=this.settleFadeTotal;
+  }
+  /** Applies the settle gain to this block's outputs (main and both stems). */
+  applySettle(outputs,frames){
+    if(this.settleMute<=0&&this.settleFade<=0)return;
+    for(let i=0;i<frames;i++){
+      let gain=0;
+      if(this.settleMute>0)this.settleMute--;
+      else if(this.settleFade>0){
+        const done=1-(--this.settleFade)/this.settleFadeTotal;
+        gain=0.5-0.5*Math.cos(Math.PI*done);
+      }else gain=1;
+      if(gain===1)continue;
+      for(const output of outputs)for(const channel of output??[])if(channel)channel[i]*=gain;
+    }
+  }
   // Applies a changed override: reinitializes like a model switch, then restores
   // each chip's requested model through the override. Gains and mutes reset in
   // native sid_init; the page re-syncs them after 'force-model-applied'.
@@ -587,7 +618,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
       this.requestedChipModels.forEach((model,chip)=>{
         if(model!==null&&!e.sid_set_chip_model?.(chip,this.effectiveModel(model)))throw Error('SID chip model override failed');
+        this.chipModels[chip]=this.effectiveModel(model??this.requestedModel);
       });
+      this.startSettle();
       this.port.postMessage({type:'force-model-applied',model:this.forceModel});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
   }
@@ -596,7 +629,13 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     try{
       if(!e?.sid_set_chip_model)throw Error('Per-chip model switch is unavailable');
       if(!Number.isInteger(chip)||chip<0||chip>=SID_CHIP_COUNT)throw Error('Invalid chip index');
-      if(!e.sid_set_chip_model(chip,this.effectiveModel(model)))throw Error('SID chip model switch failed');
+      const effective=this.effectiveModel(model);
+      // Preset loads send every chip's model; restarting a chip on its own model only pops.
+      if(this.chipModels[chip]!==effective){
+        if(!e.sid_set_chip_model(chip,effective))throw Error('SID chip model switch failed');
+        this.chipModels[chip]=effective;
+        this.startSettle();
+      }
       this.requestedChipModels[chip]=model;
       this.port.postMessage({type:'chip-model-ready',chip,model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
@@ -1114,6 +1153,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     }
     copyBusStem(outputs[1],e,e.sid_keys_pcm_ptr?.(),frames);
     copyBusStem(outputs[2],e,e.sid_drums_pcm_ptr?.(),frames);
+    this.applySettle(outputs,frames);
     if(this.traceFirstRender){
       this.traceFirstRender=false;
       this.port.postMessage({type:'sid-first-render',audioFrame:currentFrame,frames,sampleRate});
