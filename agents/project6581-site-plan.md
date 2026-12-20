@@ -1,0 +1,204 @@
+# project6581.com: the Project6581 website
+
+Status: **planned, not scheduled.** Edward, 2026-12-20: "Write the website plan, after reviewing marketing chats we've had." Nothing here is built.
+
+Shared rules: [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md) (the "handbook"). This plan holds only what is specific to Project6581. Where the two disagree, the handbook wins. Say so, and fix this plan.
+
+ROADMAP entry: "Planned: a website for SID Studio (not scheduled)".
+
+## 1. Goal
+
+A one-page static website at **https://project6581.com/** that shows what Project6581 is, lets people hear it, and sends them to the free web app. Before paid apps exist it also collects email signups ("Hear about new releases").
+
+## 2. Product intake (Edward, 2026-12-20)
+
+The handbook's intake questions, answered. Don't ask these again.
+
+| Topic | Answer |
+| --- | --- |
+| Name on the page | **Project6581**, everywhere. (The app's header says "SID Studio"; see risk R5.) |
+| Domain | **project6581.com**, already bought in Cloudflare. The site sits at the root. |
+| Pricing | **Free web app now; paid apps later.** The main button opens the free app. Paid apps show as "coming soon" with **no price**. |
+| Where it sells | Free: the web app at https://funkatron.github.io/Project6581/ (until it moves, see 3). Paid stores: open. |
+| Status and dates | **Not scheduled.** No launch date. |
+| Audience | **C64 music fans and chiptune makers, and musicians who want the SID as a playable instrument** (iPad or desktop, MIDI in). One-line draft for the copy pass: "The Commodore 64's SID chip, as an instrument you can play." DRAFT. |
+| Three points | 1. **Real SID emulation:** the 6581 and 8580 models, emulated with reSIDfp, up to six SID chips. 2. **A full studio:** synth, phrase sequencer, drum machine and effects chains. 3. **Factory sounds and drums:** ready-made bass, leads, drums and sound effects to start from. |
+| Must not claim | Nothing beyond the handbook rules: no "the only", "the best", "the most accurate", no "official", and no Commodore logo. Don't claim the iPad dropout-free (see ROADMAP: rare short system stalls on iPad). |
+| Compatibility | iPad Safari (landscape) and desktop Chrome. MIDI keyboards over Web MIDI on desktop. iPad MIDI: don't claim it (ROADMAP Step G is open). |
+| Proof and assets | **App screen recordings and screenshots** (made by an agent in a browser), **audio samples** (factory sounds and drum kits; some exist in `docs/listening-samples/`), **tester quotes** (Edward supplies, with permission). |
+| License and source | **GPL v2** (`LICENSE`); source at https://github.com/funkatron/Project6581. |
+| Hardware for the AI line | "Built with the help of AI coding tools. Designed, directed and tested by hand on an iPad, a Linux computer and external MIDI hardware." |
+| Languages | English only (handbook default; not asked). |
+| Mailing list | The shared Buttondown list, no tag (handbook decision 3). |
+
+Still open (handbook decisions, shared by all sites): decision 2 (repositories) and decision 4 ("who made this"). This plan uses the handbook defaults: **one repo per site**, and an **"about the studio" line with no personal name**. If Edward decides otherwise, change 4.1 and block 9.
+
+## 3. Out of scope
+
+- Moving the app itself to project6581.com. The app stays at https://funkatron.github.io/Project6581/. Every "Open Project6581" link points there. To move it later, change one constant (`APP_URL` in 5.3) and add a redirect on the GitHub Pages side.
+- A user guide, a docs site, a changelog page or a blog. (The README and in-app help cover usage.)
+- Store buttons and prices. They come at paid launch; the handbook's "At launch" step covers it.
+- Social media, comments, analytics beyond Cloudflare Web Analytics (and that only if Edward asks).
+- A meadestreetllc.com home page (handbook: after two products are live).
+- Playing the real SID engine inside the website. Samples are recorded WAV/MP3 files.
+
+## 4. Assumptions
+
+1. **Hosting is Workers Static Assets with Workers Builds.** Cloudflare's docs (read 2026-12-20) say: "For new static sites and full-stack applications, start with Cloudflare Workers", and "For new Git-connected web applications, use Workers Builds, which supports ... static assets, and preview URLs." Pages is the older path. This settles the handbook's "Not verified: which Cloudflare static-hosting product" item; update the handbook.
+2. **Buttondown username is not known yet.** Step S5 needs it. Until then the form `action` uses the placeholder `BUTTONDOWN_USER` and the form is hidden (see 5.5).
+3. **Audio can be recorded from the app** with its own recorder (Prefs → Recording → WAV), or with the existing Node scripts (`npm run drum-audio:record`). Files are encoded to MP3 128 kbps for the site; the WAVs stay out of the site repo.
+4. **The app design system (SID Studio v2) supplies the look:** black panels, the per-SID tints, the app's fonts if their license allows self-hosting. The site has its own repo, so the tokens are **copied**, not imported, into `css/site.css`.
+
+## 5. Design
+
+### 5.1 Repository
+
+- New repo **`funkatron/project6581-site`**, private until go-live, created from **`funkatron/project-template`** (handbook). Only Edward can create it (the agent offers it with the new-repository form).
+- Layout, all plain files, no build step:
+
+```
+project6581-site/
+  README.md            what this is, how to preview locally (python3 -m http.server)
+  LICENSE              site code: MIT; media: © Meade Street LLC (state both in README)
+  AGENTS.md            from project-template, plus "follow the handbook" link
+  wrangler.jsonc       Workers Static Assets config (5.2)
+  public/
+    index.html         the page (5.4)
+    privacy.html       privacy note (handbook "Privacy and legal")
+    404.html           short "not found" page with a link home
+    css/site.css       all styles (5.6)
+    js/samples.js      sample player (5.7), the only script
+    fonts/             self-hosted WOFF2 files
+    media/             hero.mp4, hero-poster.avif/.webp, screenshots, og.png
+    audio/             samples as .mp3, plus samples.json (5.7)
+    favicon.svg, favicon.ico, apple-touch-icon.png
+  scripts/
+    check.mjs          size and link checks (5.8)
+```
+
+### 5.2 Cloudflare
+
+`wrangler.jsonc`:
+
+```jsonc
+{
+  "name": "project6581-site",
+  "compatibility_date": "<the day S2 runs>",
+  "assets": { "directory": "./public", "not_found_handling": "404-page" }
+}
+```
+
+- Workers Builds connected to the repo; production branch `main`; preview builds on for pull requests (each PR gets a preview URL, which the handbook requires).
+- Custom domain **project6581.com** on the Worker; `www.project6581.com` redirects to the apex (Cloudflare redirect rule).
+- No Worker script: assets only.
+- Deploys happen on merge to `main`, and only with Edward's OK (handbook).
+
+### 5.3 Constants used in the page
+
+Literal values in `public/index.html`. Change them here, then in the HTML.
+
+| Name | Value |
+| --- | --- |
+| `APP_URL` | `https://funkatron.github.io/Project6581/` |
+| `SOURCE_URL` | `https://github.com/funkatron/Project6581` |
+| `CONTACT` | `info@meadestreetllc.com` |
+| `BUTTONDOWN_FORM` | `https://buttondown.com/api/emails/embed-subscribe/BUTTONDOWN_USER` |
+| Canonical | `https://project6581.com/` |
+
+### 5.4 Page outline (handbook standard, filled in)
+
+Every block holds something to look at. All copy is DRAFT until S6.
+
+| # | Block | Content | Visual |
+| --- | --- | --- | --- |
+| 1 | Headline | "Project6581" + one line (intake audience line, DRAFT) + **Open Project6581** button (`APP_URL`, new tab off) + "Free in your browser. iPad and desktop." | Full-bleed hero clip behind/below (block 2) |
+| 2 | Hero clip | ~10 s, muted, looping: the SYNTH page with a preset playing, the scopes moving, then DRUMS stepping. A visible **Hear it** button plays the matching audio (never autoplay sound). | `media/hero.mp4` + poster |
+| 3 | Try it / sign up | Before paid launch: **Open Project6581** (again), and "iPad and desktop apps are coming. Hear when they're out." with the email form (5.5). | Small screenshot of the app on an iPad frame (plain rounded rectangle, not an Apple device image) |
+| 4 | Three points | The three intake points, each with a large screenshot: (1) the SID chip choice and six SID cards, (2) SYNTH / SEQ / DRUMS / FX tabs, (3) the preset library open. | Three screenshots |
+| 5 | Hear it | Sample player: 6–8 short samples (bass, lead, arp phrase, drum kit groove, sound effect, 6581 vs 8580 of the same patch). | Waveform image per sample (5.7) |
+| 6 | Compatibility | "iPad (Safari, landscape) · Mac, Windows and Linux (Chrome) · MIDI keyboards on desktop." | Icon-free text table |
+| 7 | Proof | Tester quotes (Edward supplies; block hidden until there is at least one). | Quote cards |
+| 8 | How it's made | 2–3 lines: reSIDfp emulation compiled to WebAssembly, open source (GPL v2) with `SOURCE_URL`, the AI disclosure line from the intake. | Screenshot of the FX page |
+| 9 | About | "Project6581 is made by Meade Street, a small studio in Indiana." (handbook decision 4 default, DRAFT) | none |
+| 10 | Footer | © Meade Street LLC · `CONTACT` · Source and license (`SOURCE_URL`) · Privacy (`/privacy.html`) · "Commodore 64 is a trademark of its owner; Project6581 is not affiliated." | none |
+
+### 5.5 Signup form
+
+Plain HTML, no script:
+
+```html
+<form action="BUTTONDOWN_FORM" method="post" target="_blank" class="signup">
+  <label for="email">Email address</label>
+  <input id="email" name="email" type="email" autocomplete="email" required>
+  <input type="hidden" name="embed" value="1">
+  <button type="submit">Notify me</button>
+  <p class="signup__note">One email when apps are out. Unsubscribe any time. <a href="/privacy.html">Privacy</a></p>
+</form>
+```
+
+Until `BUTTONDOWN_USER` is known, the form has the `hidden` attribute and block 3 shows only the app button. No tags (handbook decision 3).
+
+### 5.6 Look
+
+- Drawn from the app (handbook: each product gets its own look): the SID Studio v2 tokens. Copy the colour tokens (ink, panel black, the six SID tints) and type scale into `:root` custom properties at the top of `css/site.css`, with a comment naming the source file in Project6581 (`design/ui2/`).
+- Display face for headlines: a bold, slightly technical face that suits the C64 world, **not** a C64 ROM font clone. Text face: a clean sans. Both self-hosted WOFF2 under an open font license (OFL). The agent proposes three pairs in an art board before S4. Edward picks.
+- Light and dark mode via `prefers-color-scheme`. The app screenshots stay in the light theme in both modes (Edward: no dark-theme screenshots).
+- Works at 320 px with no sideways scroll. Tap targets 44 px or more. Visible focus. AA contrast.
+- No carousels, no autoplaying sound, no pop-ups.
+
+### 5.7 Sample player (`public/js/samples.js`)
+
+- `public/audio/samples.json`: `[{ "id": "bass-1", "title": "Bass: Filter pluck", "file": "bass-1.mp3", "seconds": 6, "model": "6581" }, ...]`.
+- The HTML lists every sample as a `<button type="button" data-sample="bass-1" aria-pressed="false">` with the title and length, so the list reads without script.
+- `samples.js` (≈60 lines, no libraries): one shared `Audio` element. Pressing a button sets `src`, plays, sets `aria-pressed="true"` on it and `false` on the others. Pressing it again pauses. `ended` resets the button. Errors set the button's text to "Couldn't play" for 3 s.
+- Each button shows a static waveform image (`audio/<id>.svg`), made once by a Node script in S7. Nothing is drawn at runtime.
+- Total audio under 1.5 MB (8 × ~6 s at 128 kbps ≈ 0.8 MB).
+
+### 5.8 Checks (`scripts/check.mjs`)
+
+Run with `node scripts/check.mjs`; exits non-zero on failure. CI runs it on every PR (GitHub Actions, `node-version: 22`).
+- Every `href`/`src` under `public/` that points inside the site resolves to a file.
+- The `public/` total is under 5 MB; `media/hero.mp4` is under 3 MB.
+- Every `<img>` has `alt`, `width` and `height`; the page has `lang`, `<title>`, meta description, canonical and Open Graph tags.
+- No file contains `DRAFT` once S6 is done (flag `--final`).
+
+## 6. Steps
+
+One pull request each, in the site repo unless stated. Commits as Edward, no agent attribution (Project6581 AGENTS.md). Ask Edward before every merge.
+
+**S0. Write down intake (this plan).** Done: this file is on `main` and ROADMAP links it. Also update the handbook's "Product site plans" table: Project6581 → this file. Also update the "Not verified" Cloudflare line, citing 4.1. That is a PR in `funkatron/meadestreet-handbook`.
+
+**S1. Repo.** Edward creates `funkatron/project6581-site` from `funkatron/project-template` (agent offers the form). PR: README, LICENSE, AGENTS.md link to handbook, `public/index.html` placeholder ("Project6581: coming soon" + `APP_URL` link), `public/404.html`. Done when `python3 -m http.server -d public` serves both pages locally.
+
+**S2. Cloudflare.** Add `wrangler.jsonc` (5.2). In the Cloudflare dashboard (Edward, or the agent through the Cloudflare connector where it can): create the Worker from the repo with Workers Builds, production branch `main`, preview builds on. Attach custom domain `project6581.com`; add the `www` redirect. Done when https://project6581.com/ serves the placeholder over HTTPS, `curl -sI https://www.project6581.com/` returns a 301 to the apex, and a test PR shows a preview URL.
+
+**S3. Look.** An art board (Design artifact) with three font pairs and the colour tokens on light and dark, using a real app screenshot. Edward picks. Done when Edward has chosen; the chosen fonts and tokens are written into 5.6 of this plan.
+
+**S4. Page skeleton.** `index.html`, `privacy.html`, `css/site.css` with all ten blocks (5.4), DRAFT copy, placeholder images at the final sizes, the hidden form (5.5), `scripts/check.mjs` and its CI job. Done when `node scripts/check.mjs` passes, the W3C validator shows no errors, a 320 px Playwright screenshot has no sideways scroll (`document.documentElement.scrollWidth <= 320`), and Lighthouse mobile accessibility is 95+.
+
+**S5. Signup.** Edward gives the Buttondown username. Set `BUTTONDOWN_FORM`, remove `hidden`. Done when a test address gets Buttondown's confirmation email and shows in the list after confirming.
+
+**S6. Copy pass.** Edward approves each block's text, one block at a time, in a Doc or in the PR. Done when `node scripts/check.mjs --final` passes (no `DRAFT`).
+
+**S7. Real assets.** Work in the Project6581 repo checkout, on desktop Chromium with Playwright:
+- Screenshots at 2× of SYNTH (six SID cards visible), DRUMS, FX and the preset library, in the light theme, saved as AVIF + WebP.
+- Hero clip: a screen capture of SYNTH playing a factory preset then DRUMS running, 10 s, 1280×720, H.264, muted, `ffmpeg -crf 28`, under 3 MB; poster from its first frame.
+- Audio: record each sample from the app (Prefs → Recording → WAV), trim to ~6 s with a 50 ms fade, encode `ffmpeg -b:a 128k` to MP3, then make the waveform SVGs.
+- OG image 1200×630 from the hero poster with the name.
+- Done when the hero plays muted inline on Edward's iPad, every sample plays on iPad Safari and desktop Chrome, and `public/` is under 5 MB.
+
+**S8. Share preview.** Done when pasting https://project6581.com/ (preview URL first) into iMessage or Slack shows the right title, description and OG image.
+
+**S9. Go live.** With Edward's OK: merge to `main`, make the repo public if Edward wants (the site source is not secret), turn on Cloudflare Web Analytics only if Edward asks. Done when the live page matches the last preview and every link resolves (`node scripts/check.mjs` plus a manual click-through of external links).
+
+**After S9, in the Project6581 repo:** add a project6581.com link to the README and to the app's Studio menu (small JS/UI change, patch bump). Mark the ROADMAP item done.
+
+## 7. Risks
+
+- **R1. Cloudflare product changes.** If Workers Builds can't do preview URLs for this repo, use Pages with Git integration instead (same `public/` folder, build command `exit 0`, output `public`). Check first: the preview URL in S2.
+- **R2. Buttondown embed blocked or changed.** If the form post fails, check the current embed docs before adding any script. The form must stay plain HTML.
+- **R3. Fonts.** The display face must allow self-hosting and web embedding. Check the license file before adding it to `fonts/`.
+- **R4. Trademarks.** "Commodore", "C64" and "SID" only describe what it emulates. Never in the logo, the product name styling or the domain. The footer disclaimer stays.
+- **R5. Two names.** The site says Project6581; the app header says SID Studio. Visitors who click through see a different name. Decide before S6 whether the app header changes to Project6581 (a Project6581-repo change), or the site explains "Project6581 opens as SID Studio". Ask Edward at the start of S6.
+- **R6. iPad stalls.** Rare short dropouts on iPad are parked as a system issue (ROADMAP). Copy must not promise flawless iPad playback.
+- **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
