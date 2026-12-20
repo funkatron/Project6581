@@ -4,7 +4,7 @@ Status: **planned, not scheduled.** Edward, 2026-12-20: "Write the website plan,
 
 Shared rules: [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md) (the "handbook"). This plan holds only what is specific to Project6581. Where the two disagree, the handbook wins. Say so, and fix this plan.
 
-ROADMAP entry: "Planned: a website for SID Studio (not scheduled)".
+ROADMAP entry: "Planned: a website for SID Studio (not scheduled)" (the site itself uses the name Project6581; see R5).
 
 ## 1. Goal
 
@@ -204,5 +204,5 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 - **R4. Trademarks.** "Commodore", "C64" and "SID" only describe what it emulates. Never in the logo, the product name styling or the domain. The footer disclaimer stays.
 - **R5. Two names.** The site says Project6581; the app header says SID Studio. Visitors who click through see a different name. Decide before S6 whether the app header changes to Project6581 (a Project6581-repo change), or the site explains "Project6581 opens as SID Studio". Ask Edward at the start of S6.
 - **R6. iPad stalls.** Rare short dropouts on iPad are parked as a system issue (ROADMAP). Copy must not promise flawless iPad playback.
-- **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
 - **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
+- **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
