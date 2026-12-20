@@ -92,7 +92,8 @@ function electro(){
  return {
   id:'electro',name:'Electro',
   lanes:{kick:lane('pulse-kick',36,100,12),sn:lane('noise-clap',39,70,36),ch:lane('metal-hat-closed',42,22,48),oh:lane('metal-hat-open',46,20,48)},
-  sids:kitSids([12,24,24],[filter(1800,60,100,'lowpass'),filter(1500,60,80,'bandpass'),filter(6000,40,100,'highpass')])
+  // SID 5: the "Snap" clap (Edward, 2026-12-20), high-pass; was band-pass 1500 Hz, resonance 60, volume 80.
+  sids:kitSids([12,24,24],[filter(1800,60,100,'lowpass'),filter(1000,50,90,'highpass'),filter(6000,40,100,'highpass')])
  };
 }
 /** Toms, rimshot and clap in place of kick, snare and hats; lane names stay Kick/Snare/CH/OH this round. */

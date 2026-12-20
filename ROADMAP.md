@@ -471,7 +471,7 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 
 **Sound pass (existing kit)**
 - [ ] Listening pass on iPad and headphones: kick body and click, snare noise vs tone, hat length; compare against classic C64 game drums and a DR-660-style reference.
-- [ ] Retune resonance and filter for snare/clap (carried over from #175's "resonance refresh"), using each drum SID's own filter.
+- [ ] Retune resonance and filter for snare/clap (carried over from #175's "resonance refresh"), using each drum SID's own filter. Factory 6581 snare and Electro clap retuned by ear from a listening page (Edward, 2026-12-20): the snare is now "Fat" (a square-wave frame, then noise through a 5 kHz low-pass on SID 5), the Electro clap "Snap" (high-pass 1 kHz). The other kits' snares and claps are unchanged.
 - [ ] Use what shipped since #175: per-lane waveform mixes, pitch envelopes on noise (E4), the Snare pitch template, per-SID drum LFOs (E1), FX input routing for drums.
 - [ ] **Kick is hard to hear** next to a loud PWM lead (owner, iPad, 2026-12-04); likely sound design or EQ more than level. Try: a short pitch drop for click and punch, triangle/pulse mix for body, the drum SID filter (low-pass cutoff and resonance around the fundamental), a little distortion only on drums, and the kick lane level. Keep the +18 dB boost default; check clipping with the limiter off.
 

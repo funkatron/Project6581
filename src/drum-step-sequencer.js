@@ -34,7 +34,15 @@ export function defaultDrumKit() {
     },
     sn: {
       presetId: 'noise-snare', midiNote: 38, level: DEFAULT_LEVELS.sn, pitchOffsetSemitones: 48,
-      voice: { decay: 0.16, sustain: 0, pitchEnvelope: noPitchEnvelope() },
+      // "Fat" snare (Edward, 2026-12-20, listening page): one square-wave frame for a thump,
+      // then noise; SID 5's bus filter is a low-pass (drum-bus-engines.js).
+      voice: {
+        decay: 0.2, sustain: 0, pitchEnvelope: noPitchEnvelope(),
+        waveSteps: normalizeWaveSteps({
+          enabled: true, count: 2, stepMs: 10, then: 'lane',
+          steps: [{wave: 'square', semitones: -30, pulse: 40, gate: true}, {wave: 'noise', semitones: 0, pulse: 50, gate: true}],
+        }),
+      },
     },
     ch: { presetId: 'closed-noise-hat', midiNote: 42, level: DEFAULT_LEVELS.ch, pitchOffsetSemitones: 36, voice: { decay: 0.07 } },
     oh: { presetId: 'open-noise-hat', midiNote: 46, level: DEFAULT_LEVELS.oh, pitchOffsetSemitones: 36 },

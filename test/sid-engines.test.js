@@ -29,7 +29,7 @@ test('default engine bank is SID 1–3 plus kick, snare, and cymbal chips',()=>{
  assert.equal(engines[4].outputBoostDb,24);
  assert.equal(engines[5].outputBoostDb,24);
  assert.equal(engines[3].filter.mode,'lowpass');
- assert.equal(engines[4].filter.mode,'bandpass');
+ assert.equal(engines[4].filter.mode,'lowpass');// "Fat" snare bus (2026-12-20)
  assert.equal(engines[5].filter.mode,'highpass');
  assert.notEqual(engines[3].filter.cutoff,engines[4].filter.cutoff);
 });

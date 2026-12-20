@@ -329,3 +329,9 @@ test('the Drums chain marks a kit edited only when the kit holds one',()=>{
  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx,chainWithDelay()),{id:'factory-6581',edited:true});
  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx),{id:'factory-6581',edited:false},'no current chain given: not compared');
 });
+
+test('Electro claps through a high-pass on SID 5 (the "Snap" clap, Edward 2026-12-20)',()=>{
+ const electro=FACTORY_DRUM_KITS.find(kit=>kit.id==='electro');
+ assert.equal(electro.lanes.sn.presetId,'noise-clap');
+ assert.deepEqual(electro.sids[1].filter,{cutoff:1000,resonance:50,volume:90,mode:'highpass'});
+});
