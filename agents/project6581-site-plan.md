@@ -225,3 +225,60 @@ Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edw
 - **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
 - **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
 - **R9. Real names in screenshots.** The preset library lists factory presets named after real composers. Before S7, crop the library shot so no person's name shows, or ask Edward whether naming them is fine.
+
+## 8. Still to do (checklist)
+
+Tick items here as they are done, in the PR that does them. Edward reviews every item marked **(Edward)**.
+
+### Decisions
+
+- [ ] Buttondown username, for the signup form (S5). **(Edward)**
+- [ ] R5: does the app header change from "SID Studio" to "Project6581", or does the site explain the two names? Before S6. **(Edward)**
+- [ ] R9: crop real composer names out of the preset library shot, or confirm they may show. Before S7. **(Edward)**
+- [ ] The "we" voice in "Why we made it" and the about line: confirm it settles handbook decision 4 ("who made this") for this site. **(Edward)**
+- [ ] Tester quotes, with each tester's permission. Block 7 stays hidden until there is one. **(Edward)**
+- [ ] Which 6–8 samples go in "Hear it". **(Edward)**
+- [ ] Make the site repo public at go-live, or keep it private (S9). **(Edward)**
+
+### Copy to approve (S6, one block at a time)
+
+Every line on the art boards is DRAFT.
+
+- [ ] Hero: headline, intro line, "Free in your browser today. iPad and desktop apps are coming.", button labels. **(Edward)**
+- [ ] Try it now, and the signup note ("One email when the apps are out…"). **(Edward)**
+- [ ] Six SIDs line, checked against R8 (say "nothing is shared", never "a C64 can't"). **(Edward)**
+- [ ] The three points: titles and one-liners. **(Edward)**
+- [ ] Hear it: intro and every sample title. **(Edward)**
+- [ ] Works on: table rows and the MIDI line. Nothing about iPad MIDI until ROADMAP Step G is done. **(Edward)**
+- [ ] How it's made: reSIDfp, Open source and "Why we made it". **(Edward)**
+- [ ] About, footer and trademark line. **(Edward)**
+- [ ] Privacy page: every sentence must match what the built site really does (no cookies, no analytics unless S9 turns them on, Buttondown for email, Cloudflare request logs). **(Edward)**
+- [ ] 404 text. **(Edward)**
+
+### Screenshots and media to review (S7)
+
+The art boards use placeholder screenshots of the current app on the Init preset. Every final image is retaken and shown to Edward before it goes in.
+
+- [ ] Retake SYNTH, SEQ, DRUMS, FX and the preset library from the app version current at S7, light theme, 2×, with a real factory preset and kit loaded (not Init), so the cards show interesting settings. **(Edward reviews each)**
+- [ ] The six SID card crops for block 3b: same height, none cut through a control, each on its own tint. **(Edward)**
+- [ ] The DRUMS shot in the iPad frame (block 3) and the wide FX crop (block 8). **(Edward)**
+- [ ] The library shot with R9 settled. **(Edward)**
+- [ ] Hero clip: 10 s, muted, loops, under 3 MB; plays inline on Edward's iPad; the "Hear it" audio matches it. **(Edward watches it)**
+- [ ] Audio samples: Edward listens to each; levels matched; each under ~200 KB. **(Edward)**
+- [ ] Waveform SVGs match their samples.
+- [ ] OG image 1200×630; check how it looks in an iMessage or Slack preview (S8). **(Edward)**
+
+### Build checks (S4, S8)
+
+- [ ] Built page matches the "Chosen" art boards in light and C64-blue dark, at 390 and 1280 px. **(Edward compares)**
+- [ ] AA contrast for every text and background pair in both modes, including links on blue and ink text on the amber SID 2 column.
+- [ ] No sideways scroll at 320 px; tap targets 44 px or more; visible focus.
+- [ ] Lighthouse mobile accessibility 95 or more; W3C validator clean; `node scripts/check.mjs` passes.
+- [ ] Each font's `OFL.txt` is in `fonts/` (R3).
+- [ ] Checked on Edward's iPad and a phone, light and dark. **(Edward)**
+- [ ] Privacy page and 404 checked in dark mode (the art boards show privacy in light only).
+
+### After go-live
+
+- [ ] Add a project6581.com link to the Project6581 README and the app's Studio menu (patch bump).
+- [ ] Mark the ROADMAP website item done.
