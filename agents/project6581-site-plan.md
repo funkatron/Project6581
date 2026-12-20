@@ -2,7 +2,7 @@
 
 Status: **planned, not scheduled.** Edward, 2026-12-20: "Write the website plan, after reviewing marketing chats we've had." Nothing here is built.
 
-Shared rules: [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md) (the "handbook"). This plan holds only what is specific to Project6581. Where the two disagree, the handbook wins. Say so, and fix this plan.
+Shared rules, including "art board everything first, with options": [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md) (the "handbook"). This plan holds only what is specific to Project6581. Where the two disagree, the handbook wins. Say so, and fix this plan.
 
 ROADMAP entry: "Planned: a website for SID Studio (not scheduled)" (the site itself uses the name Project6581; see R5).
 
@@ -143,7 +143,7 @@ Until `BUTTONDOWN_USER` is known, the form has the `hidden` attribute and block 
 ### 5.6 Look
 
 - Drawn from the app (handbook: each product gets its own look): the SID Studio v2 tokens. Copy the colour tokens (ink, panel black, the six SID tints) and type scale into `:root` custom properties at the top of `css/site.css`, with a comment naming the source file in Project6581 (`design/ui2/`).
-- Display face for headlines: a bold, slightly technical face that suits the C64 world, **not** a C64 ROM font clone. Text face: a clean sans. Both self-hosted WOFF2 under an open font license (OFL). The agent proposes three pairs in an art board before S4. Edward picks.
+- Display face for headlines: a bold, slightly technical face that suits the C64 world, **not** a C64 ROM font clone. Text face: a clean sans. Both self-hosted WOFF2 under an open font license (OFL). The agent proposes three pairs on the S3 art boards. Edward picks.
 - Light and dark mode via `prefers-color-scheme`. The app screenshots stay in the light theme in both modes (Edward: no dark-theme screenshots).
 - Works at 320 px with no sideways scroll. Tap targets 44 px or more. Visible focus. AA contrast.
 - No carousels, no autoplaying sound, no pop-ups.
@@ -175,9 +175,16 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 
 **S2. Cloudflare.** Add `wrangler.jsonc` (5.2). In the Cloudflare dashboard (Edward, or the agent through the Cloudflare connector where it can): create the Worker from the repo with Workers Builds, production branch `main`, preview builds on. Attach custom domain `project6581.com`; add the `www` redirect. Done when https://project6581.com/ serves the placeholder over HTTPS, `curl -sI https://www.project6581.com/` returns a 301 to the apex, and a test PR shows a preview URL.
 
-**S3. Look.** An art board (Design artifact) with three font pairs and the colour tokens on light and dark, using a real app screenshot. Edward picks. Done when Edward has chosen; the chosen fonts and tokens are written into 5.6 of this plan.
+**S3. Art boards (everything first, with options).** Handbook rule: nothing is built that hasn't been chosen on an art board. Make Design artifacts that draw the whole page, every block in 5.4, plus `privacy.html` and `404.html`, at 390 px (phone) and 1280 px (desktop), in light and dark, with real app screenshots. Show **two or three options for each choice**, side by side:
+- overall direction (for example: dark studio panel look, light print-poster look, C64 blue-screen nod),
+- display and text font pairs (5.6),
+- colour use from the app tokens,
+- the hero (block 2) and the six-SID block (3b) layouts,
+- each other block's layout.
 
-**S4. Page skeleton.** `index.html`, `privacy.html`, `css/site.css` with all ten blocks (5.4), DRAFT copy, placeholder images at the final sizes, the hidden form (5.5), `scripts/check.mjs` and its CI job. Done when `node scripts/check.mjs` passes, the W3C validator shows no errors, a 320 px Playwright screenshot has no sideways scroll (`document.documentElement.scrollWidth <= 320`), and Lighthouse mobile accessibility is 95+.
+Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edward has chosen an option for every block, and 5.6 and 5.4 of this plan record the choices (fonts, tokens, layout per block) with the art board link.
+
+**S4. Page skeleton**, built to the chosen art boards (S3) and nothing else. `index.html`, `privacy.html`, `css/site.css` with all ten blocks (5.4), DRAFT copy, placeholder images at the final sizes, the hidden form (5.5), `scripts/check.mjs` and its CI job. Done when `node scripts/check.mjs` passes, the W3C validator shows no errors, a 320 px Playwright screenshot has no sideways scroll (`document.documentElement.scrollWidth <= 320`), and Lighthouse mobile accessibility is 95+.
 
 **S5. Signup.** Edward gives the Buttondown username. Set `BUTTONDOWN_FORM`, remove `hidden`. Done when a test address gets Buttondown's confirmation email and shows in the list after confirming.
 
