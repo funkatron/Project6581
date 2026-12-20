@@ -22,7 +22,8 @@ The handbook's intake questions, answered. Don't ask these again.
 | Where it sells | Free: the web app at https://funkatron.github.io/Project6581/ (until it moves, see 3). Paid stores: open. |
 | Status and dates | **Not scheduled.** No launch date. |
 | Audience | **C64 music fans and chiptune makers, and musicians who want the SID as a playable instrument** (iPad or desktop, MIDI in). One-line draft for the copy pass: "The Commodore 64's SID chip, as an instrument you can play." DRAFT. |
-| Three points | 1. **Real SID emulation:** the 6581 and 8580 models, emulated with reSIDfp, up to six SID chips. 2. **A full studio:** synth, phrase sequencer, drum machine and effects chains. 3. **Factory sounds and drums:** ready-made bass, leads, drums and sound effects to start from. |
+| Lead message | **Six SID chips: three for synths, three for drums** (Edward, 2026-12-20). A real C64 has one SID, so its three voices are shared between melody, bass and drums. Project6581 gives the synth three whole chips and the drums three more, which brings out more from the SID. This is the headline idea of the page, not one point among three. Draft line for the copy pass: "Six SID chips. Three for your synths, three for your drums." DRAFT. |
+| Three points | 1. **Real SID emulation:** the 6581 and 8580 models, emulated with reSIDfp. 2. **A full studio:** synth, phrase sequencer, drum machine and effects chains. 3. **Factory sounds and drums:** ready-made bass, leads, drums and sound effects to start from. |
 | Must not claim | Nothing beyond the handbook rules: no "the only", "the best", "the most accurate", no "official", and no Commodore logo. Don't claim the iPad dropout-free (see ROADMAP: rare short system stalls on iPad). |
 | Compatibility | iPad Safari (landscape) and desktop Chrome. MIDI keyboards over Web MIDI on desktop. iPad MIDI: don't claim it (ROADMAP Step G is open). |
 | Proof and assets | **App screen recordings and screenshots** (made by an agent in a browser), **audio samples** (factory sounds and drum kits; some exist in `docs/listening-samples/`), **tester quotes** (Edward supplies, with permission). |
@@ -111,10 +112,11 @@ Every block holds something to look at. All copy is DRAFT until S6.
 
 | # | Block | Content | Visual |
 | --- | --- | --- | --- |
-| 1 | Headline | "Project6581" + one line (intake audience line, DRAFT) + **Open Project6581** button (`APP_URL`, new tab off) + "Free in your browser. iPad and desktop." | Full-bleed hero clip behind/below (block 2) |
+| 1 | Headline | "Project6581" + the lead message line (intake, DRAFT) + **Open Project6581** button (`APP_URL`, new tab off) + "Free in your browser. iPad and desktop." | Full-bleed hero clip behind/below (block 2) |
 | 2 | Hero clip | ~10 s, muted, looping: the SYNTH page with a preset playing, the scopes moving, then DRUMS stepping. A visible **Hear it** button plays the matching audio (never autoplay sound). | `media/hero.mp4` + poster |
 | 3 | Try it / sign up | Before paid launch: **Open Project6581** (again), and "iPad and desktop apps are coming. Hear when they're out." with the email form (5.5). | Small screenshot of the app on an iPad frame (plain rounded rectangle, not an Apple device image) |
-| 4 | Three points | The three intake points, each with a large screenshot: (1) the SID chip choice and six SID cards, (2) SYNTH / SEQ / DRUMS / FX tabs, (3) the preset library open. | Three screenshots |
+| 3b | Six SIDs | The lead message, shown: three synth SID cards and three drum SID cards side by side, each in its SID tint, with one short line: "A C64 has one SID. Here you get six: three play your synths, three play your drums." DRAFT. | Wide screenshot (or a composite of the SYNTH and DRUMS pages) showing all six SID cards |
+| 4 | Three points | The three intake points, each with a large screenshot: (1) the 6581/8580 chip choice, (2) SYNTH / SEQ / DRUMS / FX tabs, (3) the preset library open. | Three screenshots |
 | 5 | Hear it | Sample player: 6–8 short samples (bass, lead, arp phrase, drum kit groove, sound effect, 6581 vs 8580 of the same patch). | Waveform image per sample (5.7) |
 | 6 | Compatibility | "iPad (Safari, landscape) · Mac, Windows and Linux (Chrome) · MIDI keyboards on desktop." | Icon-free text table |
 | 7 | Proof | Tester quotes (Edward supplies; block hidden until there is at least one). | Quote cards |
@@ -161,6 +163,7 @@ Run with `node scripts/check.mjs`; exits non-zero on failure. CI runs it on ever
 - The `public/` total is under 5 MB; `media/hero.mp4` is under 3 MB.
 - Every `<img>` has `alt`, `width` and `height`; the page has `lang`, `<title>`, meta description, canonical and Open Graph tags.
 - No file contains `DRAFT` once S6 is done (flag `--final`).
+- The page mentions the six-SID lead message ("six SID" appears in `index.html`, case-insensitive).
 
 ## 6. Steps
 
@@ -181,7 +184,7 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 **S6. Copy pass.** Edward approves each block's text, one block at a time, in a Doc or in the PR. Done when `node scripts/check.mjs --final` passes (no `DRAFT`).
 
 **S7. Real assets.** Work in the Project6581 repo checkout, on desktop Chromium with Playwright:
-- Screenshots at 2× of SYNTH (six SID cards visible), DRUMS, FX and the preset library, in the light theme, saved as AVIF + WebP.
+- Screenshots at 2× of SYNTH (synth SID 1–3 cards), DRUMS (drum SID 4–6 cards), the six-SID image for block 3b, FX and the preset library, in the light theme, saved as AVIF + WebP.
 - Hero clip: a screen capture of SYNTH playing a factory preset then DRUMS running, 10 s, 1280×720, H.264, muted, `ffmpeg -crf 28`, under 3 MB; poster from its first frame.
 - Audio: record each sample from the app (Prefs → Recording → WAV), trim to ~6 s with a 50 ms fade, encode `ffmpeg -b:a 128k` to MP3, then make the waveform SVGs.
 - OG image 1200×630 from the hero poster with the name.
@@ -201,4 +204,5 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 - **R4. Trademarks.** "Commodore", "C64" and "SID" only describe what it emulates. Never in the logo, the product name styling or the domain. The footer disclaimer stays.
 - **R5. Two names.** The site says Project6581; the app header says SID Studio. Visitors who click through see a different name. Decide before S6 whether the app header changes to Project6581 (a Project6581-repo change), or the site explains "Project6581 opens as SID Studio". Ask Edward at the start of S6.
 - **R6. iPad stalls.** Rare short dropouts on iPad are parked as a system issue (ROADMAP). Copy must not promise flawless iPad playback.
+- **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
 - **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
