@@ -43,7 +43,9 @@ function pageDrums(engines,lanes){
  };
  const sidController=new UnisonSidController((register,value)=>commands.push({type:'write',register,value}),{
   onPitchStart:(slot,note,envelope)=>commands.push({type:'pitch-envelope-start',register:pageRegister(slot),
-   baseFrequency:pageFrequency(note),points:envelope.points,interpolation:envelope.interpolation,end:envelope.end}),
+   baseFrequency:pageFrequency(note),points:envelope.points,interpolation:envelope.interpolation,end:envelope.end,
+   // Wave steps ride on the envelope (unison-sid-controller.js), as audio.startPitchEnvelope sends them.
+   ...(envelope.steps?{steps:envelope.steps}:{})}),
   onPitchRetune:(slot,note)=>commands.push({type:'pitch-envelope-retune',register:pageRegister(slot),baseFrequency:pageFrequency(note)}),
   onPitchStop:slot=>commands.push({type:'pitch-envelope-stop',register:pageRegister(slot)}),
   onDrumNoteEvicted:note=>clearOwnersForNote(note)

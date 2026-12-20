@@ -15,7 +15,8 @@ const defaultFilter = (cutoff, resonance, volume, mode) => ({
 export function defaultDrumBusEngines() {
   return [
     {filter: defaultFilter(2583, 100, 100, 'lowpass')},
-    {filter: defaultFilter(1273, 93, 73, 'bandpass')},
+    // Low-pass for the "Fat" snare (Edward, 2026-12-20); was band-pass 1273 Hz, resonance 93, volume 73.
+    {filter: defaultFilter(5000, 40, 90, 'lowpass')},
     {filter: defaultFilter(5958, 23, 100, 'highpass')},
   ];
 }

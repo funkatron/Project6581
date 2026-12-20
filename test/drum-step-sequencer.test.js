@@ -77,7 +77,7 @@ test('validateDrumEngineBoost defaults to +24 dB', () => {
   assert.throws(() => validateDrumEngineBoost(3), /one of/);
 });
 
-test('factory drum kit matches the owner audition (2026-11-24)', () => {
+test('factory drum kit matches the owner audition (2026-11-24; snare 2026-12-20)', () => {
   const kit = validateDrumKit(defaultDrumKit());
   const off = {enabled: false, interpolation: 'linear', end: 'zero', points: [{ms: 0, semitones: 0}]};
   assert.equal(kit.name, 'Factory 6581');
@@ -86,7 +86,14 @@ test('factory drum kit matches the owner audition (2026-11-24)', () => {
     {kick: [100, 48], sn: [70, 48], ch: [20, 36], oh: [20, 36]},
   );
   assert.deepEqual(kit.lanes.kick.voice, {decay: 0, sustain: 0, pitchEnvelope: off});
-  assert.deepEqual(kit.lanes.sn.voice, {decay: 0.16, sustain: 0, pitchEnvelope: off});
+  const {waveSteps, ...snare} = kit.lanes.sn.voice;
+  assert.deepEqual(snare, {decay: 0.2, sustain: 0, pitchEnvelope: off});
+  // "Fat" snare: one square frame (40% pulse, 30 semitones down), then noise.
+  assert.equal(waveSteps.enabled, true);
+  assert.equal(waveSteps.count, 2);
+  assert.equal(waveSteps.stepMs, 10);
+  assert.deepEqual(waveSteps.steps.slice(0, 2).map(({wave, semitones, pulse, gate}) => [wave, semitones, pulse, gate]),
+    [['square', -30, 40, true], ['noise', 0, 50, true]]);
   assert.deepEqual(kit.lanes.ch.voice, {decay: 0.07});
   assert.equal(kit.lanes.oh.voice, undefined);
   assert.notEqual(defaultDrumKit().lanes.kick.voice.pitchEnvelope, defaultDrumKit().lanes.kick.voice.pitchEnvelope);
