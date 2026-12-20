@@ -22,13 +22,15 @@ The handbook's intake questions, answered. Don't ask these again.
 | Where it sells | Free: the web app at https://funkatron.github.io/Project6581/ (until it moves, see 3). Paid stores: open. |
 | Status and dates | **Not scheduled.** No launch date. |
 | Audience | **C64 music fans and chiptune makers, and musicians who want the SID as a playable instrument** (iPad or desktop, MIDI in). One-line draft for the copy pass: "The Commodore 64's SID chip, as an instrument you can play." DRAFT. |
-| Lead message | **Six SID chips: three for synths, three for drums** (Edward, 2026-12-20). A real C64 has one SID, so its three voices are shared between melody, bass and drums. Project6581 gives the synth three whole chips and the drums three more, which brings out more from the SID. This is the headline idea of the page, not one point among three. Draft line for the copy pass: "Six SID chips. Three for your synths, three for your drums." DRAFT. |
+| Headline | **"Real C64 sound. A full studio. On iPad and desktop."** DRAFT (Edward, 2026-12-20, S3). The three points as one line. No "in your browser": the apps are the long-term target, so the line must stay true once they ship. |
+| Six SIDs | **Six SID chips: three for synths, three for drums** (Edward, 2026-12-20). A real C64 has one SID, so its three voices are shared between melody, bass and drums. Project6581 gives the synth three whole chips and the drums three more, which brings out more from the SID. Its own block (3b), right under the hero; not the headline (Edward, S3: a producer may not know what a SID is). DRAFT line: "A C64 has one SID. Project6581 gives you six: three play your synths, three play your drums. Nothing is shared." |
 | Three points | 1. **Real SID emulation:** the 6581 and 8580 models, emulated with reSIDfp. 2. **A full studio:** synth, phrase sequencer, drum machine and effects chains. 3. **Factory sounds and drums:** ready-made bass, leads, drums and sound effects to start from. |
 | Must not claim | Nothing beyond the handbook rules: no "the only", "the best", "the most accurate", no "official", and no Commodore logo. Don't claim the iPad dropout-free (see ROADMAP: rare short system stalls on iPad). |
-| Compatibility | iPad Safari (landscape) and desktop Chrome. MIDI keyboards over Web MIDI on desktop. iPad MIDI: don't claim it (ROADMAP Step G is open). |
+| Compatibility | Today: iPad Safari and desktop Chrome (the site doesn't mention landscape; Edward, 2026-12-20). MIDI keyboards over Web MIDI on desktop. iPad MIDI: don't claim it (ROADMAP Step G is open). Planned apps (Edward, 2026-12-20): **iPad, Mac, Windows and Linux**, shown as "Coming" with no date or price. |
 | Proof and assets | **App screen recordings and screenshots** (made by an agent in a browser), **audio samples** (factory sounds and drum kits; some exist in `docs/listening-samples/`), **tester quotes** (Edward supplies, with permission). |
 | License and source | **GPL v2** (`LICENSE`); source at https://github.com/funkatron/Project6581. |
-| Hardware for the AI line | "Built with the help of AI coding tools. Designed, directed and tested by hand on an iPad, a Linux computer and external MIDI hardware." |
+| AI line | **Not on this site** (Edward, 2026-12-20, S3). An exception to the handbook's AI disclosure rule, noted in the handbook. No hardware line either: Edward finds "tested by hand" unpersuasive. |
+| Why we made it | DRAFT, in the studio's "we" (Edward, 2026-12-20): "We've loved the SID's sound since elementary school. This is the instrument we always wanted." Names no person (handbook). |
 | Languages | English only (handbook default; not asked). |
 | Mailing list | The shared Buttondown list, no tag (handbook decision 3). |
 
@@ -112,17 +114,21 @@ Every block holds something to look at. All copy is DRAFT until S6.
 
 | # | Block | Content | Visual |
 | --- | --- | --- | --- |
-| 1 | Headline | "Project6581" + the lead message line (intake, DRAFT) + **Open Project6581** button (`APP_URL`, new tab off) + "Free in your browser. iPad and desktop." | Full-bleed hero clip behind/below (block 2) |
+| 1 | Headline | Black bar with the "PROJECT6581" wordmark ("6581" in accent) and an "Open the app" link. Poster headline (intake), three lines: ink, `--l2`, `--l3`. The six SID tint stripes. One line of intro ("a synth studio built on six emulated SID chips…"), "Free in your browser today. iPad and desktop apps are coming.", **Open Project6581** (`APP_URL`, new tab off) and **Hear it**. | Hero clip under it, full content width (block 2) |
 | 2 | Hero clip | ~10 s, muted, looping: the SYNTH page with a preset playing, the scopes moving, then DRUMS stepping. A visible **Hear it** button plays the matching audio (never autoplay sound). | `media/hero.mp4` + poster |
-| 3 | Try it / sign up | Before paid launch: **Open Project6581** (again), and "iPad and desktop apps are coming. Hear when they're out." with the email form (5.5). | Small screenshot of the app on an iPad frame (plain rounded rectangle, not an Apple device image) |
-| 3b | Six SIDs | The lead message, shown: three synth SID cards and three drum SID cards side by side, each in its SID tint, with one short line: "A C64 has one SID. Here you get six: three play your synths, three play your drums." DRAFT. | Wide screenshot (or a composite of the SYNTH and DRUMS pages) showing all six SID cards |
-| 4 | Three points | The three intake points, each with a large screenshot: (1) the 6581/8580 chip choice, (2) SYNTH / SEQ / DRUMS / FX tabs, (3) the preset library open. | Three screenshots |
-| 5 | Hear it | Sample player: 6–8 short samples (bass, lead, arp phrase, drum kit groove, sound effect, 6581 vs 8580 of the same patch). | Waveform image per sample (5.7) |
-| 6 | Compatibility | "iPad (Safari, landscape) · Mac, Windows and Linux (Chrome) · MIDI keyboards on desktop." | Icon-free text table |
-| 7 | Proof | Tester quotes (Edward supplies; block hidden until there is at least one). | Quote cards |
-| 8 | How it's made | 2–3 lines: reSIDfp emulation compiled to WebAssembly, open source (GPL v2) with `SOURCE_URL`, the AI disclosure line from the intake. | Screenshot of the FX page |
-| 9 | About | "Project6581 is made by Meade Street, a small studio in Indiana." (handbook decision 4 default, DRAFT) | none |
-| 10 | Footer | © Meade Street LLC · `CONTACT` · Source and license (`SOURCE_URL`) · Privacy (`/privacy.html`) · "Commodore 64 is a trademark of its owner; Project6581 is not affiliated." | none |
+| 3 | Try it / sign up | Module with an orange band "Try it now". Left: "Free in your browser today. The iPad and desktop apps are coming. Hear when they're out.", **Open Project6581** (again), the email form (5.5). Right: the DRUMS page in an iPad frame (plain rounded rectangle, not an Apple device image). | DRUMS screenshot |
+| 3b | Six SIDs | Big heading "Six SIDs.", the intake line, then six solid colour columns (SID 1–6 tints), each with "SID n" in large display type, its role (Synth, Kick, Snare, Cymbals) and that SID's real card underneath (multiply blend). "← Synth / Drums →" under the columns. Phone: 3 × 2 grid. | Six card crops: SYNTH oscillator columns, DRUMS SID 4–6 columns |
+| 4 | Three points | Module "What's inside". Alternating rows: big number (01–03 in SID 1–3 tints), title in display type, one line; the screenshot switches sides each row, with a hard ink offset shadow. (1) Real C64 sound: the 6581/8580 choice; (2) A full studio: the SEQ page; (3) Factory sounds and drums: the preset library (see R9). | Three screenshots |
+| 5 | Hear it | Module "Hear it", "Nothing plays until you press." Grid of cards, three per row on desktop: round play button, title, length · chip model, waveform under. The playing card has an accent outline. 6–8 samples (bass, lead, arp phrase, drum kit groove, sound effect, 6581 vs 8580 of the same patch). | Waveform image per sample (5.7) |
+| 6 | Works on | Module "Works on". Table, one row per platform, columns **App** and **Try it now**: iPad · Coming · Safari; Mac · Coming · Chrome; Windows · Coming · Chrome; Linux · Coming · Chrome. Under it: "MIDI keyboards work in the desktop browser today. Hear when the apps are out." (links to the form). | Icon-free text table |
+| 7 | Proof | Module "From testers": two quote cards with an accent left rule, name and what they make under each. Hidden until there is at least one quote (Edward supplies, with permission). | Quote cards |
+| 8 | How it's made | Module "How it's made": a wide crop of the FX page, then three columns: **reSIDfp** (the SID emulation, compiled to WebAssembly), **Open source** (GPL v2, `SOURCE_URL`), **Why we made it** (the intake line). No AI line and no hardware line (intake). | FX page, wide crop |
+| 9 | About | Inside the tall footer: the six tint stripes, then "Made by Meade Street, a small studio in Indiana." in large display type (handbook decision 4 default, DRAFT). | none |
+| 10 | Footer | Same dark band as block 9: © Meade Street LLC · `CONTACT` · Source and license (`SOURCE_URL`) · Privacy (`/privacy.html`) · "Commodore 64 is a trademark of its owner; Project6581 is not affiliated." | none |
+
+`404.html`: the bar, a label "404", the display heading "This page / is silent." over a flat orange line, "There's nothing at this address.", **Go to the home page**, then the footer. `privacy.html`: the bar, a "Privacy" heading and three modules (This site, Email signup, The app), then the footer; its text is DRAFT and must say only what the site really does.
+
+Art boards: https://claude.ai/artifact/KdzzFciFLwshXJRPE3cbjJ (the "Chosen" boards, 2026-12-20). Rounds 1 and 2 are on the same canvas.
 
 ### 5.5 Signup form
 
@@ -142,9 +148,14 @@ Until `BUTTONDOWN_USER` is known, the form has the `hidden` attribute and block 
 
 ### 5.6 Look
 
-- Drawn from the app (handbook: each product gets its own look): the SID Studio v2 tokens. Copy the colour tokens (ink, panel black, the six SID tints) and type scale into `:root` custom properties at the top of `css/site.css`, with a comment naming the source file in Project6581 (`design/ui2/`).
-- Display face for headlines: a bold, slightly technical face that suits the C64 world, **not** a C64 ROM font clone. Text face: a clean sans. Both self-hosted WOFF2 under an open font license (OFL). The agent proposes three pairs on the S3 art boards. Edward picks.
-- Light and dark mode via `prefers-color-scheme`. The app screenshots stay in the light theme in both modes (Edward: no dark-theme screenshots).
+Chosen on the S3 art boards (Edward, 2026-12-20): the poster hero, six colour columns and fonts of the "print poster" option, on the "studio panel" option's app colours and module style, with a C64-blue dark mode. Art boards: https://claude.ai/artifact/KdzzFciFLwshXJRPE3cbjJ
+
+- **Light mode: the app's C64C light tokens** (Project6581 `design/ui2/tokens.json`), copied into `:root` in `css/site.css` with a comment naming that file: `--bg #e9e1d3`, `--card #ded4c3`, `--ink #2a2622`, `--muted #5f574e`, `--rule #c9531f` (module outlines), `--band #c64a17` / `--band-ink #fff6ec` (module header bands), `--bar #2a2622` / `--bar-ink #f3ebe2`, `--accent #e2571c`, headline line colours `--l2 #c64a17` and `--l3 #2f8f7a`, buttons `--btn #2a2622` / `--btn-ink #f3ebe2`.
+- **Dark mode: C64 blue** (`@media (prefers-color-scheme: dark)`), the site's own blue, not the C64 palette: `--bg #1d2470`, `--card #262f86`, `--ink #e3e8ff`, `--muted #a9b3f0`, `--rule #5a6ae0`, `--band #4a6fe3`, `--band-ink #ffffff`, `--bar #141a55`, `--bar-ink #e3e8ff`, `--accent #8fa6ff`, `--link #b9c6ff`, `--l2 #8fa6ff`, `--l3 #f0b93a`, `--btn #e3e8ff`, `--btn-ink #1d2470`. Check AA contrast for every pair in S4.
+- **SID tints, both modes:** `--sid1 #d6452f`, `--sid2 #e0a526`, `--sid3 #2f8f7a`, `--sid4 #3d6f5f`, `--sid5 #8b5e48`, `--sid6 #6a5d82`. Text on SID 2 (amber) is ink, not white.
+- **Fonts (all OFL, self-hosted WOFF2, latin subset only):** **Big Shoulders Display** 800/900 for headings, big numbers and buttons (uppercase); **Work Sans** 400/600/700 for text; **IBM Plex Mono** 500/600 for small labels, sample lengths and the DRAFT tag. Files from the `@fontsource` npm packages (`big-shoulders-display`, `work-sans`, `ibm-plex-mono`); copy each `OFL.txt` into `fonts/`.
+- **Page style:** below the hero, each block is a module like the app's: 1 px `--rule` outline, a full-width `--band` header with the block name in Big Shoulders, uppercase. The hero and the six-SID block are open poster blocks with no outline. No shadows except the offset shadow on block 4's screenshots.
+- The app screenshots stay in the light theme in both modes (Edward: no dark-theme screenshots).
 - Works at 320 px with no sideways scroll. Tap targets 44 px or more. Visible focus. AA contrast.
 - No carousels, no autoplaying sound, no pop-ups.
 
@@ -182,7 +193,7 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 - the hero (block 2) and the six-SID block (3b) layouts,
 - each other block's layout.
 
-Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edward has chosen an option for every block, and 5.6 and 5.4 of this plan record the choices (fonts, tokens, layout per block) with the art board link.
+Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edward has chosen an option for every block, and 5.6 and 5.4 of this plan record the choices (fonts, tokens, layout per block) with the art board link. **Done 2026-12-20** in two rounds: https://claude.ai/artifact/KdzzFciFLwshXJRPE3cbjJ. The mockups' HTML is a reference only; S4 writes the site's own markup.
 
 **S4. Page skeleton**, built to the chosen art boards (S3) and nothing else. `index.html`, `privacy.html`, `css/site.css` with all ten blocks (5.4), DRAFT copy, placeholder images at the final sizes, the hidden form (5.5), `scripts/check.mjs` and its CI job. Done when `node scripts/check.mjs` passes, the W3C validator shows no errors, a 320 px Playwright screenshot has no sideways scroll (`document.documentElement.scrollWidth <= 320`), and Lighthouse mobile accessibility is 95+.
 
@@ -213,3 +224,4 @@ Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edw
 - **R6. iPad stalls.** Rare short dropouts on iPad are parked as a system issue (ROADMAP). Copy must not promise flawless iPad playback.
 - **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
 - **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
+- **R9. Real names in screenshots.** The preset library lists factory presets named after real composers. Before S7, crop the library shot so no person's name shows, or ask Edward whether naming them is fine.
