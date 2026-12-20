@@ -123,9 +123,9 @@ https://:sub.:subdomain.workers.dev/*
 ```
 
 HTML keeps the default (always revalidated), so a merge shows up at once. The last rule keeps the workers.dev and Preview hosts out of search results.
-- **Video needs care: no byte ranges.** Workers static assets ignore the `Range` header: they return `200` with the whole file, never `206 Partial Content`. Cloudflare's docs name Safari video playback as a client that needs ranges, so the hero clip may not play or loop on iPad Safari. Decide in S2 (section 8), then test on Edward's iPad in S7:
-  1. **Recommended: a tiny Worker for `/media/*.mp4` only.** Add `"main": "src/worker.js"`, `"binding": "ASSETS"` and `"run_worker_first": ["/media/*.mp4"]`. The Worker fetches the file with `env.ASSETS.fetch()` and answers a `Range` request with `206`, `Content-Range` and `Accept-Ranges: bytes` (about 40 lines plus a test). Every other path stays a free static request. Video requests count toward the free plan's 100,000 Worker requests a day; past that they get `429`, so the poster image must look right on its own.
-  2. Put the clip in an R2 bucket on a `media.project6581.com` custom domain (R2 serves ranges). No code, but a second product and a second place to upload files.
+- **Video needs care: no byte ranges.** Workers static assets ignore the `Range` header: they return `200` with the whole file, never `206 Partial Content`. Cloudflare's docs name Safari video playback as a client that needs ranges, so the hero clip may not play or loop on iPad Safari. **Chosen: option 2, R2 (Edward, 2026-12-20).** Test on Edward's iPad in S7. The options were:
+  1. A tiny Worker for `/media/*.mp4` only. Add `"main": "src/worker.js"`, `"binding": "ASSETS"` and `"run_worker_first": ["/media/*.mp4"]`. The Worker fetches the file with `env.ASSETS.fetch()` and answers a `Range` request with `206`, `Content-Range` and `Accept-Ranges: bytes` (about 40 lines plus a test). Every other path stays a free static request. Video requests count toward the free plan's 100,000 Worker requests a day; past that they get `429`, so the poster image must look right on its own.
+  2. **Chosen.** Put the clip in an R2 bucket on a `media.project6581.com` custom domain (R2 serves ranges). No code, but a second product and a second place to upload files. In S2: create bucket `project6581-media`, connect the custom domain `media.project6581.com` (R2 → bucket → Settings → Custom Domains), and keep the `r2.dev` public URL off. Upload with `npx wrangler r2 object put project6581-media/<file> --file <path> --remote`, using hashed file names. Add a CORS rule only if the page ever fetches the clip from script; a plain `<video src>` does not need one. The hero's `<video>` points at `https://media.project6581.com/<file>`. Check: `curl -sI -H 'Range: bytes=0-1' https://media.project6581.com/<file>` returns `206`.
   3. No video: an animated AVIF/WebP, or the poster image plus the **Hear it** button. Simplest, but a weaker hero.
 
 Deploying (Workers Builds):
@@ -225,7 +225,7 @@ One pull request each, in the site repo unless stated. Commits as Edward, no age
 
 **S1. Repo.** Edward creates `funkatron/project6581-site` from `funkatron/project-template` (agent offers the form). PR: README, LICENSE, AGENTS.md link to handbook, `public/index.html` placeholder ("Project6581: coming soon" + `APP_URL` link), `public/404.html`. Done when `python3 -m http.server -d public` serves both pages locally.
 
-**S2. Cloudflare.** Add `wrangler.jsonc`, `package.json` (Wrangler 4.135.0 or later) and `public/_headers` (5.2). In the Cloudflare dashboard (Edward, or the agent through the Cloudflare connector where it can): create the Worker from the repo with Workers Builds, production branch `main`, no build command, Preview Builds on. Attach the Custom Domain `project6581.com`; add the `www` DNS record and redirect rule. Settle the video question (5.2) with Edward. Done when https://project6581.com/ serves the placeholder over HTTPS, `/privacy` serves the privacy page and its `.html` name redirects there, an unknown path returns the 404 page with status 404, `curl -sI https://www.project6581.com/x` returns a 301 to `https://project6581.com/x`, and a test PR shows a Preview URL in its comments.
+**S2. Cloudflare.** Add `wrangler.jsonc`, `package.json` (Wrangler 4.135.0 or later) and `public/_headers` (5.2). In the Cloudflare dashboard (Edward, or the agent through the Cloudflare connector where it can): create the Worker from the repo with Workers Builds, production branch `main`, no build command, Preview Builds on. Attach the Custom Domain `project6581.com`; add the `www` DNS record and redirect rule. Create the R2 bucket `project6581-media` on `media.project6581.com` (5.2). Done when https://project6581.com/ serves the placeholder over HTTPS, `/privacy` serves the privacy page and its `.html` name redirects there, an unknown path returns the 404 page with status 404, `curl -sI https://www.project6581.com/x` returns a 301 to `https://project6581.com/x`, a test PR shows a Preview URL in its comments, and a range request to a test file on `media.project6581.com` returns `206`.
 
 **S3. Art boards (everything first, with options).** Handbook rule: nothing is built that hasn't been chosen on an art board. Make Design artifacts that draw the whole page, every block in 5.4, plus `privacy.html` and `404.html`, at 390 px (phone) and 1280 px (desktop), in light and dark, with real app screenshots. Show **two or three options for each choice**, side by side:
 - overall direction (for example: dark studio panel look, light print-poster look, C64 blue-screen nod),
@@ -266,7 +266,7 @@ Edward picks or mixes. Repeat rounds until every block has a pick. Done when Edw
 - **R7. Large media.** If the page goes over 5 MB, shorten the hero first, then drop the AVIF fallback sizes, then cut samples to 6.
 - **R8. The six-SID claim.** Say what is true: six emulated SID chips running together, three for the synth and three for the drums, with nothing shared. Don't say a real C64 "can't" do drums and synths together (trackers do it with one chip). The point is that you don't have to share.
 - **R9. Real names in screenshots.** The preset library lists factory presets named after real composers. Before S7, crop the library shot so no person's name shows, or ask Edward whether naming them is fine.
-- **R10. Video on iPad.** Static assets don't serve byte ranges, and Safari needs them for video (5.2). Until the chosen fix is tested on Edward's iPad, the hero must look right as a still poster.
+- **R10. Video on iPad.** Static assets don't serve byte ranges, and Safari needs them for video (5.2); the clip is served from R2, which does. Until the chosen fix is tested on Edward's iPad, the hero must look right as a still poster.
 
 ## 8. Still to do (checklist)
 
@@ -281,7 +281,7 @@ Tick items here as they are done, in the PR that does them. Edward reviews every
 - [ ] Tester quotes, with each tester's permission. Block 7 stays hidden until there is one. **(Edward)**
 - [ ] Which 6–8 samples go in "Hear it". **(Edward)**
 - [ ] Make the site repo public at go-live, or keep it private (S9). **(Edward)**
-- [ ] Hero video on iPad: a tiny range Worker (recommended), R2, or no video (5.2, R10). Before S7. **(Edward)**
+- [x] Hero video on iPad: R2 on `media.project6581.com` (Edward, 2026-12-20; 5.2, R10).
 - [ ] Preview URLs: public on workers.dev (default), or behind Cloudflare Access. **(Edward)**
 
 ### Copy to approve (S6, one block at a time)
