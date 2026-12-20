@@ -239,7 +239,7 @@ SID playback + highlighted keyboard keys
 
 - [ ] **Introduce the app:** what SID Studio is, screenshots of SYNTH, SEQ, DRUMS and FX, what it runs on (iPad Safari, desktop Chrome), and a clear **Open the studio** link.
 - [ ] **Sounds and demos:** listening samples of factory sounds and drum kits, plus short demo clips of playing. Reuse the recordings in [docs/listening-samples](docs/listening-samples) and [factory-audition-recordings.md](docs/factory-audition-recordings.md) where they fit.
-- [ ] Before any build work: decide the repository name, then write a plan (agents/) to the planning standard in AGENTS.md, covering the Cloudflare static hosting and the project6581.com domain setup.
+- [x] Plan written: [agents/project6581-site-plan.md](agents/project6581-site-plan.md) (2026-12-20). It follows the shared [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md), with the product intake answered: the site uses the name Project6581, the web app is free, and paid apps are "coming soon" with no price.
 
 **Completion checks:** project6581.com is live on Cloudflare, links to the live app, and has working sound samples on iPad Safari and desktop browsers.
 
