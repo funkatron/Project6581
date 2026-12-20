@@ -1,0 +1,96 @@
+// Headroom (Edward, 2026-12-20): no factory synth patch or drum kit peaks above -6 dBFS
+// before the effects. Measured on the engine's mix (the keys + drums stems the FX read),
+// after the engine has settled: the start-up pop is a separate issue.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {loadWorklet,pageMirrorMessages} from '../scripts/drum-sequence-node-render.mjs';
+import {FACTORY_PRESETS,PRESET_DRUM_PARTS} from '../src/preset-library.js';
+import {FACTORY_DRUM_KITS} from '../src/drum-kits.js';
+import {FACTORY_GROOVES} from '../src/drum-grooves-factory.js';
+
+export const FACTORY_PEAK_CEILING_DB=-6;
+const SR=48000,BLOCK=128,BPM=120,SETTLE_MS=1500;
+const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
+const skip=!existsSync(wasmPath)&&'needs dist/residfp.wasm';
+const dbfs=value=>20*Math.log10(Math.max(value,1e-9));
+
+/** Loads the engine and returns {post, run(ms) → peak of the mixed stems after `from`}. */
+async function engine(){
+ const {node,scope,post}=loadWorklet({sampleRate:SR});
+ post({type:'load',bytes:readFileSync(wasmPath),model:6581});
+ for(let i=0;i<400&&!node.exports;i++)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.ok(node.exports,'engine loaded');
+ const outputs=[0,1,2].map(()=>[new Float32Array(BLOCK),new Float32Array(BLOCK)]);
+ let frame=0;
+ return {post,run(ms,{measure=true}={}){
+  let peak=0;
+  const end=frame+Math.ceil(ms*SR/1000/BLOCK)*BLOCK;
+  for(;frame<end;frame+=BLOCK){
+   scope.currentFrame=frame;node.process([],outputs);
+   if(!measure)continue;
+   const e=node.exports,memory=e.memory.buffer;
+   const keys=new Float32Array(memory,e.sid_keys_pcm_ptr(),BLOCK*2),drums=new Float32Array(memory,e.sid_drums_pcm_ptr(),BLOCK*2);
+   for(let i=0;i<BLOCK*2;i++)peak=Math.max(peak,Math.abs(keys[i]+drums[i]));
+  }
+  return {peak,frame};
+ }};
+}
+
+test('factory synth patches never boost SID 1–3, so the engine holds them under the ceiling',()=>{
+ for(const preset of FACTORY_PRESETS){
+  assert.deepEqual(preset.settings.sound.engines.slice(0,3).map(engine=>engine.outputBoostDb),[0,0,0],preset.id);
+  // Factory sounds leave the drums alone (drum kits plan K6), so loading one never boosts SID 4–6.
+  for(const part of PRESET_DRUM_PARTS)assert.ok(!preset.settings.parts.includes(part),preset.id+' leaves out '+part);
+ }
+});
+
+test('rendered: SID 1–3 at full tilt peak at or under -6 dBFS before the effects',{skip},async()=>{
+ // The loudest a patch can be: all nine voices on a full-volume pulse, filter off, all three SIDs panned hard left.
+ const {post,run}=await engine();
+ for(let chip=0;chip<3;chip++){
+  post({type:'set-pan',chip,pan:-100});
+  const base=chip*0x20;
+  for(let voice=0;voice<3;voice++){
+   const r=base+voice*7;
+   for(const [offset,value] of [[0,0],[1,0x1c],[2,0],[3,8],[5,0x00],[6,0xf0],[4,0x41]])post({type:'write',register:r+offset,value});
+  }
+  post({type:'write',register:base+0x17,value:0});
+  post({type:'write',register:base+0x18,value:0x0f});
+ }
+ run(SETTLE_MS,{measure:false});
+ const {peak}=run(1000);
+ assert.ok(peak>0.1,'the voices sound (peak '+dbfs(peak).toFixed(1)+' dBFS)');
+ assert.ok(dbfs(peak)<=FACTORY_PEAK_CEILING_DB+0.05,'peak '+dbfs(peak).toFixed(2)+' dBFS');
+});
+
+/** Peak of one kit playing `grid` for two bars, before the effects. */
+async function kitPeak(kit,sequence){
+ const {post,run}=await engine();
+ const {messages,engines}=pageMirrorMessages({sequence:{rate:4,...sequence,sync:true,localBpm:BPM},bpm:BPM,kit});
+ for(let chip=0;chip<engines.length;chip++){
+  post({type:'set-chip-model',chip,model:engines[chip].model});
+  post({type:'set-pan',chip,pan:0});
+  post({type:'set-chip-gain',chip,gainDb:chip>=3?engines[chip].outputBoostDb:0});
+ }
+ for(const message of messages)post({type:'sequencer-mirror',...message});
+ run(SETTLE_MS,{measure:false});
+ post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:SETTLE_MS/1000});
+ // Two bars at the groove's rate (steps per beat), plus the tails.
+ return run(2*16*60/BPM/(sequence.rate??4)*1000+700).peak;
+}
+
+const T=true,F=false;
+/** Every lane, overlapping: kick and hats together, snare on 2 and 4, open hat at the end. */
+const ALL_LANES=[[T,F,F,F,F,F,F,T,T,F,F,F,F,F,F,F],[F,F,F,F,T,F,F,F,F,F,F,F,T,F,F,F],[T,F,T,F,T,F,T,F,T,F,T,F,T,F,T,F],[F,F,F,F,F,F,F,F,F,F,F,F,F,F,T,F]];
+
+for(const kit of FACTORY_DRUM_KITS){
+ const grooves=FACTORY_GROOVES.filter(groove=>groove.drumKit?.name===kit.name);
+ test(`rendered: the ${kit.name} kit peaks at or under -6 dBFS before the effects`,{skip},async()=>{
+  for(const [label,sequence] of [['all lanes',{grid:ALL_LANES}],...grooves.map(groove=>[groove.name,groove.drumSequence])]){
+   const peak=await kitPeak(kit,sequence);
+   assert.ok(peak>0.01,`${label}: the kit sounds`);
+   assert.ok(dbfs(peak)<=FACTORY_PEAK_CEILING_DB,`${label}: peak ${dbfs(peak).toFixed(1)} dBFS`);
+  }
+ });
+}
