@@ -1,3 +1,4 @@
+import {BUS_OUTPUT_GAIN_DB} from './fx-chains.js?v=__BUILD_ID__';
 // FX meter levels (E7) from the audio engine to the UI: post-effect stereo peaks for each
 // chain and the master stage, and the compressor and limiter gain reduction (dB).
 export const FX_METER_TAPS=Object.freeze(['distortion','phaser','delay','compressor','limiter']);
@@ -21,8 +22,30 @@ const chain=source=>({post:pairs(source?.peaks,FX_METER_TAPS),reduction:reductio
  * master stage is skipped.
  */
 export function fxLevelsFromEvent(event){
+ const pair=value=>[Number(value?.[0])||0,Number(value?.[1])||0];
  return {split:event?.split===true,synth:chain(event?.synth),drums:chain(event?.drums),
-  master:{post:pairs(event?.master?.peaks,MASTER_METER_TAPS),reduction:reduction(event?.master)}};
+  master:{post:pairs(event?.master?.peaks,MASTER_METER_TAPS),reduction:reduction(event?.master)},
+  input:{synth:pair(event?.input?.synth),drums:pair(event?.input?.drums)}};
+}
+
+/** PRE-FX meter: 16 cells of 3 dB, from −48 dB to 0 dB of the engine's full scale. */
+export const PRE_FX_CELLS=16,PRE_FX_CELL_DB=3;
+/** A chain input's linear peak in dB of the engine's full scale (−Infinity for silence). */
+export function preFxDb(peak){
+ const value=Math.abs(Number(peak)||0);
+ return value>0?20*Math.log10(value)-BUS_OUTPUT_GAIN_DB:-Infinity;
+}
+/** Lit cells for a PRE-FX level in dB. */
+export function preFxCells(db,cells=PRE_FX_CELLS){
+ if(!(db>-Infinity))return 0;
+ return Math.max(0,Math.min(cells,Math.ceil((db+cells*PRE_FX_CELL_DB)/PRE_FX_CELL_DB)));
+}
+/** PRE-FX peak readout: "−8.4 dB", "+1.2 dB", "−∞ dB". */
+export function formatPreFxDb(db){
+ if(!(db>-Infinity))return '−∞ dB';
+ const value=Math.round(db*10)/10;
+ if(value===0)return '0.0 dB';
+ return (value<0?'−':'+')+Math.abs(value).toFixed(1)+' dB';
 }
 
 /** Reduction readout text: "0.0 dB" or "−3.2 dB". */
@@ -51,5 +74,6 @@ export function fxLevelsEvent(peaks,taps,split,synthReduction,drumsReduction,mas
  return {type:'fx-levels',split:Boolean(split),
   synth:{peaks:peaks.subarray(0,width),reduction:synthReduction},
   drums:{peaks:peaks.subarray(width,width*2),reduction:drumsReduction},
-  master:{peaks:peaks.subarray(width*2,width*2+4),reduction:masterReduction}};
+  master:{peaks:peaks.subarray(width*2,width*2+4),reduction:masterReduction},
+  input:{synth:peaks.subarray(width*2+4,width*2+6),drums:peaks.subarray(width*2+6,width*2+8)}};
 }

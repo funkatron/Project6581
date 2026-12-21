@@ -141,3 +141,21 @@ test('Align chains: off adds nothing; on, the chain with less effect delay waits
  assert.equal(on.drums,0);
  assert.deepEqual(fxAlignDelaysMs(defaultFxChain(),defaultFxChain(),true),{synth:0,drums:0});
 });
+
+test('trim: 0 dB by default, in range or refused, and kept by bypass',async()=>{
+ const {fxInputGains,FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,bypassFxChains}=await import('../src/fx-chains.js');
+ assert.equal(defaultFxChain().trim,0);
+ assert.equal(validateFxChain({...defaultFxChain(),trim:undefined}).trim,0,'an older chain loads at 0 dB');
+ assert.equal(validateFxChain({...defaultFxChain(),trim:-6}).trim,-6);
+ assert.equal(validateFxChain({...defaultFxChain(),trim:FX_TRIM_MIN_DB}).trim,FX_TRIM_MIN_DB);
+ assert.equal(validateFxChain({...defaultFxChain(),trim:FX_TRIM_MAX_DB}).trim,FX_TRIM_MAX_DB);
+ for(const bad of [FX_TRIM_MIN_DB-1,FX_TRIM_MAX_DB+1,NaN,'3'])assert.throws(()=>validateFxChain({...defaultFxChain(),trim:bad}),RangeError);
+ assert.equal(migrateMasterFx(defaultMasterFx()).synth.trim,0);
+ const chains={synth:{...defaultFxChain(),trim:-6},drums:{...defaultFxChain(),trim:3},master:defaultMasterStage()};
+ const bypassed=bypassFxChains(chains);
+ assert.equal(bypassed.synth.trim,-6);assert.equal(bypassed.drums.trim,3);
+ const gains=fxInputGains(chains);
+ assert.ok(Math.abs(gains.synth-0.5011872)<1e-6);
+ assert.ok(Math.abs(gains.drums-10**(3/20))<1e-9);
+ assert.deepEqual(fxInputGains({}),{synth:1,drums:1});
+});

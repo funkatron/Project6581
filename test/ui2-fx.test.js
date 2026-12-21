@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FX_CHAINS,FX_SECTIONS,compactValue,fxChainSections,fxDelayText} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
-import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
+import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {DEFAULT_FX_ORDER,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -23,7 +23,7 @@ function fakeDom(){
 }
 
 test('every #fxPanel control belongs to a chain, a lane or Bypass, and is named',()=>{
- const placed=new Set([FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_LEVEL_ID),...Object.values(FX_ORDER_ID)]);
+ const placed=new Set([FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_LEVEL_ID),...Object.values(FX_TRIM_ID),...Object.values(FX_ORDER_ID)]);
  for(const chain of FX_CHAINS)for(const spec of fxChainSections(chain)){
   placed.add(chain.prefix+spec.enabledId);
   for(const item of spec.top)if(item.id)placed.add(chain.prefix+item.id);
@@ -91,6 +91,11 @@ test('controls ⇄ chains: the page starts at the defaults, and a written chain 
  assert.equal($('fxDelayMix').value,String(Math.round(next.synth.delay.mix*100)),'the Synth chain was not touched by the Drums chain');
  assert.deepEqual(readFxChainsDom($).synth.order,DEFAULT_FX_ORDER,'nor was its order');
  assert.equal(readFxChainsDom($).master.order,undefined,'the master stage has no order');
+ next.synth.trim=-4.5;next.drums.trim=6;
+ for(const part of ['synth','drums'])writeFxPartDom($,part,next[part]);
+ assert.equal(readFxChainsDom($).synth.trim,-4.5,'trim reads back');
+ assert.equal(readFxChainsDom($).drums.trim,6);
+ assert.equal($(FX_TRIM_ID.drums).value,'6');
 });
 
 test('mutes, and the ids the studio listens on',()=>{

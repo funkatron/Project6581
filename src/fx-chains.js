@@ -21,6 +21,22 @@ export const FX_EFFECT_LATENCY_MS=Object.freeze({distortion:2.8,phaser:0,delay:0
 /** Chain and master level, in dB. */
 export const FX_LEVEL_MIN_DB=-24,FX_LEVEL_MAX_DB=6;
 
+/** Input trim of the Synth and Drums chains, in dB: the gain of the stem going into the chain. */
+export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=12;
+/**
+ * The SID engine's stems reach the chains multiplied by this (BUS_OUTPUT_GAIN in
+ * src/residfp-worklet.js, which must match). The PRE-FX meter takes it back off, so it reads in
+ * dB of the engine's full scale, as the factory headroom test does.
+ */
+export const BUS_OUTPUT_GAIN_DB=18;
+
+function trim(value){
+ if(value===undefined||value===null)return 0;
+ if(typeof value!=='number'||!Number.isFinite(value)||value<FX_TRIM_MIN_DB||value>FX_TRIM_MAX_DB)
+  throw new RangeError('FX trim must be between '+FX_TRIM_MIN_DB+' and '+FX_TRIM_MAX_DB+' dB');
+ return value;
+}
+
 function level(value){
  if(value===undefined||value===null)return 0;
  if(typeof value!=='number'||!Number.isFinite(value)||value<FX_LEVEL_MIN_DB||value>FX_LEVEL_MAX_DB)
@@ -48,14 +64,14 @@ function effects(value){
 
 /** A chain with every effect off, in the default order. */
 export function defaultFxChain(){
- return {order:[...DEFAULT_FX_ORDER],level:0,...effects(defaultMasterFx())};
+ return {order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(defaultMasterFx())};
 }
 
 /** A checked chain; a missing chain, effect or order gets its default. */
 export function validateFxChain(value){
  if(value===undefined||value===null)return defaultFxChain();
  const chain=object(value,'FX chain');
- return {order:validateFxOrder(chain.order),level:level(chain.level),...effects(chain)};
+ return {order:validateFxOrder(chain.order),level:level(chain.level),trim:trim(chain.trim),...effects(chain)};
 }
 
 export function defaultMasterStage(){
@@ -91,6 +107,12 @@ export function fxOutputGains(chains,mutes){
  const gain=db=>10**(level(db)/20);
  const chain=name=>state[name].mute||anySolo&&!state[name].solo?0:gain(chains?.[name]?.level);
  return {synth:chain('synth'),drums:chain('drums'),master:state.master.mute?0:gain(chains?.master?.level)};
+}
+
+/** Linear gain of each chain's input: its trim. Mute and solo act on the output, not here. */
+export function fxInputGains(chains){
+ const gain=db=>10**(trim(db)/20);
+ return {synth:gain(chains?.synth?.trim),drums:gain(chains?.drums?.trim)};
 }
 
 /**
@@ -192,7 +214,7 @@ function switchedOff(row){
  * - Neither group (Bypass): every effect off; the settings are kept on the Synth chain.
  */
 export function migrateMasterFx(value){
- const fx=validateMasterFx(value),chain={order:[...DEFAULT_FX_ORDER],level:0,...effects(fx)};
+ const fx=validateMasterFx(value),chain={order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(fx)};
  const {keys,drums}=fx.input;
  const copy=()=>structuredClone(chain);
  const allOff=()=>{const off=copy();for(const name of FX_EFFECTS)off[name]=switchedOff(off[name]);return off};

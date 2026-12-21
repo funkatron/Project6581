@@ -3,7 +3,7 @@ import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {defaultFxChain,fxAlignDelaysMs,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {defaultFxChain,fxAlignDelaysMs,fxInputGains,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
@@ -45,6 +45,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     drumsBus.output.gain.setTargetAtTime(gains.drums,now,0.005);
     master.setGain(gains.master);
   };
+  // Input trim: the gain of the stem going into each chain, so the effects, bypass, master
+  // stage, recordings and split outputs all hear it. Without stems it has nothing to act on.
+  const applyInputGains=()=>{
+    if(closed||!bus)return;
+    const gains=fxInputGains(lastChains),now=context.currentTime||0;
+    bus.keysInput.gain.setTargetAtTime(gains.synth,now,0.005);
+    drumsBus.drumsInput.gain.setTargetAtTime(gains.drums,now,0.005);
+  };
   // Align chains (a preference, off by default): the faster chain waits for the slower one.
   let alignChains=false;
   const applyAlign=()=>{
@@ -61,6 +69,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     drumsBus.apply(chainSettings(drums),bpm);
     master.apply(stage);
     applyOutputGains();
+    applyInputGains();
     applyAlign();
   };
   // With stems the Synth chain takes the keys alone and the Drums chain gets its input.
@@ -159,8 +168,9 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     // FX meters (E7): post-effect peaks at UI rate, plus compressor and limiter reduction.
     if(bus?.meterTaps&&!meterLoadError){
       try{
-        // Inputs: the Synth chain's taps, the Drums chain's, then the master stage's two.
-        const taps=[...bus.meterTaps,...drumsBus.meterTaps,...master.meterTaps],each=bus.meterTaps.length;
+        // Inputs: the Synth chain's taps, the Drums chain's, the master stage's two, then the two
+        // chain inputs after their trim (PRE-FX), last so the other indexes don't move.
+        const taps=[...bus.meterTaps,...drumsBus.meterTaps,...master.meterTaps,bus.keysInput,drumsBus.drumsInput],each=bus.meterTaps.length;
         meter=new AudioWorkletNode(context,'fx-meter-processor',{numberOfInputs:taps.length,numberOfOutputs:0,channelCount:2});
         taps.forEach((tapPoint,index)=>tapPoint.connect(meter,0,index));
         meter.port.onmessage=({data})=>{

@@ -530,6 +530,26 @@
 .ss-fx-band__title{font:700 calc(12 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 .ss-fx-band__sub,.ss-fx-band__delay,.ss-fx-band__note{font:500 calc(10 * var(--u))/1.3 var(--font-mono)}
 .ss-fx-band__note[hidden]{display:none}
+.ss-fx-band__side--input{width:calc(128 * var(--u));justify-content:flex-start;gap:0;padding-bottom:0}
+/* Name block, then the INPUT group: its fader row starts 83 units below the band's top and its
+   readout row ends 15 above the bottom, like the effect modules beside it (row padding 6, header
+   26, body padding 8, top row 30, gap 6). */
+.ss-fx-band__head{height:calc(53 * var(--u));display:flex;flex-direction:column;gap:calc(2 * var(--u));overflow:hidden}
+.ss-fx-input{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;margin:0 calc(-6 * var(--u));padding:calc(6 * var(--u)) calc(6 * var(--u)) calc(15 * var(--u));background:color-mix(in srgb,var(--fx-tint) 18%,var(--panel));color:var(--ink)}
+.ss-fx-input__label{height:calc(12 * var(--u));box-sizing:border-box;padding:0 calc(12 * var(--u)) calc(2 * var(--u));border-bottom:1px solid var(--tick);font:700 calc(10 * var(--u))/1 var(--font-sans);text-transform:uppercase}
+.ss-fx-input__body{flex:1;min-height:0;display:flex;gap:calc(12 * var(--u))}
+.ss-fx-input__trim{flex:none;width:var(--fader-pitch)}
+.ss-fx-input__pre{display:flex;flex-direction:column;align-items:flex-start;gap:calc(3 * var(--u))}
+.ss-fx-input__lab{min-height:calc(22 * var(--u));display:flex;align-items:flex-end;font:700 calc(10 * var(--u))/1.1 var(--font-sans);text-transform:uppercase;white-space:nowrap;letter-spacing:0;font-stretch:condensed}
+.ss-fx-input__slot{flex:1;min-height:calc(60 * var(--u));display:flex;gap:calc(4 * var(--u));padding:calc(8 * var(--u)) 0;box-sizing:border-box}
+.ss-fx-input__meter{height:100%}
+.ss-fx-input__meter .ss-meter__ch{height:100%}
+.ss-fx-input__meter .ss-meter__ch i{flex:1;height:auto;min-height:0}
+.ss-fx-scale{position:relative;width:calc(26 * var(--u))}
+.ss-fx-scale__mark{position:absolute;left:0;transform:translateY(-50%);padding-left:calc(6 * var(--u));font:calc(9 * var(--u))/1 var(--font-mono);color:var(--ink-muted);white-space:nowrap}
+.ss-fx-scale__mark::before{content:"";position:absolute;left:0;top:50%;width:calc(4 * var(--u));height:1px;background:var(--tick)}
+.ss-fx-input__peak{min-height:calc(12 * var(--u));font:calc(10 * var(--u))/1.2 var(--font-mono);white-space:nowrap;letter-spacing:-.04em}
+.ss-fx-input__peak--over{font-weight:700;color:var(--sid1-ink)}
 .ss-fx-band__row{flex:1;min-width:0;display:flex;gap:calc(6 * var(--u));padding:calc(6 * var(--u))}
 .ss-fx-sec{flex:1 1 0;min-width:0;display:flex;flex-direction:column;background:transparent;border-color:var(--fx-tint)}
 .ss-fx-sec .ss-module__head{background:var(--fx-tint);gap:calc(6 * var(--u));padding-top:0;padding-bottom:0;min-height:calc(26 * var(--u))}

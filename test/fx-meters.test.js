@@ -114,3 +114,25 @@ test('engine levels: each chain and the master stage are reported apart, in ster
   assert.deepEqual(event.master.reduction,{compressor:-3,limiter:0});
  }
 });
+
+test('pre-FX: the input taps come last, and read in dB of the engine full scale',async()=>{
+ const {preFxDb,preFxCells,formatPreFxDb,PRE_FX_CELLS}=await import('../src/fx-levels.js');
+ assert.ok(Math.abs(preFxDb(10**(18/20)))<1e-9,'full scale reads 0 dB');
+ assert.ok(Math.abs(preFxDb(10**(12/20))+6)<1e-9);
+ assert.equal(preFxDb(0),-Infinity);
+ assert.equal(preFxCells(-6),14);
+ assert.equal(preFxCells(0),PRE_FX_CELLS);
+ assert.equal(preFxCells(6),PRE_FX_CELLS,'clamped at the top');
+ assert.equal(preFxCells(-60),0);
+ assert.equal(preFxCells(-Infinity),0);
+ assert.equal(formatPreFxDb(-Infinity),'−∞ dB');
+ assert.equal(formatPreFxDb(-8.44),'−8.4 dB');
+ assert.equal(formatPreFxDb(1.2),'+1.2 dB');
+ const levels=fxLevelsFromEvent({input:{synth:[0.5,0.25],drums:[0.125,0]}});
+ assert.deepEqual(levels.input,{synth:[0.5,0.25],drums:[0.125,0]});
+ assert.deepEqual(fxLevelsFromEvent(undefined).input,{synth:[0,0],drums:[0,0]},'missing input reads as silence');
+ const peaks=Float32Array.from([0,0,0,0, 0,0,0,0, 0,0,0,0, 0.7,0.6, 0.3,0.2]);
+ const event=fxLevelsEvent(peaks,2,true,{},{},{});
+ assert.deepEqual([...event.input.synth].map(v=>+v.toFixed(1)),[0.7,0.6],'the Synth input tap follows the master taps');
+ assert.deepEqual([...event.input.drums].map(v=>+v.toFixed(1)),[0.3,0.2]);
+});
