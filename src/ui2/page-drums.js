@@ -22,6 +22,7 @@ import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createDrumSidColumn} from './drum-sid-column.js?v=__BUILD_ID__';
 import {createDrumSheet} from './drum-sheet.js?v=__BUILD_ID__';
 import {createPitchSheet} from './pitch-sheet.js?v=__BUILD_ID__';
+import {createDrumsTrimSheet} from './drums-trim-sheet.js?v=__BUILD_ID__';
 import {formatPan} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_SIDS,LANE_NAMES,LANE_TINT,normalizeMix,laneAudible,
  silentOpenHatSteps,cellLabel,tempoNote} from './drums-logic.js?v=__BUILD_ID__';
@@ -279,7 +280,9 @@ export function mountDrumsPage(doc=globalThis.document,{win=globalThis.window,on
   if(editor)pitch.adopt(sid.spec.bus,editor);
   if(sid.col.offsetSelect)pitch.adoptOffset(sid.spec.bus,sid.col.offsetSelect);
  }
+ // The Drums trim (board E): a button in the DRUM SIDS header and its pop-up, in step with the FX page.
+ const trim=createDrumsTrimSheet({host:page,head:sidsModule.head,$,onHelp,doc,win});
  // Values edited in the panels show in the columns (pitch offset and shape, LFO wave).
  for(const type of ['input','change'])page.addEventListener(type,()=>{for(const sid of sids)sid.col.refresh()});
- return {element:page,refresh,sids,sheet,pitch};
+ return {element:page,refresh,sids,sheet,pitch,trim};
 }

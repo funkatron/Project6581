@@ -1,5 +1,5 @@
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {FX_EFFECTS,FX_EFFECT_LATENCY_MS,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,fxChainLatencyMs,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_EFFECTS,FX_EFFECT_LATENCY_MS,defaultDrumsFxChain,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,fxChainLatencyMs,validateDrumsFxChain,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
 
 /**
@@ -100,10 +100,10 @@ export function setupLatencyMs(current){
 export function setupChains(kind,current=null){
  if(kind==='current'){
   if(!current?.chains)return null;
-  return {synth:validateFxChain(current.chains.synth),drums:validateFxChain(current.chains.drums),
+  return {synth:validateFxChain(current.chains.synth),drums:validateDrumsFxChain(current.chains.drums),
    master:validateMasterStage(current.chains.master),align:current.align===true};
  }
- const synth=defaultFxChain(),drums=defaultFxChain(),master=defaultMasterStage();
+ const synth=defaultFxChain(),drums=defaultDrumsFxChain(),master=defaultMasterStage();
  if(kind==='all'){
   for(const chain of [synth,drums])for(const name of FX_EFFECTS)chain[name].enabled=true;
   master.compressor.enabled=true;master.limiter.enabled=true;

@@ -193,32 +193,11 @@ export function mountSidEnginePanels({
   mode.value=(isDrumChip?drumBusFilter:engine.filter).mode;
   modeLabel.append(mode);
   controlGrid.append(modeLabel);
-  if(isDrumChip){
-   const boostLabel=document.createElement('label');
-   boostLabel.className='control-span-full';
-   boostLabel.textContent='Boost ';
-   const boostSelect=document.createElement('select');
-   boostSelect.dataset.prop='outputBoostDb';
-   for(const db of [0,6,12,18,24]){
-    const option=document.createElement('option');
-    option.value=String(db);
-    option.textContent=db===0?'Off':('+'+db+' dB');
-    boostSelect.append(option);
-   }
-   boostSelect.value=String(engine.outputBoostDb??18);
-   boostSelect.setAttribute('aria-label','SID '+(index+1)+' output boost');
-   boostLabel.append(boostSelect);
-   controlGrid.append(boostLabel);
-   boostSelect.addEventListener('change',()=>{
-    engine.outputBoostDb=Number(boostSelect.value);
-    onEngineChange?.(index,'boost');
-   });
-  }
   const s=engine.voice;
   if(isDrumChip){
    const drumNote=document.createElement('p');
    drumNote.className='drum-chip-note control-span-full';
-   drumNote.textContent='Pan, filter, model, and boost on this card control SID '+(index+1)+' only.';
+   drumNote.textContent='Pan, filter and model on this card control SID '+(index+1)+' only.';
    controlGrid.append(drumNote);
   }else{
    const voiceHeading=document.createElement('h4');

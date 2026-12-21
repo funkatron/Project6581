@@ -25,9 +25,7 @@ test('default routing keeps keyboard and arp on SID 1',()=>{
 test('default engine bank is SID 1–3 plus kick, snare, and cymbal chips',()=>{
  const engines=createDefaultEngines();
  assert.equal(engines.length,6);
- assert.equal(engines[3].outputBoostDb,24);
- assert.equal(engines[4].outputBoostDb,24);
- assert.equal(engines[5].outputBoostDb,24);
+ for(const engine of engines)assert.equal('outputBoostDb' in engine,false,'the drum level is the Drums trim');
  assert.equal(engines[3].filter.mode,'lowpass');
  assert.equal(engines[4].filter.mode,'lowpass');// "Fat" snare bus (2026-12-20)
  assert.equal(engines[5].filter.mode,'highpass');

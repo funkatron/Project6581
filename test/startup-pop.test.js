@@ -15,6 +15,8 @@ async function engine(){
  post({type:'load',bytes:readFileSync(wasmPath),model:6581});
  for(let i=0;i<400&&!node.exports;i++)await new Promise(resolve=>setTimeout(resolve,5));
  assert.ok(node.exports,'engine loaded');
+ // The default Drums trim (+24 dB): the page applies it after the engine; the same gain on each
+ // drum chip stands in for it here.
  for(let chip=0;chip<6;chip++)post({type:'set-chip-gain',chip,gainDb:chip>=3?24:0});
  const outputs=[0,1,2].map(()=>[new Float32Array(BLOCK),new Float32Array(BLOCK)]);
  let frame=0;

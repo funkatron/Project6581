@@ -89,7 +89,9 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 
 **Headroom rule (Edward, 2026-12-20):** no factory synth patch or drum kit peaks above **-6 dBFS before the effects**, to leave headroom. `test/factory-headroom.test.js` enforces it: synth patches can't boost SID 1–3, and nine voices at full volume on SID 1–3 stay at -6.02 dBFS (the engine sums six SIDs and divides by 6); each factory kit is rendered on an all-lanes groove and its factory grooves, after the engine settles. Measured 2026-12-20: the kits peak at -9.4 to -15.2 dBFS. A patch and a kit together can still sum above -6.
 - [x] **Shipped (#466): input trim per bus before the effects** (Edward, 2026-12-20). A Synth trim and a Drums trim (dB) on the two buses the FX chains read, with a pre-FX meter marked at -6 dB, so drums and synth balance in one place instead of through +18/+24 dB drum SID boosts. Must also apply to the plain (no-FX) output and recordings. Design picked (board B: an INPUT group with TRIM and a PRE-FX meter in each FX chain tab); plan: agents/fx-input-trim-plan.md.
-- [ ] **Planned: remove the drum SID Boost** (Edward, 2026-12-21). The pre-FX Drums trim carries the drum level instead (range to +36 dB, Drums default +24); saved kits convert so they sound the same; then a sound-design pass makes kits louder at the source and matches their loudness (RMS spread is 12 dB today). Plan: agents/drum-boost-removal-plan.md.
+- [ ] **Remove the drum SID Boost** (Edward, 2026-12-21). Plan: agents/drum-boost-removal-plan.md.
+  - [x] Phase 1 built (0.169.0): the pre-FX Drums trim carries the drum level (range −24…+36 dB in 0.1 dB steps, Drums default +24); the Boost picker is gone, and a TRIM chip in the DRUM SIDS header opens the trim and Pre-FX meter. Saved kits, presets and grooves convert so they sound the same (Boss Fight's closed hat +1.6 dB: the bus volume's 16 steps can't do better).
+  - [ ] Phase 2: a sound-design pass makes kits louder at the source and matches their loudness (RMS spread is 12 dB today), then a listening pass with Edward.
 - [x] **Start-up pop:** the engine's first moment after loading peaked about +12 dBFS at the output (all chips start up together), and a SID model switch popped too. Done: the worklet stays silent for 350 ms while restarted chips settle, then fades in over 100 ms, and a preset load no longer restarts a SID that already runs the model it asks for.
 
 **Goal:** Maintain and validate the expanded bank of **24 original presets**, six per category, and expand only after listening on iPad.
@@ -439,7 +441,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Patterns and kits saved in presets and groove files; behavioral tests for the clock, lanes and coexistence with the arps.
 - [ ] Sound and kit work continues in [better drum sounds and more drum kits](#planned-better-drum-sounds-and-more-drum-kits).
 
-## Drum level boost — shipped
+## Drum level boost — shipped, then removed (0.169.0: the Drums trim carries the level)
 
 - [x] Per-drum-SID **Boost** 0 / +6 / +12 / +18 / +24 dB, default **+18 dB** (`outputBoostDb`, `DRUM_BOOST_DB`), applied before the mix; meters and recording include it.
 - [x] iPad listening pass at the default boost (owner, 2026-12-04): **the kick is hard to hear next to a loud PWM lead.** Tracked under better drum sounds below (sound design and EQ, not the boost default).

@@ -39,6 +39,6 @@ test('engine path: native mute gain, exported, posted by the worklet node, appli
  assert.match(read('src/create-residfp-audio.js'),/setChipMute\(chip,muted\)\{if\(!closed&&node\)node\.port\.postMessage\(\{type:'set-chip-mute',chip,muted:Boolean\(muted\)\}\)/);
  const studio=read('src/sid-studio.js');
  assert.match(studio,/synthSidMute\.subscribe\(\(\{silenced\}\)=>syncSynthSidMutes\(silenced\)\)/);
- assert.match(studio,/syncEngineChipGains\(\);\n\s*syncSynthSidMutes\(\);/);
+ assert.match(studio,/syncEnginePans\(\);\n\s*syncSynthSidMutes\(\);/);
  assert.doesNotMatch(read('src/preset-library.js'),/synthSidMute|muteSolo/,'not saved in presets');
 });

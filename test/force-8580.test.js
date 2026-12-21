@@ -63,7 +63,7 @@ test('8580 override is wired through engine creation and is off unless the pref 
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/<input id="force8580" type="checkbox">/);
  assert.match(studio,/forceModel:forcedSidModel\(\)/);
- assert.match(studio,/syncEnginePans\(\);syncEngineChipGains\(\);syncSynthSidMutes\(\);/);
+ assert.match(studio,/syncEnginePans\(\);syncSynthSidMutes\(\);/);
  assert.match(audio,/forceModel=forceModel===8580\?8580:null;/);
  assert.match(audio,/if\(forceModel\)node\.port\.postMessage\(\{type:'force-model',model:forceModel\}\);/);
  assert.match(audio,/model:forceModel\?\?model,sampleRate:/);

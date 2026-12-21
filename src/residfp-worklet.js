@@ -153,6 +153,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.forceModel=null;this.requestedModel=null;this.requestedChipModels=new Array(SID_CHIP_COUNT).fill(null);
     // The model each chip runs, when known (null after sid_init): a same-model request is a no-op.
     this.chipModels=new Array(SID_CHIP_COUNT).fill(null);
+    // Output gain per chip, dB. Every chip runs at 0 dB (the drum SIDs too: the Drums trim lifts
+    // them, agents/drum-boost-removal-plan.md); the native engine starts drum chips at +6 dB, so
+    // these are re-applied after every sid_init. `set-chip-gain` (lab tools) changes one.
+    this.chipGains=new Array(SID_CHIP_COUNT).fill(0);
     this.settleMute=0;this.settleFade=0;this.settleFadeTotal=1;
     this.releaseSilenceEnabled=false;this.releaseSilencer=null;
     // Gate bits of SID 1–3 voices, for the Active voices lights. Hold keeps short notes visible for one meter update.
@@ -198,7 +202,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       else if(data?.type==='set-chip-gain'){
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.gainDb))
-          this.exports?.sid_set_chip_gain?.(data.chip,Math.round(data.gainDb));
+          {this.chipGains[data.chip]=Math.round(data.gainDb);this.exports?.sid_set_chip_gain?.(data.chip,this.chipGains[data.chip]);}
       }
       else if(data?.type==='set-chip-level'){
         // A drum hit's velocity (page-timed drums): output level after the chip, 0..1.
@@ -308,6 +312,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.exports=this.scaleVolume(this.drumVolume(this.drumIdleGate(this.drumVoices(this.trackReleases(active)))));
       this.drumPrimed.fill(false);this.drumPrimes=[];
       for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
+      this.applyChipGains();
       this.chipModels.fill(this.effectiveModel(model));this.startSettle();
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
@@ -581,6 +586,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Reinitialization restores six native chips; retain the session's diagnostic limit.
       if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
+      this.applyChipGains();
       this.chipModels.fill(this.effectiveModel(model));this.startSettle();
       this.port.postMessage({type:'model-ready',model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
@@ -617,6 +623,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       e.sid_reset?.();
       if(!e.sid_init(this.effectiveModel(this.requestedModel),sampleRate))throw Error('SID model override failed at stage '+(e.sid_init_stage?.()??'unknown'));
       if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
+      this.applyChipGains();
       this.requestedChipModels.forEach((model,chip)=>{
         if(model!==null&&!e.sid_set_chip_model?.(chip,this.effectiveModel(model)))throw Error('SID chip model override failed');
         this.chipModels[chip]=this.effectiveModel(model??this.requestedModel);
@@ -777,6 +784,12 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     };
     if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
     return Object.create(e,overrides);
+  }
+  /** Sends every chip's gain (this.chipGains) to the engine: after each sid_init. */
+  applyChipGains(){
+    const e=this.exports;
+    if(typeof e?.sid_set_chip_gain!=='function')return;
+    this.chipGains.forEach((db,chip)=>e.sid_set_chip_gain(chip,db));
   }
   /**
    * Drum SIDs (4–6): the $D418 volume nibble is applied as output level, not written.

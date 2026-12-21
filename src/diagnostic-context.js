@@ -1,6 +1,6 @@
 // Diagnostics bundle: what the effects are doing, every saved setting, and how much of this
 // browser's storage the studio uses. Pure helpers; sid-studio.js passes the live values.
-import {FX_EFFECTS,fxAlignDelaysMs,fxChainLatencyMs,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_EFFECTS,fxAlignDelaysMs,fxChainLatencyMs,validateDrumsFxChain,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 
 const PREFIX='project6581.';
 // Stored values longer than this are libraries (patches, kits, grooves, drafts), not settings.
@@ -12,7 +12,7 @@ const SETTING_MAX_CHARS=200;
  * extra delay it gives each chain; the FX bypass switch.
  */
 export function fxDiagnostics(chains,mutes,{align=false,bypassed=false}={}){
- const synth=validateFxChain(chains?.synth),drums=validateFxChain(chains?.drums),master=validateMasterStage(chains?.master);
+ const synth=validateFxChain(chains?.synth),drums=validateDrumsFxChain(chains?.drums),master=validateMasterStage(chains?.master);
  const m=validateFxMutes(mutes);
  const chain=(c,mute)=>({on:c.order.filter(name=>c[name].enabled),order:[...c.order],level:c.level,mute:mute.mute,solo:mute.solo,latencyMs:fxChainLatencyMs(c)});
  return {

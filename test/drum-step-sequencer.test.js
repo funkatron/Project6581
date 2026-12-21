@@ -8,7 +8,6 @@ import {
   defaultDrumSequence,
   defaultFactoryDrumGrid,
   hitsOnStep,
-  validateDrumEngineBoost,
   validateDrumKit,
   validateDrumSequence,
 } from '../src/drum-step-sequencer.js';
@@ -69,12 +68,6 @@ test('validateDrumSequence coalesces legacy six-row grids', () => {
   const seq = validateDrumSequence({ ...defaultDrumSequence(), grid: legacy });
   assert.equal(seq.grid.length, DRUM_LANE_COUNT);
   assert.equal(seq.grid[0][0], true);
-});
-
-test('validateDrumEngineBoost defaults to +24 dB', () => {
-  assert.equal(validateDrumEngineBoost(), 24);
-  assert.equal(validateDrumEngineBoost(24), 24);
-  assert.throws(() => validateDrumEngineBoost(3), /one of/);
 });
 
 test('factory drum kit matches the owner audition (2026-11-24; snare 2026-12-20)', () => {

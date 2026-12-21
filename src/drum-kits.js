@@ -1,12 +1,13 @@
 import {defaultDrumKit,validateDrumKit} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {DRUM_LFO_SIDS,validateDrumEngineSlice,validateDrumLfo,validateDrumLfos} from './preset-library.js?v=__BUILD_ID__';
 import {createDefaultEngines,DRUM_ENGINE_INDEX} from './sid-engines.js?v=__BUILD_ID__';
-import {validateFxChain} from './fx-chains.js?v=__BUILD_ID__';
+import {DEFAULT_DRUMS_TRIM_DB,validateDrumsFxChain,validateFxTrim} from './fx-chains.js?v=__BUILD_ID__';
+import {convertDrumBoosts,convertedDrumsTrim} from './drum-boost.js?v=__BUILD_ID__';
 import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
 
 /**
- * Drum kits: the four lanes plus each drum SID's model, bus filter, output boost
- * and drum LFO (agents/drum-kits-plan.md). Pan stays with the patch. A kit is
+ * Drum kits: the four lanes plus each drum SID's model, bus filter and drum LFO, and the
+ * Drums trim (agents/drum-kits-plan.md, agents/drum-boost-removal-plan.md). Pan stays with the patch. A kit is
  * saved as today's fields (performance.drumKit, sound.engines[3..5],
  * sound.drumBuses, sound.drumLfos); there are no kit keys in presets.
  *
@@ -16,7 +17,7 @@ import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
 
 /** The kit's Drums chain, or null when it holds none ("all effects off" is a chain, not null). */
 export function validateKitFx(fx){
- return fx===undefined||fx===null?null:validateFxChain(fx);
+ return fx===undefined||fx===null?null:validateDrumsFxChain(fx);
 }
 
 const KIT_ID=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -27,27 +28,43 @@ function object(value,label){
  return value;
 }
 
-/** Model, boost and filter of one drum SID, checked by the preset engine validator. */
+/** Model and filter of one drum SID, checked by the preset engine validator. */
 function validateKitSid(sid,index){
  const row=object(sid,'Drum kit SID '+DRUM_LFO_SIDS[index]);
- const engine=validateDrumEngineSlice({model:row.model,outputBoostDb:row.outputBoostDb,filter:object(row.filter,'Drum kit SID '+DRUM_LFO_SIDS[index]+' filter')});
+ const engine=validateDrumEngineSlice({model:row.model,filter:object(row.filter,'Drum kit SID '+DRUM_LFO_SIDS[index]+' filter')});
  return {
   model:engine.model,
-  outputBoostDb:engine.outputBoostDb,
   filter:{...engine.filter},
   lfo:validateDrumLfo(object(row.lfo,'Drum kit SID '+DRUM_LFO_SIDS[index]+' lfo'),DRUM_LFO_SIDS[index])
  };
 }
 
-/** Normalized kit, or TypeError/RangeError like the other validators. */
+/**
+ * A kit saved with the old drum Boost (outputBoostDb on its SIDs, src/drum-boost.js): the boosts
+ * become its trim (plus the trim of its Drums chain, if it holds one) and lower bus volumes.
+ */
+function convertKitBoosts(value){
+ const converted=Array.isArray(value.sids)?convertDrumBoosts(value.sids.map((row,i)=>object(row,'Drum kit SID '+DRUM_LFO_SIDS[i]))):null;
+ if(!converted)return value;
+ const fx=value.fx&&typeof value.fx==='object'?value.fx:null;
+ const trim=convertedDrumsTrim(fx?.trim,converted.top);
+ return {...value,sids:converted.rows,trim,...(fx?{fx:{...fx,trim}}:{})};
+}
+
+/**
+ * Normalized kit, or TypeError/RangeError like the other validators. `trim` is the Drums trim
+ * the kit sets (missing: its chain's, else DEFAULT_DRUMS_TRIM_DB); a kit that holds the Drums
+ * chain keeps the chain's trim equal to it.
+ */
 export function validateKitDefinition(kit){
- const value=object(kit,'Drum kit definition');
+ const value=convertKitBoosts(object(kit,'Drum kit definition'));
  if(typeof value.id!=='string'||!KIT_ID.test(value.id))throw new TypeError('Drum kit id must be kebab-case text');
  if(typeof value.name!=='string'||!value.name.trim())throw new TypeError('Drum kit name must be text');
  if(!Array.isArray(value.sids)||value.sids.length!==DRUM_SID_COUNT)throw new RangeError('Drum kit sids must list SID 4, 5 and 6');
  const lanes=validateDrumKit({name:value.name,lanes:object(value.lanes,'Drum kit lanes')}).lanes;
  const fx=validateKitFx(value.fx);
- return {id:value.id,name:value.name.trim(),lanes,sids:value.sids.map(validateKitSid),...(fx?{fx}:{})};
+ const trim=validateFxTrim(value.trim,fx?fx.trim:DEFAULT_DRUMS_TRIM_DB);
+ return {id:value.id,name:value.name.trim(),lanes,sids:value.sids.map(validateKitSid),trim,...(fx?{fx:{...fx,trim}}:{})};
 }
 
 /** Factory 6581: today's default lanes, drum SID engines and drum LFOs. */
@@ -57,7 +74,8 @@ function factory6581(){
  const kit=defaultDrumKit();
  return {
   id:'factory-6581',name:kit.name,lanes:kit.lanes,
-  sids:engines.map((engine,i)=>({model:engine.model,outputBoostDb:engine.outputBoostDb,filter:{...engine.filter},lfo:lfos[i]}))
+  sids:engines.map((engine,i)=>({model:engine.model,filter:{...engine.filter},lfo:lfos[i]})),
+  trim:DEFAULT_DRUMS_TRIM_DB
  };
 }
 
@@ -71,10 +89,14 @@ function deepFreeze(value){
 
 const lane=(presetId,midiNote,level,pitchOffsetSemitones)=>({presetId,midiNote,level,pitchOffsetSemitones});
 const filter=(cutoff,resonance,volume,mode)=>({cutoff,resonance,volume,mode});
-/** SID 4–6 for a kit: all 8580 (Edward, 2026-11), drum LFOs off, per-SID boost and bus filter. */
-function kitSids(boosts,filters){
+/**
+ * SID 4–6 for a kit: all 8580 (Edward, 2026-11), drum LFOs off, per-SID bus filter. The kits
+ * use the default Drums trim (+24 dB); a SID that had a lower Boost has its bus volume scaled
+ * down to match (agents/drum-boost-removal-plan.md).
+ */
+function kitSids(filters){
  const lfos=validateDrumLfos(null);
- return filters.map((busFilter,i)=>({model:8580,outputBoostDb:boosts[i],filter:busFilter,lfo:lfos[i]}));
+ return filters.map((busFilter,i)=>({model:8580,filter:busFilter,lfo:lfos[i]}));
 }
 
 /**
@@ -85,7 +107,7 @@ function clean8580(){
  return {
   id:'clean-8580',name:'Clean 8580',
   lanes:{kick:lane('clean-kick',36,100,12),sn:lane('clean-snare',38,90,24),ch:lane('closed-noise-hat',42,30,36),oh:lane('open-noise-hat',46,28,36)},
-  sids:kitSids([18,24,24],[filter(4000,20,100,'lowpass'),filter(6000,10,85,'lowpass'),filter(4000,10,100,'highpass')])
+  sids:kitSids([filter(4000,20,50,'lowpass'),filter(6000,10,85,'lowpass'),filter(4000,10,100,'highpass')])
  };
 }
 function electro(){
@@ -93,7 +115,7 @@ function electro(){
   id:'electro',name:'Electro',
   lanes:{kick:lane('pulse-kick',36,100,12),sn:lane('noise-clap',39,70,36),ch:lane('metal-hat-closed',42,22,48),oh:lane('metal-hat-open',46,20,48)},
   // SID 5: the "Snap" clap (Edward, 2026-12-20), high-pass; was band-pass 1500 Hz, resonance 60, volume 80.
-  sids:kitSids([12,24,24],[filter(1800,60,100,'lowpass'),filter(1000,50,90,'highpass'),filter(6000,40,100,'highpass')])
+  sids:kitSids([filter(1800,60,25,'lowpass'),filter(1000,50,90,'highpass'),filter(6000,40,100,'highpass')])
  };
 }
 /** Toms, rimshot and clap in place of kick, snare and hats; lane names stay Kick/Snare/CH/OH this round. */
@@ -101,7 +123,7 @@ function percussion(){
  return {
   id:'percussion',name:'Percussion',
   lanes:{kick:lane('low-tom',36,100,12),sn:lane('rimshot',37,70,36),ch:lane('mid-tom',45,45,12),oh:lane('noise-clap',39,60,36)},
-  sids:kitSids([18,24,24],[filter(3000,30,100,'lowpass'),filter(2500,30,80,'bandpass'),filter(3000,20,100,'lowpass')])
+  sids:kitSids([filter(3000,30,50,'lowpass'),filter(2500,30,80,'bandpass'),filter(3000,20,100,'lowpass')])
  };
 }
 
@@ -114,8 +136,8 @@ const shaped=(presetId,midiNote,level,pitchOffsetSemitones,voice)=>({...lane(pre
 /** Pitch envelope from [ms, semitones] pairs. */
 const env=(points,interpolation='linear')=>({enabled:true,interpolation,end:'hold',points:points.map(([ms,semitones])=>({ms,semitones}))});
 /** kitSids plus a drum LFO on some SIDs: {index: overrides}. */
-function kitSidsWithLfo(boosts,filters,lfoRows){
- const sids=kitSids(boosts,filters);
+function kitSidsWithLfo(filters,lfoRows){
+ const sids=kitSids(filters);
  for(const [index,row] of Object.entries(lfoRows))sids[index].lfo={...sids[index].lfo,...row,enabled:true};
  return sids;
 }
@@ -136,7 +158,7 @@ function arcadeBlaster(){
    oh:shaped('rimshot',71,28,12,{wave:'square',pulse:50,decay:.3,sustain:.4,release:.08,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['square',0,50],['square',5,50]],{stepMs:60,then:'hold'})})
   },
-  sids:kitSids([12,24,24],[filter(5000,10,100,'lowpass'),filter(3000,30,85,'bandpass'),filter(8000,10,100,'lowpass')])
+  sids:kitSids([filter(5000,10,25,'lowpass'),filter(3000,30,85,'bandpass'),filter(8000,10,100,'lowpass')])
  };
 }
 /** End-of-level boss: a long booming kick, an explosion snare that crumbles in bursts and a war drum on OH. */
@@ -150,7 +172,10 @@ function bossFight(){
    ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
    oh:shaped('high-tom',50,70,0,{decay:.3,pitchEnvelope:env([[0,12],[250,-12]])})
   },
-  sids:kitSids([24,24,18],[filter(2500,40,100,'lowpass'),filter(3500,50,90,'lowpass'),filter(6000,10,100,'lowpass')])
+  // SID 6 had an 18 dB Boost under the 24 dB of SID 4–5. Volume 50 (−6 dB) left the closed hat
+  // 2 dB quiet: the bus volume has 16 steps, so 56 is the nearest (closed hat +1.6 dB, open hat
+  // +0.7 dB; agents/drum-boost-removal-plan.md).
+  sids:kitSids([filter(2500,40,100,'lowpass'),filter(3500,50,90,'lowpass'),filter(6000,10,56,'lowpass')])
  };
 }
 /** Alien invaders: a square march thump, a radar ping with falling echoes, pulse ticks and a wobbling saucer with a pulse-width sweep on OH. */
@@ -165,7 +190,7 @@ function spaceMarch(){
    oh:shaped('mid-tom',64,30,12,{wave:'triangle+square',decay:.5,pitchEnvelope:env([[0,0],[40,2],[80,0],[120,2],[160,0],[200,2],[240,0]],'curve'),
     waveSteps:steps([['square',0,10],['square',0,25],['square',0,40],['square',0,55],['square',0,70],['square',0,55],['square',0,40],['square',0,25]],{stepMs:60})})
   },
-  sids:kitSids([18,24,24],[filter(3000,20,100,'lowpass'),filter(7000,10,85,'lowpass'),filter(9000,10,100,'lowpass')])
+  sids:kitSids([filter(3000,20,50,'lowpass'),filter(7000,10,85,'lowpass'),filter(9000,10,100,'lowpass')])
  };
 }
 /** Only noise: the filters make the kick, snare and hats. The kick falls in noise steps; the snare is a flam. */
@@ -179,7 +204,7 @@ function lofiNoise(){
    ch:shaped('closed-noise-hat',42,30,48,{decay:.025}),
    oh:shaped('open-noise-hat',46,26,36,{decay:.25})
   },
-  sids:kitSids([24,24,24],[filter(300,70,100,'lowpass'),filter(1200,60,90,'bandpass'),filter(5000,40,100,'highpass')])
+  sids:kitSids([filter(300,70,100,'lowpass'),filter(1200,60,90,'bandpass'),filter(5000,40,100,'highpass')])
  };
 }
 /** Industrial: a hammer kick (triangle + pulse, sharp pitch drop), an anvil clang that rings by hopping saw and pulse, steam hiss and a valve clunk before a long hydraulic hiss. */
@@ -194,7 +219,7 @@ function factoryFloor(){
    oh:shaped('open-noise-hat',46,28,48,{attack:.02,decay:.9,release:.4,
     waveSteps:steps([['square',-36,50],['square',-36,50,false],['noise',0]],{stepMs:30})})
   },
-  sids:kitSidsWithLfo([18,24,24],[filter(3000,35,100,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
+  sids:kitSidsWithLfo([filter(3000,35,50,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
    {2:{wave:'sine',rate:.5,depth:.5,target:'cutoff'}})
  };
 }
@@ -208,7 +233,7 @@ function powerStation(){
    ch:shaped('metal-hat-closed',42,22,48,{wave:'sawtooth+square',pulse:20,decay:.04}),
    oh:shaped('metal-hat-open',46,20,48,{wave:'sawtooth+square',pulse:20,decay:.4})
   },
-  sids:kitSids([18,24,24],[filter(900,80,100,'lowpass'),filter(1800,70,85,'bandpass'),filter(4000,50,100,'highpass')])
+  sids:kitSids([filter(900,80,50,'lowpass'),filter(1800,70,85,'bandpass'),filter(4000,50,100,'highpass')])
  };
 }
 /** Junk percussion: an oil drum, a pipe hit, a rattling chain (stuttering noise and pulse) and a wobbling sheet of metal. */
@@ -222,7 +247,7 @@ function scrapyard(){
     waveSteps:steps([['noise',0],['square',3,8,false],['noise',0],['square',-2,12,false],['noise',0],['square',1,6]],{stepMs:10})}),
    oh:shaped('metal-hat-open',46,24,48,{wave:'sawtooth+square',pulse:60,decay:.7,release:.3,pitchEnvelope:env([[0,0],[200,-1],[400,1],[600,-1]],'curve')})
   },
-  sids:kitSids([18,24,24],[filter(1500,60,100,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
+  sids:kitSids([filter(1500,60,50,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
  };
 }
 /** Stepped pitch and wave, like C64 table drums (wave steps): a stuttering arpeggio kick, a buzzing noise/pulse snare, an 8-step octave arpeggio on OH and a sample-and-hold hat filter. */
@@ -238,7 +263,7 @@ function glitchBot(){
    oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.3,sustain:.3,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['sawtooth',0],['sawtooth',12],['square',7,25],['square',19,25],['sawtooth',12],['sawtooth',24],['square',19,40],['triangle',31]],{then:'hold'})})
   },
-  sids:kitSidsWithLfo([18,24,24],[filter(4000,20,100,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
+  sids:kitSidsWithLfo([filter(4000,20,50,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
    {2:{wave:'sample-hold',sync:true,syncDivision:16,depth:.6,target:'cutoff'}})
  };
 }
@@ -259,7 +284,7 @@ function tracker(){
    ch:shaped('closed-noise-hat',42,30,48,{decay:.025}),
    oh:shaped('open-noise-hat',46,26,36,{decay:.3,waveSteps:steps([['square',12,50],['noise',0]],{stepMs:30})})
   },
-  sids:kitSids([18,24,24],[filter(2500,20,100,'lowpass'),filter(4500,30,85,'lowpass'),filter(7000,20,100,'highpass')])
+  sids:kitSids([filter(2500,20,50,'lowpass'),filter(4500,30,85,'lowpass'),filter(7000,20,100,'highpass')])
  };
 }
 
@@ -280,7 +305,7 @@ function demoScene(){
    oh:shaped('mid-tom',60,45,0,{wave:'square',pulse:50,decay:.4,sustain:.4,release:.1,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['square',0,15],['square',3,25],['square',7,35],['square',12,45],['square',0,55],['square',3,65],['square',7,75],['square',12,85]],{stepMs:30,then:'hold'})})
   },
-  sids:kitSids([18,24,24],[filter(3000,30,100,'lowpass'),filter(5000,40,85,'lowpass'),filter(6000,50,100,'bandpass')])
+  sids:kitSids([filter(3000,30,50,'lowpass'),filter(5000,40,85,'lowpass'),filter(6000,50,100,'bandpass')])
  };
 }
 
@@ -297,12 +322,13 @@ export function findKit(id,kits=FACTORY_DRUM_KITS){
  return kits.find(kit=>kit.id===id)??null;
 }
 
-/** What applying a kit writes: drumKit, SID 4–6 model/boost/filter, the three drum LFOs, and `fx` when the kit holds the Drums chain. */
+/** What applying a kit writes: drumKit, SID 4–6 model/filter, the three drum LFOs, the Drums trim, and `fx` when the kit holds the Drums chain. */
 export function kitPatch(kit){
  const k=validateKitDefinition(kit);
  return {
   drumKit:validateDrumKit({name:k.name,lanes:k.lanes}),
-  engines:k.sids.map(sid=>({model:sid.model,outputBoostDb:sid.outputBoostDb,filter:{...sid.filter}})),
+  engines:k.sids.map(sid=>({model:sid.model,filter:{...sid.filter}})),
+  trim:k.trim,
   drumLfos:validateDrumLfos(k.sids.map(sid=>sid.lfo)),
   ...(k.fx?{fx:k.fx}:{})
  };
@@ -325,9 +351,9 @@ function sameValue(a,b){
 
 /**
  * The factory kit named by `drumKit.name`, and whether the current lanes,
- * SID 4–6 model/boost/filter or drum LFOs differ from it. `engines` is the
+ * SID 4–6 model/filter, drum LFOs or Drums trim differ from it. `engines` is the
  * three drum SID engines (or all six; the last three are used). Pan is ignored.
- * `fx` is the current Drums chain; it counts only for a kit that holds one.
+ * `fx` is the current Drums chain: its trim counts, and the rest only for a kit that holds one.
  * Returns null when no factory kit has that name.
  */
 export function matchKit(drumKit,engines,drumLfos,kits=FACTORY_DRUM_KITS,fx=null){
@@ -338,10 +364,11 @@ export function matchKit(drumKit,engines,drumLfos,kits=FACTORY_DRUM_KITS,fx=null
  const drumEngines=engines.length>DRUM_SID_COUNT?engines.slice(DRUM_ENGINE_INDEX,DRUM_ENGINE_INDEX+DRUM_SID_COUNT):engines;
  const actual={
   drumKit:current,
-  engines:drumEngines.map(engine=>({model:engine.model,outputBoostDb:engine.outputBoostDb,filter:{...engine.filter}})),
+  engines:drumEngines.map(engine=>({model:engine.model,filter:{...engine.filter}})),
   drumLfos:validateDrumLfos(drumLfos),
+  trim:fx?validateDrumsFxChain(fx).trim:expected.trim,
   // Compared only when the kit holds a chain and the caller passes the current one.
-  ...(expected.fx&&fx?{fx:validateFxChain(fx)}:expected.fx?{fx:expected.fx}:{})
+  ...(expected.fx&&fx?{fx:validateDrumsFxChain(fx)}:expected.fx?{fx:expected.fx}:{})
  };
  return {id:kit.id,edited:!sameValue(expected,actual)};
 }

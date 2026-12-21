@@ -38,6 +38,17 @@ Facts the plan depends on:
 
 ## Phase 1 — move the level to the trim (one PR, `feat:`)
 
+**As built (0.169.0).** Where the build differs from the steps below, the build is right:
+- The conversion lives in `src/drum-boost.js` (`oldDrumBoosts`, `convertDrumRow`, `convertedDrumsTrim`, `convertDrumBoosts`), and kits, presets and grooves each call it from their validator.
+- **No storage versions were bumped.** New data never writes `outputBoostDb`, so its presence is what marks old data; every reader converts it whenever it appears. Old files import with no version change, and a converted object reads back unchanged.
+- An old trim adds to the top boost: new trim = (old chain trim, 0 when none) + max boost, clamped to −24…36.
+- A groove with SID rows but no Drums chain keeps the converted level in a new `drumTrim` field (null otherwise); loading it sets the Drums trim.
+- Boss Fight: no bus volume gets its closed hat within 0.6 dB (the 16-step volume gives −1.97 or +1.57 dB). It uses volume 56: closed hat +1.6 dB, open hat +0.7 dB. Phase 2's listening pass rechecks it.
+- UI, from the art board "SID Studio drums: column without Boost", board E (Edward, 2026-12-21): the trim covers all three drum SIDs, so it is one **TRIM +24 dB ›** chip in the DRUM SIDS header, before (?), not a control per column. It opens a pop-up (`src/ui2/drums-trim-sheet.js`) with a large Trim fader and the Pre-FX meter (`src/ui2/fx-input.js`, shared with the FX page); its fader writes `#fxDrumsTrim` and follows it. Model moved down under Vol/Pan where Boost was; Sound and Pitch took its width.
+- Trim moves in 0.1 dB steps on both chains (Edward, 2026-12-21: "make the trim jumps more precise").
+- Tests: `test/drum-boost.test.js` (conversion of kits, presets and grooves, and a rendered parity check on Clean 8580 and Electro, rebuilt with their old boosts), `test/ui2-drums-trim.test.js`.
+
+
 ### 1. Trim range and defaults (`src/fx-chains.js`)
 - `FX_TRIM_MIN_DB=-24`, `FX_TRIM_MAX_DB=36`. 36 covers the loudest old boost (24) plus 12 dB for user kits.
 - Drums default trim is **+24 dB** (the old default boost, `validateDrumEngineBoost(undefined)` returned 24). Synth default stays 0. Make `defaultFxChains()` set `drums.trim=24`; keep `defaultFxChain()` at 0 and add `DEFAULT_DRUMS_TRIM_DB=24`.
@@ -53,20 +64,19 @@ Every place that reads a drum engine: `src/drum-kits.js` (factory list and `vali
 
 New field: a kit carries `trim` (dB, validated with the FX trim rules). Loading a kit sets the Drums chain's trim to `kit.trim`, whether or not the kit holds `fx`. When a kit holds `fx`, `kit.trim` wins over `kit.fx.trim`; on save write both equal.
 
-Conversion (one pure function, `convertDrumBoosts(kit)` in `src/drum-kits.js`, used by every reader):
+Conversion (as built: `src/drum-boost.js`, used by every reader):
 1. Read boosts `b = [b4,b5,b6]` (missing → 24, the old default).
 2. `T = max(b)`. `kit.trim = T` (if the kit already has a `trim`, it is a new-format kit: skip conversion).
-3. For each lane, `s` = its SID by `DRUM_SLOT`. If `b[s] < T`: `level = Math.max(1, Math.round(level * 10 ** ((b[s] - T) / 20)))`. Levels already 0 stay 0.
+3. For each drum SID `s` with `b[s] < T`: scale its **bus filter volume** (the engine `filter.volume`, 0–100): `volume = Math.round(volume * 10 ** ((b[s] - T) / 20))`. Do **not** scale lane `level`: lane level also lowers sustain and shortens decay (`drumLaneTimbre` in `src/drum-lane-trigger.js`), so it changes the sound. The bus volume only sets the level (the nibble is applied as a linear output level, `drumVolume` in the worklet).
 4. Delete `outputBoostDb` from the engines.
-- Bump versions so the conversion runs once and old files still import: `USER_DRUM_KIT_VERSION` 1→2 (read v1 and convert, write v2), kit file `KIT_FILE_VERSION` 1→2 (import 1 and 2), `PRESET_VERSION` 8→9 (add 9 to `IMPORTABLE_PRESET_VERSIONS`, add a v8 legacy storage key following the v3–v7 pattern), grooves likewise if they carry a version.
-- Precision: a hat at level 30 under an 18-vs-24 boost becomes 15; at 12-vs-24 it becomes 8 (7.5 rounded, ≈0.6 dB off). Accept it; the test below allows 1 dB.
-- **Before trusting step 3**, check that lane level scales amplitude linearly: render one lane at level 100 and 50 and compare peaks (expect −6.0 ± 0.5 dB). If it is not linear, map through the measured curve instead and note it here.
+- (Not done; see *As built*.) Bump versions so the conversion runs once and old files still import: `USER_DRUM_KIT_VERSION` 1→2 (read v1 and convert, write v2), kit file `KIT_FILE_VERSION` 1→2 (import 1 and 2), `PRESET_VERSION` 8→9 (add 9 to `IMPORTABLE_PRESET_VERSIONS`, add a v8 legacy storage key following the v3–v7 pattern), grooves likewise if they carry a version.
+- Precision (measured 2026-12-21, every factory kit converted this way, each lane alone): 0.00 or +0.53 dB on every lane except Boss Fight (SID 6 at +18): ch −1.97 dB, oh −0.85 dB. The volume nibble has 16 steps, so quiet lanes round coarsely. User kits accept this; factory kits are tuned by hand (step 4).
 
 ### 4. Factory kits
-Convert the factory list with the same rule, by hand in the source (so the source shows the new values): each kit gets `trim:` its max boost; lanes on lower-boosted SIDs get the scaled level; `kitSids` loses its boosts argument.
+Convert the factory list with the same rule, by hand in the source (so the source shows the new values): each kit gets `trim:` its max boost; SIDs that had a lower boost get the scaled bus volume; `kitSids` loses its boosts argument. Then tune Boss Fight's SID 6 bus volume (or its hat lane levels) until every lane is within 0.6 dB of the old render. (Not reachable; see *As built*.)
 
 ### 5. UI: the Boost picker goes (art board first)
-`src/ui2/drum-sid-column.js` lays the column out as "Output over Boost" (and `src/sid-engine-panels-ui.js` builds the select). Removing it changes the column, so **art board two or three options for the drum SID column without Boost on the "SID Studio" canvas and get Edward's pick before changing the UI**. Then remove the select, `DRUM_BOOST_DB`, and their tests.
+`src/ui2/drum-sid-column.js` lays the column out as "Output over Boost" (and `src/sid-engine-panels-ui.js` builds the select). Removing it changes the column, so **art board two or three options for the drum SID column without Boost on the "SID Studio" canvas and get Edward's pick before changing the UI** (picked: board E, see *As built*). Then remove the select, `DRUM_BOOST_DB`, and their tests.
 
 ### 6. Help and docs
 - `src/ui-help-content.js`: remove Boost wording; the 'fx-chains' trim bullet says the Drums trim sets the drum level (kits set it when loaded).
@@ -74,8 +84,8 @@ Convert the factory list with the same rule, by hand in the source (so the sourc
 
 ### 7. Tests
 - `test/fx-chains.test.js`: range −24…36; Drums default 24, Synth 0; old Drums chain without trim → 24.
-- New `test/drum-boost-conversion.test.js`: `[18,24,24]` → trim 24, kick level 100 → 50; `[12,24,24]` → kick ×0.251; `[24,24,24]` → levels unchanged; a kit that already has `trim` is untouched; missing boosts → 24.
-- Rendered (skip without `dist/residfp.wasm`): for every factory kit, the old kit with its boosts and the converted kit with its trim (apply `10**(trim/20)` to the Drums stem) peak within 1 dB.
+- New `test/drum-boost-conversion.test.js`: `[18,24,24]` → trim 24, SID 4 bus volume 100 → 50; `[12,24,24]` → SID 4 volume 100 → 25; lane levels never change; `[24,24,24]` → levels unchanged; a kit that already has `trim` is untouched; missing boosts → 24.
+- Rendered (skip without `dist/residfp.wasm`): for every factory kit, the old kit with its boosts and the converted kit with its trim (apply `10**(trim/20)` to the Drums stem) peak within 0.6 dB, each lane alone and all lanes together.
 - `test/factory-headroom.test.js`: stop sending `set-chip-gain` boosts; multiply the drums stem by the kit's trim gain; keep the −6 dB ceiling.
 - Storage round trips: a v1 kit bank, a v1 kit file and a v8 preset load, convert and save as the new versions.
 - Update every test listed by `grep -rln "outputBoostDb\|DRUM_BOOST_DB\|validateDrumEngineBoost" test`.

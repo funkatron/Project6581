@@ -2,11 +2,11 @@ import {cleanPresetName, validateDrumEngineSlice, validateDrumLfos} from './pres
 import {
   defaultDrumKit,
   defaultDrumSequence,
-  validateDrumEngineBoost,
   validateDrumKit,
   validateDrumSequence,
 } from './drum-step-sequencer.js?v=__BUILD_ID__';
-import {validateFxChain} from './fx-chains.js?v=__BUILD_ID__';
+import {validateDrumsFxChain,validateFxTrim} from './fx-chains.js?v=__BUILD_ID__';
+import {convertDrumBoosts,convertDrumRow,convertedDrumsTrim} from './drum-boost.js?v=__BUILD_ID__';
 
 export const DRUM_GROOVE_FORMAT = '6581drum';
 export const DRUM_GROOVE_VERSION = 1;
@@ -26,7 +26,7 @@ function validateOptionalDrumLfos(list, legacy) {
 }
 
 /**
- * SID 4–6 model, boost and bus filter (the kit's per-SID fields, src/drum-kits.js), so a groove
+ * SID 4–6 model and bus filter (the kit's per-SID fields, src/drum-kits.js), so a groove
  * brings back the whole kit. Optional: grooves saved before it have only `drumEngine` (SID 4).
  */
 function validateOptionalDrumSids(list) {
@@ -36,16 +36,33 @@ function validateOptionalDrumSids(list) {
     const sid = object(row, 'Groove SID ' + (i + 4));
     const engine = validateDrumEngineSlice({
       model: sid.model,
-      outputBoostDb: validateDrumEngineBoost(sid.outputBoostDb),
       filter: object(sid.filter, 'Groove SID ' + (i + 4) + ' filter'),
     });
-    return {model: engine.model, outputBoostDb: engine.outputBoostDb, filter: {...engine.filter}};
+    return {model: engine.model, filter: {...engine.filter}};
   });
+}
+
+/**
+ * A groove saved with the old drum Boost (src/drum-boost.js): its SID rows lose their boosts and
+ * the Drums trim takes them, on `drumFx` when the groove has one, else as `drumTrim`.
+ */
+function convertGrooveBoosts(root) {
+  const sids = Array.isArray(root.drumSids) && root.drumSids.length === 3 ? root.drumSids.map((row, i) => object(row, 'Groove SID ' + (i + 4))) : null;
+  const engine = root.drumEngine === undefined || root.drumEngine === null ? null : object(root.drumEngine, 'drumEngine');
+  const converted = sids ? convertDrumBoosts(sids) : engine ? convertDrumBoosts([engine]) : null;
+  if (!converted) return root;
+  const {top} = converted;
+  const next = {...root};
+  if (sids) next.drumSids = converted.rows;
+  if (engine) next.drumEngine = convertDrumRow(engine, Number(engine.outputBoostDb ?? 24), top);
+  if (root.drumFx !== undefined && root.drumFx !== null) next.drumFx = {...object(root.drumFx, 'drumFx'), trim: convertedDrumsTrim(root.drumFx.trim, top)};
+  else next.drumTrim = convertedDrumsTrim(undefined, top);
+  return next;
 }
 
 /** Validate standalone groove file (pattern + kit + optional SID 4 slice + optional SID 4–6 rows). */
 export function validateDrumGroove(value) {
-  const root = object(value, 'groove');
+  const root = convertGrooveBoosts(object(value, 'groove'));
   const format = root.format;
   if (format !== DRUM_GROOVE_FORMAT) throw new RangeError('Groove format must be ' + DRUM_GROOVE_FORMAT);
   const version = Number(root.version);
@@ -55,19 +72,19 @@ export function validateDrumGroove(value) {
   const drumKit = validateDrumKit(root.drumKit ?? defaultDrumKit());
   let drumEngine = null;
   if (root.drumEngine !== undefined && root.drumEngine !== null) {
-    drumEngine = validateDrumEngineSlice({
-      ...object(root.drumEngine, 'drumEngine'),
-      outputBoostDb: validateDrumEngineBoost(root.drumEngine.outputBoostDb),
-    });
+    const {outputBoostDb: _boost, ...engine} = object(root.drumEngine, 'drumEngine');
+    drumEngine = validateDrumEngineSlice(engine);
   }
   const drumLfos = validateOptionalDrumLfos(root.drumLfos, root.drumLfo);
   const drumSids = validateOptionalDrumSids(root.drumSids);
   // The kit's Drums effect chain (fx-chains plan X1b). None: loading leaves the chain as it is.
-  const drumFx = root.drumFx === undefined || root.drumFx === null ? null : validateFxChain(root.drumFx);
-  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx};
+  const drumFx = root.drumFx === undefined || root.drumFx === null ? null : validateDrumsFxChain(root.drumFx);
+  // The Drums trim of an old groove with no Drums chain (its boosts, converted). Null: leave it.
+  const drumTrim = drumFx || root.drumTrim === undefined || root.drumTrim === null ? null : validateFxTrim(root.drumTrim);
+  return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx, drumTrim};
 }
 
-export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx}) {
+export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx, drumTrim}) {
   return validateDrumGroove({
     format: DRUM_GROOVE_FORMAT,
     version: DRUM_GROOVE_VERSION,
@@ -78,6 +95,7 @@ export function buildDrumGroove({name, drumSequence, drumKit, drumEngine, drumLf
     drumLfos,
     drumSids,
     drumFx,
+    drumTrim,
   });
 }
 
@@ -94,6 +112,7 @@ export function serializeDrumGroove(groove) {
   if (v.drumLfos) out.drumLfos = v.drumLfos;
   if (v.drumSids) out.drumSids = v.drumSids;
   if (v.drumFx) out.drumFx = v.drumFx;
+  if (v.drumTrim !== null) out.drumTrim = v.drumTrim;
   return JSON.stringify(out, null, 2);
 }
 
