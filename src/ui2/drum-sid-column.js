@@ -16,7 +16,7 @@
 // the drum LFO pop-up (onChip 'lfo'), and its LED toggles the LFO.
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {WAVE_ICONS,LFO_WAVE_ICONS,LFO_WAVE_NAMES,FILTER_LABELS,formatHz,formatPercent} from './synth-logic.js?v=__BUILD_ID__';
+import {WAVE_ICONS,LFO_WAVE_ICONS,LFO_WAVE_NAMES,FILTER_LABELS,formatHz,formatPercent,formatFinePercent} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_VOICE_FADERS} from './drums-logic.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
@@ -264,7 +264,7 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
   const volume=take(engine,'input[data-filter="volume"]');
   if(volume){
    volume.setAttribute('aria-label','SID '+sid+' bus volume');
-   vol.replaceChildren(mountFader(volume,{label:'Vol',color:tint,format:formatPercent,doc}).element);
+   vol.replaceChildren(mountFader(volume,{label:'Vol',color:tint,format:formatFinePercent,doc}).element);
   }
  }
 

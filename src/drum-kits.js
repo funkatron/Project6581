@@ -44,7 +44,7 @@ function validateKitSid(sid,index){
  * become its trim (plus the trim of its Drums chain, if it holds one) and lower bus volumes.
  */
 function convertKitBoosts(value){
- const converted=Array.isArray(value.sids)?convertDrumBoosts(value.sids.map((row,i)=>object(row,'Drum kit SID '+DRUM_LFO_SIDS[i]))):null;
+ const converted=Array.isArray(value.sids)?convertDrumBoosts(value.sids.map((row,i)=>object(row,'Drum kit SID '+DRUM_LFO_SIDS[i])),{kickLane:value.lanes?.kick??null}):null;
  if(!converted)return value;
  const fx=value.fx&&typeof value.fx==='object'?value.fx:null;
  const trim=convertedDrumsTrim(fx?.trim,converted.top);
@@ -107,7 +107,7 @@ function clean8580(){
  return {
   id:'clean-8580',name:'Clean 8580',
   lanes:{kick:lane('clean-kick',36,100,12),sn:lane('clean-snare',38,90,24),ch:lane('closed-noise-hat',42,30,36),oh:lane('open-noise-hat',46,28,36)},
-  sids:kitSids([filter(4000,20,50,'lowpass'),filter(6000,10,85,'lowpass'),filter(4000,10,100,'highpass')])
+  sids:kitSids([filter(4000,20,45.6,'lowpass'),filter(6000,10,85,'lowpass'),filter(4000,10,100,'highpass')])
  };
 }
 function electro(){
@@ -115,7 +115,7 @@ function electro(){
   id:'electro',name:'Electro',
   lanes:{kick:lane('pulse-kick',36,100,12),sn:lane('noise-clap',39,70,36),ch:lane('metal-hat-closed',42,22,48),oh:lane('metal-hat-open',46,20,48)},
   // SID 5: the "Snap" clap (Edward, 2026-12-20), high-pass; was band-pass 1500 Hz, resonance 60, volume 80.
-  sids:kitSids([filter(1800,60,25,'lowpass'),filter(1000,50,90,'highpass'),filter(6000,40,100,'highpass')])
+  sids:kitSids([filter(1800,60,22.8,'lowpass'),filter(1000,50,90,'highpass'),filter(6000,40,100,'highpass')])
  };
 }
 /** Toms, rimshot and clap in place of kick, snare and hats; lane names stay Kick/Snare/CH/OH this round. */
@@ -123,7 +123,7 @@ function percussion(){
  return {
   id:'percussion',name:'Percussion',
   lanes:{kick:lane('low-tom',36,100,12),sn:lane('rimshot',37,70,36),ch:lane('mid-tom',45,45,12),oh:lane('noise-clap',39,60,36)},
-  sids:kitSids([filter(3000,30,50,'lowpass'),filter(2500,30,80,'bandpass'),filter(3000,20,100,'lowpass')])
+  sids:kitSids([filter(3000,30,45.6,'lowpass'),filter(2500,30,80,'bandpass'),filter(3000,20,100,'lowpass')])
  };
 }
 
@@ -158,7 +158,7 @@ function arcadeBlaster(){
    oh:shaped('rimshot',71,28,12,{wave:'square',pulse:50,decay:.3,sustain:.4,release:.08,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['square',0,50],['square',5,50]],{stepMs:60,then:'hold'})})
   },
-  sids:kitSids([filter(5000,10,25,'lowpass'),filter(3000,30,85,'bandpass'),filter(8000,10,100,'lowpass')])
+  sids:kitSids([filter(5000,10,22.8,'lowpass'),filter(3000,30,85,'bandpass'),filter(8000,10,100,'lowpass')])
  };
 }
 /** End-of-level boss: a long booming kick, an explosion snare that crumbles in bursts and a war drum on OH. */
@@ -172,10 +172,7 @@ function bossFight(){
    ch:shaped('closed-noise-hat',42,30,48,{decay:.03}),
    oh:shaped('high-tom',50,70,0,{decay:.3,pitchEnvelope:env([[0,12],[250,-12]])})
   },
-  // SID 6 had an 18 dB Boost under the 24 dB of SID 4–5. Volume 50 (−6 dB) left the closed hat
-  // 2 dB quiet: the bus volume has 16 steps, so 56 is the nearest (closed hat +1.6 dB, open hat
-  // +0.7 dB; agents/drum-boost-removal-plan.md).
-  sids:kitSids([filter(2500,40,100,'lowpass'),filter(3500,50,90,'lowpass'),filter(6000,10,56,'lowpass')])
+  sids:kitSids([filter(2500,40,100,'lowpass'),filter(3500,50,90,'lowpass'),filter(6000,10,50.1,'lowpass')])
  };
 }
 /** Alien invaders: a square march thump, a radar ping with falling echoes, pulse ticks and a wobbling saucer with a pulse-width sweep on OH. */
@@ -190,7 +187,7 @@ function spaceMarch(){
    oh:shaped('mid-tom',64,30,12,{wave:'triangle+square',decay:.5,pitchEnvelope:env([[0,0],[40,2],[80,0],[120,2],[160,0],[200,2],[240,0]],'curve'),
     waveSteps:steps([['square',0,10],['square',0,25],['square',0,40],['square',0,55],['square',0,70],['square',0,55],['square',0,40],['square',0,25]],{stepMs:60})})
   },
-  sids:kitSids([filter(3000,20,50,'lowpass'),filter(7000,10,85,'lowpass'),filter(9000,10,100,'lowpass')])
+  sids:kitSids([filter(3000,20,45.6,'lowpass'),filter(7000,10,85,'lowpass'),filter(9000,10,100,'lowpass')])
  };
 }
 /** Only noise: the filters make the kick, snare and hats. The kick falls in noise steps; the snare is a flam. */
@@ -219,7 +216,7 @@ function factoryFloor(){
    oh:shaped('open-noise-hat',46,28,48,{attack:.02,decay:.9,release:.4,
     waveSteps:steps([['square',-36,50],['square',-36,50,false],['noise',0]],{stepMs:30})})
   },
-  sids:kitSidsWithLfo([filter(3000,35,50,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
+  sids:kitSidsWithLfo([filter(3000,35,45.6,'lowpass'),filter(2200,50,85,'bandpass'),filter(3000,60,100,'bandpass')],
    {2:{wave:'sine',rate:.5,depth:.5,target:'cutoff'}})
  };
 }
@@ -233,7 +230,7 @@ function powerStation(){
    ch:shaped('metal-hat-closed',42,22,48,{wave:'sawtooth+square',pulse:20,decay:.04}),
    oh:shaped('metal-hat-open',46,20,48,{wave:'sawtooth+square',pulse:20,decay:.4})
   },
-  sids:kitSids([filter(900,80,50,'lowpass'),filter(1800,70,85,'bandpass'),filter(4000,50,100,'highpass')])
+  sids:kitSids([filter(900,80,45.6,'lowpass'),filter(1800,70,85,'bandpass'),filter(4000,50,100,'highpass')])
  };
 }
 /** Junk percussion: an oil drum, a pipe hit, a rattling chain (stuttering noise and pulse) and a wobbling sheet of metal. */
@@ -247,7 +244,7 @@ function scrapyard(){
     waveSteps:steps([['noise',0],['square',3,8,false],['noise',0],['square',-2,12,false],['noise',0],['square',1,6]],{stepMs:10})}),
    oh:shaped('metal-hat-open',46,24,48,{wave:'sawtooth+square',pulse:60,decay:.7,release:.3,pitchEnvelope:env([[0,0],[200,-1],[400,1],[600,-1]],'curve')})
   },
-  sids:kitSids([filter(1500,60,50,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
+  sids:kitSids([filter(1500,60,45.6,'lowpass'),filter(2500,40,85,'bandpass'),filter(5000,70,100,'bandpass')])
  };
 }
 /** Stepped pitch and wave, like C64 table drums (wave steps): a stuttering arpeggio kick, a buzzing noise/pulse snare, an 8-step octave arpeggio on OH and a sample-and-hold hat filter. */
@@ -263,7 +260,7 @@ function glitchBot(){
    oh:shaped('rimshot',72,40,12,{wave:'triangle',decay:.3,sustain:.3,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['sawtooth',0],['sawtooth',12],['square',7,25],['square',19,25],['sawtooth',12],['sawtooth',24],['square',19,40],['triangle',31]],{then:'hold'})})
   },
-  sids:kitSidsWithLfo([filter(4000,20,50,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
+  sids:kitSidsWithLfo([filter(4000,20,45.6,'lowpass'),filter(5000,30,85,'lowpass'),filter(7000,40,100,'lowpass')],
    {2:{wave:'sample-hold',sync:true,syncDivision:16,depth:.6,target:'cutoff'}})
  };
 }
@@ -284,7 +281,7 @@ function tracker(){
    ch:shaped('closed-noise-hat',42,30,48,{decay:.025}),
    oh:shaped('open-noise-hat',46,26,36,{decay:.3,waveSteps:steps([['square',12,50],['noise',0]],{stepMs:30})})
   },
-  sids:kitSids([filter(2500,20,50,'lowpass'),filter(4500,30,85,'lowpass'),filter(7000,20,100,'highpass')])
+  sids:kitSids([filter(2500,20,45.6,'lowpass'),filter(4500,30,85,'lowpass'),filter(7000,20,100,'highpass')])
  };
 }
 
@@ -305,7 +302,7 @@ function demoScene(){
    oh:shaped('mid-tom',60,45,0,{wave:'square',pulse:50,decay:.4,sustain:.4,release:.1,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['square',0,15],['square',3,25],['square',7,35],['square',12,45],['square',0,55],['square',3,65],['square',7,75],['square',12,85]],{stepMs:30,then:'hold'})})
   },
-  sids:kitSids([filter(3000,30,50,'lowpass'),filter(5000,40,85,'lowpass'),filter(6000,50,100,'bandpass')])
+  sids:kitSids([filter(3000,30,45.6,'lowpass'),filter(5000,40,85,'lowpass'),filter(6000,50,100,'bandpass')])
  };
 }
 

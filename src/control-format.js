@@ -14,3 +14,8 @@ export function formatPercent(n){
  const v=Math.round(Number(n));
  return Number.isFinite(v)?v+'%':'—';
 }
+/** "85%", "85.4%": a percentage kept to 0.1 (drum bus volume). */
+export function formatFinePercent(n){
+ const v=Math.round(Number(n)*10)/10;
+ return Number.isFinite(v)?v+'%':'—';
+}

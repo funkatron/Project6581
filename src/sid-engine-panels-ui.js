@@ -2,7 +2,7 @@ import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=__BUILD_ID_
 import {mountWaveStepsEditor} from './drum-wave-steps-ui.js?v=__BUILD_ID__';
 import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=__BUILD_ID__';
 import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=__BUILD_ID__';
-import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=__BUILD_ID__';
+import {formatPanBrief,formatHzBrief,formatPercent,formatFinePercent} from './control-format.js?v=__BUILD_ID__';
 import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
 import {GLIDE_TIME_RANGE,PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
  divisionLabel,formatPitchOffset,normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
@@ -178,7 +178,9 @@ export function mountSidEnginePanels({
   for(const [key,label,min,max,formatFn] of filterFields){
    const rowLabel=isDrumChip&&key==='cutoff'?'Bus cutoff':label;
    const filterRef=isDrumChip?drumBusFilter:engine.filter;
-   appendParamRow(controlGrid,rowLabel,{value:filterRef[key],min,max,step:1,filter:key,formatFn:value=>formatFn(value)});
+   // Drum bus volume is an output level in the engine, not the chip's 16-step nibble: 0.1 % steps.
+   const fineVolume=isDrumChip&&key==='volume';
+   appendParamRow(controlGrid,rowLabel,{value:filterRef[key],min,max,step:fineVolume?0.1:1,filter:key,formatFn:fineVolume?formatFinePercent:value=>formatFn(value)});
   }
   const modeLabel=document.createElement('label');
   modeLabel.className='control-span-full filter-mode';

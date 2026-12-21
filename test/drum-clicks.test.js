@@ -6,6 +6,8 @@ import {readFileSync,existsSync} from 'node:fs';
 import vm from 'node:vm';
 import sequencerApi from '../src/sequencer-worklet-modules.js';
 import {drumBusPrimeCommands} from '../src/drum-player.js';
+import {volumeLevel,volumeRegisters} from '../src/sid-filter-ui.js';
+import {createNoteWriter} from '../src/note-writes.js';
 import {outputGuard,outputGuardCurve,OUTPUT_GUARD_KNEE,OUTPUT_GUARD_RANGE} from '../src/master-fx.js';
 import {loadWorklet,pageMirrorMessages} from '../scripts/drum-sequence-node-render.mjs';
 
@@ -43,6 +45,29 @@ test('drum SIDs: the $D418 volume nibble becomes output level; the chip always g
  assert.deepEqual([writes.at(-1),levels.at(-1)],[[D418(5),0x4f],[5,0]],'volume 0 is level 0');
 });
 
+test('drum SID fine volume: register $19 places the level between nibble steps, never reaching a chip',()=>{
+ assert.deepEqual(volumeRegisters(50),{volume:8,volumeFine:Math.round(128-0.5*255)});
+ assert.deepEqual(volumeRegisters(100),{volume:15,volumeFine:128});
+ for(const pct of [0,2,30,45.6,50.1,72.3,99.9])assert.ok(Math.abs(volumeLevel(...Object.values(volumeRegisters(pct)))*100-pct)<0.03,pct+' %');
+ const {node}=loadProcessor();const {writes,levels,engine}=fakeEngine();
+ const e=node.drumVolume(engine);
+ const {volume,volumeFine}=volumeRegisters(45.6);
+ e.sid_write(4*0x20+0x19,volumeFine);e.sid_write(D418(4),0x10|volume);
+ assert.deepEqual(writes,[[D418(4),0x1f]],'$19 is taken, not written');
+ assert.equal(levels.at(-1)[1],456,'45.6 % as level');
+ e.sid_write(4*0x20+0x19,128);
+ assert.deepEqual(levels.at(-1),[4,Math.round(volume/15*1000)],'a fine change alone applies at once');
+ e.sid_init(8580,48000);
+ e.sid_write(D418(4),0x18);
+ assert.deepEqual(levels.at(-1),[4,533],'an init forgets the fine byte');
+ // The melodic SIDs drop $19 (scaleVolume), and the note writer puts it before $18.
+ const melodic=fakeEngine();
+ node.scaleVolume(melodic.engine).sid_write(0x19,77);
+ assert.deepEqual(melodic.writes,[]);
+ const regs=createNoteWriter().setFilter({cutoff:100,resonance:2,routing:1,mode:'lowpass',volume:7,volumeFine:40},4,{force:true});
+ assert.deepEqual(regs.map(c=>c.register),[0x95,0x96,0x97,0x99,0x98]);
+});
+
 test('drum SID volume: melodic SIDs, other registers and an engine without output level pass through',()=>{
  const {node}=loadProcessor();const {writes,levels,engine}=fakeEngine();
  const e=node.drumVolume(engine);
@@ -66,10 +91,11 @@ test('drum SID volume starts over after an engine init',()=>{
 
 test('the bus filter registers a hit would write, for priming',()=>{
  const commands=drumBusPrimeCommands({cutoff:1273,resonance:93,volume:73,mode:'bandpass'},4);
- assert.deepEqual(commands.map(c=>c.type),['write','write','write','write']);
- assert.deepEqual(commands.map(c=>c.register),[0x95,0x96,0x97,0x98]);
+ assert.deepEqual(commands.map(c=>c.type),['write','write','write','write','write']);
+ assert.deepEqual(commands.map(c=>c.register),[0x95,0x96,0x97,0x99,0x98],'the fine volume ($19) before $18');
  assert.equal(commands[2].value&15,1,'voice 1 through the filter');
- assert.equal(commands[3].value&0xf0,0x20,'band-pass');
+ assert.ok(Math.abs(volumeLevel(commands[4].value,commands[3].value)-0.73)<1e-4,'73 %, not the nearest nibble');
+ assert.equal(commands[4].value&0xf0,0x20,'band-pass');
  assert.throws(()=>drumBusPrimeCommands(null,4),TypeError);
 });
 
@@ -88,7 +114,7 @@ test('each drum SID is primed once: muted, filter written, unmuted after the DC 
  assert.deepEqual(writes,[],'nothing written yet');
  scope.currentFrame=959;node.runDrumPrimes();assert.deepEqual(writes,[]);
  scope.currentFrame=960;node.runDrumPrimes();                           // 20 ms
- assert.deepEqual(writes.map(([r])=>r),[0x75,0x76,0x77,0x78,0x95,0x96,0x97,0x98,0xb5,0xb6,0xb7,0xb8]);
+ assert.deepEqual(writes.map(([r])=>r),[0x75,0x76,0x77,0x79,0x78,0x95,0x96,0x97,0x99,0x98,0xb5,0xb6,0xb7,0xb9,0xb8]);
  scope.currentFrame=31199;node.runDrumPrimes();assert.equal(levels.length,3,'still muted');
  scope.currentFrame=31200;node.runDrumPrimes();                         // 650 ms
  assert.deepEqual(levels.slice(3),[[3,1000],[4,1000],[5,1000]]);
@@ -106,7 +132,7 @@ test('a hit during priming takes the level over: no unmute after it, and its own
  node.applyDrumCommands([{type:'chip-level',chip:4,level:0.5}]);
  assert.deepEqual(levels.at(-1),[4,500]);
  scope.currentFrame=48000;node.runDrumPrimes();
- assert.deepEqual(writes.map(([r])=>r>>5),[3,3,3,3,5,5,5,5],'SID 5 is left to the hit');
+ assert.deepEqual(writes.map(([r])=>r>>5),[3,3,3,3,3,5,5,5,5,5],'SID 5 is left to the hit');
  assert.deepEqual(levels.slice(4),[[3,1000],[5,1000]],'SID 5 keeps the hit level');
  // The page path's hit (set-chip-level message) does the same.
  const again=primed();

@@ -760,6 +760,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     };
     const write=(register,value)=>{
       const chip=register>>5;
+      // $19 is the drum SIDs' fine volume (drumVolume); the melodic SIDs have no use for it.
+      if(chip<DRUM_CHIP_START&&(register&0x1f)===0x19)return;
       if(chip<DRUM_CHIP_START&&(register&0x1f)===0x18){
         this.chipVolumeBase[chip]=value;
         value=scaled(chip,value);
@@ -800,20 +802,27 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
    * nibble becomes a factor of the native output level (sid_set_chip_level, a ~1 ms glide
    * after the chip), multiplied with the hit's velocity level. The emulated volume is linear
    * in the nibble (within 4 %), so loudness is unchanged. Filter mode bits are written as given.
+   * Register $19 (read-only on a real SID) carries the volume between nibble steps
+   * (src/sid-filter-ui.js volumeRegisters: 128 is the nibble itself, 0 and 255 half a step
+   * under and over), so the bus volume is not cut to 16 steps. It is taken here, never written.
    * Without sid_set_chip_level (an older WASM), writes pass through unchanged.
    */
   drumVolume(e){
     if(typeof e.sid_set_chip_level!=='function')return e;
     const chips=SID_CHIP_COUNT-DRUM_CHIP_START;
     const volume=new Array(chips).fill(1),hit=new Array(chips).fill(1);
+    const nibble=new Array(chips).fill(15),fine=new Array(chips).fill(128);
     const apply=index=>e.sid_set_chip_level(DRUM_CHIP_START+index,Math.round(volume[index]*hit[index]*1000));
-    const forget=()=>{volume.fill(1);hit.fill(1)};
+    const level=index=>Math.max(0,Math.min(15,nibble[index]+(fine[index]-128)/255))/15;
+    const update=index=>{const next=level(index);if(next!==volume[index]){volume[index]=next;apply(index)}};
+    const forget=()=>{volume.fill(1);hit.fill(1);nibble.fill(15);fine.fill(128)};
     const overrides={
       sid_write:{value:(register,value)=>{
         const index=(register>>5)-DRUM_CHIP_START;
+        if(index>=0&&index<chips&&(register&0x1f)===0x19){fine[index]=value&255;update(index);return}
         if(index>=0&&index<chips&&(register&0x1f)===0x18){
-          const next=(value&15)/15;
-          if(next!==volume[index]){volume[index]=next;apply(index)}
+          nibble[index]=value&15;
+          update(index);
           value|=15;
         }
         e.sid_write(register,value);

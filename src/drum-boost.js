@@ -1,4 +1,5 @@
 import {DEFAULT_DRUMS_TRIM_DB,FX_TRIM_MAX_DB,FX_TRIM_MIN_DB} from './fx-chains.js?v=__BUILD_ID__';
+import {drumBusVolumeForLane,drumLaneLevelGain} from './drum-lane-trigger.js?v=__BUILD_ID__';
 
 /**
  * Reading data saved with the old per-drum-SID Boost (agents/drum-boost-removal-plan.md).
@@ -9,8 +10,12 @@ import {DEFAULT_DRUMS_TRIM_DB,FX_TRIM_MAX_DB,FX_TRIM_MIN_DB} from './fx-chains.j
  * never does, so its presence is what marks data to convert. A conversion keeps the sound:
  *
  * - the Drums trim becomes the old trim (0 when it had none) plus the highest of the boosts;
- * - a drum SID that had a lower boost gets its bus volume (filter.volume, 0–100) turned down by
- *   the difference. Bus volume only sets the level; a lane's level would also change its decay.
+ * - a drum SID that had a lower boost gets its bus volume (filter.volume, 0–100, in 0.1 steps)
+ *   turned down by the difference. Bus volume only sets the level; a lane's level would also
+ *   change its decay.
+ * - The kick plays its SID's bus volume × 1.1, capped at 100 % (drumBusVolumeForLane). When the
+ *   cap held the old kick down, the converted volume is worked out from the capped level, given
+ *   the kick lane (SID 4 plays only the kick).
  */
 export const OLD_DRUM_BOOSTS_DB=Object.freeze([0,6,12,18,24]);
 const OLD_DEFAULT_BOOST_DB=24;
@@ -25,13 +30,21 @@ export function oldDrumBoosts(rows){
  });
 }
 
-/** A drum SID row without its boost; its filter volume turned down by (top − boost) dB. */
-export function convertDrumRow(row,boost,top){
+const tenth=value=>Math.round(value*10)/10;
+
+/**
+ * A drum SID row without its boost; its filter volume turned down by (top − boost) dB.
+ * `kickLane`: the kick lane, when the row is SID 4 (the kick's cap, above).
+ */
+export function convertDrumRow(row,boost,top,kickLane=null){
  const {outputBoostDb:_boost,...rest}=row;
  if(!rest.filter||typeof rest.filter!=='object'||boost===top)return rest;
  const volume=Number(rest.filter.volume);
  if(!Number.isFinite(volume))return rest;
- return {...rest,filter:{...rest.filter,volume:Math.round(volume*10**((boost-top)/20))}};
+ const ratio=10**((boost-top)/20);
+ const kickGain=kickLane?drumLaneLevelGain(kickLane)*1.1:0;
+ const next=kickGain>0?Math.min(100,drumBusVolumeForLane({volume},kickLane,'kick')*ratio/kickGain):volume*ratio;
+ return {...rest,filter:{...rest.filter,volume:tenth(next)}};
 }
 
 /** The Drums trim that replaces boosts topping at `top`, on a chain whose trim was `oldTrim`. */
@@ -41,14 +54,15 @@ export function convertedDrumsTrim(oldTrim,top){
 }
 
 /**
- * Converts drum SID rows that carry boosts. Returns {rows, top} (rows without `outputBoostDb`,
- * volumes scaled), or null when the rows hold no boost.
+ * Converts drum SID rows (SID 4, 5, 6) that carry boosts. Returns {rows, top, boosts} (rows
+ * without `outputBoostDb`, volumes scaled), or null when the rows hold no boost. `kickLane`:
+ * the kit's kick lane, if known.
  */
-export function convertDrumBoosts(rows){
+export function convertDrumBoosts(rows,{kickLane=null}={}){
  const boosts=oldDrumBoosts(rows);
  if(!boosts)return null;
  const top=Math.max(...boosts);
- return {rows:rows.map((row,i)=>convertDrumRow(row,boosts[i],top)),top};
+ return {rows:rows.map((row,i)=>convertDrumRow(row,boosts[i],top,i===0?kickLane:null)),top,boosts};
 }
 
 export {DEFAULT_DRUMS_TRIM_DB};

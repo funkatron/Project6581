@@ -22,13 +22,18 @@ test('old boosts: found only on rows that carry one; a missing boost was +24 dB'
 test('the highest boost becomes the trim; lower ones turn the bus volume down',()=>{
  const {rows,top}=convertDrumBoosts([row(100,18),row(85,24),row(100,12)]);
  assert.equal(top,24);
- assert.deepEqual(rows.map(r=>r.filter.volume),[50,85,25]);
+ assert.deepEqual(rows.map(r=>r.filter.volume),[50.1,85,25.1],'0.1 % steps');
  assert.equal(rows.some(r=>'outputBoostDb' in r),false);
  assert.deepEqual(convertDrumRow(row(80,24),24,24),row(80));
  assert.equal(convertedDrumsTrim(undefined,24),24,'no old trim');
  assert.equal(convertedDrumsTrim(-6,24),18);
  assert.equal(convertedDrumsTrim(20,24),36,'kept in range');
  assert.equal(convertDrumBoosts([row(100),row(100),row(100)]),null);
+ // The kick plays bus volume × 1.1 capped at 100 %: at level 100 the cap held the old kick at
+ // 100 %, so the new volume gives 100 % × −6 dB after the × 1.1. At level 50 there was no cap.
+ const kick=level=>convertDrumBoosts([row(100,18),row(85,24),row(100,24)],{kickLane:{level}}).rows[0].filter.volume;
+ assert.equal(kick(100),45.6);
+ assert.equal(kick(50),50.1);
 });
 
 /** A factory kit as it was saved with boosts (SID bus volumes before the conversion). */
@@ -39,7 +44,7 @@ function oldKit(id,boosts,volumes){
 }
 
 test('an old kit loads as the factory kit it became',()=>{
- for(const [id,boosts,volumes] of [['clean-8580',[18,24,24],[100,85,100]],['electro',[12,24,24],[100,90,100]],['lofi-noise',[24,24,24],[100,90,100]]]){
+ for(const [id,boosts,volumes] of [['clean-8580',[18,24,24],[100,85,100]],['electro',[12,24,24],[100,90,100]],['lofi-noise',[24,24,24],[100,90,100]],['boss-fight',[24,24,18],[100,90,100]]]){
   const kit=FACTORY_DRUM_KITS.find(k=>k.id===id);
   assert.deepEqual(validateKitDefinition(oldKit(id,boosts,volumes)),kit,id);
  }
@@ -64,8 +69,8 @@ test('an old preset: boosts become its Drums trim and lower SID and bus volumes'
  const result=validatePresetSettings(settings);
  assert.equal(result.sound.engines.some(engine=>'outputBoostDb' in engine),false);
  assert.equal(result.sound.fx.drums.trim,18);
- assert.deepEqual([result.sound.engines[3].filter.volume,result.sound.engines[5].filter.volume],[50,25]);
- assert.deepEqual([result.sound.drumBuses[0].filter.volume,result.sound.drumBuses[2].filter.volume],[50,25]);
+ assert.deepEqual([result.sound.engines[3].filter.volume,result.sound.engines[5].filter.volume],[45.6,25.1],'the kick SID allows for the kick cap');
+ assert.deepEqual([result.sound.drumBuses[0].filter.volume,result.sound.drumBuses[2].filter.volume],[45.6,25.1]);
  assert.deepEqual(validatePresetSettings(result),result,'a converted preset reads back unchanged');
 });
 
@@ -74,7 +79,7 @@ test('an old groove: with a Drums chain its trim takes the boost, without one dr
  assert.equal(groove.drumTrim,null,'new groove: no trim of its own');
  const old={...groove,drumSids:[row(100,18),row(100,24),row(100,24)]};
  const loaded=validateDrumGroove(old);
- assert.deepEqual(loaded.drumSids.map(r=>r.filter.volume),[50,100,100]);
+ assert.deepEqual(loaded.drumSids.map(r=>r.filter.volume),[45.6,100,100]);
  assert.equal(loaded.drumTrim,24);
  assert.equal(loaded.drumFx,null);
  const withFx=validateDrumGroove({...old,drumFx:{...defaultDrumsFxChain(),trim:0}});
@@ -120,7 +125,7 @@ async function lanePeak(kit,gains,lane){
  return dbfs(peak);
 }
 test('rendered: a converted kit plays each lane within 0.6 dB of the old one',{skip},async()=>{
- for(const [id,boosts,volumes] of [['clean-8580',[18,24,24],[100,85,100]],['electro',[12,24,24],[100,90,100]]]){
+ for(const [id,boosts,volumes] of [['clean-8580',[18,24,24],[100,85,100]],['electro',[12,24,24],[100,90,100]],['boss-fight',[24,24,18],[100,90,100]]]){
   const old=oldKit(id,boosts,volumes);
   const oldPlain={...old,sids:old.sids.map(({outputBoostDb:_b,...sid})=>sid)};
   const converted=validateKitDefinition(old);

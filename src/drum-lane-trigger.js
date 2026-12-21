@@ -52,7 +52,8 @@ export function drumBusVolumeForLane(engineFilter, lane, laneId) {
   const base = Number.isFinite(busVol) ? busVol : 82;
   let scaled = base * gain;
   if (laneId === 'kick' && gain > 0) scaled *= 1.1;
-  return Math.round(Math.max(0, Math.min(100, scaled)));
+  // 0.1 % steps: the drum SIDs take this as an output level (sid-filter-ui.js volumeRegisters).
+  return Math.round(Math.max(0, Math.min(100, scaled)) * 10) / 10;
 }
 
 /** Approximate one-shot length in ms for scheduling noteOff (seconds-based ADSR). */

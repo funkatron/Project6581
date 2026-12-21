@@ -23,6 +23,7 @@ export function formatPercent(value){
  const n=Number(value);
  return Number.isFinite(n)?Math.round(n)+'%':'—';
 }
+export {formatFinePercent} from '../control-format.js?v=__BUILD_ID__';
 export function formatFraction(value){
  const n=Number(value);
  return Number.isFinite(n)?Math.round(n*100)+'%':'—';

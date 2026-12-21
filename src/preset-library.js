@@ -233,25 +233,24 @@ export function attachDefaultPitchEnvelope(voice){
  * A preset saved with the old drum Boost (outputBoostDb on SID 4–6): the boosts become its Drums
  * trim and lower SID bus volumes (src/drum-boost.js). Returns the sound to validate.
  */
-function convertPresetDrumBoosts(sound){
+function convertPresetDrumBoosts(sound,kickLane=null){
  const engines=Array.isArray(sound.engines)?sound.engines:[];
  const drumRows=engines.slice(DRUM_ENGINE_INDEX,DRUM_ENGINE_INDEX+3);
  // A four-engine preset (one drum engine, before SID 5–6) gave its boost to all three.
  const rows=drumRows.length===1?[drumRows[0],drumRows[0],drumRows[0]]:drumRows;
  if(rows.length!==3)return {sound,top:null};
- const converted=convertDrumBoosts(rows.map(row=>object(row,'drum engine')));
+ const converted=convertDrumBoosts(rows.map(row=>object(row,'drum engine')),{kickLane});
  const synthRows=engines.map((row,i)=>i<DRUM_ENGINE_INDEX&&row&&typeof row==='object'?(({outputBoostDb:_b,...rest})=>rest)(row):row);
  if(!converted)return {sound:{...sound,engines:synthRows},top:null};
  const {rows:drums,top}=converted;
  const next={...sound,engines:[...synthRows.slice(0,DRUM_ENGINE_INDEX),...(drumRows.length===1?[drums[0]]:drums)]};
- const boosts=rows.map(row=>row.outputBoostDb??24);
  if(Array.isArray(sound.drumBuses)&&sound.drumBuses.length===3)
-  next.drumBuses=sound.drumBuses.map((bus,i)=>bus&&typeof bus==='object'?convertDrumRow(bus,Number(boosts[i]),top):bus);
+  next.drumBuses=sound.drumBuses.map((bus,i)=>bus&&typeof bus==='object'?convertDrumRow(bus,converted.boosts[i],top,i===0?kickLane:null):bus);
  return {sound:next,top};
 }
 export function validatePresetSettings(value){
  const root=object(value,'settings');
- const {sound,top:boostTop}=convertPresetDrumBoosts(object(root.sound,'sound'));
+ const {sound,top:boostTop}=convertPresetDrumBoosts(object(root.sound,'sound'),root.performance?.drumKit?.lanes?.kick??null);
  const ins=object(sound.instrument,'instrument');
  if(!Array.isArray(sound.lfos)||sound.lfos.length!==3)throw new RangeError('Exactly three LFOs are required');
  const engines=migrateLegacySound(sound);

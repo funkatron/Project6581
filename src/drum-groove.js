@@ -49,12 +49,14 @@ function validateOptionalDrumSids(list) {
 function convertGrooveBoosts(root) {
   const sids = Array.isArray(root.drumSids) && root.drumSids.length === 3 ? root.drumSids.map((row, i) => object(row, 'Groove SID ' + (i + 4))) : null;
   const engine = root.drumEngine === undefined || root.drumEngine === null ? null : object(root.drumEngine, 'drumEngine');
-  const converted = sids ? convertDrumBoosts(sids) : engine ? convertDrumBoosts([engine]) : null;
+  // The kick lane, for the kick's cap (drum-boost.js): the groove's kit, else the default kit's.
+  const kickLane = root.drumKit?.lanes?.kick ?? defaultDrumKit().lanes.kick;
+  const converted = sids ? convertDrumBoosts(sids, {kickLane}) : engine ? convertDrumBoosts([engine], {kickLane}) : null;
   if (!converted) return root;
   const {top} = converted;
   const next = {...root};
   if (sids) next.drumSids = converted.rows;
-  if (engine) next.drumEngine = convertDrumRow(engine, Number(engine.outputBoostDb ?? 24), top);
+  if (engine) next.drumEngine = convertDrumRow(engine, Number(engine.outputBoostDb ?? 24), top, kickLane);
   if (root.drumFx !== undefined && root.drumFx !== null) next.drumFx = {...object(root.drumFx, 'drumFx'), trim: convertedDrumsTrim(root.drumFx.trim, top)};
   else next.drumTrim = convertedDrumsTrim(undefined, top);
   return next;
