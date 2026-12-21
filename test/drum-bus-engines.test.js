@@ -18,7 +18,7 @@ test('default drum buses match the owner factory kit audition (2026-11-24; snare
 test('every drum chip defaults to the 8580 while melodic chips follow the bank model', () => {
   const engines = createDefaultEngines(6581);
   assert.deepEqual(engines.map((engine) => engine.model), [6581, 6581, 6581, 8580, 8580, 8580]);
-  assert.deepEqual(engines.slice(3).map((engine) => engine.outputBoostDb), [24, 24, 24]);
+  assert.equal(engines.some((engine) => 'outputBoostDb' in engine), false);
   assert.deepEqual(engines.slice(3).map((engine) => engine.pan), [0, 0, 0]);
   assert.equal(defaultDrumEngineSettings().model, 8580);
   for (const preset of FACTORY_PRESETS) {

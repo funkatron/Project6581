@@ -31,7 +31,6 @@ export function defaultEngineSettings(model=6581){
  return {
   model,
   pan:0,
-  outputBoostDb:0,
   voice:{wave:'square',attack:0.002,decay:0.12,sustain:0.8,release:0.12,pulse:50,pwmDepth:0,pwmRate:1,enabled:true,
    pitchEnvelope:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE),...DEFAULT_PITCH_VIBRATO},
   filter:{cutoff:7000,resonance:10,volume:55,mode:'lowpass'}
@@ -44,7 +43,6 @@ export const DRUM_CHIP_MODEL=8580;
 export function defaultDrumEngineSettings(model=DRUM_CHIP_MODEL){
  return {
   ...defaultEngineSettings(model),
-  outputBoostDb:24,
   // Legacy single-filter field; playback uses sound.drumBuses[0–2]. Kept for LFO UI fallback.
   filter:{cutoff:2583,resonance:100,volume:100,mode:'lowpass'}
  };

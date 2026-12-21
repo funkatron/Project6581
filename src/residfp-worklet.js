@@ -153,6 +153,10 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.forceModel=null;this.requestedModel=null;this.requestedChipModels=new Array(SID_CHIP_COUNT).fill(null);
     // The model each chip runs, when known (null after sid_init): a same-model request is a no-op.
     this.chipModels=new Array(SID_CHIP_COUNT).fill(null);
+    // Output gain per chip, dB. Every chip runs at 0 dB (the drum SIDs too: the Drums trim lifts
+    // them, agents/drum-boost-removal-plan.md); the native engine starts drum chips at +6 dB, so
+    // these are re-applied after every sid_init. `set-chip-gain` (lab tools) changes one.
+    this.chipGains=new Array(SID_CHIP_COUNT).fill(0);
     this.settleMute=0;this.settleFade=0;this.settleFadeTotal=1;
     this.releaseSilenceEnabled=false;this.releaseSilencer=null;
     // Gate bits of SID 1–3 voices, for the Active voices lights. Hold keeps short notes visible for one meter update.
@@ -198,7 +202,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       else if(data?.type==='set-chip-gain'){
         if(Number.isInteger(data.chip)&&data.chip>=0&&data.chip<SID_CHIP_COUNT&&Number.isFinite(data.gainDb))
-          this.exports?.sid_set_chip_gain?.(data.chip,Math.round(data.gainDb));
+          {this.chipGains[data.chip]=Math.round(data.gainDb);this.exports?.sid_set_chip_gain?.(data.chip,this.chipGains[data.chip]);}
       }
       else if(data?.type==='set-chip-level'){
         // A drum hit's velocity (page-timed drums): output level after the chip, 0..1.
@@ -308,6 +312,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       this.exports=this.scaleVolume(this.drumVolume(this.drumIdleGate(this.drumVoices(this.trackReleases(active)))));
       this.drumPrimed.fill(false);this.drumPrimes=[];
       for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
+      this.applyChipGains();
       this.chipModels.fill(this.effectiveModel(model));this.startSettle();
       progress('SID chip initialized.');
       this.port.postMessage({type:'ready',renderer:true});
@@ -581,6 +586,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Reinitialization restores six native chips; retain the session's diagnostic limit.
       if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
+      this.applyChipGains();
       this.chipModels.fill(this.effectiveModel(model));this.startSettle();
       this.port.postMessage({type:'model-ready',model});
     }catch(err){this.port.postMessage({type:'error',message:String(err)})}
@@ -617,6 +623,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       e.sid_reset?.();
       if(!e.sid_init(this.effectiveModel(this.requestedModel),sampleRate))throw Error('SID model override failed at stage '+(e.sid_init_stage?.()??'unknown'));
       if(this.diagnosticChipCount!==SID_CHIP_COUNT)e.sid_set_diagnostic_chip_count?.(this.diagnosticChipCount);
+      this.applyChipGains();
       this.requestedChipModels.forEach((model,chip)=>{
         if(model!==null&&!e.sid_set_chip_model?.(chip,this.effectiveModel(model)))throw Error('SID chip model override failed');
         this.chipModels[chip]=this.effectiveModel(model??this.requestedModel);
@@ -753,6 +760,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     };
     const write=(register,value)=>{
       const chip=register>>5;
+      // $19 is the drum SIDs' fine volume (drumVolume); the melodic SIDs have no use for it.
+      if(chip<DRUM_CHIP_START&&(register&0x1f)===0x19)return;
       if(chip<DRUM_CHIP_START&&(register&0x1f)===0x18){
         this.chipVolumeBase[chip]=value;
         value=scaled(chip,value);
@@ -778,6 +787,12 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
     return Object.create(e,overrides);
   }
+  /** Sends every chip's gain (this.chipGains) to the engine: after each sid_init. */
+  applyChipGains(){
+    const e=this.exports;
+    if(typeof e?.sid_set_chip_gain!=='function')return;
+    this.chipGains.forEach((db,chip)=>e.sid_set_chip_gain(chip,db));
+  }
   /**
    * Drum SIDs (4–6): the $D418 volume nibble is applied as output level, not written.
    * On the 8580 each volume step moves the chip's DC, and the drum boost (up to 24 dB)
@@ -787,20 +802,27 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
    * nibble becomes a factor of the native output level (sid_set_chip_level, a ~1 ms glide
    * after the chip), multiplied with the hit's velocity level. The emulated volume is linear
    * in the nibble (within 4 %), so loudness is unchanged. Filter mode bits are written as given.
+   * Register $19 (read-only on a real SID) carries the volume between nibble steps
+   * (src/sid-filter-ui.js volumeRegisters: 128 is the nibble itself, 0 and 255 half a step
+   * under and over), so the bus volume is not cut to 16 steps. It is taken here, never written.
    * Without sid_set_chip_level (an older WASM), writes pass through unchanged.
    */
   drumVolume(e){
     if(typeof e.sid_set_chip_level!=='function')return e;
     const chips=SID_CHIP_COUNT-DRUM_CHIP_START;
     const volume=new Array(chips).fill(1),hit=new Array(chips).fill(1);
+    const nibble=new Array(chips).fill(15),fine=new Array(chips).fill(128);
     const apply=index=>e.sid_set_chip_level(DRUM_CHIP_START+index,Math.round(volume[index]*hit[index]*1000));
-    const forget=()=>{volume.fill(1);hit.fill(1)};
+    const level=index=>Math.max(0,Math.min(15,nibble[index]+(fine[index]-128)/255))/15;
+    const update=index=>{const next=level(index);if(next!==volume[index]){volume[index]=next;apply(index)}};
+    const forget=()=>{volume.fill(1);hit.fill(1);nibble.fill(15);fine.fill(128)};
     const overrides={
       sid_write:{value:(register,value)=>{
         const index=(register>>5)-DRUM_CHIP_START;
+        if(index>=0&&index<chips&&(register&0x1f)===0x19){fine[index]=value&255;update(index);return}
         if(index>=0&&index<chips&&(register&0x1f)===0x18){
-          const next=(value&15)/15;
-          if(next!==volume[index]){volume[index]=next;apply(index)}
+          nibble[index]=value&15;
+          update(index);
           value|=15;
         }
         e.sid_write(register,value);

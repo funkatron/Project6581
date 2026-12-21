@@ -3,7 +3,7 @@ import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {defaultFxChain,fxAlignDelaysMs,fxInputGains,fxOutputGains,migrateMasterFx,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {defaultDrumsFxChain,fxAlignDelaysMs,fxInputGains,fxOutputGains,migrateMasterFx,validateDrumsFxChain,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
@@ -63,7 +63,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
   };
   const applyChains=(chains,bpm)=>{
     if(closed||!bus)return;
-    const synth=validateFxChain(chains?.synth),drums=validateFxChain(chains?.drums),stage=validateMasterStage(chains?.master);
+    const synth=validateFxChain(chains?.synth),drums=validateDrumsFxChain(chains?.drums),stage=validateMasterStage(chains?.master);
     lastChains={synth,drums,master:stage};
     bus.apply(chainSettings(synth),bpm);
     drumsBus.apply(chainSettings(drums),bpm);
@@ -548,7 +548,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       /** The one-chain settings of the FX page, run as chains (migrateMasterFx). */
       setMasterFx(settings,bpm){
         const {synth,drums,master:stage}=migrateMasterFx(settings);
-        applyChains({synth,drums:drums??defaultFxChain(),master:stage},bpm);
+        applyChains({synth,drums:drums??defaultDrumsFxChain(),master:stage},bpm);
       },
       /** {synth, drums, master}: a chain for each group and the master stage. */
       setFxChains(chains,bpm){applyChains(chains,bpm)},

@@ -2,7 +2,7 @@ import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=__BUILD_ID_
 import {mountWaveStepsEditor} from './drum-wave-steps-ui.js?v=__BUILD_ID__';
 import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=__BUILD_ID__';
 import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=__BUILD_ID__';
-import {formatPanBrief,formatHzBrief,formatPercent} from './control-format.js?v=__BUILD_ID__';
+import {formatPanBrief,formatHzBrief,formatPercent,formatFinePercent} from './control-format.js?v=__BUILD_ID__';
 import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
 import {GLIDE_TIME_RANGE,PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
  divisionLabel,formatPitchOffset,normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
@@ -178,7 +178,9 @@ export function mountSidEnginePanels({
   for(const [key,label,min,max,formatFn] of filterFields){
    const rowLabel=isDrumChip&&key==='cutoff'?'Bus cutoff':label;
    const filterRef=isDrumChip?drumBusFilter:engine.filter;
-   appendParamRow(controlGrid,rowLabel,{value:filterRef[key],min,max,step:1,filter:key,formatFn:value=>formatFn(value)});
+   // Drum bus volume is an output level in the engine, not the chip's 16-step nibble: 0.1 % steps.
+   const fineVolume=isDrumChip&&key==='volume';
+   appendParamRow(controlGrid,rowLabel,{value:filterRef[key],min,max,step:fineVolume?0.1:1,filter:key,formatFn:fineVolume?formatFinePercent:value=>formatFn(value)});
   }
   const modeLabel=document.createElement('label');
   modeLabel.className='control-span-full filter-mode';
@@ -193,32 +195,11 @@ export function mountSidEnginePanels({
   mode.value=(isDrumChip?drumBusFilter:engine.filter).mode;
   modeLabel.append(mode);
   controlGrid.append(modeLabel);
-  if(isDrumChip){
-   const boostLabel=document.createElement('label');
-   boostLabel.className='control-span-full';
-   boostLabel.textContent='Boost ';
-   const boostSelect=document.createElement('select');
-   boostSelect.dataset.prop='outputBoostDb';
-   for(const db of [0,6,12,18,24]){
-    const option=document.createElement('option');
-    option.value=String(db);
-    option.textContent=db===0?'Off':('+'+db+' dB');
-    boostSelect.append(option);
-   }
-   boostSelect.value=String(engine.outputBoostDb??18);
-   boostSelect.setAttribute('aria-label','SID '+(index+1)+' output boost');
-   boostLabel.append(boostSelect);
-   controlGrid.append(boostLabel);
-   boostSelect.addEventListener('change',()=>{
-    engine.outputBoostDb=Number(boostSelect.value);
-    onEngineChange?.(index,'boost');
-   });
-  }
   const s=engine.voice;
   if(isDrumChip){
    const drumNote=document.createElement('p');
    drumNote.className='drum-chip-note control-span-full';
-   drumNote.textContent='Pan, filter, model, and boost on this card control SID '+(index+1)+' only.';
+   drumNote.textContent='Pan, filter and model on this card control SID '+(index+1)+' only.';
    controlGrid.append(drumNote);
   }else{
    const voiceHeading=document.createElement('h4');

@@ -31,7 +31,7 @@ export class SidRegisters {
   noteOff(voice){this.controls[voice]&=~1;this.reg(voice,4,this.controls[voice]);}
   forceSilent(){
     for(let voice=0;voice<3;voice++){this.controls[voice]=0;this.reg(voice,4,0)}
-    this.setFilter({cutoff:0,resonance:0,routing:0,mode:'lowpass',volume:0});
+    this.setFilter({cutoff:0,resonance:0,routing:0,mode:'lowpass',volume:0,volumeFine:128});
   }
   setFrequency(voice,note){
     if(!Number.isInteger(voice)||voice<0||voice>2)throw new RangeError('voice');
@@ -54,11 +54,14 @@ export class SidRegisters {
     if(this.pulses[voice]===pw)return;
     this.reg(voice,2,pw);this.reg(voice,3,pw>>8);this.pulses[voice]=pw;
   }
-  setFilter({cutoff=1024,resonance=0,routing=7,mode='lowpass',volume=15}={}){
+  // volumeFine (0–255, src/sid-filter-ui.js): the drum SIDs' volume between nibble steps, in
+  // register $19, written before $18 so the level never steps to a stale value.
+  setFilter({cutoff=1024,resonance=0,routing=7,mode='lowpass',volume=15,volumeFine}={}){
     const fc=Math.max(0,Math.min(2047,Math.round(cutoff)));
     const modes={lowpass:0x10,bandpass:0x20,highpass:0x40};
     const values=[[0x15,fc&7],[0x16,fc>>3],
       [0x17,(Math.max(0,Math.min(15,resonance))<<4)|(routing&15)],
+      ...(Number.isInteger(volumeFine)?[[0x19,Math.max(0,Math.min(255,volumeFine))]]:[]),
       [0x18,(modes[mode]??0x10)|(volume&15)]];
     for(const [register,value] of values){
       if(this.filterRegisters.get(register)===value)continue;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FACTORY_DRUM_KITS,factoryDrumKit,kitPatch,matchKit,validateKitDefinition} from '../src/drum-kits.js';
 import {defaultPresetSettings} from '../src/preset-library.js';
-import {defaultFxChain} from '../src/fx-chains.js';
+import {defaultDrumsFxChain} from '../src/fx-chains.js';
 import {renderDrumFixture,listFixtures} from '../scripts/drum-sequence-node-render.mjs';
 
 const DRUM_CHIPS=[3,4,5];
@@ -13,7 +13,8 @@ function defaults(){
   drumKit:settings.performance.drumKit,
   engines:settings.sound.engines,
   drumBuses:settings.sound.drumBuses,
-  drumLfos:settings.sound.drumLfos
+  drumLfos:settings.sound.drumLfos,
+  fx:settings.sound.fx
  };
 }
 
@@ -32,7 +33,8 @@ test('Factory 6581 writes exactly the default patch drum settings',()=>{
  const patch=kitPatch(factoryDrumKit('factory-6581'));
  const d=defaults();
  assert.deepEqual(patch.drumKit,d.drumKit);
- assert.deepEqual(patch.engines,DRUM_CHIPS.map(chip=>({model:d.engines[chip].model,outputBoostDb:d.engines[chip].outputBoostDb,filter:d.engines[chip].filter})));
+ assert.deepEqual(patch.engines,DRUM_CHIPS.map(chip=>({model:d.engines[chip].model,filter:d.engines[chip].filter})));
+ assert.equal(patch.trim,d.fx.drums.trim,'the default Drums trim');
  assert.deepEqual(patch.engines.map(engine=>engine.filter),d.drumBuses.map(bus=>bus.filter),'bus filters and SID 4–6 filters agree');
  assert.deepEqual(patch.drumLfos,d.drumLfos);
 });
@@ -43,21 +45,23 @@ test('the default patch matches Factory 6581, not edited',()=>{
  assert.deepEqual(matchKit(d.drumKit,DRUM_CHIPS.map(chip=>d.engines[chip]),d.drumLfos),{id:'factory-6581',edited:false},'three drum engines work too');
 });
 
-test('lane, model, boost, filter and drum LFO changes mark the kit edited',()=>{
+test('lane, model, filter, drum LFO and Drums trim changes mark the kit edited',()=>{
  const edits={
   'lane level':d=>{d.drumKit.lanes.kick.level=50},
   'lane sound':d=>{d.drumKit.lanes.sn.presetId='noise-clap'},
   'cutoff':d=>{d.engines[4].filter.cutoff+=100},
   'filter mode':d=>{d.engines[5].filter.mode='lowpass'},
   'model':d=>{d.engines[3].model=6581},
-  'boost':d=>{d.engines[3].outputBoostDb=12},
-  'drum LFO':d=>{d.drumLfos[1].enabled=true}
+  'drum LFO':d=>{d.drumLfos[1].enabled=true},
+  'Drums trim':d=>{d.fx.drums.trim=12}
  };
  for(const [label,edit] of Object.entries(edits)){
   const d=defaults();
   edit(d);
-  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos),{id:'factory-6581',edited:true},label);
+  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,undefined,d.fx.drums),{id:'factory-6581',edited:true},label);
  }
+ const d=defaults();
+ assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,undefined,d.fx.drums),{id:'factory-6581',edited:false},'the default patch is not edited');
 });
 
 test('pan and the melodic SIDs do not count as kit edits',()=>{
@@ -89,7 +93,8 @@ test('a kit patch is a fresh copy: editing it leaves the factory kit alone',()=>
 test('invalid kits throw',()=>{
  const cases={
   'bad model':kit=>{kit.sids[0].model=6582},
-  'bad boost':kit=>{kit.sids[1].outputBoostDb=7},
+  'bad old boost':kit=>{kit.sids[1].outputBoostDb=7},
+  'bad trim':kit=>{kit.trim=40},
   'four SIDs':kit=>{kit.sids.push(structuredClone(kit.sids[0]))},
   'missing lane':kit=>{delete kit.lanes.oh},
   'missing LFO':kit=>{delete kit.sids[2].lfo},
@@ -299,7 +304,7 @@ test('after applying any kit, matchKit names that kit, not edited',()=>{
 
 // Drums effect chain in kits (fx-chains plan X1b).
 function chainWithDelay(){
- const chain=defaultFxChain();
+ const chain=defaultDrumsFxChain();
  chain.delay.enabled=true;
  return chain;
 }
@@ -313,8 +318,8 @@ test('a kit without effects has no fx: its patch leaves the Drums chain alone',(
 });
 
 test('a kit keeps its Drums chain, also when every effect is off',()=>{
- const off=validateKitDefinition({...factoryKitCopy(),fx:defaultFxChain()});
- assert.deepEqual(off.fx,defaultFxChain());
+ const off=validateKitDefinition({...factoryKitCopy(),fx:defaultDrumsFxChain()});
+ assert.deepEqual(off.fx,defaultDrumsFxChain());
  const on=kitPatch({...factoryKitCopy(),fx:chainWithDelay()});
  assert.equal(on.fx.delay.enabled,true);
  assert.throws(()=>validateKitDefinition({...factoryKitCopy(),fx:'loud'}));
@@ -324,8 +329,8 @@ test('the Drums chain marks a kit edited only when the kit holds one',()=>{
  const d=defaults();
  const plain=[factoryKitCopy()];
  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,plain,chainWithDelay()),{id:'factory-6581',edited:false});
- const withFx=[{...factoryKitCopy(),fx:defaultFxChain()}];
- assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx,defaultFxChain()),{id:'factory-6581',edited:false});
+ const withFx=[{...factoryKitCopy(),fx:defaultDrumsFxChain()}];
+ assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx,defaultDrumsFxChain()),{id:'factory-6581',edited:false});
  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx,chainWithDelay()),{id:'factory-6581',edited:true});
  assert.deepEqual(matchKit(d.drumKit,d.engines,d.drumLfos,withFx),{id:'factory-6581',edited:false},'no current chain given: not compared');
 });

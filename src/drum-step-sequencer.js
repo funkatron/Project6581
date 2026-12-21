@@ -12,8 +12,6 @@ export const LEGACY_DRUM_LANE_COUNT = 6;
 export const DRUM_STEP_COUNT = 16;
 export const DRUM_LANE_COUNT = DRUM_LANE_IDS.length;
 
-export const DRUM_BOOST_DB = Object.freeze([0, 6, 12, 18, 24]);
-
 export const DRUM_PITCH_OFFSET_SEMITONES = Object.freeze([-48, -36, -24, -12, 0, 12, 24, 36, 48]);
 
 const DEFAULT_LEVELS = Object.freeze({
@@ -254,12 +252,4 @@ export function hitsOnStep(sequence, stepIndex) {
     if (row[index]) hits.push({ lane: DRUM_LANE_IDS[laneIndex], laneIndex });
   });
   return hits;
-}
-
-export function validateDrumEngineBoost(db) {
-  const value = db === undefined ? 24 : Number(db);
-  if (!DRUM_BOOST_DB.includes(value)) {
-    throw new RangeError('Drum outputBoostDb must be one of ' + DRUM_BOOST_DB.join(', '));
-  }
-  return value;
 }

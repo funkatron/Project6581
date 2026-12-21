@@ -26,6 +26,7 @@ import {drumLaneTimbre} from '../src/drum-lane-trigger.js';
 import {defaultDrumKit,validateDrumKit,validateDrumSequence} from '../src/drum-step-sequencer.js';
 import {FACTORY_PRESETS} from '../src/preset-library.js';
 import {kitPatch} from '../src/drum-kits.js';
+import {DEFAULT_DRUMS_TRIM_DB} from '../src/fx-chains.js';
 import {stepMilliseconds} from '../src/arp-composition.js';
 import {encodeWav} from '../src/wav-encoder.js';
 
@@ -60,7 +61,8 @@ export function loadWorklet({source=readFileSync(path.join(root,'src/residfp-wor
 
 /**
  * The mirror messages the page sends (syncWorkletMirror): transport, drum kit lanes, drum buses.
- * `kit`: a drum kit (src/drum-kits.js) whose lanes and SID 4–6 model, boost and filter replace the defaults.
+ * `kit`: a drum kit (src/drum-kits.js) whose lanes and SID 4–6 model and filter replace the defaults.
+ * `trim` is the kit's Drums trim (the default without a kit).
  */
 export function pageMirrorMessages({sequence,bpm,kit=null}){
  const seq=validateDrumSequence({enabled:true,steps:16,sync:true,localBpm:bpm,rate:4,...sequence});
@@ -70,7 +72,7 @@ export function pageMirrorMessages({sequence,bpm,kit=null}){
  const patch=kit?kitPatch(kit):null;
  patch?.engines.forEach((sid,i)=>{
   const engine=engines[3+i];
-  engine.model=sid.model;engine.outputBoostDb=sid.outputBoostDb;engine.filter={...sid.filter};
+  engine.model=sid.model;engine.filter={...sid.filter};
  });
  const sent=[];
  const sender=createMirrorSender(message=>sent.push(structuredClone(message)));
@@ -83,7 +85,7 @@ export function pageMirrorMessages({sequence,bpm,kit=null}){
   sender.syncDrumLane(laneId,{note:Math.max(0,Math.min(127,lane.midiNote+(lane.pitchOffsetSemitones??0))),level:lane.level,voice,filter});
  }
  for(let bus=0;bus<3;bus++)sender.syncDrumBus(bus,{filter:{...engines[3+bus].filter},enabled:Boolean(engines[3+bus].voice.enabled)});
- return {messages:sent,engines,state:transport.getState()};
+ return {messages:sent,engines,state:transport.getState(),trim:patch?.trim??DEFAULT_DRUMS_TRIM_DB};
 }
 
 async function waitFor(check,label,{tries=200}={}){
@@ -106,13 +108,14 @@ export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAss
  await waitFor(()=>node.exports||sent.find(m=>m?.type==='error'),'the SID engine');
  const loadError=sent.find(m=>m?.type==='error');
  if(loadError)throw new Error('SID engine: '+loadError.message);
- const {messages,engines}=pageMirrorMessages({sequence:fixture.sequence??{},bpm,kit});
- // The page's engine setup (sid-studio.js syncEngineChipModels / syncEnginePans / syncEngineChipGains):
- // drum chips get their output boost (+24 dB by default); without it the kick is near silent.
+ const {messages,engines,trim}=pageMirrorMessages({sequence:fixture.sequence??{},bpm,kit});
+ // The page's engine setup (sid-studio.js syncEngineChipModels / syncEnginePans). The page's Drums
+ // trim is a gain on the Drums chain input, which this render has no Web Audio graph for: the same
+ // gain on each drum chip stands in for it (the stem sum is linear).
  for(let chip=0;chip<engines.length;chip++){
   post({type:'set-chip-model',chip,model:engines[chip].model});
   post({type:'set-pan',chip,pan:Math.round(engines[chip].pan??0)});
-  post({type:'set-chip-gain',chip,gainDb:Math.round(chip>=3?(engines[chip].outputBoostDb??24):0)});
+  post({type:'set-chip-gain',chip,gainDb:chip>=3?trim:0});
  }
  for(const message of messages)post({type:'sequencer-mirror',...message});
  const rate=fixture.sequence?.rate??4;

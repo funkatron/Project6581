@@ -25,13 +25,14 @@ const DRUM_PITCH=Object.freeze({
 });
 import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
 import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=__BUILD_ID__';
-import {defaultDrumKit,defaultDrumSequence,validateDrumEngineBoost,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {defaultDrumKit,defaultDrumSequence,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
+import {convertDrumBoosts,convertDrumRow,convertedDrumsTrim} from './drum-boost.js?v=__BUILD_ID__';
 import {normalizeChordSettings} from './keyboard-chords.js?v=__BUILD_ID__';
 import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
 import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
-import {defaultFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
+import {defaultDrumsFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
 // Project6581 preset format v8: `parts` lists what the preset holds (agents/patch-save-parts-plan.md);
 // before it, `includesDrums` said whether the kit and the pattern were held.
 // Since v7: sound.fx is {synth, master} (the Synth chain and the master stage),
@@ -146,11 +147,9 @@ function validateEngine(engine,index){
  const e=object(engine,'SID '+(index+1));
  const voice=attachDefaultPitchEnvelope(e.voice??{});
  const filter=object(e.filter??defaultEngineSettings().filter,'filter');
- const boost=isDrumChip(index)?validateDrumEngineBoost(e.outputBoostDb):0;
  return {
   model:choice(e.model,'chip model',[6581,8580]),
   pan:numeric(e.pan??0,'pan',-100,100),
-  outputBoostDb:boost,
   voice:{
    // Drum SIDs are always on: the DRUMS page has no On switch (lane Mute and Solo cover it).
    enabled:isDrumChip(index)||boolean(voice.enabled,'enabled'),wave:validateVoiceWave(voice.wave),
@@ -183,7 +182,6 @@ function expandToSixEngines(engines,buses){
   engines.push(validateEngine({
    model:template.model,
    pan:0,
-   outputBoostDb:template.outputBoostDb,
    voice:{...template.voice},
    filter:{...busFilter}
   },index));
@@ -231,8 +229,28 @@ export function attachDefaultPitchEnvelope(voice){
  if(source.pitchEnvelope===undefined)return {...source,pitchEnvelope:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE)};
  return source;
 }
+/**
+ * A preset saved with the old drum Boost (outputBoostDb on SID 4–6): the boosts become its Drums
+ * trim and lower SID bus volumes (src/drum-boost.js). Returns the sound to validate.
+ */
+function convertPresetDrumBoosts(sound,kickLane=null){
+ const engines=Array.isArray(sound.engines)?sound.engines:[];
+ const drumRows=engines.slice(DRUM_ENGINE_INDEX,DRUM_ENGINE_INDEX+3);
+ // A four-engine preset (one drum engine, before SID 5–6) gave its boost to all three.
+ const rows=drumRows.length===1?[drumRows[0],drumRows[0],drumRows[0]]:drumRows;
+ if(rows.length!==3)return {sound,top:null};
+ const converted=convertDrumBoosts(rows.map(row=>object(row,'drum engine')),{kickLane});
+ const synthRows=engines.map((row,i)=>i<DRUM_ENGINE_INDEX&&row&&typeof row==='object'?(({outputBoostDb:_b,...rest})=>rest)(row):row);
+ if(!converted)return {sound:{...sound,engines:synthRows},top:null};
+ const {rows:drums,top}=converted;
+ const next={...sound,engines:[...synthRows.slice(0,DRUM_ENGINE_INDEX),...(drumRows.length===1?[drums[0]]:drums)]};
+ if(Array.isArray(sound.drumBuses)&&sound.drumBuses.length===3)
+  next.drumBuses=sound.drumBuses.map((bus,i)=>bus&&typeof bus==='object'?convertDrumRow(bus,converted.boosts[i],top,i===0?kickLane:null):bus);
+ return {sound:next,top};
+}
 export function validatePresetSettings(value){
- const root=object(value,'settings'),sound=object(root.sound,'sound');
+ const root=object(value,'settings');
+ const {sound,top:boostTop}=convertPresetDrumBoosts(object(root.sound,'sound'),root.performance?.drumKit?.lanes?.kick??null);
  const ins=object(sound.instrument,'instrument');
  if(!Array.isArray(sound.lfos)||sound.lfos.length!==3)throw new RangeError('Exactly three LFOs are required');
  const engines=migrateLegacySound(sound);
@@ -269,7 +287,7 @@ export function validatePresetSettings(value){
    // Aftertouch routes (velocity plan V3); patches saved before them get the vibrato default.
    aftertouch:normalizeAftertouch(sound.aftertouch),
    drumBuses:validateDrumBusEngines(sound.drumBuses),
-   fx:presetFx(sound.fx,parts.includes('kit'))
+   fx:presetFx(sound.fx,parts.includes('kit'),boostTop)
   },
   performance:{
    masterBpm:integer(perf.masterBpm??spare?.masterBpm,'master BPM',40,240),
@@ -308,10 +326,14 @@ export function cleanPresetName(name){
  * migrated. A preset with drums always has a Drums chain: an old one whose drums did not go
  * through the effects gets it with every effect off, which is what that meant.
  */
-function presetFx(value,includesDrums){
+function presetFx(value,includesDrums,boostTop=null){
  const old=value&&typeof value==='object'&&!('synth' in value)&&!('master' in value)&&!('drums' in value);
  const {synth,drums,master}=old||value===undefined||value===null?migrateMasterFx(value):validatePresetFxChains(value);
- return includesDrums?{synth,drums:drums??defaultFxChain(),master}:{synth,master};
+ if(!includesDrums)return {synth,master};
+ const chain=drums??defaultDrumsFxChain();
+ // Saved with the old drum Boost: the boosts move onto the Drums trim (src/drum-boost.js).
+ if(boostTop!==null)chain.trim=convertedDrumsTrim(old?undefined:value?.drums?.trim,boostTop);
+ return {synth,drums:chain,master};
 }
 /** SID 4–6 (engine indexes 3–5): the drum chips. */
 export const PRESET_DRUM_ENGINE_START=3;

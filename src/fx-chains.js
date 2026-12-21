@@ -22,7 +22,12 @@ export const FX_EFFECT_LATENCY_MS=Object.freeze({distortion:2.8,phaser:0,delay:0
 export const FX_LEVEL_MIN_DB=-24,FX_LEVEL_MAX_DB=6;
 
 /** Input trim of the Synth and Drums chains, in dB: the gain of the stem going into the chain. */
-export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=12;
+export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=36;
+/**
+ * The Drums trim of a chain that has none: +24 dB, the level the old per-SID drum Boost gave by
+ * default (agents/drum-boost-removal-plan.md). The drum SIDs now run at unity; the trim lifts them.
+ */
+export const DEFAULT_DRUMS_TRIM_DB=24;
 /**
  * The SID engine's stems reach the chains multiplied by this (BUS_OUTPUT_GAIN in
  * src/residfp-worklet.js, which must match). The PRE-FX meter takes it back off, so it reads in
@@ -30,8 +35,10 @@ export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=12;
  */
 export const BUS_OUTPUT_GAIN_DB=18;
 
-function trim(value){
- if(value===undefined||value===null)return 0;
+/** A trim in dB (FX_TRIM_MIN_DB…FX_TRIM_MAX_DB); missing: `fallback`. RangeError otherwise. */
+export function validateFxTrim(value,fallback=0){return trim(value,fallback)}
+function trim(value,fallback=0){
+ if(value===undefined||value===null)return fallback;
  if(typeof value!=='number'||!Number.isFinite(value)||value<FX_TRIM_MIN_DB||value>FX_TRIM_MAX_DB)
   throw new RangeError('FX trim must be between '+FX_TRIM_MIN_DB+' and '+FX_TRIM_MAX_DB+' dB');
  return value;
@@ -67,11 +74,24 @@ export function defaultFxChain(){
  return {order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(defaultMasterFx())};
 }
 
-/** A checked chain; a missing chain, effect or order gets its default. */
-export function validateFxChain(value){
- if(value===undefined||value===null)return defaultFxChain();
+/** The Drums chain's default: every effect off, trim at DEFAULT_DRUMS_TRIM_DB. */
+export function defaultDrumsFxChain(){
+ return {...defaultFxChain(),trim:DEFAULT_DRUMS_TRIM_DB};
+}
+
+/**
+ * A checked chain; a missing chain, effect or order gets its default. A missing trim is 0, or
+ * `defaultTrim` (the Drums chain passes DEFAULT_DRUMS_TRIM_DB: validateDrumsFxChain).
+ */
+export function validateFxChain(value,defaultTrim=0){
+ if(value===undefined||value===null)return {...defaultFxChain(),trim:defaultTrim};
  const chain=object(value,'FX chain');
- return {order:validateFxOrder(chain.order),level:level(chain.level),trim:trim(chain.trim),...effects(chain)};
+ return {order:validateFxOrder(chain.order),level:level(chain.level),trim:trim(chain.trim,defaultTrim),...effects(chain)};
+}
+
+/** A checked Drums chain: a missing trim is DEFAULT_DRUMS_TRIM_DB. */
+export function validateDrumsFxChain(value){
+ return validateFxChain(value,DEFAULT_DRUMS_TRIM_DB);
 }
 
 export function defaultMasterStage(){
@@ -111,8 +131,7 @@ export function fxOutputGains(chains,mutes){
 
 /** Linear gain of each chain's input: its trim. Mute and solo act on the output, not here. */
 export function fxInputGains(chains){
- const gain=db=>10**(trim(db)/20);
- return {synth:gain(chains?.synth?.trim),drums:gain(chains?.drums?.trim)};
+ return {synth:10**(trim(chains?.synth?.trim)/20),drums:10**(trim(chains?.drums?.trim,DEFAULT_DRUMS_TRIM_DB)/20)};
 }
 
 /**
@@ -123,19 +142,19 @@ export function validatePresetFxChains(value){
  if(value===undefined||value===null)return {synth:defaultFxChain(),master:defaultMasterStage()};
  const root=object(value,'Preset effects');
  const chains={synth:validateFxChain(root.synth),master:validateMasterStage(root.master)};
- if(root.drums!==undefined&&root.drums!==null)chains.drums=validateFxChain(root.drums);
+ if(root.drums!==undefined&&root.drums!==null)chains.drums=validateDrumsFxChain(root.drums);
  return chains;
 }
 
 /** Everything the engine runs: both chains and the master stage. */
 export function defaultFxChains(){
- return {synth:defaultFxChain(),drums:defaultFxChain(),master:defaultMasterStage()};
+ return {synth:defaultFxChain(),drums:defaultDrumsFxChain(),master:defaultMasterStage()};
 }
 
 export function validateFxChains(value){
  if(value===undefined||value===null)return defaultFxChains();
  const root=object(value,'FX chains');
- return {synth:validateFxChain(root.synth),drums:validateFxChain(root.drums),master:validateMasterStage(root.master)};
+ return {synth:validateFxChain(root.synth),drums:validateDrumsFxChain(root.drums),master:validateMasterStage(root.master)};
 }
 
 /** Bypass: the same chains with every effect switched off. Levels and settings stay. */
@@ -220,10 +239,10 @@ export function migrateMasterFx(value){
  const allOff=()=>{const off=copy();for(const name of FX_EFFECTS)off[name]=switchedOff(off[name]);return off};
  if(keys&&drums){
   const group=()=>({...copy(),compressor:switchedOff(chain.compressor),limiter:switchedOff(chain.limiter)});
-  return {synth:group(),drums:group(),master:{level:0,compressor:{...chain.compressor},limiter:{...chain.limiter}}};
+  return {synth:group(),drums:{...group(),trim:DEFAULT_DRUMS_TRIM_DB},master:{level:0,compressor:{...chain.compressor},limiter:{...chain.limiter}}};
  }
  const master=defaultMasterStage();
  if(keys)return {synth:copy(),drums:null,master};
- if(drums)return {synth:allOff(),drums:copy(),master};
+ if(drums)return {synth:allOff(),drums:{...copy(),trim:DEFAULT_DRUMS_TRIM_DB},master};
  return {synth:allOff(),drums:null,master};
 }

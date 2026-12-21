@@ -142,8 +142,13 @@ test('Align chains: off adds nothing; on, the chain with less effect delay waits
  assert.deepEqual(fxAlignDelaysMs(defaultFxChain(),defaultFxChain(),true),{synth:0,drums:0});
 });
 
-test('trim: 0 dB by default, in range or refused, and kept by bypass',async()=>{
- const {fxInputGains,FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,bypassFxChains}=await import('../src/fx-chains.js');
+test('trim: 0 dB by default (Drums +24 dB), −24 to +36 dB or refused, and kept by bypass',async()=>{
+ const {fxInputGains,FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,bypassFxChains,DEFAULT_DRUMS_TRIM_DB,defaultDrumsFxChain,validateDrumsFxChain,defaultFxChains}=await import('../src/fx-chains.js');
+ assert.deepEqual([FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,DEFAULT_DRUMS_TRIM_DB],[-24,36,24]);
+ assert.equal(defaultDrumsFxChain().trim,24);
+ assert.equal(defaultFxChains().drums.trim,24);
+ assert.equal(defaultFxChains().synth.trim,0);
+ assert.equal(validateDrumsFxChain({...defaultFxChain(),trim:undefined}).trim,24,'a Drums chain without a trim loads at +24 dB');
  assert.equal(defaultFxChain().trim,0);
  assert.equal(validateFxChain({...defaultFxChain(),trim:undefined}).trim,0,'an older chain loads at 0 dB');
  assert.equal(validateFxChain({...defaultFxChain(),trim:-6}).trim,-6);
@@ -157,5 +162,7 @@ test('trim: 0 dB by default, in range or refused, and kept by bypass',async()=>{
  const gains=fxInputGains(chains);
  assert.ok(Math.abs(gains.synth-0.5011872)<1e-6);
  assert.ok(Math.abs(gains.drums-10**(3/20))<1e-9);
- assert.deepEqual(fxInputGains({}),{synth:1,drums:1});
+ const empty=fxInputGains({});
+ assert.equal(empty.synth,1);
+ assert.ok(Math.abs(empty.drums-10**(24/20))<1e-9,'no Drums chain: the default +24 dB');
 });

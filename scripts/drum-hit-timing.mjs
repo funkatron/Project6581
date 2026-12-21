@@ -43,11 +43,11 @@ export async function renderDrumPattern({wasmBytes,rows,bpm=120,rate=4,bars=2,se
  for(let i=0;i<400&&!node.exports;i++)await new Promise(resolve=>setTimeout(resolve,5));
  if(!node.exports)throw new Error('The SID engine did not load');
  post({type:'release-silence',enabled:true});
- const {messages,engines}=pageMirrorMessages({sequence,bpm});
+ const {messages,engines,trim}=pageMirrorMessages({sequence,bpm});
  for(let chip=0;chip<engines.length;chip++){
   post({type:'set-chip-model',chip,model:engines[chip].model});
   post({type:'set-pan',chip,pan:0});
-  post({type:'set-chip-gain',chip,gainDb:chip>=3?24:0});
+  post({type:'set-chip-gain',chip,gainDb:chip>=3?trim:0}); // the Drums trim, as drum-sequence-node-render does
  }
  for(const message of messages){
   const lane=message.part==='drum-lane'?message.value.lane:null;

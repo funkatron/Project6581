@@ -39,8 +39,8 @@ test('factory bank contains useful original sounds and complete performance sett
   const result=validatePresetSettings(p.settings);
   assert.deepEqual(result,p.settings);
   assert.equal(result.sound.engines.length,6);
-  assert.equal(result.sound.engines[3].outputBoostDb,24);
-  assert.equal(result.sound.engines[5].outputBoostDb,24);
+  assert.equal(result.sound.engines.some(engine=>'outputBoostDb' in engine),false);
+  if(result.sound.fx.drums)assert.equal(result.sound.fx.drums.trim,24,p.id+': the default Drums trim');
   assert.equal(result.sound.lfos.length,3);
   assert.equal(typeof result.performance.routing.keyboard,'string');
   assert.equal(typeof result.performance.masterBpm,'number');
@@ -411,8 +411,7 @@ test('four SID presets expand to kick, snare, and cymbal chips',()=>{
  assert.equal(result.sound.engines[4].filter.cutoff,2222);
  assert.equal(result.sound.engines[4].pan,0);
  assert.equal(result.sound.engines[5].filter.mode,'highpass');
- assert.equal(result.sound.engines[4].outputBoostDb,24);
- assert.equal(result.sound.engines[5].outputBoostDb,24);
+ assert.equal(result.sound.engines.some(engine=>'outputBoostDb' in engine),false);
 });
 
 test('enabled pitch envelope validates and round-trips',()=>{

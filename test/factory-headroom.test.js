@@ -37,10 +37,10 @@ async function engine(){
  }};
 }
 
-test('factory synth patches never boost SID 1–3, so the engine holds them under the ceiling',()=>{
+test('factory synth patches hold no per-SID gain, so the engine holds them under the ceiling',()=>{
  for(const preset of FACTORY_PRESETS){
-  assert.deepEqual(preset.settings.sound.engines.slice(0,3).map(engine=>engine.outputBoostDb),[0,0,0],preset.id);
-  // Factory sounds leave the drums alone (drum kits plan K6), so loading one never boosts SID 4–6.
+  assert.equal(preset.settings.sound.engines.some(engine=>'outputBoostDb' in engine),false,preset.id);
+  // Factory sounds leave the drums alone (drum kits plan K6), so loading one never changes the Drums trim.
   for(const part of PRESET_DRUM_PARTS)assert.ok(!preset.settings.parts.includes(part),preset.id+' leaves out '+part);
  }
 });
@@ -64,14 +64,17 @@ test('rendered: SID 1–3 at full tilt peak at or under -6 dBFS before the effec
  assert.ok(dbfs(peak)<=FACTORY_PEAK_CEILING_DB+0.05,'peak '+dbfs(peak).toFixed(2)+' dBFS');
 });
 
-/** Peak of one kit playing `grid` for two bars, before the effects. */
+/**
+ * Peak of one kit playing `grid` for two bars, before the effects: after the kit's Drums trim,
+ * applied as the same gain on each drum chip (the stems sum linearly).
+ */
 async function kitPeak(kit,sequence){
  const {post,run}=await engine();
- const {messages,engines}=pageMirrorMessages({sequence:{rate:4,...sequence,sync:true,localBpm:BPM},bpm:BPM,kit});
+ const {messages,engines,trim}=pageMirrorMessages({sequence:{rate:4,...sequence,sync:true,localBpm:BPM},bpm:BPM,kit});
  for(let chip=0;chip<engines.length;chip++){
   post({type:'set-chip-model',chip,model:engines[chip].model});
   post({type:'set-pan',chip,pan:0});
-  post({type:'set-chip-gain',chip,gainDb:chip>=3?engines[chip].outputBoostDb:0});
+  post({type:'set-chip-gain',chip,gainDb:chip>=3?trim:0});
  }
  for(const message of messages)post({type:'sequencer-mirror',...message});
  run(SETTLE_MS,{measure:false});

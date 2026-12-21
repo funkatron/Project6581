@@ -141,7 +141,7 @@ test('lane levels are level bars in the Pattern lane heads; no Lane levels modul
 test('drum SID columns adopt every main control from the v1 bus and SID cards (S3)',()=>{
  const col=read('src/ui2/drum-sid-column.js');
  for(const selector of ['select[aria-label$="sequence sound"]','select[aria-label$="pitch offset semitones"]','.drum-bus-waves','.drum-hat-edit',
-  'select[data-prop="model"]','select[data-prop="outputBoostDb"]','select[data-filter="mode"]','input[data-filter="volume"]'])
+  'select[data-prop="model"]','select[data-filter="mode"]','input[data-filter="volume"]'])
   assert.ok(col.includes(selector),selector);
  assert.match(col,/CHIP_FADERS=\[\['cutoff'/);
  assert.match(col,/VOICE_FADERS=\['Attack','Decay','Sustain','Release'\]/);

@@ -62,8 +62,8 @@ import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__";
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
-import {bypassFxChains,defaultFxChains,validateFxChain,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
-import {FX_BYPASS_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
+import {DEFAULT_DRUMS_TRIM_DB,bypassFxChains,defaultFxChains,validateDrumsFxChain,validateFxTrim,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
+import {FX_BYPASS_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
@@ -431,12 +431,6 @@ function syncEnginePans(){
  sentChipPan.length=0;
  for(let chip=0;chip<engines.length;chip++)sendChipPan(chip,engines[chip].pan);
 }
-function syncEngineChipGains(){
- for(let chip=0;chip<engines.length;chip++){
-  const db=isDrumChip(chip)?(engines[chip].outputBoostDb??24):0;
-  sidAudio?.setChipGain?.(chip,db);
- }
-}
 /** Synth SID mute/solo (live state, not in presets) → engine. Re-sent when audio starts. */
 function syncSynthSidMutes(silenced=synthSidMute.get().silenced){
  // Lab audition plays a recording: every chip is muted.
@@ -474,7 +468,6 @@ enginePanelsUi=mountSidEnginePanels({
  onEngineChange:(_index,kind)=>{
   syncLegacyFilterInputs();
   syncEnginePans();
-  syncEngineChipGains();
   enginePanelsUi?.updateMeters(chipPeakLevels);
   if(kind==='model'){
    if(_index===0){
@@ -484,7 +477,7 @@ enginePanelsUi=mountSidEnginePanels({
     sidAudio.setChipModel(_index,engines[_index].model).catch(()=>{});
    }
   }
-  if(isDrumChip(_index)&&kind!=='model'&&kind!=='boost'){
+  if(isDrumChip(_index)&&kind!=='model'){
    applyDrumChipFilter(_index);
   }
   refreshPresetDirty();
@@ -1050,13 +1043,12 @@ function setDrumKitState(value){
  drumKit=validateDrumKit(value);
  refreshPresetDirty();
 }
-/** SID 4–6 model, boost and bus filter (kit or groove rows): engines and drum buses together, sent to the chips. */
+/** SID 4–6 model and bus filter (kit or groove rows): engines and drum buses together, sent to the chips. */
 function applyDrumSidRows(rows){
  rows.forEach((sid,bus)=>{
   const chip=drumChipForBus(bus);
   const modelChanged=engines[chip].model!==sid.model;
   engines[chip].model=sid.model;
-  engines[chip].outputBoostDb=sid.outputBoostDb;
   engines[chip].filter={...sid.filter};
   drumBuses[bus].filter={...sid.filter};
   if(modelChanged&&sidAudio?.setChipModel)sidAudio.setChipModel(chip,sid.model).catch(()=>{});
@@ -1099,10 +1091,18 @@ function currentDrumsFx(){return readFxChainsFromDom().drums}
 /** Sets the Drums chain from a kit, groove or draft that holds one; null leaves it as it is. */
 function applyDrumsFx(fx){
  if(!fx)return;
- const chain=validateFxChain(fx);
+ const chain=validateDrumsFxChain(fx);
  writeFxPartDom($,'drums',chain);
  publishFxFromDom();
  // The controls were written without events: tell the FX page to repaint.
+ $('fxPanel')?.dispatchEvent(new Event('change'));
+}
+/** Sets the Drums trim (the pre-FX gain of the Drums chain) from a kit or groove. */
+function applyDrumsTrim(trim){
+ const value=validateFxTrim(trim,DEFAULT_DRUMS_TRIM_DB);
+ if(Number($(FX_TRIM_ID.drums).value)===value)return;
+ $(FX_TRIM_ID.drums).value=String(value);
+ publishFxFromDom();
  $('fxPanel')?.dispatchEvent(new Event('change'));
 }
 function currentKitDefinition(id,name){
@@ -1149,8 +1149,8 @@ function importUserKits(text){
  return {added:imported.length-replaced.length,replaced,renamed};
 }
 /**
- * Applies a factory or user drum kit (src/drum-kits.js): lanes, SID 4–6 model, boost and
- * bus filter, and the drum LFOs. Pan stays. Same fields a preset load writes;
+ * Applies a factory or user drum kit (src/drum-kits.js): lanes, SID 4–6 model and bus
+ * filter, the drum LFOs and the Drums trim. Pan stays. Same fields a preset load writes;
  * no transport restart, so a running pattern keeps its place.
  */
 function applyKitById(id){
@@ -1168,7 +1168,7 @@ function applyKitDefinition(kit){
  applyDrumSidRows(patch.engines);
  patch.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  applyDrumsFx(patch.fx);
- syncEngineChipGains();
+ applyDrumsTrim(patch.trim);
  enginePanelsUi?.render();
  refreshDrumTuningUi();
  drumPanelUi.render();
@@ -1364,7 +1364,7 @@ const force8580=mountForce8580Pref($,{onChange:async enabled=>{
   clearQueuedKeys();panic('force-8580');transport.clearNotes();
   await audio.setForceModel(enabled?8580:null);
   if(audio!==sidAudio)return;
-  syncEnginePans();syncEngineChipGains();syncSynthSidMutes();
+  syncEnginePans();syncSynthSidMutes();
  }catch(error){$('force8580Status').textContent='Could not apply: '+String(error.message||error)+'. Restart audio to apply.'}
 }});
 function forcedSidModel(){return force8580.model}
@@ -1507,7 +1507,7 @@ function currentGroove(name=currentGrooveName??drumKit.name){
   drumKit:validateDrumKit(drumKit),
   drumEngine:engines[3],
   drumLfos:drumLfoRowsForSave(),
-  drumSids:[3,4,5].map(chip=>({model:engines[chip].model,outputBoostDb:engines[chip].outputBoostDb,filter:{...engines[chip].filter}})),
+  drumSids:[3,4,5].map(chip=>({model:engines[chip].model,filter:{...engines[chip].filter}})),
   drumFx:currentDrumsFx()
  });
 }
@@ -2566,7 +2566,6 @@ async function startSid({gesture=false}={}){
     progress('SID '+activeSidModel+' ready.');
     sidEventLog.add('sid-ready',{contextId:attempt,model:activeSidModel});
     syncEnginePans();
-    syncEngineChipGains();
     syncSynthSidMutes();
     await syncEngineChipModels();
     updateModulation();
@@ -2939,7 +2938,7 @@ function snapshotPresetSettings({includeDrums=true,parts=presetPartsFor({include
  return stripPresetParts(readPageState('preset',{
  parts,
   sound:{
-   engines:engines.map(engine=>({model:engine.model,pan:engine.pan,outputBoostDb:engine.outputBoostDb,
+   engines:engines.map(engine=>({model:engine.model,pan:engine.pan,
     voice:{...engine.voice},filter:{...engine.filter}})),
    instrument:performanceInstrument.getState(),
    lfos:lfoState.map(lfo=>({...lfo})),
@@ -2990,19 +2989,17 @@ function applyDrumGroove(groove){
   const engine=groove.drumEngine;
   engines[3].model=engine.model;
   engines[3].pan=engine.pan;
-  engines[3].outputBoostDb=engine.outputBoostDb;
   Object.assign(engines[3].voice,engine.voice);
   Object.assign(engines[3].filter,engine.filter);
-  syncEngineChipGains();
   enginePanelsUi?.render();
  }
  if(groove.drumSids){
   applyDrumSidRows(groove.drumSids);
-  syncEngineChipGains();
   enginePanelsUi?.render();
  }
  if(groove.drumLfos)groove.drumLfos.forEach((row,i)=>Object.assign(drumLfoStates[i],row));
  applyDrumsFx(groove.drumFx);
+ if(!groove.drumFx&&groove.drumTrim!=null)applyDrumsTrim(groove.drumTrim);
  renderDrumLfo();
  drumPanelUi.render();
  if(drum.running&&drumTimingKey()!==timing)drumRestartIfRunning();
@@ -3070,7 +3067,6 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
   engines[index].pan=engine.pan;
   if(keepDrums&&index>=PRESET_DRUM_ENGINE_START)return;
   engines[index].model=engine.model;
-  engines[index].outputBoostDb=engine.outputBoostDb??engines[index].outputBoostDb;
   Object.assign(engines[index].voice,engine.voice);
   Object.assign(engines[index].filter,engine.filter);
  });
@@ -3179,7 +3175,7 @@ async function applyPresetSettings(value){
   voices:next.sound.instrument.voiceCount,unison:next.sound.instrument.unisonCount,mode:next.sound.instrument.mode,
   keyboardRoute:performanceRouting.keyboard,silenceAudio});
  const playback=applyPresetControls(next,{silenceAudio,deferPlayback:true});
- syncLegacyFilterInputs();syncEnginePans();syncEngineChipGains();
+ syncLegacyFilterInputs();syncEnginePans();
  try{
   await ensureSidModel(presetModel);
   for(let chip=0;chip<engines.length;chip++){

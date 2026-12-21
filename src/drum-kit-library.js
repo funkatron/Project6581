@@ -31,14 +31,17 @@ function validateUserKit(kit){
  return {...safe,name:cleanPresetName(safe.name)};
 }
 
-/** A kit from the current drums: lanes, SID 4–6 model, boost, filter and drum LFO, and the Drums chain when `fx` is given. */
-export function kitFromCurrent({id,name,drumKit,engines,drumLfos,fx=null}){
+/**
+ * A kit from the current drums: lanes, SID 4–6 model, filter and drum LFO, the Drums trim
+ * (`trim`, else the chain's), and the Drums chain when `fx` is given.
+ */
+export function kitFromCurrent({id,name,drumKit,engines,drumLfos,fx=null,trim=fx?.trim}){
  const lanes=validateDrumKit(drumKit).lanes;
  const sids=DRUM_LFO_SIDS.map((_sid,i)=>{
   const engine=engines[DRUM_ENGINE_INDEX+i];
-  return {model:engine.model,outputBoostDb:engine.outputBoostDb,filter:{...engine.filter},lfo:drumLfos[i]};
+  return {model:engine.model,filter:{...engine.filter},lfo:drumLfos[i]};
  });
- return validateUserKit({id,name:cleanPresetName(name),lanes,sids,...(fx?{fx}:{})});
+ return validateUserKit({id,name:cleanPresetName(name),lanes,sids,...(trim==null?{}:{trim}),...(fx?{fx:{...fx,...(trim==null?{}:{trim})}}:{})});
 }
 
 const nameKey=name=>name.toLowerCase();

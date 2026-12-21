@@ -4,18 +4,19 @@
 // - voice controls from the bus card (drum-slot-voice-ui.js, `#drumBusPanel{bus}`):
 //   Sound, Pitch offset, waves, A D S R, Pulse width / PWM depth / PWM rate, the SID 6
 //   Closed/Open hat buttons;
-// - chip controls from the SID card inside it (sid-engine-panels-ui.js): Model, Boost,
+// - chip controls from the SID card inside it (sid-engine-panels-ui.js): Model,
 //   filter type, Cut, Res, Vol. (Drum SIDs are always on.)
 // v1 rebuilds the cards on tab, hat, wave, sound and preset changes and fires
 // `drum-sids-rendered`; the page calls adopt() again. Only nodes still inside the cards are
 // taken (adopted ones were moved out), so a second call never duplicates.
 // Layout (board "Drum wave steps", D, Edward 2026-12-17): header (SID 6: Closed hat | Open hat
-// tabs) · Sound, Pitch, Model, LFO · Voice + Pulse over one wave row | Filter over its type
-// picker | Output over Boost. Pitch opens the pitch sheet (onChip 'penv'); the LFO chip opens
+// tabs) · Sound, Pitch, LFO · Voice + Pulse over one wave row | Filter over its type
+// picker | Output over Model (board "column without Boost", E, Edward 2026-12-21: the Boost
+// picker went; the Drums trim is in the module header). Pitch opens the pitch sheet (onChip 'penv'); the LFO chip opens
 // the drum LFO pop-up (onChip 'lfo'), and its LED toggles the LFO.
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
-import {WAVE_ICONS,LFO_WAVE_ICONS,LFO_WAVE_NAMES,FILTER_LABELS,formatHz,formatPercent} from './synth-logic.js?v=__BUILD_ID__';
+import {WAVE_ICONS,LFO_WAVE_ICONS,LFO_WAVE_NAMES,FILTER_LABELS,formatHz,formatPercent,formatFinePercent} from './synth-logic.js?v=__BUILD_ID__';
 import {DRUM_VOICE_FADERS} from './drums-logic.js?v=__BUILD_ID__';
 
 const SVG_NS='http://www.w3.org/2000/svg';
@@ -96,13 +97,12 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  head.append(name);
  if(hat){head.classList.add('ss-dsid__head--tabs');head.append(hatSlot)}
 
- // ── Top row: Sound · Pitch · Model · LFO ──
+ // ── Top row: Sound · Pitch · LFO ──
  const ros=el(doc,'div','ss-dsid__ros');
  const sound=field(doc,'Sound','ss-dsid__field--sound');
  const pitch=field(doc,hat?'Pitch · CH + OH':'Pitch','ss-dsid__field--pitch');
- const model=field(doc,'Model','ss-dsid__field--model');
  const lfoField=field(doc,'LFO','ss-dsid__field--lfo');
- ros.append(sound.element,pitch.element,model.element,lfoField.element);
+ ros.append(sound.element,pitch.element,lfoField.element);
  // Pitch: the offset and the envelope shape in one button; it opens the pitch sheet, which
  // holds both (Edward, 2026-12-17).
  const pitchOpen=opener(doc,'penv','SID '+sid+' pitch');
@@ -125,7 +125,7 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  lfoField.slot.append(lfoBox);
  for(const b of [pitchOpen.button,lfoChip])b.addEventListener('click',()=>onChip(b.dataset.chip,spec.bus,b));
 
- // ── Faders: Voice + Pulse over the wave row · Filter over its type · Output over Boost ──
+ // ── Faders: Voice + Pulse over the wave row · Filter over its type · Output over Model ──
  // Slider widths stay equal: each group grows with its slider count (CSS).
  const groups=el(doc,'div','ss-dsid__groups');
  const vp=el(doc,'div','ss-dsid__vp');
@@ -143,8 +143,8 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  const panHost=el(doc,'div','ss-dsid__pan');
  // No level meter (Edward, 2026-12-12): the master meter in the top bar shows the output.
  output.faders.append(vol,panHost);
- const boost=el(doc,'div','ss-dsid__foot ss-dsid__boost');
- output.element.append(boost);
+ const model=el(doc,'div','ss-dsid__foot ss-dsid__model');
+ output.element.append(model);
  groups.append(vp,filter.element,output.element);
 
  column.append(head,ros,groups);
@@ -246,12 +246,10 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
  function adoptChip(c){
   const engine=take(c,'.sid-engine-card');
   if(!engine)return;
-  const modelSelect=take(engine,'select[data-prop="model"]');
-  if(modelSelect)model.slot.replaceChildren(mountReadout(modelSelect,{label:'',name:'SID '+sid+' model',display:option=>option.textContent.replace(/^MOS\s*/,''),doc,win}).element);
-  const boostSelect=take(engine,'select[data-prop="outputBoostDb"]');
-  // Boost and the filter type are centred pickers under their sliders (design system v8).
+  // Model and the filter type are centred pickers under their sliders (design system v8).
   const centred=readout=>{readout.element.classList.add('ss-readout--c');return readout.element};
-  if(boostSelect)boost.replaceChildren(centred(mountReadout(boostSelect,{label:'',name:'SID '+sid+' output boost',doc,win})));
+  const modelSelect=take(engine,'select[data-prop="model"]');
+  if(modelSelect)model.replaceChildren(centred(mountReadout(modelSelect,{label:'',name:'SID '+sid+' model',display:option=>option.textContent.replace(/^MOS\s*/,''),doc,win})));
   const modeSelect=take(engine,'select[data-filter="mode"]');
   if(modeSelect)mode.replaceChildren(centred(mountReadout(modeSelect,{label:'',name:'SID '+sid+' bus filter type',
    display:option=>FILTER_LABELS[option.value]??option.textContent,doc,win})));
@@ -266,7 +264,7 @@ export function createDrumSidColumn({spec,onChip=()=>{},doc=globalThis.document,
   const volume=take(engine,'input[data-filter="volume"]');
   if(volume){
    volume.setAttribute('aria-label','SID '+sid+' bus volume');
-   vol.replaceChildren(mountFader(volume,{label:'Vol',color:tint,format:formatPercent,doc}).element);
+   vol.replaceChildren(mountFader(volume,{label:'Vol',color:tint,format:formatFinePercent,doc}).element);
   }
  }
 
