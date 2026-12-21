@@ -42,14 +42,15 @@ test('worklet sends 8580 to the engine when forced but keeps and reports request
  const {node,calls}=loadProcessor();
  node.port.onmessage({data:{type:'set-model',model:6581}});
  node.port.onmessage({data:{type:'set-chip-model',chip:4,model:6581}});
- assert.deepEqual(calls.filter(c=>c[0]!=='reset'),[['init',6581,48000],['chip',4,6581]]);
+ // SID 5 already runs 6581 after init, so it isn't restarted (a restart only pops).
+ assert.deepEqual(calls.filter(c=>c[0]!=='reset'),[['init',6581,48000]]);
  calls.length=0;node.sent.length=0;
  node.port.onmessage({data:{type:'force-model',model:8580}});
  assert.deepEqual(calls.filter(c=>c[0]!=='reset'),[['init',8580,48000],['chip',4,8580]]);
  assert.deepEqual(plain(node.sent.at(-1)),{type:'force-model-applied',model:8580});
  calls.length=0;node.sent.length=0;
  node.port.onmessage({data:{type:'set-chip-model',chip:2,model:6581}});
- assert.deepEqual(calls,[['chip',2,8580]]);
+ assert.deepEqual(calls,[],'SID 3 already runs the forced 8580');
  assert.deepEqual(plain(node.sent.at(-1)),{type:'chip-model-ready',chip:2,model:6581},'reply keeps the requested model');
  calls.length=0;
  node.port.onmessage({data:{type:'force-model',model:null}});
