@@ -9,6 +9,8 @@ import {validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 export const FX_DOM_PREFIX=Object.freeze({synth:'fx',drums:'fxDrums',master:'fxMaster'});
 export const FX_LEVEL_ID=Object.freeze({synth:'fxSynthLevel',drums:'fxDrumsLevel',master:'fxMasterLevel'});
 /** Text inputs that hold a chain's effect order: the five names, comma separated. */
+/** Input trim (the Master stage has none). */
+export const FX_TRIM_ID=Object.freeze({synth:'fxSynthTrim',drums:'fxDrumsTrim'});
 export const FX_ORDER_ID=Object.freeze({synth:'fxSynthOrder',drums:'fxDrumsOrder'});
 export const FX_MUTE_IDS=Object.freeze(['fxSynthMute','fxSynthSolo','fxDrumsMute','fxDrumsSolo','fxMasterMute']);
 export const FX_BYPASS_ID='fxBypass';
@@ -40,6 +42,7 @@ function readPart($,part){
   (out[effect]??={})[field]=value;
  }
  out.level=Number($(FX_LEVEL_ID[part]).value);
+ if(FX_TRIM_ID[part])out.trim=Number($(FX_TRIM_ID[part]).value);
  if(FX_ORDER_ID[part])out.order=readFxOrderDom($,part);
  return out;
 }
@@ -55,6 +58,7 @@ export function writeFxPartDom($,part,settings){
   else setControlValue(node,kind==='percent'?Math.round(value*100):value,{emitChange:false});
  }
  setControlValue($(FX_LEVEL_ID[part]),settings.level,{emitChange:false});
+ if(FX_TRIM_ID[part])setControlValue($(FX_TRIM_ID[part]),settings.trim,{emitChange:false});
  if(FX_ORDER_ID[part])setControlValue($(FX_ORDER_ID[part]),settings.order.join(','),{emitChange:false});
 }
 
@@ -69,7 +73,7 @@ export function readFxMutesDom($){
 }
 /** Ids to listen on: `change` for switches and lists, `input` for sliders. */
 export function fxControlIds(){
- const change=[FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_ORDER_ID)],input=Object.values(FX_LEVEL_ID);
+ const change=[FX_BYPASS_ID,...FX_MUTE_IDS,...Object.values(FX_ORDER_ID)],input=[...Object.values(FX_LEVEL_ID),...Object.values(FX_TRIM_ID)];
  for(const part of Object.keys(FX_DOM_PREFIX))for(const [,,id,kind] of fieldsOf(part))
   (kind==='number'||kind==='percent'?input:change).push(FX_DOM_PREFIX[part]+id);
  return {change,input};
