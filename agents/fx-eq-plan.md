@@ -114,13 +114,17 @@ The thresholds are named constants in the module and are tuned in Q5 with factor
 ### 5.4 UI (FX page, `src/ui2/page-fx.js`)
 
 - **Lane:** an **EQ** chip shown in the lane at its real position, from `fxSignalPath`. It is **pinned**: it switches the EQ on and off, but it cannot be dragged, and the reorder drag skips over it. It has a pin mark so it reads as different from the five reorderable chips.
-- **Band:** a compact EQ section in each chain's band, in signal order, about as wide as DIST, so the whole chain stays on one screen (Edward, 2026-12-22: layout D on the art board, "reminiscent of the Ableton Live Simple EQ"). Top to bottom:
-  - a **mini curve** (150 × 44 px): `getFrequencyResponse` of the three filters on a log axis, 20 Hz–20 kHz, ±15 dB, drawn over this chain's post-EQ spectrum, with the other chain's spectrum dimmed behind it; one dot per band;
-  - three **vertical Gain faders** labelled LOW, MID and HIGH (the FX page fader, centre detent at 0);
-  - four **horizontal sliders**, using `mountFader` with `orientation:'bar'` and `curve:'log'`, as the drum lane levels do: LO Hz, MID Hz, MID Q, HI Hz;
-  - **Listen:** press and hold a band label (LOW, MID, HIGH) to hear only that band; release to restore. Keyboard: focus the label, hold Space. The label is a real `<button>` with `aria-pressed` while held.
-  - **FIT** in the section header opens a pop-up (the board C panel: suggestion, reasons, Apply, Cancel, then Undo).
-- Rejected on the art board: knobs (E; the design system has no knob) and frequency set only by dragging curve dots (F; hard to set exactly, not discoverable).
+- **Band:** a compact EQ section in each chain's band, in signal order, about as wide as DIST, so the whole chain stays on one screen (Edward, 2026-12-22: "reminiscent of the Ableton Live Simple EQ"; art board G). Top to bottom:
+  - a **mini curve** (150 × 44 px): `getFrequencyResponse` of the three filters on a log axis, 20 Hz–20 kHz, ±15 dB, over this chain's post-EQ spectrum, with the other chain's spectrum dimmed behind it; one dot per band. Display only.
+  - three **band labels** LOW, MID, HIGH: real `<button>`s. **Press and hold to Listen** to that band; release restores. Keyboard: focus, hold Space. `aria-pressed` while held.
+  - three **vertical Gain faders**, the same height as the other effects' faders (the FX page fader, centre detent at 0).
+  - an **ADVANCED …** button in the section header.
+- **Advanced pop-up** (art boards I and J; Edward, 2026-12-22): black, like every pop-up. Title "Synth EQ · Advanced" (or Drums). Two tabs:
+  - **BANDS:** a large curve (330 × 180 px) with the spectra; vertical faders for LOW Hz, MID Hz, MID Q and HIGH Hz (`curve:'log'`), each group under its band label (hold to Listen works here too). Gain stays on the panel.
+  - **FIT:** the curve with the suggestion as a dashed red line, LISTEN AGAIN (4 s), the reasons, APPLY and CANCEL; after APPLY, UNDO until the next edit.
+  - **Placement:** anchored to the EQ section, opening downward from it. **It must never extend past the bottom (or any edge) of the app's viewport** (Edward, 2026-12-22): after layout, measure the pop-up against the app's scaled viewport rectangle (the area the v2 shell scales to fit, not `window`) and shift it up, then left or right, until it fits. If it can't fit at all, it is placed at the viewport's top and its body scrolls, while the tabs and close button stay visible. Re-place it on resize, orientation change, and Slim/Full keyboard changes. The Drums EQ, the lowest one, is the case to test.
+  - Closes on ✕, Escape, or a tap outside; focus returns to ADVANCED.
+- Rejected on the art board: horizontal Hz and Q sliders on the panel (too short; moved to the pop-up), knobs (E; the design system has no knob) and frequency set only by dragging curve dots (F; hard to set exactly, not discoverable).
 - Drawing runs at 30 fps with `requestAnimationFrame`, only while the FX page is visible and the EQ is on screen. The overlay stops when the page is hidden.
 - Help entries: `fx-eq` (bands, placement rule, why it is before the dynamics), `fx-eq-fit` (what Fit listens to, and that it only suggests).
 
@@ -130,7 +134,7 @@ Each slice leaves `npm test` and `npm run lint` passing. The `feat:` slices get 
 
 ### Q0. Art board (design)
 - **What:** EQ art boards on the SID Studio v2 canvas: the pinned EQ chip in a lane; two or three options for the EQ section inside a chain band (curve on top with faders below, or curve beside the faders); Listen held down; Fit with a ghost curve and reasons; the "play both, then try again" state. Light theme. 1366 × 1024.
-- **Done (2026-12-22):** Edward chose D with horizontal sliders for Freq and Q, and holding the band label for Listen. Canvas: https://claude.ai/artifact/7FysQijcEmBpeNjGHBi8Sa (board D).
+- **Done (2026-12-22):** Edward chose a compact section (board D), then moved Hz and Q into an ADVANCED pop-up shared with Fit (boards G–J), with Listen by holding the band label. Canvas: https://claude.ai/artifact/7FysQijcEmBpeNjGHBi8Sa (board D).
 
 ### Q1. EQ data (`feat:`)
 - **Files:** `src/fx-eq.js` (new), `src/fx-chains.js`, `test/fx-eq.test.js` (new), `test/fx-chains.test.js`.
@@ -144,7 +148,7 @@ Each slice leaves `npm test` and `npm run lint` passing. The `feat:` slices get 
 
 ### Q3. EQ section UI (`feat:`)
 - **Files:** `src/ui2/page-fx.js`, `src/ui2/fx-logic.js`, `src/ui2/pages.css`, the `#fxNatives` controls in `index.html`, help entries, `test/ui2-page-fx*.test.js`, smoke, a11y audit.
-- **Tests:** the section's width is within DIST's width ±10 %; the EQ chip is present in each lane at the `fxSignalPath` position; it can't be dragged, and dragging another chip past it keeps it in place; the 3 Gain faders and 4 bar sliders exist with their ranges; holding a band label sets `aria-pressed` and calls `listen`, release restores; a fader edit marks the preset dirty (Synth) or the kit changed (Drums); touch targets are at least 44 px; the a11y audit is clean.
+- **Tests:** the section's width is within DIST's width ±10 %; the EQ chip is present in each lane at the `fxSignalPath` position; it can't be dragged, and dragging another chip past it keeps it in place; the 3 Gain faders exist on the panel and the 4 Hz/Q faders in the Advanced pop-up, with their ranges; the pop-up's bounding box stays inside the app viewport for both chains at 1366 × 1024 and with the keyboard drawer Full and Slim; Escape closes it and focus returns to ADVANCED; holding a band label sets `aria-pressed` and calls `listen`, release restores; a fader edit marks the preset dirty (Synth) or the kit changed (Drums); touch targets are at least 44 px; the a11y audit is clean.
 - **Done when:** the smoke passes, and an EQ set on the Drums chain survives saving the kit, loading another kit, and loading it back.
 
 ### Q4. Curve, overlay and Listen (`feat:`)
