@@ -149,7 +149,7 @@ Each slice leaves `npm test` and `npm run lint` passing. The `feat:` slices get 
 
 ### Q4. Curve, overlay and Listen (`feat:`)
 - **Files:** `src/ui2/fx-eq-view.js` (new: canvas drawing and handles), `src/master-fx-bus.js` (`setEqAnalysis`), `src/create-residfp-audio.js` (exposes the taps).
-- **Tests:** analysers are connected only while analysis is on (a node-count check); the curve's points come from `getFrequencyResponse` (fake context); Listen never marks anything dirty; Escape ends a latched Listen.
+- **Tests:** analysers are connected only while analysis is on (a node-count check); the curve's points come from `getFrequencyResponse` (fake context); Listen never marks anything dirty; losing focus or pointer cancel while a label is held ends Listen.
 - **Done when:** on Raiden, the overlay shows the kick's low end in the Drums colour behind the synth; hiding the FX page stops the drawing (Performance panel shows no `requestAnimationFrame` work).
 
 ### Q5. Fit (`feat:`)
