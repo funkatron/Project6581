@@ -106,14 +106,14 @@ function kitSids(filters){
  */
 function clean8580(){
  return {
-  id:'clean-8580',name:'Clean 8580',trim:26,
+  id:'clean-8580',name:'Clean 8580',trim:27,
   lanes:{kick:lane('clean-kick',36,100,12),sn:lane('clean-snare',38,90,24),ch:lane('closed-noise-hat',42,30,36),oh:lane('open-noise-hat',46,28,36)},
   sids:kitSids([filter(4000,20,45.6,'lowpass'),filter(6000,10,85,'lowpass'),filter(4000,10,100,'highpass')])
  };
 }
 function electro(){
  return {
-  id:'electro',name:'Electro',trim:28.3,
+  id:'electro',name:'Electro',trim:29.3,
   lanes:{kick:lane('pulse-kick',36,100,12),sn:lane('noise-clap',39,70,36),ch:lane('metal-hat-closed',42,22,48),oh:lane('metal-hat-open',46,20,48)},
   // SID 5: the "Snap" clap (Edward, 2026-12-20), high-pass; was band-pass 1500 Hz, resonance 60, volume 80.
   sids:kitSids([filter(1800,60,22.8,'lowpass'),filter(1000,50,90,'highpass'),filter(6000,40,100,'highpass')])
@@ -122,7 +122,7 @@ function electro(){
 /** Toms, rimshot and clap in place of kick, snare and hats; lane names stay Kick/Snare/CH/OH this round. */
 function percussion(){
  return {
-  id:'percussion',name:'Percussion',trim:25.7,
+  id:'percussion',name:'Percussion',trim:26.7,
   lanes:{kick:lane('low-tom',36,100,12),sn:lane('rimshot',37,70,36),ch:lane('mid-tom',45,45,12),oh:lane('noise-clap',39,60,36)},
   sids:kitSids([filter(3000,30,45.6,'lowpass'),filter(2500,30,80,'bandpass'),filter(3000,20,100,'lowpass')])
  };
@@ -150,7 +150,7 @@ const NO_PITCH_ENVELOPE={enabled:false,interpolation:'linear',end:'hold',points:
 /** Shoot-'em-up: a laser-dive kick with a noise click, a "pew" snare (saw falling in octaves into noise), thin pulse hats and a two-note coin pickup on OH. */
 function arcadeBlaster(){
  return {
-  id:'arcade-blaster',name:'Arcade Blaster',trim:31.7,
+  id:'arcade-blaster',name:'Arcade Blaster',trim:32.7,
   lanes:{
    kick:shaped('pulse-kick',36,100,12,{pulse:30,decay:.16,pitchEnvelope:env([[0,36],[10,12],[40,-6],[90,-18]]),
     waveSteps:steps([['noise',0]],{stepMs:10})}),
@@ -165,7 +165,7 @@ function arcadeBlaster(){
 /** End-of-level boss: a long booming kick, an explosion snare that crumbles in bursts and a war drum on OH. */
 function bossFight(){
  return {
-  id:'boss-fight',name:'Boss Fight',trim:19.2,
+  id:'boss-fight',name:'Boss Fight',trim:20.2,
   lanes:{
    kick:shaped('low-thud-kick',36,100,0,{decay:.45,sustain:.2,release:.1,pitchEnvelope:env([[0,24],[30,0],[200,-12]],'curve')}),
    sn:shaped('noise-clap',38,48,12,{decay:.6,release:.3,pitchEnvelope:env([[0,12],[400,-24]]),
@@ -179,7 +179,7 @@ function bossFight(){
 /** Alien invaders: a square march thump, a radar ping with falling echoes, pulse ticks and a wobbling saucer with a pulse-width sweep on OH. */
 function spaceMarch(){
  return {
-  id:'space-march',name:'Space March',trim:25.5,
+  id:'space-march',name:'Space March',trim:26.5,
   lanes:{
    kick:shaped('low-tom',36,100,0,{wave:'square',pulse:50,decay:.12,pitchEnvelope:env([[0,0],[60,-3]])}),
    sn:shaped('rimshot',37,70,24,{wave:'triangle',decay:.06,pitchEnvelope:NO_PITCH_ENVELOPE,
@@ -194,7 +194,7 @@ function spaceMarch(){
 /** Only noise: the filters make the kick, snare and hats. The kick falls in noise steps; the snare is a flam. */
 function lofiNoise(){
  return {
-  id:'lofi-noise',name:'Lo-Fi Noise',trim:23.8,
+  id:'lofi-noise',name:'Lo-Fi Noise',trim:24.8,
   lanes:{
    kick:shaped('noise-snare',24,100,0,{wave:'noise',decay:.14,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['noise',12],['noise',6],['noise',0],['noise',-6],['noise',-12]],{stepMs:20,then:'hold'})}),
@@ -208,7 +208,7 @@ function lofiNoise(){
 /** Industrial: a hammer kick (triangle + pulse, sharp pitch drop), an anvil clang that rings by hopping saw and pulse, steam hiss and a valve clunk before a long hydraulic hiss. */
 function factoryFloor(){
  return {
-  id:'factory-floor',name:'Factory Floor',trim:24.9,
+  id:'factory-floor',name:'Factory Floor',trim:25.9,
   lanes:{
    kick:shaped('low-thud-kick',36,100,12,{wave:'triangle+square',pulse:35,decay:.24,sustain:.1,pitchEnvelope:env([[0,24],[6,12],[30,0],[150,-5]])}),
    sn:shaped('rimshot',40,90,24,{wave:'sawtooth+square',pulse:35,decay:.35,release:.15,pitchEnvelope:NO_PITCH_ENVELOPE,
@@ -224,7 +224,7 @@ function factoryFloor(){
 /** EBM: a squelchy PWM kick, a ringing clap of four quick hits and saw + pulse hats. */
 function powerStation(){
  return {
-  id:'power-station',name:'Power Station',trim:22.6,
+  id:'power-station',name:'Power Station',trim:23.6,
   lanes:{
    kick:shaped('pulse-kick',36,100,12,{pulse:15,pwmDepth:20,pwmRate:8,decay:.22,pitchEnvelope:env([[0,24],[20,0],[100,-12]])}),
    sn:shaped('noise-clap',39,85,36,{decay:.2,waveSteps:steps([['noise',0],['noise',0,50,false],['noise',0],['noise',0,50,false],['noise',0],['noise',0,50,false],['noise',0]],{stepMs:10})}),
@@ -237,7 +237,7 @@ function powerStation(){
 /** Junk percussion: an oil drum, a pipe hit, a rattling chain (stuttering noise and pulse) and a wobbling sheet of metal. */
 function scrapyard(){
  return {
-  id:'scrapyard',name:'Scrapyard',trim:25.3,
+  id:'scrapyard',name:'Scrapyard',trim:26.3,
   lanes:{
    kick:shaped('mid-tom',40,100,0,{wave:'triangle+sawtooth',decay:.3,pitchEnvelope:env([[0,5],[40,0],[300,-2]])}),
    sn:shaped('rimshot',52,80,12,{wave:'triangle+square',pulse:40,decay:.25,pitchEnvelope:env([[0,0],[5,12],[15,0]])}),
@@ -251,7 +251,7 @@ function scrapyard(){
 /** Stepped pitch and wave, like C64 table drums (wave steps): a stuttering arpeggio kick, a buzzing noise/pulse snare, an 8-step octave arpeggio on OH and a sample-and-hold hat filter. */
 function glitchBot(){
  return {
-  id:'glitch-bot',name:'Glitch Bot',trim:22,
+  id:'glitch-bot',name:'Glitch Bot',trim:23,
   lanes:{
    kick:shaped('clean-kick',36,100,12,{wave:'square',pulse:50,decay:.1,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['noise',24],['square',24,50,false],['square',24,50],['square',12,40],['square',12,40,false],['square',0,30],['triangle',-12]],{then:'hold'})}),
@@ -273,7 +273,7 @@ function glitchBot(){
  */
 function tracker(){
  return {
-  id:'tracker',name:'Tracker',trim:23.7,
+  id:'tracker',name:'Tracker',trim:24.7,
   lanes:{
    kick:shaped('clean-kick',36,100,0,{wave:'triangle',decay:.2,sustain:0,release:.05,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['noise',24],['square',0,12],['square',-5,14],['square',-10,16],['triangle',-14],['triangle',-17]],{then:'hold'})}),
@@ -293,7 +293,7 @@ function tracker(){
  */
 function demoScene(){
  return {
-  id:'demo-scene',name:'Demo Scene',trim:24.8,
+  id:'demo-scene',name:'Demo Scene',trim:25.8,
   lanes:{
    kick:shaped('clean-kick',36,100,0,{wave:'triangle',decay:.18,sustain:0,release:.05,pitchEnvelope:NO_PITCH_ENVELOPE,
     waveSteps:steps([['noise',12],['square',0,20],['square',-3,30],['square',-6,40],['square',-9,50],['triangle',-12],['triangle',-15],['triangle',-18]],{stepMs:10,then:'hold'})}),
@@ -307,8 +307,11 @@ function demoScene(){
  };
 }
 
-/** RMS of every factory kit before the effects, all four lanes playing (dBFS). */
-export const KIT_LOUDNESS_DB=-28;
+/**
+ * RMS of every factory kit before the effects, all four lanes playing (dBFS): as loud as they
+ * go together with the highest peak (Factory 6581, Default Beat) at the -6 dBFS ceiling.
+ */
+export const KIT_LOUDNESS_DB=-27;
 export const FACTORY_DRUM_KITS=deepFreeze([
  factory6581(),clean8580(),electro(),percussion(),
  arcadeBlaster(),bossFight(),spaceMarch(),lofiNoise(),factoryFloor(),powerStation(),scrapyard(),glitchBot(),tracker(),demoScene()

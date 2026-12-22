@@ -29,7 +29,7 @@ export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=36;
  */
 export const DEFAULT_DRUMS_TRIM_DB=24;
 /** The Drums trim of a fresh patch: the Factory 6581 kit's (src/drum-kits.js). Saved data without a trim gets the one above. */
-export const FACTORY_DRUMS_TRIM_DB=29.2;
+export const FACTORY_DRUMS_TRIM_DB=30.2;
 /**
  * The SID engine's stems reach the chains multiplied by this (BUS_OUTPUT_GAIN in
  * src/residfp-worklet.js, which must match). The PRE-FX meter takes it back off, so it reads in
