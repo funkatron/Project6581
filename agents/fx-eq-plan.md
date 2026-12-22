@@ -123,7 +123,7 @@ The thresholds are named constants in the module and are tuned in Q5 with factor
   - **BANDS:** a large curve (330 × 180 px) with the spectra; vertical faders for LOW Hz, MID Hz, MID Q and HIGH Hz (`curve:'log'`), each group under its band label (hold to Listen works here too). Gain stays on the panel.
   - **FIT:** the curve with the suggestion as a dashed red line, LISTEN AGAIN (4 s), the reasons, APPLY and CANCEL; after APPLY, UNDO until the next edit.
   - **Placement:** anchored to the EQ section, opening downward from it. **It must never extend past the bottom (or any edge) of the app's viewport** (Edward, 2026-12-22): after layout, measure the pop-up against the app's scaled viewport rectangle (the area the v2 shell scales to fit, not `window`) and shift it up, then left or right, until it fits. If it can't fit at all, it is placed at the viewport's top and its body scrolls, while the tabs and close button stay visible. Re-place it on resize, orientation change, and Slim/Full keyboard changes. The Drums EQ, the lowest one, is the case to test.
-  - Closes on the ✕ button (44 × 44 px, like every touch target), Escape, or a tap outside; focus returns to ADVANCED.
+  - Closes on the shared close button (below), Escape, or a tap outside; focus returns to ADVANCED.
 - Rejected on the art board: horizontal Hz and Q sliders on the panel (too short; moved to the pop-up), knobs (E; the design system has no knob) and frequency set only by dragging curve dots (F; hard to set exactly, not discoverable).
 - Drawing runs at 30 fps with `requestAnimationFrame`, only while the FX page is visible and the EQ is on screen. The overlay stops when the page is hidden.
 - Help entries: `fx-eq` (bands, placement rule, why it is before the dynamics), `fx-eq-fit` (what Fit listens to, and that it only suggests).
@@ -151,6 +151,14 @@ Each slice leaves `npm test` and `npm run lint` passing. The `feat:` slices get 
 - **Tests:** the section's width is within DIST's width ±10 %; the EQ chip is present in each lane at the `fxSignalPath` position; it can't be dragged, and dragging another chip past it keeps it in place; the 3 Gain faders exist on the panel and the 4 Hz/Q faders in the Advanced pop-up, with their ranges; the pop-up's bounding box stays inside the app viewport for both chains at 1366 × 1024 and with the keyboard drawer Full and Slim; Escape closes it and focus returns to ADVANCED; holding a band label sets `aria-pressed` and calls `listen`, release restores; a fader edit marks the preset dirty (Synth) or the kit changed (Drums); touch targets are at least 44 px; the a11y audit is clean.
 - **Done when:** the smoke passes, and an EQ set on the Drums chain survives saving the kit, loading another kit, and loading it back.
 
+### Q3b. One close button for every pop-up (`fix:`)
+Edward, 2026-12-22: close buttons must be consistent across the app, and look like the other buttons in the system: a border, no different fill.
+- **Today (main):** `.ss-picker__close` and `.ss-pitchsheet__close` and `.ss-dsheet--pop .ss-dsheet__close` are 44 × 44 px bare icons; `#studioHelpClose` is 36 × 36 px round; `.ss-drawer__close` is 44 × 36 px; `#preferencesClose` is a text button. The drums trim sheet uses the drum sheet's.
+- **Change:** one class `.ss-close` in `src/ui2/components.css`: `width` and `height` `calc(44 * var(--u))`, `border: max(1px, calc(1 * var(--u))) solid var(--control-edge)`, `border-radius: var(--radius-3)`, `background: transparent` (same fill as its surroundings, like the M/S and LISTEN buttons), `color: currentColor` of its header, icon an inline SVG ✕ 18 × 18 with `stroke-width: 2.4` and round caps, and a visible `:focus-visible` outline. On dark pop-ups the border uses `#6a625a` (the dark theme's `control-edge`).
+- **Apply to:** `lfo-picker.js`, `pitch-sheet.js`, `drum-sheet.js`, `drums-trim-sheet.js`, the help dialog (`ui-help-dialog.js`, `#studioHelpClose`), the keyboard drawer close, and the EQ Advanced pop-up. Remove the old per-component close rules. Preferences keeps its labelled **CLOSE** button only if Edward says so; otherwise it moves to `.ss-close` too.
+- **Tests:** a test lists every close button in the v2 page (`[aria-label^="Close"]`) and asserts each has `.ss-close`; in the browser smoke, each one's bounding box is at least 44 × 44 CSS px at scale 1. No assertions on wording.
+- **Done when:** every pop-up's close button looks the same on the iPad, light and dark themes.
+
 ### Q4. Curve, overlay and Listen (`feat:`)
 - **Files:** `src/ui2/fx-eq-view.js` (new: canvas drawing and handles), `src/master-fx-bus.js` (`setEqAnalysis`), `src/create-residfp-audio.js` (exposes the taps).
 - **Tests:** analysers are connected only while analysis is on (a node-count check); the curve's points come from `getFrequencyResponse` (fake context); Listen never marks anything dirty; losing focus or pointer cancel while a label is held ends Listen.
@@ -169,7 +177,7 @@ Each slice leaves `npm test` and `npm run lint` passing. The `feat:` slices get 
 
 ```
 Q0 (design) ──────────────┐
-Q1 ─ Q2 ─────────────────┼─ Q3 ─ Q4 ─ Q5 ─ Q6
+Q1 ─ Q2 ─────────────────┼─ Q3 ─ Q3b ─ Q4 ─ Q5 ─ Q6
 ```
 Q1 and Q2 don't depend on the art board and can be built while Edward reviews it.
 
