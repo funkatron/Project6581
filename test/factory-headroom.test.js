@@ -89,7 +89,15 @@ const T=true,F=false;
 /** Every lane, overlapping: kick and hats together, snare on 2 and 4, open hat at the end. */
 const ALL_LANES=[[T,F,F,F,F,F,F,T,T,F,F,F,F,F,F,F],[F,F,F,F,T,F,F,F,F,F,F,F,T,F,F,F],[T,F,T,F,T,F,T,F,T,F,T,F,T,F,T,F],[F,F,F,F,F,F,F,F,F,F,F,F,F,F,T,F]];
 
+/** The quietest a lane may peak, played alone (dBFS): the closed hats are the quietest, near -33. */
+const LANE_PEAK_FLOOR_DB=-36;
 for(const kit of FACTORY_DRUM_KITS){
+ test(`rendered: every lane of the ${kit.name} kit is audible on its own`,{skip},async()=>{
+  for(let lane=0;lane<4;lane++){
+   const {peak}=await kitLevels(kit,{grid:ALL_LANES.map((row,i)=>i===lane?row:row.map(()=>false))});
+   assert.ok(dbfs(peak)>=LANE_PEAK_FLOOR_DB,`lane ${lane}: peak ${dbfs(peak).toFixed(1)} dBFS`);
+  }
+ });
  const grooves=FACTORY_GROOVES.filter(groove=>groove.drumKit?.name===kit.name);
  test(`rendered: the ${kit.name} kit peaks at or under -6 dBFS and matches the others in loudness before the effects`,{skip},async()=>{
   for(const [label,sequence] of [['all lanes',{grid:ALL_LANES}],...grooves.map(groove=>[groove.name,groove.drumSequence])]){
