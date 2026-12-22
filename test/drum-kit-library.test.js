@@ -51,7 +51,7 @@ test('findKit finds factory kits by id and returns null otherwise', () => {
 
 test('kitFromCurrent of Factory 6581, renamed, matches it apart from id and name', () => {
   const factory = FACTORY_DRUM_KITS[0];
-  const kit = kitFromCurrent({id: 'user-test', name: '  My kit ', ...currentFrom(factory)});
+  const kit = kitFromCurrent({id: 'user-test', name: '  My kit ', ...currentFrom(factory), trim: factory.trim});
   assert.equal(kit.name, 'My kit');
   assert.deepEqual(withoutIdAndName(kit), withoutIdAndName(factory));
   const current = currentFrom(kit);
