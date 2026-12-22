@@ -43,10 +43,10 @@ function oldKit(id,boosts,volumes){
  return {...rest,sids:kit.sids.map((sid,i)=>({...sid,outputBoostDb:boosts[i],filter:{...sid.filter,volume:volumes[i]}}))};
 }
 
-test('an old kit loads as the factory kit it became',()=>{
+test('an old kit loads as the factory kit it became, at its old level',()=>{
  for(const [id,boosts,volumes] of [['clean-8580',[18,24,24],[100,85,100]],['electro',[12,24,24],[100,90,100]],['lofi-noise',[24,24,24],[100,90,100]],['boss-fight',[24,24,18],[100,90,100]]]){
   const kit=FACTORY_DRUM_KITS.find(k=>k.id===id);
-  assert.deepEqual(validateKitDefinition(oldKit(id,boosts,volumes)),kit,id);
+  assert.deepEqual(validateKitDefinition(oldKit(id,boosts,volumes)),{...kit,trim:24},id);
  }
 });
 
@@ -57,7 +57,8 @@ test('an old kit with a Drums chain: the chain trim adds to the top boost; new k
  assert.equal(kit.fx.trim,21);
  const fresh=validateKitDefinition({...structuredClone(FACTORY_DRUM_KITS[1]),trim:6});
  assert.equal(fresh.trim,6);
- assert.equal(validateKitDefinition(structuredClone(FACTORY_DRUM_KITS[1])).trim,DEFAULT_DRUMS_TRIM_DB);
+ const {trim:_trim,...untrimmed}=structuredClone(FACTORY_DRUM_KITS[1]);
+ assert.equal(validateKitDefinition(untrimmed).trim,DEFAULT_DRUMS_TRIM_DB,'a kit saved without a trim');
 });
 
 test('an old preset: boosts become its Drums trim and lower SID and bus volumes',()=>{

@@ -67,7 +67,8 @@ export function factoryGroove(def,kits=FACTORY_DRUM_KITS){
   drumSequence:{...defaultDrumSequence(),rate:4,sync:true,grid:LANES.map(lane=>row(def[lane]))},
   drumKit:{...patch.drumKit,lanes:mergeLanes(patch.drumKit.lanes,def.lanes)},
   drumLfos:mergeRows(patch.drumLfos,def.lfos),
-  drumSids:mergeRows(patch.engines,def.sids)
+  drumSids:mergeRows(patch.engines,def.sids),
+  drumTrim:patch.trim
  });
  return Object.freeze({...groove,id:def.id});
 }
