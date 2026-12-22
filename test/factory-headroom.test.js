@@ -24,7 +24,8 @@ async function engine(){
  assert.ok(node.exports,'engine loaded');
  const outputs=[0,1,2].map(()=>[new Float32Array(BLOCK),new Float32Array(BLOCK)]);
  let frame=0;
- return {post,run(ms,{measure=true}={}){
+ return {post,run(ms,{measure=true,trim=0}={}){
+  const drumGain=10**(trim/20);
   let peak=0,squares=0,count=0;
   const end=frame+Math.ceil(ms*SR/1000/BLOCK)*BLOCK;
   for(;frame<end;frame+=BLOCK){
@@ -32,7 +33,7 @@ async function engine(){
    if(!measure)continue;
    const e=node.exports,memory=e.memory.buffer;
    const keys=new Float32Array(memory,e.sid_keys_pcm_ptr(),BLOCK*2),drums=new Float32Array(memory,e.sid_drums_pcm_ptr(),BLOCK*2);
-   for(let i=0;i<BLOCK*2;i++){const value=keys[i]+drums[i];peak=Math.max(peak,Math.abs(value));squares+=value*value;count++}
+   for(let i=0;i<BLOCK*2;i++){const value=keys[i]+drums[i]*drumGain;peak=Math.max(peak,Math.abs(value));squares+=value*value;count++}
   }
   return {peak,rms:Math.sqrt(squares/Math.max(count,1)),frame};
  }};
@@ -67,7 +68,7 @@ test('rendered: SID 1–3 at full tilt peak at or under -6 dBFS before the effec
 
 /**
  * Peak and RMS of one kit playing `grid` for two bars, before the effects: after the kit's Drums trim,
- * applied as the same gain on each drum chip (the stems sum linearly).
+ * applied to the drums stem as the Drums chain does (`set-chip-gain` rounds to whole dB).
  */
 async function kitLevels(kit,sequence){
  const {post,run}=await engine();
@@ -75,13 +76,13 @@ async function kitLevels(kit,sequence){
  for(let chip=0;chip<engines.length;chip++){
   post({type:'set-chip-model',chip,model:engines[chip].model});
   post({type:'set-pan',chip,pan:0});
-  post({type:'set-chip-gain',chip,gainDb:chip>=3?trim:0});
+  post({type:'set-chip-gain',chip,gainDb:0});
  }
  for(const message of messages)post({type:'sequencer-mirror',...message});
  run(SETTLE_MS,{measure:false});
  post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:SETTLE_MS/1000});
  // Two bars at the groove's rate (steps per beat), plus the tails.
- return run(2*16*60/BPM/(sequence.rate??4)*1000+700);
+ return run(2*16*60/BPM/(sequence.rate??4)*1000+700,{trim});
 }
 
 const T=true,F=false;
