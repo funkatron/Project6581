@@ -97,6 +97,8 @@ Convert the factory list with the same rule, by hand in the source (so the sourc
 
 ## Phase 2 — louder sounds at the source (separate plan after Phase 1)
 
+**Done first (Edward, 2026-12-22): trims that match the kits.** Each factory kit's `trim` puts it at −27 dBFS RMS on the all-lanes groove (`KIT_LOUDNESS_DB`, src/drum-kits.js); the highest peak (Factory 6581, Default Beat) is at −6 dBFS, so there is no room to raise them all further. A fresh patch starts at the Factory 6581 trim (`FACTORY_DRUMS_TRIM_DB`, +30.2); saved data without a trim still loads at +24 (`DEFAULT_DRUMS_TRIM_DB`). Factory grooves carry their kit's trim. A sound change below must set the kit's trim again; `test/factory-headroom.test.js` fails otherwise.
+
 Goal: kits need as little trim as possible, and kits match each other in loudness. Targets: each factory kit peaks at −9 ± 1 dB pre-FX on the all-lanes groove; kit RMS within 3 dB of each other (today the spread is 12 dB); trim as low as the sounds allow, ideally ≤ +12 dB.
 
 Means, measured one at a time per lane with the script from this plan (render each lane alone, peak and RMS):

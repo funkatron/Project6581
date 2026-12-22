@@ -32,7 +32,7 @@ import {validateScaleSettings} from './western-scales.js?v=__BUILD_ID__';
 import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
-import {defaultDrumsFxChain,migrateMasterFx,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
+import {defaultFxChains,migrateMasterFx,validateDrumsFxChain,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
 // Project6581 preset format v8: `parts` lists what the preset holds (agents/patch-save-parts-plan.md);
 // before it, `includesDrums` said whether the kit and the pattern were held.
 // Since v7: sound.fx is {synth, master} (the Synth chain and the master stage),
@@ -126,7 +126,8 @@ export function defaultPresetSettings(){
    engines:defaultEngineBank(),
    instrument:{voiceCount:1,unisonCount:1,mode:'mono',detune:12},
    lfos:Array.from({length:3},(_,i)=>({enabled:false,sync:false,wave:'sine',rate:1,syncDivision:4,depth:0,target:'cutoff',phase:0,seed:i,engines:'all'})),
-   drumLfos:validateDrumLfos(null)
+   drumLfos:validateDrumLfos(null),
+   fx:defaultFxChains()
   },
   performance:{
    masterBpm:120,
@@ -330,7 +331,7 @@ function presetFx(value,includesDrums,boostTop=null){
  const old=value&&typeof value==='object'&&!('synth' in value)&&!('master' in value)&&!('drums' in value);
  const {synth,drums,master}=old||value===undefined||value===null?migrateMasterFx(value):validatePresetFxChains(value);
  if(!includesDrums)return {synth,master};
- const chain=drums??defaultDrumsFxChain();
+ const chain=drums??validateDrumsFxChain(null);
  // Saved with the old drum Boost: the boosts move onto the Drums trim (src/drum-boost.js).
  if(boostTop!==null)chain.trim=convertedDrumsTrim(old?undefined:value?.drums?.trim,boostTop);
  return {synth,drums:chain,master};

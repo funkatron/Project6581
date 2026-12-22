@@ -262,7 +262,9 @@ const crossingsPerMs=samples=>{
  return ms?n/ms:0;
 };
 
-test('rendered: every kit sounds, sits within 6 dB of Factory 6581, and kits differ in brightness',{skip:noWasm},async()=>{
+// Levels are checked in test/factory-headroom.test.js: this render includes the start-up pop,
+// which clips and swamps a quiet lane's level.
+test('rendered: every kit renders each lane, and kits differ in brightness',{skip:noWasm},async()=>{
  const wasmBytes=readFileSync(wasmPath);
  const {grid,rate}=defaultDrumSequence();
  const profile={};
@@ -273,16 +275,12 @@ test('rendered: every kit sounds, sits within 6 dB of Factory 6581, and kits dif
    const r=await renderDrumFixture({wasmBytes,fixture:{sequence:{grid:solo,rate}},bpm:120,bars:1,kit});
    assert.deepEqual(r.errors,[],kit.id+' '+id);
    const {samples}=decodeWavMonoPcm(Buffer.from(r.wav));
-   lanes[id]={rms:rmsDb(samples),zcr:crossingsPerMs(samples)};
+    lanes[id]={rms:rmsDb(samples),zcr:crossingsPerMs(samples)};
    assert.ok(lanes[id].rms>-45,kit.id+' '+id+' is audible ('+lanes[id].rms.toFixed(1)+' dB)');
   }
   profile[kit.id]=lanes;
  }
  if(process.env.KIT_PROFILE)console.log(JSON.stringify(Object.fromEntries(Object.entries(profile).map(([id,l])=>[id,Object.fromEntries(Object.entries(l).map(([k,v])=>[k,[+v.rms.toFixed(1),+v.zcr.toFixed(1)]]))]))));
- const base=profile['factory-6581'];
- for(const [id,lanes] of Object.entries(profile)){
-  for(const lane of DRUM_LANE_IDS)assert.ok(Math.abs(lanes[lane].rms-base[lane].rms)<=6,id+' '+lane+' level within 6 dB of Factory 6581');
- }
  // Brightness (zero crossings per ms): some lane differs by more than 25 % between any two kits.
  const ids=Object.keys(profile);
  for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++){

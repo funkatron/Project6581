@@ -37,6 +37,7 @@ test('a factory groove carries its kit as the kit library builds it',()=>{
  const groove=factoryGroove(def);
  assert.deepEqual(groove.drumKit,patch.drumKit);
  assert.deepEqual(groove.drumLfos,patch.drumLfos);
+ assert.equal(groove.drumTrim,patch.trim,'and its trim, so the groove plays at the kit level');
  assert.deepEqual(groove.drumSids.map(sid=>sid.model),patch.engines.map(sid=>sid.model));
  assert.throws(()=>factoryGroove({...def,kit:'no-such-kit'}),RangeError);
 });

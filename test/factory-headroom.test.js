@@ -1,12 +1,13 @@
 // Headroom (Edward, 2026-12-20): no factory synth patch or drum kit peaks above -6 dBFS
 // before the effects. Measured on the engine's mix (the keys + drums stems the FX read),
-// after the engine has settled: the start-up pop is a separate issue.
+// after the engine has settled: the start-up pop is a separate issue. The kits also match each
+// other in loudness (Edward, 2026-12-22).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {loadWorklet,pageMirrorMessages} from '../scripts/drum-sequence-node-render.mjs';
 import {FACTORY_PRESETS,PRESET_DRUM_PARTS} from '../src/preset-library.js';
-import {FACTORY_DRUM_KITS} from '../src/drum-kits.js';
+import {FACTORY_DRUM_KITS,KIT_LOUDNESS_DB} from '../src/drum-kits.js';
 import {FACTORY_GROOVES} from '../src/drum-grooves-factory.js';
 
 export const FACTORY_PEAK_CEILING_DB=-6;
@@ -15,7 +16,7 @@ const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
 const skip=!existsSync(wasmPath)&&'needs dist/residfp.wasm';
 const dbfs=value=>20*Math.log10(Math.max(value,1e-9));
 
-/** Loads the engine and returns {post, run(ms) → peak of the mixed stems after `from`}. */
+/** Loads the engine and returns {post, run(ms) → peak and RMS of the mixed stems}. */
 async function engine(){
  const {node,scope,post}=loadWorklet({sampleRate:SR});
  post({type:'load',bytes:readFileSync(wasmPath),model:6581});
@@ -23,17 +24,18 @@ async function engine(){
  assert.ok(node.exports,'engine loaded');
  const outputs=[0,1,2].map(()=>[new Float32Array(BLOCK),new Float32Array(BLOCK)]);
  let frame=0;
- return {post,run(ms,{measure=true}={}){
-  let peak=0;
+ return {post,run(ms,{measure=true,trim=0}={}){
+  const drumGain=10**(trim/20);
+  let peak=0,squares=0,count=0;
   const end=frame+Math.ceil(ms*SR/1000/BLOCK)*BLOCK;
   for(;frame<end;frame+=BLOCK){
    scope.currentFrame=frame;node.process([],outputs);
    if(!measure)continue;
    const e=node.exports,memory=e.memory.buffer;
    const keys=new Float32Array(memory,e.sid_keys_pcm_ptr(),BLOCK*2),drums=new Float32Array(memory,e.sid_drums_pcm_ptr(),BLOCK*2);
-   for(let i=0;i<BLOCK*2;i++)peak=Math.max(peak,Math.abs(keys[i]+drums[i]));
+   for(let i=0;i<BLOCK*2;i++){const value=keys[i]+drums[i]*drumGain;peak=Math.max(peak,Math.abs(value));squares+=value*value;count++}
   }
-  return {peak,frame};
+  return {peak,rms:Math.sqrt(squares/Math.max(count,1)),frame};
  }};
 }
 
@@ -65,35 +67,45 @@ test('rendered: SID 1–3 at full tilt peak at or under -6 dBFS before the effec
 });
 
 /**
- * Peak of one kit playing `grid` for two bars, before the effects: after the kit's Drums trim,
- * applied as the same gain on each drum chip (the stems sum linearly).
+ * Peak and RMS of one kit playing `grid` for two bars, before the effects: after the kit's Drums trim,
+ * applied to the drums stem as the Drums chain does (`set-chip-gain` rounds to whole dB).
  */
-async function kitPeak(kit,sequence){
+async function kitLevels(kit,sequence){
  const {post,run}=await engine();
  const {messages,engines,trim}=pageMirrorMessages({sequence:{rate:4,...sequence,sync:true,localBpm:BPM},bpm:BPM,kit});
  for(let chip=0;chip<engines.length;chip++){
   post({type:'set-chip-model',chip,model:engines[chip].model});
   post({type:'set-pan',chip,pan:0});
-  post({type:'set-chip-gain',chip,gainDb:chip>=3?trim:0});
+  post({type:'set-chip-gain',chip,gainDb:0});
  }
  for(const message of messages)post({type:'sequencer-mirror',...message});
  run(SETTLE_MS,{measure:false});
  post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:SETTLE_MS/1000});
  // Two bars at the groove's rate (steps per beat), plus the tails.
- return run(2*16*60/BPM/(sequence.rate??4)*1000+700).peak;
+ return run(2*16*60/BPM/(sequence.rate??4)*1000+700,{trim});
 }
 
 const T=true,F=false;
 /** Every lane, overlapping: kick and hats together, snare on 2 and 4, open hat at the end. */
 const ALL_LANES=[[T,F,F,F,F,F,F,T,T,F,F,F,F,F,F,F],[F,F,F,F,T,F,F,F,F,F,F,F,T,F,F,F],[T,F,T,F,T,F,T,F,T,F,T,F,T,F,T,F],[F,F,F,F,F,F,F,F,F,F,F,F,F,F,T,F]];
 
+/** The quietest a lane may peak, played alone (dBFS): the closed hats are the quietest, near -33. */
+const LANE_PEAK_FLOOR_DB=-36;
 for(const kit of FACTORY_DRUM_KITS){
+ test(`rendered: every lane of the ${kit.name} kit is audible on its own`,{skip},async()=>{
+  for(let lane=0;lane<4;lane++){
+   const {peak}=await kitLevels(kit,{grid:ALL_LANES.map((row,i)=>i===lane?row:row.map(()=>false))});
+   assert.ok(dbfs(peak)>=LANE_PEAK_FLOOR_DB,`lane ${lane}: peak ${dbfs(peak).toFixed(1)} dBFS`);
+  }
+ });
  const grooves=FACTORY_GROOVES.filter(groove=>groove.drumKit?.name===kit.name);
- test(`rendered: the ${kit.name} kit peaks at or under -6 dBFS before the effects`,{skip},async()=>{
+ test(`rendered: the ${kit.name} kit peaks at or under -6 dBFS and matches the others in loudness before the effects`,{skip},async()=>{
   for(const [label,sequence] of [['all lanes',{grid:ALL_LANES}],...grooves.map(groove=>[groove.name,groove.drumSequence])]){
-   const peak=await kitPeak(kit,sequence);
+   const {peak,rms}=await kitLevels(kit,sequence);
    assert.ok(peak>0.01,`${label}: the kit sounds`);
    assert.ok(dbfs(peak)<=FACTORY_PEAK_CEILING_DB,`${label}: peak ${dbfs(peak).toFixed(1)} dBFS`);
+   // The trim sets the kit's loudness; off by more: set the kit's trim again (src/drum-kits.js).
+   if(sequence.grid===ALL_LANES)assert.ok(Math.abs(dbfs(rms)-KIT_LOUDNESS_DB)<=0.5,`${label}: RMS ${dbfs(rms).toFixed(1)} dBFS, trim ${kit.trim} dB`);
   }
  });
 }

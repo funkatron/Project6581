@@ -81,7 +81,8 @@ export function validateDrumGroove(value) {
   const drumSids = validateOptionalDrumSids(root.drumSids);
   // The kit's Drums effect chain (fx-chains plan X1b). None: loading leaves the chain as it is.
   const drumFx = root.drumFx === undefined || root.drumFx === null ? null : validateDrumsFxChain(root.drumFx);
-  // The Drums trim of an old groove with no Drums chain (its boosts, converted). Null: leave it.
+  // The Drums trim of a groove with no Drums chain: a factory groove's kit trim, or an old groove's
+  // converted boosts. Null: leave it.
   const drumTrim = drumFx || root.drumTrim === undefined || root.drumTrim === null ? null : validateFxTrim(root.drumTrim);
   return {format: DRUM_GROOVE_FORMAT, version: DRUM_GROOVE_VERSION, name, drumSequence, drumKit, drumEngine, drumLfos, drumSids, drumFx, drumTrim};
 }

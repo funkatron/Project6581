@@ -28,6 +28,8 @@ export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=36;
  * default (agents/drum-boost-removal-plan.md). The drum SIDs now run at unity; the trim lifts them.
  */
 export const DEFAULT_DRUMS_TRIM_DB=24;
+/** The Drums trim of a fresh patch: the Factory 6581 kit's (src/drum-kits.js). Saved data without a trim gets the one above. */
+export const FACTORY_DRUMS_TRIM_DB=30.2;
 /**
  * The SID engine's stems reach the chains multiplied by this (BUS_OUTPUT_GAIN in
  * src/residfp-worklet.js, which must match). The PRE-FX meter takes it back off, so it reads in
@@ -74,9 +76,9 @@ export function defaultFxChain(){
  return {order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(defaultMasterFx())};
 }
 
-/** The Drums chain's default: every effect off, trim at DEFAULT_DRUMS_TRIM_DB. */
+/** The Drums chain of a fresh patch: every effect off, trim at FACTORY_DRUMS_TRIM_DB. */
 export function defaultDrumsFxChain(){
- return {...defaultFxChain(),trim:DEFAULT_DRUMS_TRIM_DB};
+ return {...defaultFxChain(),trim:FACTORY_DRUMS_TRIM_DB};
 }
 
 /**
