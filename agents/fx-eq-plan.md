@@ -193,5 +193,7 @@ Q1 and Q2 don't depend on the art board and can be built while Edward reviews it
 
 ## 9. Follow-ups (not planned)
 
+- **Bring the design system's components in line with the app** (Edward, 2026-12-22). Several SID Studio v2 component previews no longer match the shipped app; the **TopBar** is one he noticed. For each component in the design system (`components/*/preview.html` and `bundle.css`), compare it with the live `?ui=2` app at 1366 × 1024 and update the preview and its README to match the app, not the other way round. List each difference found in the PR. Start with TopBar, then the FX page pieces (lanes, effect sections), Drawer and Fader.
+
 - The per-SID inserts (fx-sid-inserts-plan.md) could use `createEqStage` with sweepable bands in place of their fixed 200 Hz / 1 kHz / 4 kHz bands. That needs Edward's decision.
 - A Fit that suggests changes for both chains at once (each yields half).
