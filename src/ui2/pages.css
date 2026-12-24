@@ -120,6 +120,8 @@
 .ss-picker__head{display:flex;align-items:center;gap:calc(8 * var(--u))}
 .ss-picker__title{margin:0;color:var(--bar-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 .ss-picker__spacer{flex:1}
+/* popup.js puts the rows in a body box; the picker lays them out as its own children. */
+.ss-picker__body{display:contents}
 .ss-picker__current{font:600 calc(12 * var(--u))/1 var(--font-mono);color:var(--readout-ink)}
 .ss-picker__row{display:flex;align-items:center;gap:calc(4 * var(--u))}
 .ss-picker__row[hidden]{display:none}
