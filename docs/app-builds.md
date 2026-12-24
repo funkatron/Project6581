@@ -6,7 +6,7 @@ Project6581 is planned to ship as three builds of the same app:
 | --- | --- | --- | --- |
 | Website | GitHub Pages, as today | `web` | Live |
 | Desktop app | Linux, Windows and Mac (Electron) | `desktop` | Builds exist; not yet released |
-| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, saves files through the share sheet, and receives MIDI. MIDI output (Launchkey DAW mode and screen) and the backup of saved sounds are not built yet |
+| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, saves files through the share sheet, and has MIDI in and out with sysex (Launchkey DAW mode and screen). The backup of saved sounds is not built yet |
 
 The staging step, the desktop app with its installers, the iPad shell, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
 
@@ -194,6 +194,8 @@ To see the page's console and network requests, open Safari on the Mac and use *
 | MIDI hot-plug | Unplug the Launchkey and plug it back in: it leaves the port list, returns, and plays again |
 | MIDI after relaunch | With MIDI input on, close the app from the app switcher and reopen it: MIDI input is on again without a prompt |
 | MIDI clock | Clock from another app or device is followed and stays in time (check with a diagnostics export) |
+| Launchkey DAW mode | DAW mode turns on; the pad lights follow the drum sequencer; with Prefs → MIDI's screen option on, the Launchkey screen shows text. Every check in [MIDI controllers](midi-controllers.md) applies |
+| DAW mode after leaving | Switch to another app and back: DAW mode, the pad lights and the screen text are still right |
 
 If part of the app stops or drifts in the background while the drums carry on, note which part. That part is still timed from the page, and the fix is moving its timing into the audio worklet, not a change to the shell.
 
@@ -217,16 +219,22 @@ An iPad web view has no Web MIDI. In the iPad app, `src/platform/ipad-midi.js` d
 ```
 controller ─▶ Core MIDI ─▶ MidiPlugin.swift ─▶ Capacitor ─▶ ipad-midi.js ─▶ src/midi-input.js
               (packet words)  (bytes + host time)  (event)     (Web MIDI shape)
+
+controller ◀─ Core MIDI ◀─ MidiPlugin.swift ◀─ Capacitor ◀─ ipad-midi.js ◀─ src/launchkey-daw.js
+              (packet words)  send({id, data})                output.send(bytes)
 ```
 
 | Part | What it does |
 | --- | --- |
 | `MidiPlugin.swift` | `open()` starts Core MIDI and connects every source. Each incoming packet becomes MIDI 1.0 bytes with its Core MIDI time stamp, sent to the page as a `midiMessage` event. A device coming or going sends `portsChanged` |
-| `MidiBytes.swift` | The pure conversion between packet words and bytes |
-| `ipad-midi.js` | Builds the access object: `inputs` as a Map, `onmidimessage`, `addEventListener('midimessage')`, `onstatechange`. Answers a MIDI permission query with "granted", so a remembered MIDI input turns back on at launch |
+| `MidiPlugin.swift`, sending | `send({id, data})` turns whole MIDI 1.0 messages into packet words and sends them to that output at once, in the order the page sent them. A sysex message becomes packets of six bytes. Sysex is refused unless MIDI was opened with it |
+| `MidiBytes.swift` | The pure conversion between packet words and bytes, both ways. An incoming sysex message that arrives over several packets is joined per source; one longer than 64 KiB is dropped |
+| `ipad-midi.js` | Builds the access object: `inputs` and `outputs` as Maps, `onmidimessage`, `addEventListener('midimessage')`, `output.send(bytes)`, `onstatechange`. As in Web MIDI, `send` throws for sysex unless access was asked for with sysex, and incoming sysex reaches only such an access. Answers a MIDI permission query with "granted", so a remembered MIDI input turns back on at launch |
 | Time stamps | Clock sync reads `event.timeStamp`. The module measures the gap between the native clock and `performance.now()` (five round trips, the fastest wins) and adds it to each native time, so bridge delay changes when a message arrives but not its time stamp. It measures again each time the app returns to the foreground |
 
-Not working yet in the iPad app: MIDI output (Launchkey DAW mode, pad lights and screen text, sysex), and the backup of saved sounds.
+`output.send` ignores its optional time stamp and always sends now; the app never passes one.
+
+Not working yet in the iPad app: the backup of saved sounds.
 
 ## Build and publish with GitHub Actions
 
@@ -318,5 +326,5 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad: MIDI output and sysex, backup of saved sounds | The next steps of the iPad plan |
+| iPad: backup of saved sounds | The next step of the iPad plan |
 | iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |

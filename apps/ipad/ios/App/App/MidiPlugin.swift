@@ -6,8 +6,10 @@ import CoreMIDI
 /// builds `navigator.requestMIDIAccess` on top of this plugin (`Capacitor.Plugins.Midi`).
 ///
 /// Methods:
-///   open()  starts Core MIDI once, connects every source, resolves {inputs, outputs}
-///   now()   resolves {t}: the host clock in milliseconds, the same clock message times use
+///   open({sysex})     starts Core MIDI once, connects every source, resolves {inputs, outputs}
+///   now()             resolves {t}: the host clock in milliseconds, the clock message times use
+///   send({id, data})  sends whole MIDI 1.0 messages, sysex included, to the destination with
+///                     that unique ID, at once. No result: a failure is logged
 /// Events:
 ///   midiMessage  {id, messages: [{t, d}]}  messages from the source with that unique ID
 ///   portsChanged {inputs, outputs}         the port lists after a device came or went
@@ -17,11 +19,14 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Midi"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "now", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "now", returnType: CAPPluginReturnPromise),
+        // No promise: pad lights follow the sequencer, and a result per message would be waste.
+        CAPPluginMethod(name: "send", returnType: CAPPluginReturnNone)
     ]
 
     private static let clientName = "Project6581"
     private static let inputPortName = "in"
+    private static let outputPortName = "out"
     private static let messageEvent = "midiMessage"
     private static let portsEvent = "portsChanged"
     private static let millisecondsPerNanosecond = 1.0 / 1_000_000.0
@@ -41,17 +46,25 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     private let queue = DispatchQueue(label: "com.funkatron.project6581.midi")
     private var client = MIDIClientRef()
     private var inputPort = MIDIPortRef()
+    private var outputPort = MIDIPortRef()
+    /// True once the page has opened MIDI with sysex. Until then a sysex send is refused.
+    private var sysexAllowed = false
     /// Sources this port is connected to, by unique ID.
     private var connectedSources: [MIDIUniqueID: MIDIEndpointRef] = [:]
+    /// One decoder per source, so a sysex message split over packets is joined. Used only inside
+    /// the receive block, which Core MIDI calls for one event list at a time.
+    private var decoders: [MIDIUniqueID: MidiBytes.Decoder] = [:]
 
     // MARK: - Methods the page calls
 
     @objc func open(_ call: CAPPluginCall) {
+        let wantsSysex = call.getBool("sysex", false)
         queue.async {
             if let failure = self.startIfNeeded() {
                 call.reject(failure)
                 return
             }
+            if wantsSysex { self.sysexAllowed = true }
             self.connectSources()
             call.resolve(self.portLists())
         }
@@ -61,9 +74,60 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["t": MidiPlugin.hostTimeMs(mach_absolute_time())])
     }
 
+    @objc func send(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let values = call.getArray("data") else {
+            CAPLog.print("MIDI send: needs an id and data.")
+            return
+        }
+        var bytes: [UInt8] = []
+        for value in values {
+            guard let number = value as? NSNumber, (0...255).contains(number.intValue) else {
+                CAPLog.print("MIDI send: data must be bytes.")
+                return
+            }
+            bytes.append(number.uint8Value)
+        }
+        queue.async {
+            if let failure = self.send(bytes, toDestinationWithID: id) {
+                CAPLog.print("MIDI send: \(failure)")
+            }
+        }
+    }
+
     // MARK: - Core MIDI
 
-    /// Creates the client and the input port the first time. Returns what failed, or nil.
+    /// Sends whole MIDI 1.0 messages to one destination now. Returns what failed, or nil.
+    /// Runs on `queue`, so messages leave in the order the page sent them.
+    private func send(_ bytes: [UInt8], toDestinationWithID id: String) -> String? {
+        guard outputPort != 0 else { return "MIDI is not open." }
+        if MidiBytes.containsSysex(bytes) && !sysexAllowed { return "sysex was not asked for when MIDI was opened." }
+        guard let words = MidiBytes.words(fromBytes: bytes) else { return "the data is not whole MIDI messages." }
+        guard let endpoint = findDestination(withID: id) else { return "no output has the ID \(id)." }
+        let port = outputPort
+        let listSize = MemoryLayout<MIDIEventList>.size
+        var list = MIDIEventList()
+        // One Core MIDI packet holds 64 words, so a long sysex goes out as several lists in order.
+        for chunk in MidiBytes.chunks(ofWords: words, limit: MidiPlugin.maximumWords) {
+            let status: OSStatus = withUnsafeMutablePointer(to: &list) { listPointer in
+                let packet = MIDIEventListInit(listPointer, ._1_0)
+                // Time 0 means now.
+                _ = MIDIEventListAdd(listPointer, numericCast(listSize), packet, 0, numericCast(chunk.count), chunk)
+                return MIDISendEventList(port, endpoint, listPointer)
+            }
+            guard status == noErr else { return "MIDISendEventList \(status)." }
+        }
+        return nil
+    }
+
+    private func findDestination(withID id: String) -> MIDIEndpointRef? {
+        for index in 0..<MIDIGetNumberOfDestinations() {
+            let endpoint = MIDIGetDestination(index)
+            if endpoint != 0 && String(MidiPlugin.uniqueID(of: endpoint)) == id { return endpoint }
+        }
+        return nil
+    }
+
+    /// Creates the client and its two ports the first time. Returns what failed, or nil.
     private func startIfNeeded() -> String? {
         guard client == 0 else { return nil }
         var newClient = MIDIClientRef()
@@ -80,8 +144,15 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
             MIDIClientDispose(newClient)
             return "Core MIDI could not open an input port (MIDIInputPortCreateWithProtocol \(status))."
         }
+        var newOutputPort = MIDIPortRef()
+        status = MIDIOutputPortCreate(newClient, MidiPlugin.outputPortName as CFString, &newOutputPort)
+        guard status == noErr else {
+            MIDIClientDispose(newClient)
+            return "Core MIDI could not open an output port (MIDIOutputPortCreate \(status))."
+        }
         client = newClient
         inputPort = newPort
+        outputPort = newOutputPort
         return nil
     }
 
@@ -123,7 +194,7 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
             // Read only the words the packet says it has: packets in a list are packed end to end.
             let first = UnsafeRawPointer(packet).advanced(by: MidiPlugin.wordsOffset).assumingMemoryBound(to: UInt32.self)
             let words = Array(UnsafeBufferPointer(start: first, count: count))
-            for bytes in MidiBytes.bytes(fromWords: words) {
+            for bytes in decoders[id, default: MidiBytes.Decoder()].messages(fromWords: words) {
                 messages.append(["t": time, "d": bytes.map { Int($0) }])
             }
         }

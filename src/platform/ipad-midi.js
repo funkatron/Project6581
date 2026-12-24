@@ -1,9 +1,9 @@
-// Web MIDI for the iPad app (iPad plan, step I3: inputs).
+// Web MIDI for the iPad app (iPad plan, steps I3 and I4): inputs, outputs, sysex, hot-plug.
 //
 // An iPad web view has no Web MIDI. The app's native side has a Core MIDI plugin
 // (apps/ipad/ios/App/App/MidiPlugin.swift, reached as Capacitor.Plugins.Midi). This module puts
-// navigator.requestMIDIAccess on top of it, so src/midi-input.js and the clock code run
-// unchanged. Outputs and sysex come with the next step; until then `outputs` is empty.
+// navigator.requestMIDIAccess on top of it, so src/midi-input.js, src/launchkey-daw.js and the
+// clock code run unchanged.
 //
 // Nothing here runs on the website or in the desktop app.
 
@@ -15,6 +15,19 @@ export const OFFSET_SAMPLES = 5;
 const MESSAGE_EVENT = 'midiMessage';
 const PORTS_EVENT = 'portsChanged';
 const MIDI_PERMISSION = 'midi';
+const SYSEX_START = 0xF0;
+
+const TEXT = Object.freeze({
+  notBytes: 'MIDI data must be whole numbers from 0 to 255.',
+  disconnected: 'The MIDI output is no longer connected.',
+  sysexNotAllowed: 'Sysex was not asked for when MIDI access was requested.',
+});
+
+/** An error with the name Web MIDI uses for it, as code may check `error.name`. */
+function midiError(message, name) {
+  const {DOMException} = globalThis;
+  return typeof DOMException === 'function' ? new DOMException(message, name) : Object.assign(new Error(message), {name});
+}
 
 /** Lets an error from one handler surface as an uncaught error without stopping the others. */
 function reportLater(error) {
@@ -44,8 +57,31 @@ function createInput({id, name, manufacturer}, reportError) {
 }
 
 /**
+ * One MIDI output, with the parts of the Web MIDI MIDIOutput the app uses. Like Web MIDI, send()
+ * throws at once for bad data, a port that has gone, or sysex without permission. The time
+ * stamp argument is ignored: the app always sends now.
+ */
+function createOutput({id, name, manufacturer}, {plugin, sysexEnabled}) {
+  const port = {
+    id, name, manufacturer, version: '', type: 'output', state: 'connected', connection: 'open',
+    onstatechange: null,
+    open: async () => port,
+    close: async () => port,
+    clear() {},
+    send(data) {
+      const bytes = Array.from(data ?? []);
+      if (!bytes.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) throw new TypeError(TEXT.notBytes);
+      if (port.state !== 'connected') throw midiError(TEXT.disconnected, 'InvalidStateError');
+      if (!sysexEnabled && bytes.includes(SYSEX_START)) throw midiError(TEXT.sysexNotAllowed, 'InvalidAccessError');
+      plugin.send({id, data: bytes});
+    },
+  };
+  return port;
+}
+
+/**
  * The bridge between the native plugin and any number of access objects. `plugin` has open(),
- * now() and addListener(); `clock` has now() on the scale MIDI time stamps must use;
+ * now(), send() and addListener(); `clock` has now() on the scale MIDI time stamps must use;
  * `reportError` receives what a handler threw.
  */
 export function createMidiBridge({plugin, clock, doc, reportError = reportLater}) {
@@ -69,26 +105,39 @@ export function createMidiBridge({plugin, clock, doc, reportError = reportLater}
     for (const access of accesses) {
       const input = access.inputs.get(id);
       if (!input) continue;
-      for (const {t, d} of messages ?? []) input.deliver(Uint8Array.from(d), t + offset);
+      for (const {t, d} of messages ?? []) {
+        // As in Web MIDI, sysex reaches only an access that asked for it.
+        if (d[0] === SYSEX_START && !access.sysexEnabled) continue;
+        input.deliver(Uint8Array.from(d), t + offset);
+      }
     }
   }
 
-  function onPorts({inputs}) {
-    const present = new Map((inputs ?? []).map(description => [description.id, description]));
+  /** Brings one of an access's port Maps in line with the list the native side reports. */
+  function syncPorts(access, ports, descriptions, create) {
+    const present = new Map((descriptions ?? []).map(description => [description.id, description]));
+    for (const [id, port] of [...ports]) {
+      if (present.has(id)) continue;
+      port.state = 'disconnected';
+      port.connection = 'closed';
+      ports.delete(id);
+      notifyState(access, port);
+    }
+    for (const [id, description] of present) {
+      if (ports.has(id)) continue;
+      const port = create(description, access);
+      ports.set(id, port);
+      notifyState(access, port);
+    }
+  }
+
+  const newInput = description => createInput(description, reportError);
+  const newOutput = (description, access) => createOutput(description, {plugin, sysexEnabled: access.sysexEnabled});
+
+  function onPorts({inputs, outputs}) {
     for (const access of accesses) {
-      for (const [id, input] of [...access.inputs]) {
-        if (present.has(id)) continue;
-        input.state = 'disconnected';
-        input.connection = 'closed';
-        access.inputs.delete(id);
-        notifyState(access, input);
-      }
-      for (const [id, description] of present) {
-        if (access.inputs.has(id)) continue;
-        const input = createInput(description, reportError);
-        access.inputs.set(id, input);
-        notifyState(access, input);
-      }
+      syncPorts(access, access.inputs, inputs, newInput);
+      syncPorts(access, access.outputs, outputs, newOutput);
     }
   }
 
@@ -110,11 +159,12 @@ export function createMidiBridge({plugin, clock, doc, reportError = reportLater}
 
   /** What navigator.requestMIDIAccess resolves to. Each call returns a new access object. */
   async function requestAccess({sysex} = {}) {
-    const {inputs} = await plugin.open({sysex: Boolean(sysex)});
+    const {inputs, outputs} = await plugin.open({sysex: Boolean(sysex)});
     if (offset === null) await measureOffset();
     listen();
     const access = {inputs: new Map(), outputs: new Map(), sysexEnabled: Boolean(sysex), onstatechange: null};
-    for (const description of inputs ?? []) access.inputs.set(description.id, createInput(description, reportError));
+    for (const description of inputs ?? []) access.inputs.set(description.id, newInput(description));
+    for (const description of outputs ?? []) access.outputs.set(description.id, newOutput(description, access));
     accesses.add(access);
     return access;
   }
