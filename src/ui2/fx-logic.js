@@ -39,6 +39,15 @@ export const FX_SECTIONS=Object.freeze([
   faders:[{id:'LimiterInput',label:'Input'},{id:'LimiterCeiling',label:'Ceil'},{id:'LimiterRelease',label:'Rel',curve:'log'}]}
 ]);
 
+/**
+ * The EQ's section (agents/fx-eq-plan.md). Not in FX_SECTIONS yet: it joins the chain in step E4.
+ * `meter:false`: no level meter after it. `advanced`: the faders that live in its ADVANCED pop-up.
+ */
+export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',enabledId:'EqEnabled',meter:false,top:[],
+ faders:[{id:'EqLowGain',label:'Low',defaultValue:0},{id:'EqMidGain',label:'Mid',defaultValue:0},{id:'EqHighGain',label:'High',defaultValue:0}],
+ advanced:[{id:'EqLowFreq',label:'Low Hz',band:'low',curve:'log'},{id:'EqMidFreq',label:'Mid Hz',band:'mid',curve:'log'},
+  {id:'EqMidQ',label:'Mid Q',band:'mid',curve:'log'},{id:'EqHighFreq',label:'High Hz',band:'high',curve:'log'}]});
+
 /** The sections of one chain, in the order given (the chain's effect order). */
 export function fxChainSections(chain,order=chain.effects){
  return order.filter(key=>chain.effects.includes(key)).map(key=>FX_SECTIONS.find(section=>section.key===key));
