@@ -13,10 +13,22 @@ export function formatSweepRate(hz){
  if(hz<1)return hz.toFixed(2)+' Hz';
  return hz.toFixed(1)+' Hz';
 }
+/** An EQ band's frequency: "850 Hz", "1.25 kHz", "6 kHz". */
+export function formatEqHertz(hz){
+ if(hz>=1000)return Number((hz/1000).toFixed(2))+' kHz';
+ return Math.round(hz)+' Hz';
+}
 const percent=value=>Math.round(Number(value))+'%';
 
 /** Text for each FX range from its raw control value (mix and feedback ranges are 0–100). */
 export const MASTER_FX_RANGE_FORMATS=Object.freeze({
+ fxEqLowGain:value=>formatSignedDb(Number(value)),
+ fxEqLowFreq:value=>formatEqHertz(Number(value)),
+ fxEqMidGain:value=>formatSignedDb(Number(value)),
+ fxEqMidFreq:value=>formatEqHertz(Number(value)),
+ fxEqMidQ:value=>Number(value).toFixed(1),
+ fxEqHighGain:value=>formatSignedDb(Number(value)),
+ fxEqHighFreq:value=>formatEqHertz(Number(value)),
  fxDistortionDrive:value=>Number(value)+' dB',
  fxDistortionTone:value=>formatToneHertz(Number(value)),
  fxDistortionPresence:value=>formatSignedDb(Number(value)),

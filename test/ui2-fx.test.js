@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_CHAINS,FX_SECTIONS,compactValue,fxChainSections,fxDelayText} from '../src/ui2/fx-logic.js';
+import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
 import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
+import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../src/fx-eq.js';
 import {DEFAULT_FX_ORDER,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -28,6 +29,11 @@ test('every #fxPanel control belongs to a chain, a lane or Bypass, and is named'
   placed.add(chain.prefix+spec.enabledId);
   for(const item of spec.top)if(item.id)placed.add(chain.prefix+item.id);
   for(const f of spec.faders)placed.add(chain.prefix+f.id);
+ }
+ // The EQ's controls are in the store before the EQ is on the page (agents/fx-eq-plan.md, E2; it joins in E4).
+ for(const chain of FX_CHAINS.filter(c=>c.key!=='master')){
+  placed.add(chain.prefix+FX_EQ_SECTION.enabledId);
+  for(const item of [...FX_EQ_SECTION.faders,...FX_EQ_SECTION.advanced])placed.add(chain.prefix+item.id);
  }
  const ids=controls.map(c=>c.id);
  assert.equal(new Set(ids).size,ids.length,'no id twice');
@@ -85,6 +91,8 @@ test('controls ⇄ chains: the page starts at the defaults, and a written chain 
  next.master.limiter={enabled:true,input:3,ceiling:-1,release:200};
  next.master.level=1.5;
  next.synth.phaser.stereo=true;
+ next.synth.eq={enabled:true,lowGain:-3,lowFreq:90,midGain:-4.5,midFreq:2500,midQ:2.5,highGain:1.5,highFreq:8000};
+ next.drums.eq={...next.drums.eq,enabled:true,highGain:-6};
  for(const part of ['synth','drums','master'])writeFxPartDom($,part,next[part]);
  assert.deepEqual(validateFxChains(readFxChainsDom($)),next);
  assert.equal($('fxDrumsDelayMix').value,'25','mix controls are 0–100');
@@ -134,4 +142,30 @@ test('wiring: the studio sends chains and mutes; the page and the drawer share o
  assert.match(page,/onPresetState\(soon\);/,'preset loads refresh the skins');
  assert.match(page,/onFxLevels\(levels=>\{/);
  assert.match(read('src/ui2/shell.js'),/\$\('fxBypass'\)/);
+});
+
+test('EQ controls: both chains have them in the store, the master stage has none, and each fader has its text',()=>{
+ const $=fakeDom(),ranges=[...FX_EQ_SECTION.faders,...FX_EQ_SECTION.advanced];
+ assert.equal(ranges.length,7);
+ for(const prefix of ['fx','fxDrums']){
+  assert.equal(controls.find(c=>c.id===prefix+FX_EQ_SECTION.enabledId).type,'checkbox');
+  for(const item of ranges)assert.equal(controls.find(c=>c.id===prefix+item.id).type,'range',prefix+item.id);
+ }
+ assert.equal($('fxMasterEqEnabled'),undefined);
+ assert.equal(controls.some(c=>c.id.startsWith('fxMasterEq')),false);
+ for(const item of ranges)assert.equal(typeof MASTER_FX_RANGE_FORMATS['fx'+item.id],'function',item.id);
+ assert.equal(FX_SECTIONS.includes(FX_EQ_SECTION),false,'not on the page until the EQ joins the chain');
+ const ids=fxControlIds();
+ assert.ok(ids.change.includes('fxEqEnabled')&&ids.change.includes('fxDrumsEqEnabled'));
+ for(const item of ranges)assert.ok(ids.input.includes('fx'+item.id)&&ids.input.includes('fxDrums'+item.id),item.id);
+});
+
+test('EQ controls: each range in index.html matches the EQ\'s own range, step and default',()=>{
+ const tagOf=id=>new RegExp('<input id="'+id+'"[^>]*>').exec(fxPanel)[0];
+ const attr=(tag,name)=>Number(new RegExp('\\b'+name+'="([^"]+)"').exec(tag)[1]);
+ const expected={EqLowGain:EQ_GAIN_DB,EqMidGain:EQ_GAIN_DB,EqHighGain:EQ_GAIN_DB,EqLowFreq:EQ_LOW_HZ,EqMidFreq:EQ_MID_HZ,EqHighFreq:EQ_HIGH_HZ,EqMidQ:EQ_MID_Q};
+ for(const prefix of ['fx','fxDrums'])for(const [id,range] of Object.entries(expected)){
+  const tag=tagOf(prefix+id);
+  assert.deepEqual({min:attr(tag,'min'),max:attr(tag,'max'),step:attr(tag,'step'),value:attr(tag,'value')},{min:range.min,max:range.max,step:range.step,value:range.default},prefix+id);
+ }
 });
