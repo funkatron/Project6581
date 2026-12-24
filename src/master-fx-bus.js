@@ -1,5 +1,6 @@
 import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
+import {EQ_SMOOTH_SECONDS,defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -52,6 +53,96 @@ function linkOutput(output,destination){
   if(next)output.connect(destination);
   else output.disconnect(destination);
  };
+}
+
+/** Time constant of the EQ's on/off and Listen crossfades, in seconds: settled in about 10 ms. */
+const EQ_SWITCH_SECONDS=0.003;
+/** How long after a crossfade the silent branch stays fed, in ms, so its fade-out is not cut. */
+const EQ_UNFEED_MS=50;
+/** Q of the Listen filter for the low and high bands: a plain second-order low-pass or high-pass. */
+const EQ_LISTEN_SHELF_Q=0.707;
+
+/**
+ * One chain's three-band EQ (agents/fx-eq-plan.md, E3): low shelf → mid bell → high shelf
+ * between `input` and `output`.
+ *
+ * - Off: `input` reaches `output` through `dry` only, and the filters are not fed, so they
+ *   cost nothing.
+ * - `apply(eq)` glides the filter values (no zipper noise on a swept fader) and crossfades
+ *   between the dry and the filtered path when `enabled` changes.
+ * - `listen(band)` plays only that band's range ('low', 'mid' or 'high') through a separate
+ *   filter until `listen(null)`. It reads `input`, so it works with the EQ off. Never saved.
+ *
+ * Where a value cannot glide (no setTargetAtTime: the tests' fake context) it is set at once.
+ */
+export function createEqStage(context){
+ const input=stereoGain(context),output=stereoGain(context);
+ const dry=stereoGain(context),wet=stereoGain(context),normal=stereoGain(context),listenGain=stereoGain(context);
+ const filter=type=>{const node=stereoProcessor(context.createBiquadFilter());node.type=type;return node};
+ const low=filter('lowshelf'),mid=filter('peaking'),high=filter('highshelf'),listenFilter=filter('bandpass');
+ const now0=context.currentTime||0,start=defaultFxEq();
+ const set=(param,value)=>param.setValueAtTime(value,now0);
+ set(dry.gain,1);set(wet.gain,0);set(normal.gain,1);set(listenGain.gain,0);
+ set(low.frequency,start.lowFreq);set(low.gain,start.lowGain);
+ set(mid.frequency,start.midFreq);set(mid.gain,start.midGain);set(mid.Q,start.midQ);
+ set(high.frequency,start.highFreq);set(high.gain,start.highGain);
+ set(listenFilter.frequency,start.midFreq);set(listenFilter.Q,start.midQ);
+ input.connect(dry);dry.connect(normal);normal.connect(output);
+ low.connect(mid);mid.connect(high);high.connect(wet);wet.connect(normal);
+ listenFilter.connect(listenGain);listenGain.connect(output);
+ const feedEq=linkOutput(input,low),feedListen=linkOutput(input,listenFilter);
+
+ const glides=param=>typeof param.setTargetAtTime==='function';
+ const glide=(param,value,seconds)=>{
+  const now=context.currentTime||0;
+  if(glides(param))param.setTargetAtTime(value,now,seconds);
+  else param.setValueAtTime(value,now);
+ };
+ let current=start,band=null,offTimer=null,listenTimer=null;
+ function listenSettings(eq,name){
+  if(name==='low')return {type:'lowpass',frequency:eq.lowFreq,q:EQ_LISTEN_SHELF_Q};
+  if(name==='high')return {type:'highpass',frequency:eq.highFreq,q:EQ_LISTEN_SHELF_Q};
+  return {type:'bandpass',frequency:eq.midFreq,q:eq.midQ};
+ }
+ function apply(value){
+  const eq=validateFxEq(value),was=current.enabled;
+  current=eq;
+  glide(low.frequency,eq.lowFreq,EQ_SMOOTH_SECONDS);glide(low.gain,eq.lowGain,EQ_SMOOTH_SECONDS);
+  glide(mid.frequency,eq.midFreq,EQ_SMOOTH_SECONDS);glide(mid.gain,eq.midGain,EQ_SMOOTH_SECONDS);glide(mid.Q,eq.midQ,EQ_SMOOTH_SECONDS);
+  glide(high.frequency,eq.highFreq,EQ_SMOOTH_SECONDS);glide(high.gain,eq.highGain,EQ_SMOOTH_SECONDS);
+  if(eq.enabled&&!was){
+   clearTimeout(offTimer);offTimer=null;
+   feedEq(true);
+   glide(wet.gain,1,EQ_SWITCH_SECONDS);glide(dry.gain,0,EQ_SWITCH_SECONDS);
+  }else if(!eq.enabled&&was){
+   glide(dry.gain,1,EQ_SWITCH_SECONDS);glide(wet.gain,0,EQ_SWITCH_SECONDS);
+   clearTimeout(offTimer);
+   if(glides(wet.gain))offTimer=setTimeout(()=>{offTimer=null;feedEq(false)},EQ_UNFEED_MS);
+   else feedEq(false);
+  }
+  if(band){
+   const next=listenSettings(eq,band);
+   glide(listenFilter.frequency,next.frequency,EQ_SMOOTH_SECONDS);glide(listenFilter.Q,next.q,EQ_SMOOTH_SECONDS);
+  }
+ }
+ function listen(name){
+  const next=name==='low'||name==='mid'||name==='high'?name:null;
+  if(next===band)return;
+  band=next;
+  clearTimeout(listenTimer);listenTimer=null;
+  if(next){
+   const to=listenSettings(current,next),now=context.currentTime||0;
+   listenFilter.type=to.type;
+   listenFilter.frequency.setValueAtTime(to.frequency,now);listenFilter.Q.setValueAtTime(to.q,now);
+   feedListen(true);
+   glide(normal.gain,0,EQ_SWITCH_SECONDS);glide(listenGain.gain,1,EQ_SWITCH_SECONDS);
+   return;
+  }
+  glide(normal.gain,1,EQ_SWITCH_SECONDS);glide(listenGain.gain,0,EQ_SWITCH_SECONDS);
+  if(glides(listenGain.gain))listenTimer=setTimeout(()=>{listenTimer=null;feedListen(false)},EQ_UNFEED_MS);
+  else feedListen(false);
+ }
+ return {input,output,low,mid,high,dry,wet,normal,listenFilter,listenGain,apply,listen,listening:()=>band};
 }
 
 /**
