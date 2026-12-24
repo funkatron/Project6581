@@ -529,8 +529,10 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).
 - [ ] Pick the effect in a slot (Edward, 2026-12-24). Planned, not scheduled, no plan written yet.
   - Tap and hold an effect button in a lane at the top of the FX page to open a list of effects, and pick a different one for that slot. A short tap still switches the effect on and off, and a drag still reorders.
-  - Consider a chevron beside each lane's row of effect buttons, so it is visible that the row can be changed. It would also give a way in that needs no tap and hold (keyboard, VoiceOver).
-  - To settle when it is planned: whether an effect can be used twice in a chain or left out of it (today every chain holds each effect once), what happens to the settings of the effect that is replaced, and how older presets, kits and grooves load.
+  - A chevron on each effect button opens the same list, so it is visible that the slot can be changed and there is a way in that needs no tap and hold (keyboard, VoiceOver).
+  - Duplicates are allowed: the same effect can sit in two slots of a chain, each with its own settings (two delays, say).
+  - Settings are kept: an effect that is replaced keeps its settings with the chain, and picking it again brings them back.
+  - What the plan has to work out: today a chain holds each effect exactly once, and its order is a list of effect names. Duplicates need a new way to save a chain (slots with their own settings), a schema change with a loader for older presets, kits and grooves, a second copy of an effect's audio nodes, and new control ids, meters and MIDI targets per slot. The cost of a duplicated effect should be measured in Diagnostics, Effects cost.
 
 ## Planned: load and save Game Arp sequences
 
