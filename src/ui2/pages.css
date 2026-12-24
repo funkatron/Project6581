@@ -569,7 +569,10 @@
 .ss-fx-input__peak{min-height:calc(12 * var(--u));font:calc(10 * var(--u))/1.2 var(--font-mono);white-space:nowrap;letter-spacing:-.04em}
 .ss-fx-input__peak--over{font-weight:700;color:var(--sid1-ink)}
 .ss-fx-band__row{flex:1;min-width:0;display:flex;gap:calc(6 * var(--u));padding:calc(6 * var(--u))}
-.ss-fx-sec{flex:1 1 0;min-width:0;display:flex;flex-direction:column;background:transparent;border-color:var(--fx-tint)}
+/* A section is as wide as its faders need: the same share of the row per fader (--fx-faders, set by
+   page-fx.js), plus its own frame (18: border and padding) and, with a level meter, the meter and
+   its gap (22). So every fader in a band is the same width (Edward, 2026-12-24). */
+.ss-fx-sec{flex:var(--fx-faders,1) 1 calc(18 * var(--u));min-width:0;display:flex;flex-direction:column;background:transparent;border-color:var(--fx-tint)}
 .ss-fx-sec .ss-module__head{background:var(--fx-tint);gap:calc(6 * var(--u));padding-top:0;padding-bottom:0;min-height:calc(26 * var(--u))}
 .ss-fx-sec .ss-module__help{height:calc(22 * var(--u));min-height:0}
 .ss-fx-sec .ss-module__title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -580,21 +583,35 @@
 .ss-fx .ss-module__body{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:calc(6 * var(--u))}
 /* Top row: lists at the SYNTH size (30), label beside, a switch the same height at the right */
 .ss-fx-top{display:flex;gap:calc(6 * var(--u));align-items:center;justify-content:space-between;height:calc(30 * var(--u))}
-.ss-fx-top>.ss-led{flex:none;width:calc(66 * var(--u));height:calc(30 * var(--u));min-height:0;flex-direction:row;gap:calc(5 * var(--u))}
+.ss-fx-top>.ss-led{height:calc(30 * var(--u));min-height:0}
 .ss-fx-ro{flex:1;min-width:0;max-width:calc(170 * var(--u))}
 .ss-fx .ss-readout--v{width:100%;flex-direction:row;align-items:center;gap:calc(6 * var(--u))}
 .ss-fx .ss-readout--v .ss-readout__lab{flex:none}
 .ss-fx .ss-readout--v .ss-readout__lcd{flex:1;min-width:0;height:calc(30 * var(--u));line-height:calc(28 * var(--u));box-sizing:border-box;text-align:left;padding:0 calc(22 * var(--u)) 0 calc(8 * var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ss-fx .ss-readout.is-disabled{opacity:.4}
-/* Delay is as wide as Phaser so its Rate list shows the whole note value */
-.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--delay{flex-grow:5 !important}
-.ss-fx-sec--delay .ss-fx-top>.ss-led{width:calc(58 * var(--u))}
-.ss-fx-sec--delay .ss-readout--v .ss-readout__lcd{padding:0 calc(18 * var(--u)) 0 calc(6 * var(--u));text-overflow:clip}
+.ss-fx-sec.has-meter{flex-basis:calc(40 * var(--u))}
+/* Phaser and Delay have a list and a switch in the top row. The switch is the small kind, lamp over
+   name, so the list shows its whole value (Edward, 2026-12-24). The faders alone are not enough
+   room for these top rows, so Phaser is 8 wider and Delay 18, and Delay's faders keep the common
+   width. */
+.ss-fx-sec .ss-fx-top{gap:calc(4 * var(--u))}
+.ss-fx-top>.ss-led{flex:none;width:auto;min-width:calc(32 * var(--u));padding:0 calc(3 * var(--u));flex-direction:column;gap:calc(2 * var(--u));font-size:calc(8 * var(--u));line-height:calc(9 * var(--u));letter-spacing:.02em}
+.ss-fx-top>.ss-led::before{width:calc(8 * var(--u));height:calc(8 * var(--u))}
+.ss-fx-sec--phaser .ss-readout--v,.ss-fx-sec--delay .ss-readout--v{gap:calc(4 * var(--u))}
+.ss-fx-sec--phaser .ss-readout--v .ss-readout__lcd,.ss-fx-sec--delay .ss-readout--v .ss-readout__lcd{padding:0 calc(18 * var(--u)) 0 calc(6 * var(--u));text-overflow:clip}
+.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--phaser{flex-basis:calc(26 * var(--u))}
+.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--phaser .ss-fx-faders{padding:0 calc(4 * var(--u))}
+.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--delay{flex-basis:calc(36 * var(--u))}
+.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--delay .ss-fx-faders{padding:0 calc(9 * var(--u))}
+/* Thresh and Makeup are wider than a fader: the compressor's faders stand 8 apart, and 4 from the
+   meter, so the names touch nothing, and the section is 20 wider for it. */
+.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--compressor{flex-basis:calc(60 * var(--u))}
+.ss-fx-band:not(.ss-fx-band--master) .ss-fx-sec--compressor .ss-fx-faders{gap:calc(8 * var(--u));padding-right:calc(4 * var(--u))}
 /* Reduction is a value, not a control: written as a fader's value is */
 .ss-fx-reduction{cursor:default;justify-content:space-between}
 .ss-fx-reduction__val{font:600 calc(11 * var(--u))/calc(30 * var(--u)) var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .ss-fx-band--master .ss-fx-band__row{flex-direction:column}
-.ss-fx-band--master .ss-fx-sec{flex-grow:1 !important}
+.ss-fx-band--master .ss-fx-sec{flex:1 1 0}
 .ss-fx-body{flex:1;min-height:0;display:flex;gap:calc(4 * var(--u))}
 .ss-fx-faders{flex:1;min-width:0;display:flex;justify-content:space-around}
 .ss-fx-faders .ss-fader{height:100%;min-width:0;width:auto;flex:1 1 0}

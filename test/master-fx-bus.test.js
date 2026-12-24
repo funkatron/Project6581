@@ -98,7 +98,8 @@ test('the bypassed bus keeps a dry wire and silences the compressor path',()=>{
  assert.equal(bus.phaserDcL.frequency.value,20);
  assert.equal(bus.flangerDcL.type,'highpass');
  assert.equal(bus.phaserFollowL.gain.value,0);
- assert.ok(bus.chainOut.connections.includes(bus.compIn));
+ assert.ok(bus.chainOut.connections.includes(bus.eq.input)&&bus.eq.output.connections.includes(bus.compIn),'the EQ sits between the DC blocker and the compressor');
+ assert.ok(!bus.eq.input.connections.includes(bus.eq.low),'an idle EQ is not fed');
  assert.ok(bus.compIn.connections.includes(bus.dry));
  assert.ok(!bus.compIn.connections.includes(bus.compressor),'an idle compressor is not fed');
  assert.ok(bus.dry.connections.includes(bus.limitIn));
@@ -350,21 +351,42 @@ test('a chain without a mix source carries its stem alone',()=>{
  assert.equal(bus.mixChain.gain.value,0);
 });
 
-test('a chain runs its effects in the order given, with the DC blocker after the last of distortion, phaser and delay',()=>{
+test('a chain runs its six effects in the order given, with the DC blocker after the last of distortion, phaser and delay',()=>{
  const source={connections:[],connect(target){source.connections.push(target)}};
  const bus=createMasterFxBus(fakeContext(),source);
  const follows=(from,to)=>from.connections.includes(to);
- bus.apply({order:['compressor','delay','distortion','limiter','phaser']});
- assert.deepEqual(bus.order(),['compressor','delay','distortion','limiter','phaser']);
+ assert.ok(follows(bus.delayOut,bus.chainSum)&&follows(bus.chainOut,bus.eq.input)&&follows(bus.eq.output,bus.compIn),'default: delay, DC blocker, EQ, compressor');
+ bus.apply({order:['compressor','delay','distortion','limiter','phaser','eq']});
+ assert.deepEqual(bus.order(),['compressor','delay','distortion','limiter','phaser','eq']);
  assert.ok(follows(bus.chainIn,bus.compIn)&&!follows(bus.chainIn,bus.distIn));
  assert.ok(follows(bus.limitIn,bus.delayIn)&&follows(bus.delayOut,bus.distIn)&&follows(bus.sum,bus.limitFeed));
- assert.ok(follows(bus.limitOut,bus.modIn)&&follows(bus.post,bus.chainSum)&&follows(bus.chainOut,bus.end));
- assert.ok(!follows(bus.limitIn,bus.limitFeed)&&!follows(bus.limitOut,bus.end)&&!follows(bus.sum,bus.modIn),'the old wires are gone');
+ assert.ok(follows(bus.limitOut,bus.modIn)&&follows(bus.post,bus.chainSum)&&follows(bus.chainOut,bus.eq.input)&&follows(bus.eq.output,bus.end));
+ assert.ok(!follows(bus.limitIn,bus.limitFeed)&&!follows(bus.limitOut,bus.end)&&!follows(bus.sum,bus.modIn)&&!follows(bus.eq.output,bus.compIn),'the old wires are gone');
+ bus.apply({order:['eq','distortion','phaser','delay','compressor','limiter']});
+ assert.ok(follows(bus.chainIn,bus.eq.input)&&follows(bus.eq.output,bus.distIn)&&follows(bus.chainOut,bus.compIn),'the EQ first: it feeds the distortion');
+ bus.apply({order:['compressor','delay','distortion','limiter','phaser']});
+ assert.deepEqual(bus.order(),['eq','compressor','delay','distortion','limiter','phaser'],'an order from before the EQ: the EQ goes before its compressor');
  bus.apply({});
- assert.ok(follows(bus.chainIn,bus.distIn)&&follows(bus.chainOut,bus.compIn)&&follows(bus.limitOut,bus.end),'no order: the default');
+ assert.ok(follows(bus.chainIn,bus.distIn)&&follows(bus.chainOut,bus.eq.input)&&follows(bus.eq.output,bus.compIn)&&follows(bus.limitOut,bus.end),'no order: the default');
  // Bypassed, the last effect stays off the output in any order.
- bus.apply({input:{keys:false,drums:false},order:['limiter','compressor','delay','phaser','distortion']});
+ bus.apply({input:{keys:false,drums:false},order:['limiter','compressor','eq','delay','phaser','distortion']});
  assert.ok(follows(bus.sum,bus.chainSum)&&!follows(bus.chainOut,bus.end));
+});
+
+test('the bus applies its chain\'s EQ and passes Listen on',()=>{
+ const bus=createMasterFxBus(fakeContext(),{connect(){}});
+ assert.equal(bus.eq.input.connections.includes(bus.eq.low),false);
+ bus.apply({eq:{enabled:true,midGain:-6}});
+ assert.equal(bus.eq.mid.gain.value,-6);
+ assert.ok(bus.eq.input.connections.includes(bus.eq.low));
+ bus.setStemsAvailable(true);
+ assert.equal(bus.eq.mid.gain.value,-6,'re-applied settings keep the EQ');
+ bus.setEqListen('mid');
+ assert.equal(bus.eq.listening(),'mid');
+ bus.setEqListen(null);
+ assert.equal(bus.eq.listening(),null);
+ bus.apply({});
+ assert.equal(bus.eq.input.connections.includes(bus.eq.low),false,'a chain without an EQ: off');
 });
 
 // EQ stage (agents/fx-eq-plan.md, E3).

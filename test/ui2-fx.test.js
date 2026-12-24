@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText} from '../src/ui2/fx-logic.js';
+import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
 import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../src/fx-eq.js';
@@ -45,7 +45,7 @@ test('every #fxPanel control belongs to a chain, a lane or Bypass, and is named'
  assert.ok(!ids.includes('fxInputKeys')&&!ids.includes('fxInputDrums'),'the Input switch is gone');
 });
 
-test('chains: Synth and Drums have the five effects, Master the compressor and limiter and no solo',()=>{
+test('chains: Synth and Drums have the six effects, Master the compressor and limiter and no solo',()=>{
  assert.deepEqual(FX_CHAINS.map(c=>c.key),['synth','drums','master']);
  assert.deepEqual(FX_SECTIONS.map(s=>s.key),FX_EFFECTS);
  for(const key of ['synth','drums']){
@@ -70,6 +70,7 @@ test('delay text: the sum of what the switched-on effects add',()=>{
  assert.equal(ms(fxDelayText(synth,{})),0);
  assert.equal(ms(fxDelayText(synth,{distortion:true,compressor:true})),FX_EFFECT_LATENCY_MS.distortion+FX_EFFECT_LATENCY_MS.compressor);
  assert.equal(ms(fxDelayText(master,{distortion:true,limiter:true})),FX_EFFECT_LATENCY_MS.limiter,'an effect the stage lacks adds nothing');
+ assert.equal(ms(fxDelayText(synth,{eq:true})),0,'the EQ adds none');
 });
 
 test('compact value text is shorter and keeps the number',()=>{
@@ -87,7 +88,7 @@ test('controls ⇄ chains: the page starts at the defaults, and a written chain 
  next.drums.level=-6;
  next.drums.delay={enabled:true,sync:false,division:0.5,timeMs:250,feedback:0.4,mix:0.25};
  next.drums.distortion.voice='fuzz';
- next.drums.order=['limiter','compressor','delay','phaser','distortion'];
+ next.drums.order=['limiter','compressor','eq','delay','phaser','distortion'];
  next.master.limiter={enabled:true,input:3,ceiling:-1,release:200};
  next.master.level=1.5;
  next.synth.phaser.stereo=true;
@@ -154,10 +155,21 @@ test('EQ controls: both chains have them in the store, the master stage has none
  assert.equal($('fxMasterEqEnabled'),undefined);
  assert.equal(controls.some(c=>c.id.startsWith('fxMasterEq')),false);
  for(const item of ranges)assert.equal(typeof MASTER_FX_RANGE_FORMATS['fx'+item.id],'function',item.id);
- assert.equal(FX_SECTIONS.includes(FX_EQ_SECTION),false,'not on the page until the EQ joins the chain');
+ assert.equal(FX_SECTIONS.indexOf(FX_EQ_SECTION),3,'between the delay and the compressor');
+ assert.equal(FX_EQ_SECTION.meter,false);
+ assert.equal(fxSpokenTitle(FX_EQ_SECTION),'EQ');
+ assert.equal(fxSpokenTitle(FX_SECTIONS[0]),'distortion');
  const ids=fxControlIds();
  assert.ok(ids.change.includes('fxEqEnabled')&&ids.change.includes('fxDrumsEqEnabled'));
  for(const item of ranges)assert.ok(ids.input.includes('fx'+item.id)&&ids.input.includes('fxDrums'+item.id),item.id);
+});
+
+test('level meters: only the compressor and the limiter show one after the effect; the page sizes each section from its faders',()=>{
+ assert.deepEqual(FX_SECTIONS.filter(section=>section.meter!==false).map(section=>section.key),['compressor','limiter']);
+ const page=read('src/ui2/page-fx.js');
+ assert.match(page,/setProperty\('--fx-faders',String\(spec\.faders\.length\)\)/);
+ assert.match(page,/classList\.toggle\('has-meter',spec\.meter!==false\)/);
+ assert.match(read('src/ui2/pages.css'),/\.ss-fx-sec\{flex:var\(--fx-faders,1\) 1 /);
 });
 
 test('EQ controls: each range in index.html matches the EQ\'s own range, step and default',()=>{

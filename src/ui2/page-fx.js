@@ -17,8 +17,8 @@ import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
 import {createInputGroup} from './fx-input.js?v=__BUILD_ID__';
-import {FX_CHAINS,compactValue,fxChainSections,fxDelayText} from './fx-logic.js?v=__BUILD_ID__';
-import {placeFxEffect} from '../fx-chains.js?v=__BUILD_ID__';
+import {FX_CHAINS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle} from './fx-logic.js?v=__BUILD_ID__';
+import {FX_EFFECTS,placeFxEffect} from '../fx-chains.js?v=__BUILD_ID__';
 import {FX_ORDER_ID,FX_TRIM_ID,readFxOrderDom} from '../fx-chains-dom.js?v=__BUILD_ID__';
 
 function el(doc,tag,className='',text=''){
@@ -132,7 +132,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   lane.shown=text;
   const focused=doc.activeElement;
   const nodes=[];
-  for(let i=0;i<5;i++){
+  for(let i=0;i<FX_EFFECTS.length;i++){
    const holder=lane.holders[keys[i]];
    if(i){const a=arrow(doc);if(!holder)a.classList.add('is-none');nodes.push(a)}
    nodes.push(holder??el(doc,'span','ss-fx-chip ss-fx-chip--none'));
@@ -166,7 +166,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   }
   lane.append(ms);
   const order=el(doc,'div','ss-fx-lane__order');
-  // The effect buttons; showOrder() places them, in five slots in every lane, so the Master's
+  // The effect buttons; showOrder() places them, in six slots in every lane, so the Master's
   // two buttons are as wide as the others.
   const holders={};
   for(const section of fxChainSections(chain)){
@@ -177,7 +177,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
    // A proxy for the effect's own switch in #fxNatives: it mirrors #box both ways.
    chip.type='checkbox';chip.checked=box.checked;
    holder.append(chip);
-   const skin=keep(mountLedToggle(chip,{label:section.short,name:chain.title+' '+section.title.toLowerCase()+' on',className:'ss-led ss-fx-chip',doc}));
+   const skin=keep(mountLedToggle(chip,{label:section.short,name:chain.title+' '+fxSpokenTitle(section)+' on',className:'ss-led ss-fx-chip',doc}));
    chip.addEventListener('change',()=>{
     if(box.checked===chip.checked)return;
     box.checked=chip.checked;
@@ -237,19 +237,25 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   const part=parts[chain.key]={band,delay,note,row,input,sections:{}};
   for(const spec of fxChainSections(chain)){
    const module=createModule({title:spec.title,helpKey:'fx-'+spec.key,onHelp,doc});
-   module.element.setAttribute('aria-label',chain.title+' '+spec.title.toLowerCase());
+   module.element.setAttribute('aria-label',chain.title+' '+fxSpokenTitle(spec));
    if(spec.heading)module.head.querySelector('.ss-module__title').textContent=spec.heading;
    module.element.classList.add('ss-fx-sec','ss-fx-sec--'+spec.key);
-   module.element.style.setProperty('flex-grow',String(spec.faders.length+1));
+   // pages.css sizes the section from these, so every fader in a band is the same width.
+   module.element.style.setProperty('--fx-faders',String(spec.faders.length));
+   module.element.classList.toggle('has-meter',spec.meter!==false);
    row.append(module.element);
    const state=part.sections[spec.key]={module,spec};
    const top=el(doc,'div','ss-fx-top');
    const faders=el(doc,'div','ss-fx-faders');
    const body=el(doc,'div','ss-fx-body');
-   const meter=createMeter({cells:16,channels:2,label:chain.title+' '+spec.title.toLowerCase()+' output level, left and right',doc});
-   meter.element.classList.add('ss-fx-post');
-   body.append(faders,meter.element);
-   state.meter=meter;
+   body.append(faders);
+   // Only the compressor and the limiter show a level meter after the effect (spec.meter).
+   if(spec.meter!==false){
+    const meter=createMeter({cells:16,channels:2,label:chain.title+' '+fxSpokenTitle(spec)+' output level, left and right',doc});
+    meter.element.classList.add('ss-fx-post');
+    body.append(meter.element);
+    state.meter=meter;
+   }
    module.body.append(top,body);
    for(const item of spec.top){
     if(item.kind==='led'){
@@ -281,7 +287,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
     const range=$(chain.prefix+f.id);
     if(!range)continue;
     faders.append(range);
-    const fader=keep(mountFader(range,{label:f.label,color:chain.tint,format:v=>compactValue(MASTER_FX_RANGE_FORMATS['fx'+f.id](v)),spoken:MASTER_FX_RANGE_FORMATS['fx'+f.id],curve:f.curve??'linear',doc}));
+    const fader=keep(mountFader(range,{label:f.label,color:chain.tint,format:v=>compactValue(MASTER_FX_RANGE_FORMATS['fx'+f.id](v)),spoken:MASTER_FX_RANGE_FORMATS['fx'+f.id],curve:f.curve??'linear',defaultValue:f.defaultValue??null,doc}));
     if(f.id==='DelayTime')state.timeFader=fader.element;
    }
   }
@@ -330,6 +336,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
    const pre=levels.input?.[chain.key];
    if(parts[chain.key].input&&pre)parts[chain.key].input.set(pre[0],pre[1]);
    for(const [key,state] of Object.entries(parts[chain.key].sections)){
+    if(!state.meter)continue;
     const [l,r]=source.post[key]??[0,0];
     state.meter.set(meterDisplayFraction(l),meterDisplayFraction(r));
     if(!state.reduction)continue;

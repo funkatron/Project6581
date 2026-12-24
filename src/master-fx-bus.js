@@ -565,12 +565,13 @@ export function createMasterFxBus(context,source){
  const drumsDry=stereoGain(context);
  const output=stereoGain(context);
  const dynamics=createDynamics(context);
+ const eq=createEqStage(context);
  const {compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut}=dynamics;
  // Where each effect starts and ends. The DC blocker ('dc') follows the last of the distortion,
  // phaser and delay, wherever the order puts them.
  const stages={
   distortion:{in:both.distIn,out:both.sum},phaser:{in:both.modIn,out:both.post},delay:{in:both.delayIn,out:both.delayOut},
-  dc:{in:both.chainSum,out:both.chainOut},compressor:{in:compIn,out:limitIn},limiter:{in:limitFeed,out:limitOut}
+  dc:{in:both.chainSum,out:both.chainOut},eq:{in:eq.input,out:eq.output},compressor:{in:compIn,out:limitIn},limiter:{in:limitFeed,out:limitOut}
  };
  // The end of the chain: the last effect feeds it only while the chain is in use, so an unused
  // chain does not run. Its gain dips while the effects are rewired.
@@ -661,6 +662,7 @@ export function createMasterFxBus(context,source){
   drumsChain.gain.setValueAtTime(route.drumsChain,now);
   drumsDry.gain.setValueAtTime(route.drumsDry,now);
   dynamics.apply(fx);
+  eq.apply(settings?.eq);
  }
  function setStemsAvailable(available){
   const next=available===true;
@@ -684,7 +686,7 @@ export function createMasterFxBus(context,source){
   else time.setValueAtTime(next,now);
  }
  return {
-  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,eq,setEqListen:band=>eq.listen(band),setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
   compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
   distIn:both.distIn,modIn:both.modIn,delayIn:both.delayIn,delayOut:both.delayOut,

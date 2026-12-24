@@ -431,8 +431,9 @@ Widths from `src/ui2/pages.css`, in the design’s units (1 unit is 1 px at 1366
 | The five effect sections together, today | about 914 |
 | One fader today | about 38 |
 | The six sections together, with the EQ (one more gap) | about 908 |
-| The EQ section, as wide as Dist | about 180 |
-| One fader with the EQ in the row | about 30 |
+| The EQ section, as wide as Dist (not built: see E4) | about 180 |
+| One fader with the EQ in the row (planned) | about 30 |
+| One fader as built in E4, without the Dist, Phaser and Delay meters | 34 |
 
 ### Lane (`src/ui2/page-fx.js`)
 
@@ -568,6 +569,17 @@ E0, the art board, is done. Twelve steps are left, E1 to E11 and E5b, one pull r
 ### E4. The EQ joins the chain (`feat:`)
 
 This is the step where the EQ becomes the sixth effect: in the order, in the audio, in the lanes and in the bands.
+
+**Built 2026-12-24, with one change to the page (Edward).** With six sections in a row the faders came out 28 wide and their names ran into each other. Edward’s decision: Dist, Phaser and Delay lose their level meter (Comp and Limiter keep theirs), and the room goes to the faders, which are the same width in every section of the Synth and Drums bands. What was built instead of the `flex-grow:6` rule below:
+
+- `src/ui2/fx-logic.js`: the distortion, phaser and delay entries of `FX_SECTIONS` have `meter:false`, like the EQ.
+- `src/ui2/page-fx.js`: each section gets the custom property `--fx-faders` (its number of faders) and the class `has-meter` when it has a meter. The inline `flex-grow` is gone.
+- `src/ui2/pages.css`: `.ss-fx-sec{flex:var(--fx-faders,1) 1 calc(18 * var(--u))}`, and 40 for `.has-meter`. So a section is as wide as its faders need and every fader is the same width: 34 at 1366 x 1024, measured in headless Chrome (it was 28 to 37 before).
+- Three sections are a little wider than their faders need. Phaser is 8 wider and Delay 18, so the Mode list shows “Flanger” and the Rate list “1/16D” whole. Comp is 20 wider, with its faders 8 apart, because “Thresh” and “Makeup” are wider than a fader.
+- Stereo and Sync are the small switch, lamp over name (Edward chose to shrink the switch).
+- The EQ section is as wide as its three faders (about 120), not as wide as Dist. The mini curve of E7 is 150 wide on board G, so E7 has to size the curve to the section or widen the section.
+- The FX meter worklet still measures the taps after Dist, Phaser and Delay. Nothing on the page shows them now. Removing those taps is a possible follow-up; it would change `FX_METER_TAPS` and the worklet’s inputs.
+- Not checked in this step: `node scripts/ui2-a11y-audit.mjs`, WebKit, and the iPad.
 
 - **Needs:** E1, E2 and E3.
 - **Files:** `src/fx-chains.js`, `src/master-fx-bus.js`, `src/fx-probe.js`, `index.html`, `src/ui2/fx-logic.js`, `src/ui2/page-fx.js`, `src/ui2/pages.css`, `src/ui-help-content.js`; `test/fx-chains.test.js`, `test/master-fx-bus.test.js`, `test/fx-probe.test.js`, `test/diagnostic-context.test.js`, `test/ui2-fx.test.js`; `docs/ipad-ui2-qa.md`, `agents/ui2-control-inventory.md`.
