@@ -9,3 +9,6 @@ vendor/libresidfp/
 apps/desktop/app-web/
 apps/desktop/dist/
 apps/desktop/test-results/
+
+# The iPad app: its staged copy. apps/ipad/ios/.gitignore covers what Capacitor copies into the Xcode project.
+apps/ipad/www/

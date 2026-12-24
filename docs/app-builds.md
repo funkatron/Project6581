@@ -6,9 +6,9 @@ Project6581 is planned to ship as three builds of the same app:
 | --- | --- | --- | --- |
 | Website | GitHub Pages, as today | `web` | Live |
 | Desktop app | Linux, Windows and Mac (Electron) | `desktop` | Builds exist; not yet released |
-| iPad app | The App Store (Capacitor) | `ipad` | Not started. It needs a MIDI bridge first, because iPad web views have no Web MIDI |
+| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned. Saving files, MIDI and the backup of saved sounds are not built yet |
 
-The staging step, the desktop app with its installers, and the workflow that builds and uploads them exist today. The layout follows PETSCII Graphics Lab's app builds.
+The staging step, the desktop app with its installers, the iPad shell, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
 
 ## What a staged build is
 
@@ -129,16 +129,81 @@ Builds made with **publish** off are unsigned, so macOS blocks a downloaded copy
 
 If no window opens, start it from Terminal to see its messages: `/Applications/Project6581.app/Contents/MacOS/Project6581 --enable-logging`. A line starting `sandbox_extension_issue_file failed` is harmless.
 
+## The iPad app
+
+The iPad shell lives in `apps/ipad/`. It is a Capacitor 8 project: a small native app that shows the staged build in the system web view, at its own address `capacitor://localhost/`. It is iPad only, landscape only, and needs iPadOS 16.4 or later.
+
+| In `apps/ipad/` | What it is |
+| --- | --- |
+| `package.json`, `package-lock.json` | Capacitor 8.7.1 and the Filesystem and Share plugins, at fixed versions. The version stays `0.0.0`; builds take theirs from the repository `package.json` |
+| `capacitor.config.json` | The bundle ID `com.funkatron.project6581`, the name, and the web view settings |
+| `ios/` | The Xcode project, committed. Plugins come through Swift Package Manager; there is no CocoaPods step |
+| `www/` | The staged build. Git ignores it |
+
+| Setting | Value | Where |
+| --- | --- | --- |
+| Bundle ID | `com.funkatron.project6581` | `capacitor.config.json` and the Xcode project. Fixed after the first App Store upload |
+| Address | `capacitor://localhost/` | Capacitor's default. It owns the saved sounds: never set `ios.scheme` or a hostname after release |
+| Home Screen name | `Project6581` | `CFBundleDisplayName` in `ios/App/App/Info.plist` |
+| Orientation | Landscape left and right | `Info.plist` |
+| Background sound | `UIBackgroundModes` = `audio` | `Info.plist` |
+| Audio session | `.playback`, made active at launch and again after an interruption ends | `ios/App/App/AppDelegate.swift` |
+| Privacy manifest | No tracking, nothing collected | `ios/App/App/PrivacyInfo.xcprivacy` |
+| Icon and launch screen | Capacitor's placeholders | Replaced before the first TestFlight build |
+
+The `.playback` audio session is what lets the web view sound with the silent switch on and, with the `audio` background mode, carry on when the app is in the background.
+
+### Update the app inside the Xcode project
+
+Run this after changing the app's files, and before opening Xcode. It needs the compiled SID engine in `dist/`, as every staged build does.
+
+```sh
+npm ci --prefix apps/ipad && npm run sync --prefix apps/ipad
+```
+
+`sync` stages the app into `apps/ipad/www/` with `--channel ipad`, then copies it into `apps/ipad/ios/App/App/public/` (`cap sync ios`). It works on Linux as well as on a Mac.
+
+### Run it from Xcode (sigint)
+
+1. Get `dist/` without emsdk: open the latest `apps` run on GitHub, download **sid-engine** from its **Artifacts** list, and unzip it into the repository's `dist/` folder.
+2. Run the sync command above.
+3. Open `apps/ipad/ios/App/App.xcodeproj` in Xcode.
+4. Connect the iPad by cable and choose it as the run destination.
+5. In the **App** target's **Signing & Capabilities** tab, pick your team. A free Apple Account works; the install then stops opening after 7 days. Do not commit this change.
+6. Press **Run**. The first time, the iPad asks you to trust the developer in **Settings → General → VPN & Device Management**.
+
+To see the page's console and network requests, open Safari on the Mac and use **Develop → (the iPad) → Project6581**. The iPad needs **Settings → Apps → Safari → Advanced → Web Inspector** on.
+
+### Check the iPad app by hand
+
+| Check | Pass when |
+| --- | --- |
+| Engine files | In Safari's Web Inspector, `dist/residfp.wasm`, every `src/…-worklet.js` module and `src/sid-render-worker.js` load with no error |
+| Version | The footer build line shows this version and ends with `· iPad` |
+| Sound | Notes play with the silent switch on and off |
+| Threaded render | Prefs → Audio engine → Threaded render works, or its existing fallback message shows |
+| Layout | Landscape both ways; no rotation to portrait; nothing under the Home indicator |
+| Resume | Switch to another app and back: sound still works, or the "Enable audio" cover returns and works |
+| Background | Drums running, press Home: the drums keep playing in time for two minutes; Control Centre can pause them, if the system shows a control |
+| Interruption | Start a timer alarm or a call while the drums run; afterwards sound comes back, or the cover returns and works |
+
+If part of the app stops or drifts in the background while the drums carry on, note which part. That part is still timed from the page, and the fix is moving its timing into the audio worklet, not a change to the shell.
+
+Not working yet in the iPad app: saving files (recordings, diagnostics, exported banks), MIDI controllers, and the backup of saved sounds.
+
 ## Build and publish with GitHub Actions
 
-The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on GitHub's Linux, Windows and Mac machines, so no Mac or Windows computer is needed. It runs when started by hand.
+The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on GitHub's Linux, Windows and Mac machines and the iPad app on a Mac machine, so no Mac or Windows computer is needed. It runs when started by hand.
 
 ### Start a run
 
 1. On GitHub, open **Actions → apps → Run workflow**.
 2. Pick the branch or tag to build.
-3. Leave **publish** off for a test build. Turn it on to sign the Mac build and push the builds to itch.io.
-4. Download the finished builds from the run's **Artifacts** list: `desktop-linux`, `desktop-windows` and `desktop-mac`.
+3. Pick **target**: `desktop` (the default), `ipad` or `all`.
+4. Leave **publish** off for a test build. Turn it on to sign the Mac build and push the desktop builds to itch.io. The iPad build is always unsigned for now.
+5. Download the finished builds from the run's **Artifacts** list: `desktop-linux`, `desktop-windows`, `desktop-mac` and `ipad-unsigned`.
+
+`ipad-unsigned` holds `Project6581-<version>-unsigned.ipa`. Sideloadly or AltStore can sign it with a free Apple Account and install it on your own iPad; such an install stops opening after 7 days. Running from Xcode, above, is the simpler way on sigint.
 
 A publishing run stops for approval at the `stores` environment before each job that uses its secrets: the Mac build and the itch.io upload.
 
@@ -152,9 +217,10 @@ A pull request that changes the workflow file, `apps/`, `scripts/stage-app.mjs` 
 | desktop (Linux) | `.deb`, `.AppImage` | Smoke tests from source and on the packaged app |
 | desktop (Windows) | `.zip`, setup `.exe` | Smoke tests on the packaged app |
 | desktop (Mac) | universal `.zip`, `.dmg` | Smoke tests on the packaged app; when signed, `spctl` reports it notarized |
+| iPad | unsigned `.ipa` | The built app is iPad only and landscape only, has this version and bundle ID, iPadOS 16.4, the `audio` background mode, the privacy manifest, the SID engine and the iPad-stamped `index.html` |
 | push to itch.io | — | `butler status` lists the new builds |
 
-The SID engine is compiled once on Linux and handed to the three desktop jobs. `.github/actions/build-sid-wasm` holds those steps, with the same cache keys as `pages.yml`.
+The SID engine is compiled once on Linux and handed to the desktop and iPad jobs. `.github/actions/build-sid-wasm` holds those steps, with the same cache keys as `pages.yml`.
 
 ### itch.io channels
 
@@ -215,4 +281,5 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad app | Needs a Core MIDI bridge for controllers |
+| iPad: saving files, MIDI controllers, backup of saved sounds | The next steps of the iPad plan |
+| iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |
