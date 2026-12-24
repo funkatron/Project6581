@@ -148,6 +148,17 @@ button.ss-pop__tab{min-width:76px;height:44px;min-height:0;margin:0;padding:0 8p
 button.ss-pop__tab[aria-selected=true]{border-bottom-color:var(--accent)}
 button.ss-pop__tab:focus-visible{outline:2px solid var(--focus);outline-offset:calc(-1 * 2px)}
 .ss-pop__body{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+/* The arrow points at the control that opened the pop-up (every pop-up has one: Edward, 2026-12-24).
+   popup.js sets data-side and the offset along that edge. */
+.ss-pop__arrow{position:absolute;width:16px;height:16px;background:var(--bar);transform:rotate(45deg)}
+.ss-pop__arrow[hidden]{display:none}
+.ss-pop__arrow[data-side=top]{top:-8px}
+.ss-pop__arrow[data-side=bottom]{bottom:-8px}
+.ss-pop__arrow[data-side=left]{left:-8px}
+.ss-pop__arrow[data-side=right]{right:-8px}
+/* outside:'scrim': a clear layer over the pop-up's parent; a press on it only closes the pop-up. */
+.ss-pop__scrim{position:absolute;inset:0;z-index:59}
+.ss-pop__scrim[hidden]{display:none}
 /* Chain EQ (design system: Chain EQ; used from agents/fx-eq-plan.md step E6). */
 .ss-eq__curve{display:block;width:150px;height:44px;background:#1f1c19;border-radius:3px}
 .ss-eq__bands{display:flex;justify-content:space-around}

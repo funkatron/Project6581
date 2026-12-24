@@ -4,8 +4,9 @@
 // fader and the Pre-FX meter. Pop-up and FX page edit one value: the pop-up's fader is its own
 // range input that writes #fxDrumsTrim (the control the FX page adopts) and follows it.
 // Non-modal like the drum LFO pop-up (drum-sheet.js): Esc, Close or a tap outside closes it and
-// focus returns to the button.
-import {createCloseButton} from './popup.js?v=__BUILD_ID__';
+// focus returns to the button. That part is the shared pop-up (popup.js); the look and the place
+// are its own.
+import {createPopup} from './popup.js?v=__BUILD_ID__';
 import {formatSignedDb} from '../master-fx-format.js?v=__BUILD_ID__';
 import {onFxLevels} from '../fx-levels.js?v=__BUILD_ID__';
 import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
@@ -57,26 +58,27 @@ export function createDrumsTrimSheet({host,head,$=id=>globalThis.document.getEle
  const helpButton=head.querySelector('.ss-module__help');
  if(helpButton)helpButton.before(button);else head.append(button);
 
- const scrim=el(doc,'div','ss-pitchsheet__scrim ss-dsheet__scrim ss-dsheet__scrim--clear');
- scrim.hidden=true;
- const sheet=el(doc,'section','ss-dsheet ss-dsheet--pop ss-dtrim');
- sheet.setAttribute('role','dialog');
- sheet.setAttribute('aria-label',TITLE);
- sheet.hidden=true;
- sheet.tabIndex=-1;
- const top=el(doc,'div','ss-module__head ss-dsheet__head');
- const title=el(doc,'h2','ss-module__title ss-dsheet__title',TITLE);
  const help=el(doc,'button','ss-module__help','?');
  help.type='button';
  help.setAttribute('aria-label','Help: '+TITLE.toLowerCase());
- const close=createCloseButton(doc,'Close '+TITLE.toLowerCase());
- top.append(title,el(doc,'span','ss-dsheet__spacer'),help,close);
- const body=el(doc,'div','ss-dsheet__body ss-dtrim__body');
- const arrow=el(doc,'div','ss-picker__arrow ss-dsheet__arrow');
+ let stopLevels=null;
+ const popup=createPopup({anchor:button,title:TITLE,closeName:'Close '+TITLE.toLowerCase(),
+  classes:{root:'ss-dsheet ss-dsheet--pop ss-dtrim',head:'ss-module__head ss-dsheet__head',title:'ss-module__title ss-dsheet__title',body:'ss-dsheet__body ss-dtrim__body',
+   arrow:'ss-picker__arrow ss-dsheet__arrow',scrim:'ss-pitchsheet__scrim ss-dsheet__scrim ss-dsheet__scrim--clear'},
+  extras:[el(doc,'span','ss-dsheet__spacer'),help],arrow:true,mount:host,keep:true,outside:'scrim',place,
+  focus:()=>range,
+  onOpen(){
+   stopLevels=onFxLevels(levels=>{
+    const pre=levels.input?.drums;
+    if(pre)input.set(pre[0],pre[1]);
+   });
+  },
+  onClose(){
+   stopLevels?.();
+   stopLevels=null;
+  },doc,win});
+ const sheet=popup.element,body=popup.holder,arrow=popup.arrow;
  arrow.dataset.side='top';
- arrow.setAttribute('aria-hidden','true');
- sheet.append(top,body,arrow);
- host.append(scrim,sheet);
 
  // The pop-up's own fader: same range as #fxDrumsTrim, writes it and fires its events.
  const range=doc.createElement('input');
@@ -111,7 +113,6 @@ export function createDrumsTrimSheet({host,head,$=id=>globalThis.document.getEle
  $('fxPanel')?.addEventListener('change',sync);
  onPresetState(()=>sync());
 
- let stopLevels=null;
  function place(){
   if(!host.getBoundingClientRect||!sheet.getBoundingClientRect)return;
   const hostBox=host.getBoundingClientRect(),buttonBox=button.getBoundingClientRect(),size=sheet.getBoundingClientRect();
@@ -122,44 +123,18 @@ export function createDrumsTrimSheet({host,head,$=id=>globalThis.document.getEle
   if(spot.side)arrow.dataset.side=spot.side;
   arrow.style.setProperty('left',Math.max(12,Math.min(size.width-28,(buttonBox.left+buttonBox.right)/2-hostBox.left-spot.left-8))+'px');
  }
- const onDocKey=event=>{
-  if(event.key!=='Escape'||sheet.hidden)return;
-  event.preventDefault();
-  api.close();
- };
  button.addEventListener('click',()=>api.isOpen?api.close():api.open());
  help.addEventListener('click',()=>onHelp?.('drums-trim'));
- close.addEventListener('click',()=>api.close());
- scrim.addEventListener('click',()=>api.close());
- win?.addEventListener?.('resize',()=>{if(!sheet.hidden)place()});
 
  const api={
   button,element:sheet,
   open(){
    sync();
-   scrim.hidden=false;
-   sheet.hidden=false;
-   button.setAttribute('aria-expanded','true');
-   doc.addEventListener('keydown',onDocKey);
-   stopLevels=onFxLevels(levels=>{
-    const pre=levels.input?.drums;
-    if(pre)input.set(pre[0],pre[1]);
-   });
-   place();
-   range.focus?.();
+   popup.open();
   },
-  close(){
-   if(sheet.hidden)return;
-   sheet.hidden=true;
-   scrim.hidden=true;
-   button.setAttribute('aria-expanded','false');
-   doc.removeEventListener('keydown',onDocKey);
-   stopLevels?.();
-   stopLevels=null;
-   button.focus?.();
-  },
+  close(){popup.close()},
   refresh:sync,
-  get isOpen(){return !sheet.hidden}
+  get isOpen(){return popup.isOpen}
  };
  button.setAttribute('aria-expanded','false');
  sync();

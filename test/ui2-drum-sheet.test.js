@@ -10,19 +10,18 @@ test('the panel adopts the v1 drum LFO panel',()=>{
  const src=read('src/ui2/drum-sheet.js');
  assert.match(src,/\$\('drumLfoControls'\)/,'LFO: the drum LFO panel, id kept');
  // The drum LFO panel shows the selected bus: the v1 tab is selected before adopting.
- assert.match(src,/if\(kind==='lfo'\)\$\('drumBusTab'\+bus\)\?\.click\(\);\n   adopt\(\);/);
+ assert.match(src,/if\(kind==='lfo'\)\$\('drumBusTab'\+bus\)\?\.click\(\);\n\s+adopt\(\);/);
 });
 
-test('the panel re-adopts after v1 rebuilds, and closes by Esc from anywhere, Close or the scrim',()=>{
+test('the panel re-adopts after v1 rebuilds; closing is done by the shared pop-up (Esc from anywhere, Close or the scrim)',()=>{
  const src=read('src/ui2/drum-sheet.js');
  assert.match(src,/\{target:\$\('drumPanel'\),event:'drum-sids-rendered'\}/,'DRUMS: the drum cards rebuild');
  assert.match(src,/rebuilt\?\.target\?\.addEventListener\(rebuilt\.event,\(\)=>\{if\(kind!=='lfo'\)adopt\(\)\}\)/);
  assert.match(src,/addEventListener\('drum-lfo-rendered',\(\)=>\{if\(kind==='lfo'\)adopt\(\)\}\)/);
- assert.match(src,/doc\.addEventListener\('keydown',onDocKey\)/);
- assert.match(src,/doc\.removeEventListener\('keydown',onDocKey\)/);
- assert.match(src,/close\.addEventListener\('click',\(\)=>api\.close\(\)\)/);
- assert.match(src,/scrim\.addEventListener\('click',\(\)=>api\.close\(\)\)/);
- assert.match(src,/back\?\.focus\?\.\(\)/,'focus returns to the chip');
+ // Esc, Close, the scrim and focus back to the chip: createPopup, tested in ui2-popup.test.js.
+ assert.match(src,/createPopup\(\{/);
+ assert.match(src,/mount:host,keep:true,outside:'scrim'/);
+ assert.match(src,/popup\.open\(from\)/,'focus returns to the chip that opened it');
 });
 
 test('the DRUMS page opens the pitch sheet from Pitch and the panel from the LFO chip',()=>{
