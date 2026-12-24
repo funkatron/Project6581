@@ -236,6 +236,7 @@ SID playback + highlighted keyboard keys
 - [ ] Cache the **app shell, JS, and reSIDfp WASM** for genuine offline use after first successful install. Keep cache invalidation and deployment updates predictable; never serve an incompatible cached JS/WASM pair.
 - [ ] Ensure local user presets, imported banks, and saved recordings are easy to find, export and retain. Explain browser storage clearing and backup limitations.
 - [ ] Review app-like interaction details: startup/loading feedback, keyboard always accessible, clear unsaved-preset state, consistent navigation, touch targets and transport controls.
+- [ ] **Desktop app (Electron).** In place: the staging step, the shell in `apps/desktop/`, Linux, Windows and Mac installers, smoke tests, and the hand-started `apps` workflow that can push to itch.io ([docs/app-builds.md](docs/app-builds.md)). Open: the hands-on Linux check on Raiden, signing, the real icon, and the first release ([docs/release-checklist-apps.md](docs/release-checklist-apps.md)).
 - [ ] Evaluate **native wrappers** only where they deliver tangible benefits, especially reliable MIDI access on iPad, file import/export, audio sessions and background handling. Compare an iOS shell with desktop packaging before choosing a framework. Do not replace the existing lightweight web deployment by default.
 - [ ] Test offline launch, version upgrades, WAV/M4A sharing, iPad Files import/export and recovery after a suspended/resumed app session.
 

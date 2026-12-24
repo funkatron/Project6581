@@ -1,0 +1,267 @@
+# Builds the desktop app for Linux, Windows and Mac. When asked, pushes the builds to itch.io.
+# Started by hand only (Actions → apps → Run workflow). Nothing reaches a store until Edward
+# approves the run at the `stores` environment. See docs/app-builds.md and
+# docs/release-checklist-apps.md.
+#
+# A pull request that changes this file, the desktop app or the staging step also runs every
+# build job, unsigned and with no upload, so all three are checked before they merge.
+name: apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Sign the Mac build and push the desktop builds to itch.io (needs approval)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/apps.yml'
+      - '.github/actions/build-sid-wasm/**'
+      - 'apps/**'
+      - 'scripts/stage-app.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # True only for a hand-started run with publish ticked. Pull requests never sign or upload.
+  PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+
+jobs:
+  # The SID engine is compiled once, on Linux, and handed to each system's build: WebAssembly
+  # is the same file everywhere.
+  engine:
+    name: SID engine (WASM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: ./.github/actions/build-sid-wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sid-engine
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            dist/residfp.wasm
+            dist/sid-lab-capture.mjs
+            dist/sid-lab-capture.wasm
+
+  desktop-linux:
+    name: desktop (Linux)
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history: the build stamp works out the version from it (scripts/stamp-build.mjs).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sid-engine
+          path: dist
+      - run: npm ci --prefix apps/desktop
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Chromium's sandbox needs. Allow them
+      # for this job so the tests run with the sandbox on, as people's installs do.
+      - name: Allow the Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Desktop smoke tests
+        run: xvfb-run -a npm run test:desktop
+      - name: Build the .deb and AppImage
+        run: npm run dist --prefix apps/desktop -- --linux
+      # The same tests on the packaged app, so a file missing from the package or a broken
+      # resources path fails here rather than on someone's machine.
+      - name: Desktop smoke tests on the packaged app
+        env:
+          P6581_DESKTOP_EXECUTABLE: ${{ github.workspace }}/apps/desktop/dist/linux-unpacked/project6581
+        run: xvfb-run -a npm run test:desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          if-no-files-found: error
+          path: |
+            apps/desktop/dist/*.deb
+            apps/desktop/dist/*.AppImage
+
+  desktop-windows:
+    name: desktop (Windows)
+    needs: engine
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sid-engine
+          path: dist
+      - run: npm ci --prefix apps/desktop
+      # Unsigned for now. Signing with Azure Artifact Signing is added once that account exists.
+      - name: Build the zip and setup program
+        run: npm run dist --prefix apps/desktop -- --win
+      - name: Desktop smoke tests on the packaged app
+        env:
+          P6581_DESKTOP_EXECUTABLE: ${{ github.workspace }}\apps\desktop\dist\win-unpacked\project6581.exe
+        run: npm run test:desktop
+      - name: Note that the build is unsigned
+        if: env.PUBLISH == 'true'
+        shell: bash
+        run: echo "::warning::The Windows build is unsigned. Windows will warn people who open it."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          if-no-files-found: error
+          path: |
+            apps/desktop/dist/*.zip
+            apps/desktop/dist/*.exe
+
+  desktop-mac:
+    name: desktop (Mac)
+    needs: engine
+    runs-on: macos-26
+    timeout-minutes: 45
+    # Signing needs the secrets kept in the `stores` environment, so a publishing run waits here
+    # for approval. Other runs build unsigned and need no approval.
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true && 'stores' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sid-engine
+          path: dist
+      - run: npm ci --prefix apps/desktop
+      - name: Choose signed or unsigned
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ "$PUBLISH" = true ] && [ -n "$CSC_LINK" ] && [ -n "$ASC_KEY_P8" ]; then
+            echo "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+            echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+            echo "MAC_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            # Stops electron-builder looking for a signing identity in the runner's keychain.
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+            echo "MAC_SIGNED=false" >> "$GITHUB_ENV"
+            if [ "$PUBLISH" = true ]; then
+              echo "::warning::CSC_LINK or ASC_KEY_P8 is missing, so the Mac build is unsigned and not notarized. macOS will refuse to open it normally."
+            fi
+          fi
+      - name: Build the universal zip and disk image
+        env:
+          CSC_LINK: ${{ env.MAC_SIGNED == 'true' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ env.MAC_SIGNED == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_API_KEY_ID: ${{ env.MAC_SIGNED == 'true' && secrets.ASC_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ env.MAC_SIGNED == 'true' && secrets.ASC_ISSUER_ID || '' }}
+        # An unsigned build must not have these variables at all. electron-builder reads an empty
+        # CSC_LINK as a certificate path and stops with "not a file".
+        run: |
+          if [ "$MAC_SIGNED" != true ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_ID APPLE_API_ISSUER
+          fi
+          npm run dist --prefix apps/desktop -- --mac
+      - name: Check the signature and notarization
+        if: env.MAC_SIGNED == 'true'
+        run: |
+          result=$(spctl -a -vv apps/desktop/dist/mac-universal/*.app 2>&1)
+          echo "$result"
+          case "$result" in *accepted*"Notarized Developer ID"*) ;; *) echo "::error::The Mac app is not signed and notarized."; exit 1 ;; esac
+      # Find the .app electron-builder made, and the program inside it named by its Info.plist.
+      - name: Desktop smoke tests on the packaged app
+        run: |
+          shopt -s nullglob
+          apps=("$GITHUB_WORKSPACE"/apps/desktop/dist/mac-universal/*.app)
+          [ ${#apps[@]} -eq 1 ] || { echo "::error::Expected one .app in dist/mac-universal, found ${#apps[@]}."; exit 1; }
+          app="${apps[0]}"
+          program=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
+          export P6581_DESKTOP_EXECUTABLE="$app/Contents/MacOS/$program"
+          echo "Testing $P6581_DESKTOP_EXECUTABLE"
+          npm run test:desktop
+      - name: Remove the API key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-mac
+          if-no-files-found: error
+          path: |
+            apps/desktop/dist/*.zip
+            apps/desktop/dist/*.dmg
+
+  desktop-publish:
+    name: push to itch.io
+    needs: [desktop-linux, desktop-windows, desktop-mac]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: stores
+    env:
+      # The itch.io project, as account/project (for example someone/project6581).
+      # A repository variable: Settings → Secrets and variables → Actions → Variables.
+      ITCH_PROJECT: ${{ vars.ITCH_PROJECT }}
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the settings
+        run: |
+          missing=0
+          [ -n "$ITCH_PROJECT" ] || { echo "::error::Set the ITCH_PROJECT repository variable, for example someone/project6581."; missing=1; }
+          [ -n "$BUTLER_API_KEY" ] || { echo "::error::Add the BUTLER_API_KEY secret to the stores environment."; missing=1; }
+          exit $missing
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: builds
+      - name: Install butler
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/butler.zip" https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          echo "$RUNNER_TEMP/butler" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/butler/butler" -V
+      # One channel per kind of download. The itch.io app installs the linux, windows and mac
+      # channels; the .deb, setup program and disk image are for people buying from the web page.
+      - name: Sort the builds into channels
+        run: |
+          mkdir -p channels/linux channels/linux-deb channels/windows-installer channels/mac-dmg
+          cp builds/desktop-linux/*.AppImage channels/linux/
+          chmod +x channels/linux/*.AppImage
+          cp builds/desktop-linux/*.deb channels/linux-deb/
+          cp builds/desktop-windows/*.zip channels/windows.zip
+          cp builds/desktop-windows/*.exe channels/windows-installer/
+          cp builds/desktop-mac/*.zip channels/mac.zip
+          cp builds/desktop-mac/*.dmg channels/mac-dmg/
+          ls -R channels
+      - name: Push
+        run: |
+          version=$(node -p "require('./package.json').version")
+          butler push channels/linux "$ITCH_PROJECT:linux" --userversion "$version"
+          butler push channels/linux-deb "$ITCH_PROJECT:linux-deb" --userversion "$version"
+          butler push channels/windows.zip "$ITCH_PROJECT:windows" --userversion "$version"
+          butler push channels/mac.zip "$ITCH_PROJECT:mac" --userversion "$version"
+          butler push channels/windows-installer "$ITCH_PROJECT:windows-installer" --userversion "$version"
+          butler push channels/mac-dmg "$ITCH_PROJECT:mac-dmg" --userversion "$version"
+      - name: Show what itch.io now holds
+        run: butler status "$ITCH_PROJECT"
