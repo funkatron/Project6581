@@ -14,10 +14,14 @@ import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from
  * audio thread on the same device will be in the same region, not identical.
  */
 
+/** The EQ the probe measures: on, with all three bands doing work. */
+export const PROBE_EQ=Object.freeze({enabled:true,lowGain:-6,lowFreq:120,midGain:-6,midFreq:1000,midQ:1,highGain:3,highFreq:6000});
+
 /** Master FX settings with only the named effects on (phaser and flanger share one unit). */
 export function probeSettings(effects=[]){
  const fx=defaultMasterFx();
  for(const name of effects){
+  if(name==='eq'){fx.eq={...PROBE_EQ};continue}
   if(name==='flanger'){fx.phaser.enabled=true;fx.phaser.mode='flanger'}
   else fx[name].enabled=true;
  }
@@ -37,9 +41,10 @@ export const FX_PROBE_CASES=Object.freeze([
  {id:'delay',label:'Delay',effects:['delay']},
  {id:'compressor',label:'Compressor',effects:['compressor']},
  {id:'limiter',label:'Limiter',effects:['limiter']},
- {id:'all',label:'All on',effects:['distortion','phaser','delay','compressor','limiter']},
+ {id:'eq',label:'EQ',effects:['eq']},
+ {id:'all',label:'All on',effects:['distortion','phaser','delay','eq','compressor','limiter']},
  {id:'guard',label:'Output guard',effects:[],guard:true},
- {id:'full',label:'All on + guard',effects:['distortion','phaser','delay','compressor','limiter'],guard:true},
+ {id:'full',label:'All on + guard',effects:['distortion','phaser','delay','eq','compressor','limiter'],guard:true},
  // The real setup (create-residfp-audio.js): Synth chain on the keys, Drums chain on the drums,
  // the master stage on both, then the guard. 'current' is what the FX page holds now.
  {id:'setup-off',label:'Setup: all off',setup:'off',guard:true},
@@ -49,7 +54,7 @@ export const FX_PROBE_CASES=Object.freeze([
  {id:'parts',parts:true,guard:true}
 ]);
 
-const EFFECT_LABELS=Object.freeze({distortion:'Distortion',phaser:'Phaser',delay:'Delay',compressor:'Compressor',limiter:'Limiter'});
+const EFFECT_LABELS=Object.freeze({distortion:'Distortion',phaser:'Phaser',delay:'Delay',eq:'EQ',compressor:'Compressor',limiter:'Limiter'});
 const MASTER_EFFECTS=Object.freeze(['compressor','limiter']);
 const effectLabel=(chain,name)=>name==='phaser'&&chain.phaser.mode==='flanger'?'Flanger':EFFECT_LABELS[name];
 const keepOnly=(chain,names)=>{
@@ -106,6 +111,7 @@ export function setupChains(kind,current=null){
  const synth=defaultFxChain(),drums=defaultDrumsFxChain(),master=defaultMasterStage();
  if(kind==='all'){
   for(const chain of [synth,drums])for(const name of FX_EFFECTS)chain[name].enabled=true;
+  synth.eq={...PROBE_EQ};drums.eq={...PROBE_EQ};
   master.compressor.enabled=true;master.limiter.enabled=true;
  }
  return {synth,drums,master,align:false};
