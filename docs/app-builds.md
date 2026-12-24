@@ -196,6 +196,10 @@ To see the page's console and network requests, open Safari on the Mac and use *
 | MIDI clock | Clock from another app or device is followed and stays in time (check with a diagnostics export) |
 | Launchkey DAW mode | DAW mode turns on; the pad lights follow the drum sequencer; with Prefs → MIDI's screen option on, the Launchkey screen shows text. Every check in [MIDI controllers](midi-controllers.md) applies |
 | DAW mode after leaving | Switch to another app and back: DAW mode, the pad lights and the screen text are still right |
+| Bluetooth MIDI | Prefs → MIDI controller → Connection → **Bluetooth devices** opens the system's Bluetooth MIDI devices sheet (the first time, iPadOS asks to allow Bluetooth). Connect a Bluetooth MIDI keyboard there and tap **Done**: it appears in **MIDI input port** and plays |
+| Virtual port, from another app | With MIDI input on, choose **Other apps on this iPad** in **MIDI input port**. In a sequencer or keyboard app on the same iPad, choose the MIDI destination **Project6581** and play: Project6581 sounds, also while it is in the background |
+| Virtual port after relaunch | Close the app from the app switcher and reopen it: **MIDI input port** still shows **Other apps on this iPad** as the chosen port, and the other app still plays it |
+| Virtual port, outputs | **Project6581** does not appear among the app's own MIDI outputs; Launchkey DAW mode still finds its DAW port |
 | Backup, restore | Save a user preset and wait 5 seconds. In Safari's Web Inspector console run `localStorage.clear()`, then close the app from the app switcher and reopen it: the preset is back, and so are the Prefs settings |
 | Backup, leaving at once | Save another user preset and press Home straight away. Reopen the app, run `localStorage.clear()` in the console, close the app from the app switcher and reopen it: that preset is back too |
 | Backup, no message | Prefs → Audio engine shows no backup message under the SID engine status line |
@@ -236,6 +240,13 @@ controller ◀─ Core MIDI ◀─ MidiPlugin.swift ◀─ Capacitor ◀─ ipad
 | Time stamps | Clock sync reads `event.timeStamp`. The module measures the gap between the native clock and `performance.now()` (five round trips, the fastest wins) and adds it to each native time, so bridge delay changes when a message arrives but not its time stamp. It measures again each time the app returns to the foreground |
 
 `output.send` ignores its optional time stamp and always sends now; the app never passes one.
+
+Two more ways in, both only in the iPad app:
+
+| Part | What it does |
+| --- | --- |
+| Virtual port | `MidiPlugin.swift` creates a Core MIDI destination named `Project6581` (`MIDIDestinationCreateWithProtocol`) when MIDI opens. Other apps on the iPad send to it. The page gets it as one more input, marked `virtual`, which `ipad-midi.js` lists as **Other apps on this iPad**. Its unique ID is kept in `UserDefaults` (`midi.virtualPortUniqueID`) and asked for again at the next launch, so a remembered port still matches. It is never listed as an output |
+| Bluetooth MIDI | `ipad-midi.js` adds a **Bluetooth devices** row to Prefs → MIDI controller → Connection. Its button calls `showBluetooth({title})`, which presents the system's `CABTMIDICentralViewController` as a sheet with a **Done** button. A device connected there is an ordinary Core MIDI source, so it joins the port list through `portsChanged`. `Info.plist` carries `NSBluetoothAlwaysUsageDescription` |
 
 ### How the backup of saved sounds works in the iPad app
 

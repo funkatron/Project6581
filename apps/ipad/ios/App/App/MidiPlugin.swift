@@ -1,6 +1,8 @@
 import Foundation
 import Capacitor
+import CoreAudioKit
 import CoreMIDI
+import UIKit
 
 /// Core MIDI for the page. An iPad web view has no Web MIDI, so `src/platform/ipad-midi.js`
 /// builds `navigator.requestMIDIAccess` on top of this plugin (`Capacitor.Plugins.Midi`).
@@ -10,6 +12,11 @@ import CoreMIDI
 ///   now()             resolves {t}: the host clock in milliseconds, the clock message times use
 ///   send({id, data})  sends whole MIDI 1.0 messages, sysex included, to the destination with
 ///                     that unique ID, at once. No result: a failure is logged
+///   showBluetooth({title})  shows the system's Bluetooth MIDI devices sheet; resolves once it
+///                     is on screen. A device paired there becomes an ordinary source
+///
+/// The app also has a virtual port: a Core MIDI destination named "Project6581" that other
+/// apps on the iPad can send to. The page sees it as one more input, marked `virtual: true`.
 /// Events:
 ///   midiMessage  {id, messages: [{t, d}]}  messages from the source with that unique ID
 ///   portsChanged {inputs, outputs}         the port lists after a device came or went
@@ -21,12 +28,17 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "now", returnType: CAPPluginReturnPromise),
         // No promise: pad lights follow the sequencer, and a result per message would be waste.
-        CAPPluginMethod(name: "send", returnType: CAPPluginReturnNone)
+        CAPPluginMethod(name: "send", returnType: CAPPluginReturnNone),
+        CAPPluginMethod(name: "showBluetooth", returnType: CAPPluginReturnPromise)
     ]
 
     private static let clientName = "Project6581"
     private static let inputPortName = "in"
     private static let outputPortName = "out"
+    /// The name other apps show for the virtual port.
+    private static let virtualPortName = "Project6581"
+    /// Where the virtual port's unique ID is kept between launches (UserDefaults).
+    private static let virtualPortIDKey = "midi.virtualPortUniqueID"
     private static let messageEvent = "midiMessage"
     private static let portsEvent = "portsChanged"
     private static let millisecondsPerNanosecond = 1.0 / 1_000_000.0
@@ -54,6 +66,12 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     /// One decoder per source, so a sysex message split over packets is joined. Used only inside
     /// the receive block, which Core MIDI calls for one event list at a time.
     private var decoders: [MIDIUniqueID: MidiBytes.Decoder] = [:]
+    /// The virtual port other apps send to, and its unique ID. 0 until it exists.
+    private var virtualPort = MIDIEndpointRef()
+    private var virtualPortID: MIDIUniqueID = 0
+    /// The virtual port's own decoder, apart from `decoders`: its block may not run on the same
+    /// thread as the input port's block, and a dictionary must not change on two threads at once.
+    private var virtualPortDecoder = MidiBytes.Decoder()
 
     // MARK: - Methods the page calls
 
@@ -94,6 +112,33 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func showBluetooth(_ call: CAPPluginCall) {
+        let title = call.getString("title")
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController else {
+                call.reject("The app has no window to show Bluetooth devices in.")
+                return
+            }
+            guard presenter.presentedViewController == nil else {
+                call.resolve()
+                return
+            }
+            // The system's own list of Bluetooth MIDI devices. It scans, pairs and connects; a
+            // connected device then appears as a Core MIDI source like any other.
+            let devices = CABTMIDICentralViewController()
+            devices.title = title
+            devices.navigationItem.rightBarButtonItem = UIBarButtonItem(
+                barButtonSystemItem: .done, target: self, action: #selector(self.closeBluetooth))
+            let navigation = UINavigationController(rootViewController: devices)
+            navigation.modalPresentationStyle = .formSheet
+            presenter.present(navigation, animated: true) { call.resolve() }
+        }
+    }
+
+    @objc private func closeBluetooth() {
+        bridge?.viewController?.dismiss(animated: true)
+    }
+
     // MARK: - Core MIDI
 
     /// Sends whole MIDI 1.0 messages to one destination now. Returns what failed, or nil.
@@ -122,7 +167,8 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     private func findDestination(withID id: String) -> MIDIEndpointRef? {
         for index in 0..<MIDIGetNumberOfDestinations() {
             let endpoint = MIDIGetDestination(index)
-            if endpoint != 0 && String(MidiPlugin.uniqueID(of: endpoint)) == id { return endpoint }
+            // Never the app's own virtual port: what it receives comes back in as input.
+            if endpoint != 0 && !isVirtualPort(endpoint) && String(MidiPlugin.uniqueID(of: endpoint)) == id { return endpoint }
         }
         return nil
     }
@@ -153,7 +199,34 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         client = newClient
         inputPort = newPort
         outputPort = newOutputPort
+        createVirtualPort()
         return nil
+    }
+
+    /// Creates the destination other apps on the iPad can send to. MIDI works without it, so a
+    /// failure is only logged. Runs on `queue`, after `client` is set.
+    private func createVirtualPort() {
+        var endpoint = MIDIEndpointRef()
+        let status = MIDIDestinationCreateWithProtocol(client, MidiPlugin.virtualPortName as CFString, ._1_0, &endpoint) { [weak self] eventList, _ in
+            self?.receivedOnVirtualPort(eventList)
+        }
+        guard status == noErr else {
+            CAPLog.print("MIDI: no virtual port (MIDIDestinationCreateWithProtocol \(status)).")
+            return
+        }
+        // Core MIDI gives a new endpoint a new unique ID. The page remembers ports by ID, so
+        // ask for last launch's ID back. If another endpoint has taken it, the new one stays.
+        let defaults = UserDefaults.standard
+        if let saved = defaults.object(forKey: MidiPlugin.virtualPortIDKey) as? Int, let savedID = MIDIUniqueID(exactly: saved) {
+            MIDIObjectSetIntegerProperty(endpoint, kMIDIPropertyUniqueID, savedID)
+        }
+        virtualPortID = MidiPlugin.uniqueID(of: endpoint)
+        defaults.set(Int(virtualPortID), forKey: MidiPlugin.virtualPortIDKey)
+        virtualPort = endpoint
+    }
+
+    private func isVirtualPort(_ endpoint: MIDIEndpointRef) -> Bool {
+        return virtualPort != 0 && (endpoint == virtualPort || MidiPlugin.uniqueID(of: endpoint) == virtualPortID)
     }
 
     /// Connects sources that are new and forgets ones that have gone. Runs on `queue`.
@@ -187,21 +260,37 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Core MIDI's receive block: one event list from one source, on a Core MIDI thread.
     private func received(_ eventList: UnsafePointer<MIDIEventList>, _ sourceRefCon: UnsafeMutableRawPointer?) {
         let id = MIDIUniqueID(truncatingIfNeeded: Int(bitPattern: sourceRefCon))
+        let messages = MidiPlugin.messages(in: eventList, decoder: &decoders[id, default: MidiBytes.Decoder()])
+        deliver(messages, fromPortWithID: id)
+    }
+
+    /// The virtual port's receive block: one event list from another app, on a Core MIDI thread.
+    private func receivedOnVirtualPort(_ eventList: UnsafePointer<MIDIEventList>) {
+        let messages = MidiPlugin.messages(in: eventList, decoder: &virtualPortDecoder)
+        deliver(messages, fromPortWithID: virtualPortID)
+    }
+
+    /// The MIDI 1.0 messages in one event list, each with its time stamp, as the page takes them.
+    private static func messages(in eventList: UnsafePointer<MIDIEventList>, decoder: inout MidiBytes.Decoder) -> [[String: Any]] {
         var messages: [[String: Any]] = []
         for packet in eventList.unsafeSequence() {
-            let count = min(Int(packet.pointee.wordCount), MidiPlugin.maximumWords)
-            let time = MidiPlugin.hostTimeMs(packet.pointee.timeStamp)
+            let count = min(Int(packet.pointee.wordCount), maximumWords)
+            let time = hostTimeMs(packet.pointee.timeStamp)
             // Read only the words the packet says it has: packets in a list are packed end to end.
-            let first = UnsafeRawPointer(packet).advanced(by: MidiPlugin.wordsOffset).assumingMemoryBound(to: UInt32.self)
+            let first = UnsafeRawPointer(packet).advanced(by: wordsOffset).assumingMemoryBound(to: UInt32.self)
             let words = Array(UnsafeBufferPointer(start: first, count: count))
-            for bytes in decoders[id, default: MidiBytes.Decoder()].messages(fromWords: words) {
+            for bytes in decoder.messages(fromWords: words) {
                 messages.append(["t": time, "d": bytes.map { Int($0) }])
             }
         }
+        return messages
+    }
+
+    private func deliver(_ messages: [[String: Any]], fromPortWithID id: MIDIUniqueID) {
         guard !messages.isEmpty else { return }
         let data: [String: Any] = ["id": String(id), "messages": messages]
         // Capacitor's listener table is not thread-safe, and it evaluates JavaScript on the main
-        // queue anyway. The time stamp was taken above, so this hop does not change it.
+        // queue anyway. The time stamps were taken before this hop, so it does not change them.
         DispatchQueue.main.async { [weak self] in
             self?.notifyListeners(MidiPlugin.messageEvent, data: data)
         }
@@ -215,10 +304,16 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
             let source = MIDIGetSource(index)
             if source != 0 { inputs.append(MidiPlugin.describe(source)) }
         }
+        // To the page the virtual port is an input: other apps send to it, the app listens.
+        if virtualPort != 0 {
+            var description = MidiPlugin.describe(virtualPort)
+            description["virtual"] = true
+            inputs.append(description)
+        }
         var outputs: [[String: Any]] = []
         for index in 0..<MIDIGetNumberOfDestinations() {
             let destination = MIDIGetDestination(index)
-            if destination != 0 { outputs.append(MidiPlugin.describe(destination)) }
+            if destination != 0 && !isVirtualPort(destination) { outputs.append(MidiPlugin.describe(destination)) }
         }
         return ["inputs": inputs, "outputs": outputs]
     }

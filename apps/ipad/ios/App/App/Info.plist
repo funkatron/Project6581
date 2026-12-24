@@ -67,6 +67,8 @@
 	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Project6581 uses Bluetooth to connect MIDI keyboards and controllers.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {OFFSET_SAMPLES, PLUGIN_NAME, createMidiBridge, installIpadMidi} from '../src/platform/ipad-midi.js';
+import {setImmediate} from 'node:timers';
+import {
+  BLUETOOTH_BUTTON_ID, BLUETOOTH_ROW_ID, BLUETOOTH_STATUS_ID, OFFSET_SAMPLES, PLUGIN_NAME,
+  createMidiBridge, installIpadMidi, mountBluetoothRow,
+} from '../src/platform/ipad-midi.js';
 
 const LAUNCHKEY = {id: '101', name: 'Launchkey MK3 37 MIDI', manufacturer: 'Focusrite - Novation'};
 const DAW = {id: '102', name: 'Launchkey MK3 37 DAW', manufacturer: 'Focusrite - Novation'};
@@ -282,4 +286,106 @@ test('an unplugged output leaves the Map, fires onstatechange and refuses to sen
   assert.deepEqual(changes.slice(1), [['input', '101', 'connected'], ['output', '202', 'connected']]);
   access.outputs.get('202').send([0x90, 60, 100]);
   assert.deepEqual(plugin.sent, [{id: '202', data: [0x90, 60, 100]}]);
+});
+
+// Step I6: the virtual port and the Bluetooth devices button.
+
+const VIRTUAL = {id: '-900', name: 'Project6581', manufacturer: '', virtual: true};
+
+/** Just enough of a document for the Bluetooth row: elements with ids, children and listeners. */
+function prefsDocument({withMidiStatus = true} = {}) {
+  const byId = new Map();
+  function element(tag) {
+    const node = {
+      tag, children: [], parent: null, className: '', textContent: '', attributes: {}, listeners: [],
+      set id(value) { byId.set(value, node); }, get id() { return [...byId].find(([, found]) => found === node)?.[0] ?? ''; },
+      setAttribute(name, value) { node.attributes[name] = value; },
+      append(...nodes) { for (const child of nodes) { child.parent = node; node.children.push(child); } },
+      before(...nodes) {
+        const siblings = node.parent.children;
+        siblings.splice(siblings.indexOf(node), 0, ...nodes);
+        for (const sibling of nodes) sibling.parent = node.parent;
+      },
+      addEventListener(type, handler) { node.listeners.push({type, handler}); },
+      click() { return Promise.all(node.listeners.filter(({type}) => type === 'click').map(({handler}) => handler())); },
+    };
+    return node;
+  }
+  const group = element('div');
+  if (withMidiStatus) {
+    const status = element('p');
+    status.id = 'midiStatus';
+    group.append(status);
+  }
+  return {group, createElement: element, getElementById: id => byId.get(id) ?? null, visibilityState: 'visible', addEventListener() {}};
+}
+
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+test('the virtual port is an input with its ID, under a name of the app\'s own', async () => {
+  const plugin = fakePlugin({inputs: [LAUNCHKEY, VIRTUAL]});
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const access = await bridge.requestAccess();
+  const input = access.inputs.get(VIRTUAL.id);
+  assert.equal(input.type, 'input');
+  assert.notEqual(input.name, VIRTUAL.name);
+  assert.ok(input.name.length > 0);
+  assert.equal(access.inputs.get(LAUNCHKEY.id).name, LAUNCHKEY.name);
+  const received = [];
+  input.onmidimessage = event => received.push([...event.data]);
+  plugin.emit('midiMessage', {id: VIRTUAL.id, messages: [{t: 0, d: [0x90, 60, 100]}]});
+  assert.deepEqual(received, [[0x90, 60, 100]]);
+});
+
+test('a virtual port that arrives with a port change is renamed too', async () => {
+  const plugin = fakePlugin({inputs: [LAUNCHKEY]});
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const access = await bridge.requestAccess();
+  plugin.emit('portsChanged', {inputs: [LAUNCHKEY, VIRTUAL], outputs: []});
+  assert.notEqual(access.inputs.get(VIRTUAL.id).name, VIRTUAL.name);
+});
+
+test('the Bluetooth row sits above the MIDI status line, and its button opens the devices sheet', async () => {
+  const doc = prefsDocument(), shown = [];
+  const button = mountBluetoothRow({doc, plugin: {async showBluetooth(options) { shown.push(options); }}});
+  assert.equal(button, doc.getElementById(BLUETOOTH_BUTTON_ID));
+  assert.equal(button.type, 'button');
+  const ids = doc.group.children.map(child => child.id);
+  assert.deepEqual(ids, [BLUETOOTH_ROW_ID, BLUETOOTH_STATUS_ID, 'midiStatus']);
+  assert.equal(doc.getElementById(BLUETOOTH_STATUS_ID).textContent, '');
+  await button.click();
+  assert.equal(shown.length, 1);
+  assert.equal(doc.getElementById(BLUETOOTH_STATUS_ID).textContent, '');
+});
+
+test('a devices sheet that cannot open says so, and a later success clears it', async () => {
+  const doc = prefsDocument();
+  let fail = true;
+  const button = mountBluetoothRow({doc, plugin: {async showBluetooth() { if (fail) throw new Error('no window'); }}});
+  const status = doc.getElementById(BLUETOOTH_STATUS_ID);
+  await button.click();
+  assert.match(status.textContent, /no window/);
+  assert.equal(status.attributes.role, 'status');
+  fail = false;
+  await button.click();
+  assert.equal(status.textContent, '');
+});
+
+test('the Bluetooth row is added once, and not without the Prefs markup', () => {
+  const doc = prefsDocument(), plugin = {async showBluetooth() {}};
+  assert.ok(mountBluetoothRow({doc, plugin}));
+  assert.equal(mountBluetoothRow({doc, plugin}), null);
+  assert.equal(doc.group.children.length, 3);
+  assert.equal(mountBluetoothRow({doc: prefsDocument({withMidiStatus: false}), plugin}), null);
+  assert.equal(mountBluetoothRow({doc: fakeDocument(), plugin}), null);
+});
+
+test('installing MIDI in the app adds the Bluetooth row; outside the app it does not', async () => {
+  const inApp = prefsDocument();
+  assert.equal(installIpadMidi({nav: {}, capacitor: native(fakePlugin()), clock: fakeClock(), doc: inApp}), true);
+  assert.ok(inApp.getElementById(BLUETOOTH_BUTTON_ID));
+  const onWebsite = prefsDocument();
+  assert.equal(installIpadMidi({nav: {}, capacitor: {isNativePlatform: () => false}, clock: fakeClock(), doc: onWebsite}), false);
+  assert.equal(onWebsite.getElementById(BLUETOOTH_BUTTON_ID), null);
+  await settled();
 });
