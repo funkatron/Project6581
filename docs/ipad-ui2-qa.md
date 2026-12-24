@@ -173,7 +173,11 @@ Open DRUMS.
 - [ ] Faders are clearly taller than before, and taller again with the keyboard slim or hidden. The Drums lane and band are slate blue.
 - [ ] Lists (Mode, Rate) are the same height as the lists on SYNTH. Lane buttons M and S are still easy to hit at their smaller size.
 - [ ] The time under each chain name grows as effects are switched on, and is 0 ms with all off.
-- [ ] Meters move after each effect during playback; Reduction shows the compressor and limiter working.
+- [ ] Comp and Limiter have a level meter that moves during playback, and Reduction shows them working. Dist, Phaser, Delay and EQ have no meter.
+- [ ] Synth and Drums each show six effects: Dist, Phaser, Delay, EQ, Comp, Limiter. Every fader in the two bands is the same width, and no name or value touches the next one.
+- [ ] EQ: the chip drags to any place like the others, and its box moves with it. With the Synth EQ on, pulling Mid down thins the synth and leaves the drums alone; switching it on and off under a held note makes no click.
+- [ ] EQ: a double-tap on Low, Mid or High returns it to +0. A patch saved before the EQ loads with the EQ off, between Delay and Comp, and sounds as before.
+- [ ] Phaser: the Mode list shows Phaser or Flanger whole. Delay: the Rate list shows values such as 1/16D whole. Stereo and Sync are the small switches (lamp over name) and are still easy to hit.
 - [ ] Delay: Rate, Sync and all three faders are always in view. With Sync on, Time is dimmed; with Sync off, Rate is dimmed. Nothing moves.
 - [ ] The FX button by the keyboard switches every effect off (bands hatched) and back on to the same settings.
 - [ ] Save a patch with drums, change effects on all three, reload the patch: all three come back.

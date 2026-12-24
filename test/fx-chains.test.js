@@ -6,18 +6,32 @@ import {
 ,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB,fxSignalPath,placeFxEffect} from '../src/fx-chains.js';
 import {defaultMasterFx} from '../src/master-fx.js';
 import {defaultFxEq} from '../src/fx-eq.js';
-import {FX_EFFECT_LATENCY_MS,validateDrumsFxChain,validateFxChains} from '../src/fx-chains.js';
+import {FX_EFFECT_LATENCY_MS,bypassFxChains,validateDrumsFxChain,validateFxChains} from '../src/fx-chains.js';
 
 const withOn=(...names)=>{const fx=defaultMasterFx();for(const name of names)fx[name].enabled=true;return fx};
 
-test('order: the five effects, each once; missing is the default',()=>{
+test('order: the six effects, each once; missing is the default',()=>{
+ assert.deepEqual(FX_EFFECTS,['distortion','phaser','delay','eq','compressor','limiter']);
  assert.deepEqual(validateFxOrder(undefined),[...DEFAULT_FX_ORDER]);
  const reversed=[...FX_EFFECTS].reverse();
  assert.deepEqual(validateFxOrder(reversed),reversed);
  assert.notEqual(validateFxOrder(reversed),reversed,'a copy');
  assert.throws(()=>validateFxOrder(['delay']));
  assert.throws(()=>validateFxOrder(['delay','delay','phaser','compressor','limiter']));
+ assert.throws(()=>validateFxOrder(['delay','delay','phaser','eq','compressor','limiter']),RangeError,'six names with one twice');
+ assert.throws(()=>validateFxOrder(['distortion','phaser','delay','eq','compressor','limiter','eq']),RangeError,'seven names');
  assert.throws(()=>validateFxOrder('delay'));
+});
+
+test('order: one saved before the EQ (five names) gets the EQ right before its compressor',()=>{
+ assert.deepEqual(validateFxOrder(['distortion','phaser','delay','compressor','limiter']),[...DEFAULT_FX_ORDER]);
+ assert.deepEqual(validateFxOrder(['compressor','delay','distortion','limiter','phaser']),['eq','compressor','delay','distortion','limiter','phaser']);
+ assert.deepEqual(validateFxOrder(['limiter','delay','distortion','phaser','compressor']),['limiter','delay','distortion','phaser','eq','compressor']);
+ const older=['delay','phaser','distortion','compressor','limiter'];
+ validateFxOrder(older);
+ assert.equal(older.length,5,'the input is not changed');
+ assert.throws(()=>validateFxOrder(['distortion','phaser','delay','eq','limiter']),RangeError,'five names with the EQ: one is missing');
+ assert.deepEqual(validateFxChain({order:['delay','phaser','distortion','compressor','limiter']}).order,['delay','phaser','distortion','eq','compressor','limiter']);
 });
 
 test('chain: defaults are all off in the default order; values are checked',()=>{
@@ -51,8 +65,9 @@ test('latency: only the effects that are on count',()=>{
 });
 
 test('move: one step earlier or later, staying inside the chain',()=>{
- assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'delay',-1),['distortion','delay','phaser','compressor','limiter']);
- assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'delay',1),['distortion','phaser','compressor','delay','limiter']);
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'delay',-1),['distortion','delay','phaser','eq','compressor','limiter']);
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'delay',1),['distortion','phaser','eq','delay','compressor','limiter']);
+ assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'eq',1),['distortion','phaser','delay','compressor','eq','limiter']);
  assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'distortion',-1),[...DEFAULT_FX_ORDER]);
  assert.deepEqual(moveFxEffect(DEFAULT_FX_ORDER,'limiter',1),[...DEFAULT_FX_ORDER]);
  assert.throws(()=>moveFxEffect(DEFAULT_FX_ORDER,'reverb',1));
@@ -120,18 +135,21 @@ test('mute and solo: a muted chain is silent, a solo silences the other chain, t
  assert.deepEqual(fxOutputGains(null,null),{synth:1,drums:1,master:1});
 });
 
-test('signal path: the DC blocker follows the last of distortion, phaser and delay',()=>{
- assert.deepEqual(fxSignalPath(),['distortion','phaser','delay','dc','compressor','limiter']);
- assert.deepEqual(fxSignalPath(['compressor','delay','distortion','limiter','phaser']),['compressor','delay','distortion','limiter','phaser','dc']);
- assert.deepEqual(fxSignalPath(['phaser','compressor','limiter','delay','distortion']).at(-1),'dc');
+test('signal path: the DC blocker follows the last of distortion, phaser and delay, wherever the EQ is',()=>{
+ assert.deepEqual(fxSignalPath(),['distortion','phaser','delay','dc','eq','compressor','limiter']);
+ assert.deepEqual(fxSignalPath(['eq','distortion','phaser','delay','compressor','limiter']),['eq','distortion','phaser','delay','dc','compressor','limiter']);
+ assert.deepEqual(fxSignalPath(['compressor','delay','distortion','limiter','phaser','eq']),['compressor','delay','distortion','limiter','phaser','dc','eq']);
+ assert.deepEqual(fxSignalPath(['phaser','compressor','eq','limiter','delay','distortion']).at(-1),'dc');
 });
 test('placing an effect moves it to a position and keeps the others in order',()=>{
- const order=['distortion','phaser','delay','compressor','limiter'];
- assert.deepEqual(placeFxEffect(order,'limiter',0),['limiter','distortion','phaser','delay','compressor']);
- assert.deepEqual(placeFxEffect(order,'distortion',3),['phaser','delay','compressor','distortion','limiter']);
- assert.deepEqual(placeFxEffect(order,'delay',9),['distortion','phaser','compressor','limiter','delay']);
+ const order=['distortion','phaser','delay','eq','compressor','limiter'];
+ assert.deepEqual(placeFxEffect(order,'limiter',0),['limiter','distortion','phaser','delay','eq','compressor']);
+ assert.deepEqual(placeFxEffect(order,'distortion',3),['phaser','delay','eq','distortion','compressor','limiter']);
+ assert.deepEqual(placeFxEffect(order,'delay',9),['distortion','phaser','eq','compressor','limiter','delay']);
+ assert.deepEqual(placeFxEffect(order,'eq',0),['eq','distortion','phaser','delay','compressor','limiter']);
+ assert.deepEqual(placeFxEffect(placeFxEffect(order,'eq',0),'compressor',5).indexOf('eq'),0,'the EQ stays where it was put when the compressor moves');
  assert.deepEqual(placeFxEffect(order,'delay',2),order);
- assert.deepEqual(order,['distortion','phaser','delay','compressor','limiter'],'the input is not changed');
+ assert.deepEqual(order,['distortion','phaser','delay','eq','compressor','limiter'],'the input is not changed');
  assert.throws(()=>placeFxEffect(order,'reverb',0),RangeError);
 });
 
@@ -186,10 +204,19 @@ test('EQ data: a v6 preset migrates with an EQ on each chain it returns',()=>{
  assert.notEqual(both.synth.eq,both.drums.eq);
 });
 
-test('EQ data: the EQ adds no delay, is not in the order yet, and the master stage has none',()=>{
+test('EQ in the chain: no delay, in the order, covered by Bypass and by "is the chain in use"; the master stage has none',()=>{
  assert.equal(FX_EFFECT_LATENCY_MS.eq,0);
- assert.equal(FX_EFFECTS.includes('eq'),false);
- assert.equal(validateFxOrder(undefined).includes('eq'),false);
+ assert.equal(validateFxOrder(undefined).indexOf('eq'),3);
  assert.equal('eq' in validateFxChains(undefined).master,false);
  assert.equal('eq' in validateMasterStage({eq:{enabled:true}}),false);
+ const only=validateFxChain({eq:{enabled:true,midGain:-6}});
+ assert.equal(fxChainActive(only),true);
+ assert.equal(fxChainLatencyMs(only),0);
+ assert.equal(fxChainActive(validateFxChain({eq:{midGain:-6}})),false);
+ const chains={synth:only,drums:validateDrumsFxChain({eq:{enabled:true,highGain:3}}),master:defaultMasterStage()};
+ const off=bypassFxChains(chains);
+ assert.equal(off.synth.eq.enabled,false);
+ assert.equal(off.drums.eq.enabled,false);
+ assert.equal(off.synth.eq.midGain,-6,'settings stay');
+ assert.equal(chains.synth.eq.enabled,true,'the input is not changed');
 });
