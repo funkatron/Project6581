@@ -241,6 +241,9 @@ jobs:
       - name: Stage the app and copy it into the Xcode project
         run: npm run sync --prefix apps/ipad
       - run: xcodebuild -version
+      # The pure MIDI byte conversion, on the Mac itself: no simulator needed.
+      - name: MIDI byte conversion tests
+        run: swift test --package-path apps/ipad/ios/App/MidiCodec
       - name: Note that the build is unsigned
         if: env.PUBLISH == 'true'
         run: echo "::warning::The iPad build is unsigned and is not uploaded. TestFlight upload is not set up yet (docs/app-builds.md)."
