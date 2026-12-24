@@ -5,3 +5,7 @@ tmp/
 _site/
 vendor/libsidplayfp/
 vendor/libresidfp/
+# Staged app copies and app build output (docs/app-builds.md).
+apps/desktop/app-web/
+apps/desktop/dist/
+apps/desktop/test-results/
