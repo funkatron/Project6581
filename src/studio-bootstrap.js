@@ -6,8 +6,11 @@ import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.j
 import {createElementLookup,createStartupGuard,describeStartupError,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
 import {testHooksEnabled} from './studio-test-hooks.js?v=__BUILD_ID__';
 import {mountPreferencesDialog} from './studio-preferences-ui.js?v=__BUILD_ID__';
+import {installIpadSaving} from './platform/ipad-save.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
+ // iPad app only: download links save through the share sheet. Installed before any UI mounts.
+ installIpadSaving();
  // The trace exists before anything starts, so a failure anywhere (startup, a page module,
  // a later uncaught error) shows in Prefs → Diagnostics.
  const studioTrace=createStudioTraceLog();
