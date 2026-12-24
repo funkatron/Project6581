@@ -664,6 +664,28 @@ Carried over from the earlier version of this plan (slice Q3b; Edward, 2026-12-2
 
 Split from E5 (Edward, 2026-12-24). Nothing in E6 to E11 needs it, so it can be built at any time after E5.
 
+**Built 2026-12-24.** The four files were read first, and Edward decided three things:
+
+| Question | Decision |
+| --- | --- |
+| The pitch designer is a sheet over the SYNTH panel, not a pop-up at a button. | It stays a sheet with its own code. It already has the shared close button. |
+| Three pop-ups have an arrow and the shared one had none. | Every pop-up has an arrow. The EQ’s ADVANCED pop-up gets one in E6 (`arrow:true`). |
+| An outside tap only closes (drum pop-ups, Drums trim) or closes and acts (LFO picker, shared pop-up). | Each stays as it is. |
+
+What was built, in `src/ui2/popup.js`:
+
+- `createPopup(options)`: a pop-up that opens and closes many times. `openPopup(options)` is now `createPopup` plus `open()`, with the same result as before.
+- New options: `extras` (header elements before the close button), `arrow`, `classes` (the caller’s class names in place of the `ss-pop` ones), `mount` (the parent it lives in), `keep` (stays hidden in the parent between openings), `outside` (`'pass'` or `'scrim'`), `place` (the caller’s own placement), `focus`, `onOpen`, `label`.
+- New in the result: `head`, `heading`, `holder`, `closeButton`, `arrow`, `scrim`, `isOpen`, `anchor`, `open(from)`.
+- `popupArrow({anchor, spot, size})`: where the arrow goes for the shared placement. With an arrow the pop-up stands 12 from its anchor, not 6.
+- A press inside a list that a control in the pop-up opened (`.ss-popover`, on the page body) is not a press outside.
+
+The three callers keep their own class names, so their look is unchanged, and their own placement functions (`pickerPlacement`, `placeDrumSheet`, `placeTrimSheet`), which they pass as `place`. Closing, focus, `aria-expanded`, the scrim and re-placing on resize are the shared code. The drum pop-ups and Drums trim use `mount:host, keep:true, outside:'scrim'`, because the old controls they hold only work inside their panel.
+
+Checked in headless Chrome at 1366 x 1024 against `main`: the LFO picker, wave steps (DRUMS and SYNTH), drum LFO (SID 4 and SID 6) and Drums trim open at the same position and size, with the arrow and the close button in the same place and the same first focus; screenshots of three of them are pixel-identical. Esc, the close button and an outside tap close each as before, and focus returns as before. The one change: the LFO picker’s close button is named “Close LFO 1 target”, not “Close”. Not checked: the iPad, Raiden, WebKit.
+
+The original notes for this step:
+
 - **Read first, then write this step’s calls.** The four files were not read for this plan, and each has its own placement code today: the LFO picker sits right of its anchor with bottoms aligned (`src/ui2/lfo-picker.js`), the drum sheet uses `placeDrumSheet` with its lane column (`src/ui2/drum-sheet.js`), the drums trim sheet measures against its host (`src/ui2/drums-trim-sheet.js`), and the pitch designer is a sheet over the panel (`src/ui2/pitch-sheet.js`). Before coding, list for each what `openPopup` and `placePopup` must offer that they lack, and bring that list to Edward if it changes how any of them looks or opens.
 - **Files:** `src/ui2/lfo-picker.js`, `src/ui2/pitch-sheet.js`, `src/ui2/drum-sheet.js`, `src/ui2/drums-trim-sheet.js`, `src/ui2/popup.js`, their tests.
 - **Tests:** each one’s existing tests keep passing unchanged, apart from selectors for the header.
@@ -672,6 +694,7 @@ Split from E5 (Edward, 2026-12-24). Nothing in E6 to E11 needs it, so it can be 
 ### E6. ADVANCED pop-up with Hz and Q (`feat:`)
 
 - **Needs:** E4 and E5.
+- **Arrow (Edward, 2026-12-24):** open the pop-up with `arrow:true`, so it points at the ADVANCED button like every other pop-up.
 - **Files:** `src/ui2/fx-eq-view.js` (new), `src/ui2/page-fx.js`, `src/ui2/pages.css`, `test/fx-eq-view.test.js` (new), `scripts/browser-smoke.mjs`, `docs/ipad-ui2-qa.md`, `agents/ui2-control-inventory.md`.
 - **Calls:**
   - `export function mountEqSection({chain, module, $, doc, keep})` in `fx-eq-view.js`. `page-fx.js` calls it in the band loop for the section whose `spec.key` is `'eq'`, after the three gain faders are mounted.
