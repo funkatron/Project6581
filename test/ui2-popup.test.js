@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createFakeDocument,fire} from './fixtures/ui2-fake-dom.mjs';
-import {createCloseButton,openPopup,placePopup,POPUP_GAP,POPUP_MARGIN} from '../src/ui2/popup.js';
+import {createCloseButton,createPopup,openPopup,placePopup,popupArrow,POPUP_GAP,POPUP_MARGIN} from '../src/ui2/popup.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const VIEW={left:0,top:0,right:1366,bottom:1024};
@@ -131,14 +131,138 @@ test('openPopup: place() puts it inside the viewport from the measured boxes',()
  assert.equal(popup.element.style.getPropertyValue('top'),(1024-POPUP_MARGIN-420)+'px');
 });
 
+test('popupArrow: on the top edge under the middle of the anchor, kept off the corners, none when the pop-up covers the anchor',()=>{
+ const size={width:354,height:300},anchor=box(400,200,120,24);
+ assert.deepEqual(popupArrow({anchor,spot:{left:400,top:236},size}),{side:'top',offset:52});
+ assert.equal(popupArrow({anchor,spot:{left:100,top:236},size}).offset,354-28);
+ assert.equal(popupArrow({anchor,spot:{left:455,top:236},size}).offset,12);
+ assert.equal(popupArrow({anchor,spot:{left:400,top:100},size}),null);
+});
+
+function kept({outside='pass',place=null,focus=null}={}){
+ const doc=createFakeDocument(),host=doc.createElement('section'),anchor=doc.createElement('button'),other=doc.createElement('button');
+ const extra=doc.createElement('button'),inner=doc.createElement('input'),log=[];
+ doc.body.append(host,anchor,other);
+ const popup=createPopup({anchor,title:'Drums trim',extras:[extra],arrow:true,mount:host,keep:true,outside,place,focus:focus?()=>inner:null,
+  classes:{root:'sheet',scrim:'veil'},onOpen:p=>{log.push('open');p.holder.append(inner)},onClose:()=>log.push('close'),doc,win:{innerWidth:1366,innerHeight:1024}});
+ return {doc,host,anchor,other,extra,inner,log,popup};
+}
+
+test('createPopup, kept: it lives hidden in its parent, opens and closes many times, and keeps its body',()=>{
+ const {host,anchor,inner,log,popup}=kept();
+ assert.equal(popup.element.parentNode,host);
+ assert.equal(popup.element.hidden,true);
+ assert.equal(popup.isOpen,false);
+ assert.ok(popup.element.classList.contains('sheet')&&!popup.element.classList.contains('ss-pop'),'the class from the caller replaces the shared one');
+ for(let round=0;round<2;round++){
+  popup.open();
+  assert.equal(popup.isOpen,true);
+  assert.equal(popup.element.hidden,false);
+  assert.equal(anchor.getAttribute('aria-expanded'),'true');
+  popup.close();
+  assert.equal(popup.element.hidden,true);
+  assert.equal(popup.element.parentNode,host,'still in the page');
+  assert.ok(popup.holder.contains(inner),'the body keeps its nodes');
+  assert.equal(anchor.getAttribute('aria-expanded'),'false');
+ }
+ assert.deepEqual(log,['open','close','open','close']);
+});
+
+test('createPopup: header extras sit before the close button, and the arrow is part of the pop-up',()=>{
+ const {extra,popup}=kept();
+ const head=popup.head.children;
+ assert.equal(head[head.length-1],popup.closeButton);
+ assert.equal(head[head.length-2],extra);
+ assert.equal(popup.arrow.parentNode,popup.element);
+ assert.equal(popup.arrow.getAttribute('aria-hidden'),'true');
+});
+
+test('createPopup: focus goes where the caller says, and open(from) names the control focus returns to',()=>{
+ const {doc,other,inner,anchor,popup}=kept({focus:true});
+ popup.open(other);
+ assert.equal(doc.activeElement,inner);
+ assert.equal(popup.anchor,other);
+ assert.equal(other.getAttribute('aria-expanded'),'true');
+ fire(doc,'keydown',{key:'Escape'});
+ assert.equal(popup.isOpen,false);
+ assert.equal(doc.activeElement,other);
+ assert.equal(anchor.getAttribute('aria-expanded'),null);
+});
+
+test('createPopup, outside scrim: a press on the scrim closes it and returns focus; a press elsewhere on the page does not close it',()=>{
+ const {doc,host,anchor,other,popup}=kept({outside:'scrim'});
+ assert.equal(popup.scrim.parentNode,host);
+ assert.equal(popup.scrim.hidden,true);
+ popup.open();
+ assert.equal(popup.scrim.hidden,false);
+ const press=new Event('pointerdown');
+ Object.defineProperty(press,'target',{value:other});
+ doc.dispatchEvent(press);
+ assert.equal(popup.isOpen,true);
+ fire(popup.scrim,'click');
+ assert.equal(popup.isOpen,false);
+ assert.equal(popup.scrim.hidden,true);
+ assert.equal(doc.activeElement,anchor);
+});
+
+test('createPopup, outside pass: a press in a list opened from the pop-up is not a press outside',()=>{
+ const {doc,other,popup}=kept();
+ popup.open();
+ const inList=new Event('pointerdown');
+ Object.defineProperty(inList,'target',{value:{closest:selector=>selector==='.ss-popover'?{}:null}});
+ doc.dispatchEvent(inList);
+ assert.equal(popup.isOpen,true);
+ const out=new Event('pointerdown');
+ Object.defineProperty(out,'target',{value:other});
+ doc.dispatchEvent(out);
+ assert.equal(popup.isOpen,false);
+});
+
+test('createPopup: placement by the caller replaces the shared one, and only runs while open',()=>{
+ const calls=[],{popup}=kept({place:p=>calls.push(p.isOpen)});
+ popup.place();
+ assert.deepEqual(calls,[]);
+ popup.open();
+ popup.place();
+ assert.deepEqual(calls,[true,true]);
+ assert.equal(popup.element.style.getPropertyValue('left'),'');
+});
+
+test('openPopup with an arrow: it stands further from its anchor and the arrow points at the middle of the anchor',()=>{
+ const doc=createFakeDocument(),anchor=doc.createElement('button');
+ doc.body.append(anchor);
+ const popup=openPopup({anchor,title:'Synth EQ',arrow:true,body:doc.createElement('div'),doc,win:{innerWidth:1366,innerHeight:1024}});
+ anchor.rect=box(400,200,120,24);
+ popup.element.rect=box(0,0,354,300);
+ popup.place();
+ assert.ok(parseFloat(popup.element.style.getPropertyValue('top'))>224+POPUP_GAP);
+ assert.equal(popup.arrow.dataset.side,'top');
+ assert.equal(popup.arrow.style.getPropertyValue('left'),'52px');
+ assert.equal(popup.arrow.hidden,false);
+ anchor.rect=box(400,900,120,24);
+ popup.place();
+ assert.equal(popup.arrow.hidden,true,'no arrow when the pop-up had to cover its anchor');
+});
+
+test('the LFO picker, the drum pop-up and Drums trim are the shared pop-up; the pitch designer stays a sheet',()=>{
+ for(const file of ['lfo-picker.js','drum-sheet.js','drums-trim-sheet.js']){
+  const src=read('src/ui2/'+file);
+  assert.match(src,/createPopup\(\{/,file);
+  assert.doesNotMatch(src,/addEventListener\('(keydown|pointerdown)'/,file+' has no close handling of its own');
+ }
+ for(const file of ['drum-sheet.js','drums-trim-sheet.js'])assert.match(read('src/ui2/'+file),/mount:host,keep:true,outside:'scrim'/,file);
+ assert.doesNotMatch(read('src/ui2/pitch-sheet.js'),/createPopup/);
+});
+
 test('every close button in the app is the shared one',()=>{
  const html=read('index.html');
  const buttons=html.match(/<button[^>]*aria-label="Close[^"]*"[^>]*>/g)??[];
  assert.ok(buttons.length>=7,'the libraries, Preferences, the chord picker and Help');
  for(const button of buttons)assert.match(button,/class="ss-close"/,button);
+ // The pitch designer makes its own; the other three get theirs from createPopup.
  for(const file of ['lfo-picker','pitch-sheet','drum-sheet','drums-trim-sheet']){
   const src=read('src/ui2/'+file+'.js');
-  assert.match(src,/const close=createCloseButton\(doc/,file);
+  assert.match(src,file==='pitch-sheet'?/const close=createCloseButton\(doc/:/createPopup\(\{/,file);
   assert.doesNotMatch(src,/__close/,file);
  }
  for(const css of ['src/ui2/pages.css','src/ui2/shell.css','src/v1-base.css'])

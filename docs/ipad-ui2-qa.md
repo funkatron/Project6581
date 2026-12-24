@@ -96,6 +96,8 @@ Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the pag
 - [ ] Every fader an LFO reaches shows a band of its range in that colour; the band follows Depth, On, the target and the base value.
 - [ ] ▲ ▼ preset loads update all three LFOs; editing marks `*`.
 - [ ] VoiceOver: the picker is announced as a dialog; buttons read as toggle buttons with their state.
+- [ ] After the pop-ups moved onto shared code (EQ plan E5b): the LFO picker, wave steps (SYNTH and DRUMS), drum LFO and Drums trim open where they did before, each with its arrow. Each closes on ×, Esc (hardware keyboard) and an outside tap, and focus returns to the control that opened it. On DRUMS, an outside tap only closes the pop-up; on SYNTH, an outside tap on the LFO picker also acts on what was tapped.
+- [ ] In the drum LFO pop-up with Sync on, choosing from the Rate or Target list leaves the pop-up open.
 
 ## SYNTH: pitch envelope sheet and monitor (U3d)
 

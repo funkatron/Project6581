@@ -127,6 +127,14 @@ button.ss-pop__tab{min-width:calc(76 * var(--u));height:calc(44 * var(--u));min-
 button.ss-pop__tab[aria-selected=true]{border-bottom-color:var(--accent)}
 button.ss-pop__tab:focus-visible{outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:calc(-1 * max(1px, calc(2 * var(--u))))}
 .ss-pop__body{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:calc(8 * var(--u))}
+.ss-pop__arrow{position:absolute;width:calc(16 * var(--u));height:calc(16 * var(--u));background:var(--bar);transform:rotate(45deg)}
+.ss-pop__arrow[hidden]{display:none}
+.ss-pop__arrow[data-side=top]{top:calc(-8 * var(--u))}
+.ss-pop__arrow[data-side=bottom]{bottom:calc(-8 * var(--u))}
+.ss-pop__arrow[data-side=left]{left:calc(-8 * var(--u))}
+.ss-pop__arrow[data-side=right]{right:calc(-8 * var(--u))}
+.ss-pop__scrim{position:absolute;inset:0;z-index:59}
+.ss-pop__scrim[hidden]{display:none}
 .ss-eq__curve{display:block;width:calc(150 * var(--u));height:calc(44 * var(--u));background:#1f1c19;border-radius:calc(3 * var(--u))}
 .ss-eq__bands{display:flex;justify-content:space-around}
 button.ss-eq__band{position:relative;min-width:calc(44 * var(--u));height:calc(28 * var(--u));min-height:0;margin:0;padding:0 calc(6 * var(--u));border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:var(--radius-3);background:transparent;color:var(--ink-muted);box-shadow:none;font:700 calc(10 * var(--u))/1 var(--font-sans);cursor:pointer;touch-action:none}
