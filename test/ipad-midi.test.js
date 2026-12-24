@@ -5,15 +5,18 @@ import {OFFSET_SAMPLES, PLUGIN_NAME, createMidiBridge, installIpadMidi} from '..
 const LAUNCHKEY = {id: '101', name: 'Launchkey MK3 37 MIDI', manufacturer: 'Focusrite - Novation'};
 const DAW = {id: '102', name: 'Launchkey MK3 37 DAW', manufacturer: 'Focusrite - Novation'};
 const OTHER = {id: '-7', name: 'Clock box', manufacturer: ''};
+const LAUNCHKEY_OUT = {id: '201', name: 'Launchkey MK3 37 MIDI', manufacturer: 'Focusrite - Novation'};
+const DAW_OUT = {id: '202', name: 'Launchkey MK3 37 DAW', manufacturer: 'Focusrite - Novation'};
 
 /**
  * A native MIDI plugin that never touches hardware. `nativeTimes` are what now() resolves to,
  * in order; `emit` plays the part of Core MIDI sending an event to the page.
  */
 function fakePlugin({inputs = [LAUNCHKEY], outputs = [], nativeTimes = []} = {}) {
-  const listeners = new Map(), opened = [];
+  const listeners = new Map(), opened = [], sent = [];
   return {
-    opened, listeners,
+    opened, listeners, sent,
+    send(options) { sent.push(options); },
     async open(options) { opened.push(options); return {inputs, outputs}; },
     async now() { return {t: nativeTimes.length ? nativeTimes.shift() : 0}; },
     addListener(name, handler) { listeners.set(name, [...(listeners.get(name) ?? []), handler]); return {remove() {}}; },
@@ -208,4 +211,75 @@ test('in the app a MIDI permission query answers granted, and other queries go t
   installIpadMidi({nav: bare, capacitor: native(fakePlugin()), clock: fakeClock(), doc: fakeDocument()});
   assert.equal((await bare.permissions.query({name: 'midi'})).state, 'granted');
   await assert.rejects(bare.permissions.query({name: 'camera'}), TypeError);
+});
+
+test('outputs are listed in a Map, and send passes the port ID and a plain number array', async () => {
+  const plugin = fakePlugin({outputs: [LAUNCHKEY_OUT, DAW_OUT]});
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const access = await bridge.requestAccess({sysex: false});
+  assert.equal(access.outputs instanceof Map, true);
+  assert.deepEqual([...access.outputs.keys()], ['201', '202']);
+  const output = access.outputs.get('202');
+  assert.deepEqual({id: output.id, name: output.name, type: output.type, state: output.state},
+    {id: '202', name: DAW_OUT.name, type: 'output', state: 'connected'});
+  output.send(new Uint8Array([0x9F, 0x0C, 0x7F]));
+  output.send([0xB0, 0x07, 0x7F], 12345);
+  assert.deepEqual(plugin.sent, [{id: '202', data: [0x9F, 0x0C, 0x7F]}, {id: '202', data: [0xB0, 0x07, 0x7F]}]);
+  assert.equal(Array.isArray(plugin.sent[0].data), true);
+});
+
+test('sending sysex throws without sysex access and goes through with it', async () => {
+  const plugin = fakePlugin({outputs: [DAW_OUT]});
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const sysex = [0xF0, 0x00, 0x20, 0x29, 0xF7];
+  const plain = (await bridge.requestAccess({sysex: false})).outputs.get('202');
+  assert.throws(() => plain.send(sysex), {name: 'InvalidAccessError'});
+  assert.deepEqual(plugin.sent, []);
+  const allowed = (await bridge.requestAccess({sysex: true})).outputs.get('202');
+  allowed.send(sysex);
+  assert.deepEqual(plugin.sent, [{id: '202', data: sysex}]);
+  // The first access object still may not send it.
+  assert.throws(() => plain.send(sysex), {name: 'InvalidAccessError'});
+});
+
+test('sending data that is not bytes throws a TypeError and sends nothing', async () => {
+  const plugin = fakePlugin({outputs: [DAW_OUT]});
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const output = (await bridge.requestAccess()).outputs.get('202');
+  for (const data of [[0x90, 256, 0], [0x90, -1, 0], [0x90, 1.5, 0], [0x90, '60', 0], [0x90, NaN, 0]])
+    assert.throws(() => output.send(data), TypeError);
+  assert.deepEqual(plugin.sent, []);
+});
+
+test('incoming sysex reaches only an access that asked for sysex', async () => {
+  const plugin = fakePlugin();
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const plain = await bridge.requestAccess({sysex: false});
+  const allowed = await bridge.requestAccess({sysex: true});
+  const seen = [];
+  plain.inputs.get('101').onmidimessage = event => seen.push(['plain', event.data[0]]);
+  allowed.inputs.get('101').onmidimessage = event => seen.push(['allowed', event.data[0]]);
+  plugin.emit('midiMessage', {id: '101', messages: [{t: 1, d: [0xF0, 0x7E, 0xF7]}, {t: 2, d: [0xF8]}]});
+  assert.deepEqual(seen.filter(([who]) => who === 'plain'), [['plain', 0xF8]]);
+  assert.deepEqual(seen.filter(([who]) => who === 'allowed'), [['allowed', 0xF0], ['allowed', 0xF8]]);
+});
+
+test('an unplugged output leaves the Map, fires onstatechange and refuses to send; a new one joins', async () => {
+  const plugin = fakePlugin({inputs: [], outputs: [LAUNCHKEY_OUT, DAW_OUT]});
+  const bridge = createMidiBridge({plugin, clock: fakeClock(), doc: fakeDocument()});
+  const access = await bridge.requestAccess();
+  const daw = access.outputs.get('202');
+  const changes = [];
+  access.onstatechange = event => changes.push([event.port.type, event.port.id, event.port.state]);
+
+  plugin.emit('portsChanged', {inputs: [], outputs: [LAUNCHKEY_OUT]});
+  assert.deepEqual(changes, [['output', '202', 'disconnected']]);
+  assert.deepEqual([...access.outputs.keys()], ['201']);
+  assert.throws(() => daw.send([0x90, 60, 100]), {name: 'InvalidStateError'});
+  assert.deepEqual(plugin.sent, []);
+
+  plugin.emit('portsChanged', {inputs: [LAUNCHKEY], outputs: [LAUNCHKEY_OUT, DAW_OUT]});
+  assert.deepEqual(changes.slice(1), [['input', '101', 'connected'], ['output', '202', 'connected']]);
+  access.outputs.get('202').send([0x90, 60, 100]);
+  assert.deepEqual(plugin.sent, [{id: '202', data: [0x90, 60, 100]}]);
 });
