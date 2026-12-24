@@ -33,17 +33,36 @@ for (const engine of engines) {
     // FX, chain EQ (agents/fx-eq-plan.md, E6): ADV opens the ADVANCED pop-up inside the app's viewport for both
     // chains, with the keyboard drawer Full and Slim. Run first, while the starting patch is unchanged.
     await page.locator('#tabFx').click();
+    // E7: the mini curves are drawn on a fresh load, before any key is pressed.
+    await page.waitForFunction(() => [...document.querySelectorAll('.ss-fx .ss-eq__curve--mini')].length === 2 &&
+      [...document.querySelectorAll('.ss-fx .ss-eq__curve--mini')].every(canvas => canvas.width > 0 && canvas.height > 0), null, { timeout: 5000 });
+    // E7: the curve drawn is the curve heard. The maths agrees with the browser's own BiquadFilterNode within 0.1 dB.
+    const curveError = await page.evaluate(async () => {
+      const { biquadCoefficients, biquadGainDb, logFrequencies } = await import('./src/fx-eq-curve.js');
+      const context = new OfflineAudioContext(1, 1, 48000), frequencies = Float32Array.from(logFrequencies(32));
+      let worst = 0;
+      for (const [type, freq, gain, q] of [['peaking', 1000, -6, 1], ['lowshelf', 120, 6, 1], ['highshelf', 6000, -9, 1]]) {
+        const node = context.createBiquadFilter();
+        node.type = type; node.frequency.value = freq; node.gain.value = gain; node.Q.value = q;
+        const magnitude = new Float32Array(frequencies.length), phase = new Float32Array(frequencies.length);
+        node.getFrequencyResponse(frequencies, magnitude, phase);
+        const coefficients = biquadCoefficients(type, freq, gain, q, 48000);
+        frequencies.forEach((hz, i) => { worst = Math.max(worst, Math.abs(20 * Math.log10(magnitude[i]) - biquadGainDb(coefficients, hz, 48000))); });
+      }
+      return worst;
+    });
+    assert.ok(curveError < 0.1, 'EQ curve maths differs from BiquadFilterNode by ' + curveError + ' dB');
     const eqPop = () => page.evaluate(() => {
       const pop = document.querySelector('.ss-pop'), box = pop.getBoundingClientRect(), app = document.querySelector('main').getBoundingClientRect();
       return { inside: box.left >= app.left && box.top >= app.top && box.right <= app.right && box.bottom <= app.bottom,
-        faders: pop.querySelectorAll('.ss-fader input[type=range]').length };
+        faders: pop.querySelectorAll('.ss-fader input[type=range]').length, curve: pop.querySelector('canvas.ss-eq__curve--large')?.width > 0 };
     });
     const eqAdvanced = chain => page.locator('.ss-fx-band--' + chain + ' .ss-fx-sec--eq button[aria-haspopup="dialog"]');
     for (const drawer of ['Full', 'Slim']) {
       if (drawer === 'Slim') await page.locator('#ui2SlimToggle').click();
       for (const chain of ['synth', 'drums']) {
         await eqAdvanced(chain).click();
-        assert.deepEqual(await eqPop(), { inside: true, faders: 4 }, chain + ' EQ pop-up, keyboard ' + drawer);
+        assert.deepEqual(await eqPop(), { inside: true, faders: 4, curve: true }, chain + ' EQ pop-up, keyboard ' + drawer);
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.ss-pop').count(), 0, chain + ' EQ pop-up closes on Esc');
         assert.equal(await eqAdvanced(chain).evaluate(node => node === document.activeElement), true, 'focus back on ADV');
