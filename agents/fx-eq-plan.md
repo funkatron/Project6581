@@ -834,6 +834,7 @@ E5b hangs off E5 alone. E1 to E4 and E5 are two separate lines of work and can b
 
 ## Follow-ups (not planned)
 
+- **Restyle the dark blue dialogs to match the design system** (Edward, 2026-12-24). The preset, kit, sequence and groove libraries still have the old dark blue look from before the redesign (`.preset-dialog-header` and the dialog rules in `src/v1-base.css`). They should use the design system’s panel, header and control styles, as Preferences and Help do. Since E5 their close buttons are already the shared one.
 - **Bring the design system’s components in line with the app** (Edward, 2026-12-22). Several SID Studio v2 component previews no longer match the shipped app; the **TopBar** is one he noticed. For each component in the design system (`components/*/preview.html` and `bundle.css`), compare it with the live app at 1366 x 1024 and update the preview and its README to match the app, not the other way round. List each difference found in the pull request. Start with TopBar, then the FX page pieces (lanes, effect sections), Drawer and Fader.
 - The per-SID inserts ([fx-sid-inserts-plan.md](fx-sid-inserts-plan.md)) could use `createEqStage` with sweepable bands in place of their fixed 200 Hz, 1 kHz and 4 kHz bands. That needs Edward’s decision.
 - A Fit that suggests changes for both chains at once, each giving way by half.
