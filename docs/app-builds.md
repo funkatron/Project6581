@@ -118,6 +118,17 @@ The `.deb` sets up Chromium's sandbox itself: it installs an AppArmor profile wh
 | Restart | Quit and reopen: presets and settings are still there, and the window is where it was |
 | Upgrade | Installing a newer `.deb` over it keeps presets and settings |
 
+### Try an unsigned Mac build
+
+Builds made with **publish** off are unsigned, so macOS blocks a downloaded copy until its download flag is removed.
+
+1. Download **desktop-mac** from the `apps` run's **Artifacts** list.
+2. Open the `.dmg` and drag **Project6581** to **Applications**.
+3. In Terminal: `xattr -dr com.apple.quarantine /Applications/Project6581.app && open /Applications/Project6581.app`
+4. Work through the same checklist as for Linux.
+
+If no window opens, start it from Terminal to see its messages: `/Applications/Project6581.app/Contents/MacOS/Project6581 --enable-logging`. A line starting `sandbox_extension_issue_file failed` is harmless.
+
 ## Build and publish with GitHub Actions
 
 The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on GitHub's Linux, Windows and Mac machines, so no Mac or Windows computer is needed. It runs when started by hand.
