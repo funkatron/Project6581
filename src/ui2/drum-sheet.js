@@ -7,7 +7,7 @@
 // first).
 // v1 rebuilds the cards (`drum-sids-rendered`) and the LFO (`drum-lfo-rendered`): the open body
 // is adopted again from the new nodes.
-import {createCloseButton} from './popup.js?v=__BUILD_ID__';
+import {createPopup} from './popup.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountSwitch} from './switch.js?v=__BUILD_ID__';
@@ -65,24 +65,23 @@ function field(doc,label,className=''){
 export function createDrumSheet({host,$=id=>globalThis.document.getElementById(id),onHelp,doc=globalThis.document,win=globalThis.window,
  sids=DRUM_SIDS,findSteps=index=>$('drumBusPanel'+index)?.querySelector('.drum-steps'),column='.ss-dsid',
  rerender=null,help:helpKeys=HELP}={}){
- const scrim=el(doc,'div','ss-pitchsheet__scrim ss-dsheet__scrim ss-dsheet__scrim--clear');
- scrim.hidden=true;
- const sheet=el(doc,'section','ss-dsheet ss-dsheet--pop');
- sheet.setAttribute('role','dialog');
- sheet.hidden=true;
- sheet.tabIndex=-1;
- const head=el(doc,'div','ss-module__head ss-dsheet__head');
- const title=el(doc,'h2','ss-module__title ss-dsheet__title');
  const help=el(doc,'button','ss-module__help','?');
  help.type='button';
- const close=createCloseButton(doc);
- head.append(title,el(doc,'span','ss-dsheet__spacer'),help,close);
- const body=el(doc,'div','ss-dsheet__body');
- // Points at the chip, as the SYNTH LFO picker's arrow does.
- const arrow=el(doc,'div','ss-picker__arrow ss-dsheet__arrow');
- arrow.setAttribute('aria-hidden','true');
- sheet.append(head,body,arrow);
- host.append(scrim,sheet);
+ // The shared pop-up (popup.js) with this pop-up's own look and place. It stays in the page,
+ // hidden, between openings, so the adopted v1 nodes stay in the document. Its arrow points at
+ // the chip, as the SYNTH LFO picker's does.
+ const popup=createPopup({classes:{root:'ss-dsheet ss-dsheet--pop',head:'ss-module__head ss-dsheet__head',title:'ss-module__title ss-dsheet__title',body:'ss-dsheet__body',
+   arrow:'ss-picker__arrow ss-dsheet__arrow',scrim:'ss-pitchsheet__scrim ss-dsheet__scrim ss-dsheet__scrim--clear'},
+  extras:[el(doc,'span','ss-dsheet__spacer'),help],arrow:true,mount:host,keep:true,outside:'scrim',place,
+  // First control a user can reach: a skin button or a visible range (native selects are hidden).
+  focus:()=>[...body.querySelectorAll('button,input[type=range]')].find(node=>!node.closest('.ss-retired,[hidden]')&&!node.disabled)??null,
+  onOpen(){
+   // The drum LFO panel shows the selected bus: select it in v1 first (rebuilds and fires events).
+   if(kind==='lfo')$('drumBusTab'+bus)?.click();
+   adopt();
+  },
+  onClose(){kind=null;opener=null},doc,win});
+ const sheet=popup.element,title=popup.heading,close=popup.closeButton,body=popup.holder,arrow=popup.arrow;
 
  let kind=null,bus=0,opener=null;
  const stepSets=[];
@@ -199,7 +198,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   help.setAttribute('aria-label','Help: '+TITLES[kind].toLowerCase());
   close.setAttribute('aria-label','Close '+TITLES[kind].toLowerCase());
   if(kind==='steps')adoptSteps();else adoptLfo();
-  place();
+  popup.place();
  }
  // After every adopt: the LFO pop-up changes size when Sync swaps the Rate fader for a list.
  function place(){
@@ -222,14 +221,6 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  }
 
  help.addEventListener('click',()=>onHelp?.(helpKeys[kind]??'drum-sids'));
- close.addEventListener('click',()=>api.close());
- scrim.addEventListener('click',()=>api.close());
- // Esc closes from anywhere while open: v1 rebuilds can drop focus to the page body.
- const onDocKey=event=>{
-  if(event.key!=='Escape'||sheet.hidden)return;
-  event.preventDefault();
-  api.close();
- };
  // rerender false: the page calls refresh() itself once it has adopted the rebuilt nodes.
  const rebuilt=rerender===false?null:rerender??{target:$('drumPanel'),event:'drum-sids-rendered'};
  rebuilt?.target?.addEventListener(rebuilt.event,()=>{if(kind!=='lfo')adopt()});
@@ -239,31 +230,16 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
   /** kind: lfo or steps; bus: an index into sids (0–2: SID 4–6 on DRUMS); from: the chip, focused again on close. */
   open(nextKind,nextBus,from=null){
    if(!TITLES[nextKind]||!Number.isInteger(nextBus)||!sids[nextBus])return;
+   if(popup.isOpen)popup.close({restoreFocus:false});
    kind=nextKind;bus=nextBus;opener=from;
    sheet.style.removeProperty('left');sheet.style.removeProperty('bottom');
-   scrim.hidden=false;
-   sheet.hidden=false;
-   doc.addEventListener('keydown',onDocKey);
-   // The drum LFO panel shows the selected bus: select it in v1 first (rebuilds and fires events).
-   if(kind==='lfo')$('drumBusTab'+bus)?.click();
-   adopt();
-   // First control a user can reach: a skin button or a visible range (native selects are hidden).
-   const first=[...body.querySelectorAll('button,input[type=range]')].find(node=>!node.closest('.ss-retired,[hidden]')&&!node.disabled);
-   (first??close).focus?.();
+   popup.open(from);
   },
-  close(){
-   if(sheet.hidden)return;
-   sheet.hidden=true;
-   scrim.hidden=true;
-   doc.removeEventListener('keydown',onDocKey);
-   const back=opener;
-   kind=null;opener=null;
-   back?.focus?.();
-  },
+  close(){popup.close()},
   /** Adopt the open body again (after a v1 rebuild). */
   refresh(){adopt()},
   element:sheet,
-  get isOpen(){return !sheet.hidden},
+  get isOpen(){return popup.isOpen},
   get kind(){return kind},
   get bus(){return bus}
  };
