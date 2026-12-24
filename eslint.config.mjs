@@ -23,9 +23,10 @@ const rules={
  'no-loss-of-precision':'error','no-dupe-else-if':'error','no-fallthrough':'error','no-unused-labels':'error',
 };
 export default [
- {ignores:['dist/**','node_modules/**','tmp/**','docs/**']},
+ {ignores:['dist/**','node_modules/**','tmp/**','docs/**','apps/desktop/app-web/**','apps/desktop/dist/**','apps/desktop/node_modules/**','apps/desktop/test-results/**']},
  {files:['src/**/*.js'],languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:globals(browser)},rules},
  {files:['src/residfp-worklet.js','src/sid-audio-worklet.js','src/fx-tap-worklet.js'],languageOptions:{sourceType:'script',globals:globals([...browser,...worklet])}},
  {files:['src/fx-meter-worklet.js'],languageOptions:{sourceType:'module',globals:globals([...browser,...worklet])}},
  {files:['test/**/*.{js,mjs}','scripts/**/*.mjs'],languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:globals([...browser,...node])},rules},
+ {files:['apps/desktop/**/*.cjs'],languageOptions:{ecmaVersion:'latest',sourceType:'commonjs',globals:globals([...browser,...node,'require','module','exports'])},rules},
 ];

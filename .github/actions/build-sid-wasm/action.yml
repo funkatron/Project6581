@@ -1,0 +1,42 @@
+# The compiled SID engine and SID Lab capture, restored from the cache or built with emsdk.
+# The same steps, cache keys and conditions as pages.yml, so every workflow shares one cache.
+# Linux runners only. Leaves dist/residfp.wasm, dist/sid-lab-capture.mjs and dist/sid-lab-capture.wasm.
+name: Build the SID engine WASM
+description: Restore or build dist/residfp.wasm and the SID Lab capture module.
+runs:
+  using: composite
+  steps:
+    - name: Restore compiled SID engine
+      id: sid-cache
+      uses: actions/cache@v4
+      with:
+        path: dist/residfp.wasm
+        key: sid-wasm-emsdk-4.0.15-linux-v1-${{ hashFiles('scripts/build-residfp.sh', 'native/**') }}
+    - name: Restore compiled SID Lab capture
+      id: lab-cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          dist/sid-lab-capture.mjs
+          dist/sid-lab-capture.wasm
+        key: sid-lab-capture-emsdk-4.0.15-linux-v1-${{ hashFiles('scripts/build-sid-lab-capture.sh', 'native/sid-lab-capture/**') }}
+    - uses: mymindstorm/setup-emsdk@v14
+      if: steps.sid-cache.outputs.cache-hit != 'true' || steps.lab-cache.outputs.cache-hit != 'true'
+      with:
+        version: '4.0.15'
+    - if: steps.sid-cache.outputs.cache-hit != 'true' || steps.lab-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config xa65
+    - if: steps.sid-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash scripts/build-residfp.sh
+    - if: steps.lab-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash scripts/build-sid-lab-capture.sh --wasm
+    - name: Check the compiled files
+      shell: bash
+      run: |
+        test -s dist/residfp.wasm
+        test -s dist/sid-lab-capture.mjs
+        test -s dist/sid-lab-capture.wasm
+        node scripts/check-wasm-imports.mjs

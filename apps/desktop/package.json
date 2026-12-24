@@ -1,0 +1,22 @@
+{
+  "name": "project6581-desktop",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Project6581 as a desktop app (Electron). Builds take their version from the repository package.json. See docs/app-builds.md.",
+  "license": "GPL-2.0-or-later",
+  "author": "Ed Finkler",
+  "homepage": "https://funkatron.github.io/Project6581/",
+  "desktopName": "project6581.desktop",
+  "main": "main.cjs",
+  "scripts": {
+    "stage": "node ../../scripts/stage-app.mjs --out apps/desktop/app-web --channel desktop",
+    "start": "npm run stage && electron .",
+    "dist": "npm run stage && electron-builder --config electron-builder.config.cjs --publish never",
+    "test": "playwright test -c playwright.desktop.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
