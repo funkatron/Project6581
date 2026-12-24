@@ -111,7 +111,7 @@ Every v2 page must adopt each control listed for it (see `agents/ui2-architectur
 | #ui2PitchTab0 | button | SID 1 |  |  |  |  |  |
 | #ui2PitchTab1 | button | SID 2 |  |  |  |  |  |
 | #ui2PitchTab2 | button | SID 3 |  |  |  |  |  |
-| .ss-pitchsheet__close | button | Close pitch designer |  |  |  |  |  |
+| .ss-close | button | Close pitch designer |  |  |  |  |  |
 | [data-value=linear] ×3 | button | Linear | engine 0,1,2 |  |  |  |  |
 | [data-value=curve] ×3 | button | Curve | engine 0,1,2 |  |  |  |  |
 | [data-pitch-interp=] ×3 | select |  | engine 0,1,2 | 2 options: linear, curve |  |  | pitch-envelope-editor.js |
@@ -238,7 +238,7 @@ Every v2 page must adopt each control listed for it (see `agents/ui2-architectur
 | [data-filter=resonance][data-engine=5] | range | SID 6 bus filter resonance | engine 5; drumBus 2 | 0–100 |  |  |  |
 | [data-filter=volume][data-engine=5] | range | SID 6 bus volume | engine 5; drumBus 2 | 0–100 |  |  |  |
 | [data-prop=pan][data-engine=5] | range | SID 6 Pan | engine 5; drumBus 2 | -100–100 |  |  |  |
-| .ss-pitchsheet__close ×2 | button | Close pitch designer |  |  |  |  |  |
+| .ss-close ×2 | button | Close pitch designer |  |  |  |  |  |
 | #ui2DrumPitchTab0 | button | SID 4 Kick |  |  |  |  |  |
 | #ui2DrumPitchTab1 | button | SID 5 Snare |  |  |  |  |  |
 | #ui2DrumPitchTab2 | button | SID 6 Cymbals |  |  |  |  |  |

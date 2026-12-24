@@ -4,10 +4,10 @@
 // Engines and Target selects through setControlValue (one `change` each), so
 // sid-studio's LFO listeners run exactly as with the v1 panel.
 // Opening reads layout once; nothing here runs on the audio path.
+import {createCloseButton} from './popup.js?v=__BUILD_ID__';
 import {setControlValue} from '../ui-control.js?v=__BUILD_ID__';
 import {LFO_TARGET_GROUPS,LFO_ENGINE_CHOICES,LFO_TARGET_LABELS_LONG,showPulseTargets,lfoEngineTint} from './synth-logic.js?v=__BUILD_ID__';
 
-const SVG_NS='http://www.w3.org/2000/svg';
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -39,16 +39,7 @@ export function createLfoPicker({index,targetSelect,enginesSelect,anchor,waves=(
  const head=el(doc,'div','ss-picker__head');
  const title=el(doc,'h2','ss-picker__title',name+' · Target');
  const current=el(doc,'span','ss-picker__current');
- const close=el(doc,'button','ss-picker__close');
- close.type='button';
- close.setAttribute('aria-label','Close');
- const x=doc.createElementNS?doc.createElementNS(SVG_NS,'svg'):doc.createElement('svg');
- x.setAttribute('viewBox','0 0 24 24');
- x.setAttribute('aria-hidden','true');
- const xp=doc.createElementNS?doc.createElementNS(SVG_NS,'path'):doc.createElement('path');
- xp.setAttribute('d','M5 5 L19 19 M19 5 L5 19');
- x.append(xp);
- close.append(x);
+ const close=createCloseButton(doc);
  head.append(title,el(doc,'span','ss-picker__spacer'),current,close);
  const enginesRow=el(doc,'div','ss-picker__row');
  const enginesLab=el(doc,'div','ss-picker__lab','Engines');

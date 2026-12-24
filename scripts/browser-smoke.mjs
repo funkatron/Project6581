@@ -20,6 +20,16 @@ for (const engine of engines) {
     page.on('console', message => { if (message.type() === 'error') console.log(engine + ' console error: ' + message.text()); });
     console.log(engine + ' browser launched');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
+    // One close button everywhere (agents/fx-eq-plan.md, E5): each dialog's is at least 44 by 44 CSS px at scale 1.
+    const closeBoxes = await page.evaluate(() => [...document.querySelectorAll('dialog button.ss-close')].map(button => {
+      const dialog = button.closest('dialog'), wasOpen = dialog.open;
+      if (!wasOpen) dialog.showModal();
+      const box = button.getBoundingClientRect();
+      if (!wasOpen) dialog.close();
+      return { id: button.id, width: box.width, height: box.height };
+    }));
+    assert.ok(closeBoxes.length >= 6, 'the libraries, Preferences and Help each have the shared close button');
+    for (const box of closeBoxes) assert.ok(box.width >= 43.5 && box.height >= 43.5, box.id + ' is ' + box.width + ' by ' + box.height);
     // U11: the redesigned interface only. LFOs are part of SYNTH; there is no LFOs tab.
     assert.equal(await page.locator('#tabLfos').count(), 0);
     await page.locator('#tabPlay').click();

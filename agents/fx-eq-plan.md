@@ -617,6 +617,16 @@ This is the step where the EQ becomes the sixth effect: in the order, in the aud
 
 ### E5. Shared pop-up and close button (`fix:`)
 
+**Built 2026-12-24.** Differences from the text below, each found while building:
+
+- `src/ui2/components.css` is generated from `design/ui2/bundle.css` by `node scripts/sync-ui2-tokens.mjs`, so the new rules were added to the bundle only and the app file was regenerated.
+- The close button is made by `createCloseButton(doc, name)` in `src/ui2/popup.js`; the four pop-up modules import it.
+- The border is `var(--control-edge)` on the panel and `#6a625a` on black pop-ups, as planned. On an orange header (the pitch designer and Help) it is `var(--block-ink)`, and on the dark library dialogs it is the text colour at 45 %, because `--control-edge` does not show against either ground.
+- In Preferences the button is `var(--prefs-target)` square (at least 40 px), like the other controls there.
+- The chord picker’s close button is now named “Close chord settings” (it was “Close”).
+- `openPopup` also takes `onTab` and `closeName`, and returns `tab()` and `element`.
+- The viewport `place()` measures is the page’s `<main>` element.
+
 Carried over from the earlier version of this plan (slice Q3b; Edward, 2026-12-22), with Edward’s answers of 2026-12-24. It does not need E1 to E4, so it can be built at any time before E6.
 
 - **Files:** `src/ui2/popup.js` (new), `src/ui2/components.css`, `design/ui2/bundle.css`, `src/ui2/lfo-picker.js`, `src/ui2/pitch-sheet.js`, `src/ui2/drum-sheet.js`, `src/ui2/drums-trim-sheet.js` (the close button’s class and icon only), `index.html` (`#studioHelpClose`, `#chordSettingsClose`, `#presetClose`, `#drumKitClose`, `#gameSequenceClose`, `#drumGrooveClose`, `#preferencesClose`), `test/ui2-popup.test.js` (new), `scripts/browser-smoke.mjs`.

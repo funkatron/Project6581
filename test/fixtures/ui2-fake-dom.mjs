@@ -15,6 +15,7 @@ class FakeStyle{
  constructor(){this.props={}}
  setProperty(name,value){this.props[name]=String(value)}
  getPropertyValue(name){return this.props[name]??''}
+ removeProperty(name){delete this.props[name]}
 }
 
 export class FakeElement extends globalThis.EventTarget{

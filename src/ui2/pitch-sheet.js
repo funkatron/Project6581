@@ -5,6 +5,7 @@
 // breakpoint handles and inspector stay the v1 code. The sheet lives inside
 // #voicePanel, so edits still count toward the unsaved `*`.
 // Non-modal (plan A7): no focus trap; Close, Esc and a tap on the scrim close it.
+import {createCloseButton} from './popup.js?v=__BUILD_ID__';
 import {mountSwitch} from './switch.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
@@ -58,14 +59,7 @@ export function createPitchSheet({doc=globalThis.document,host,onHelp,onChange=(
  help.type='button';
  help.setAttribute('aria-label','Help: pitch');
  help.addEventListener('click',()=>onHelp?.('pitch-envelope'));
- const close=el(doc,'button','ss-pitchsheet__close');
- close.type='button';
- close.setAttribute('aria-label','Close pitch designer');
- const x=doc.createElementNS?doc.createElementNS(SVG_NS,'svg'):doc.createElement('svg');
- x.setAttribute('viewBox','0 0 24 24');x.setAttribute('aria-hidden','true');
- const xp=doc.createElementNS?doc.createElementNS(SVG_NS,'path'):doc.createElement('path');
- xp.setAttribute('d','M5 5 L19 19 M19 5 L5 19');
- x.append(xp);close.append(x);
+ const close=createCloseButton(doc,'Close pitch designer');
  head.append(title,tabs,el(doc,'span','ss-pitchsheet__spacer'),summary,help,close);
  const body=el(doc,'div','ss-pitchsheet__body');
  // Two groups (board VibDesigner): Envelope, then Pitch & vibrato.
