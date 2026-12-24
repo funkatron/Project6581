@@ -1,4 +1,5 @@
-// Web MIDI for the iPad app (iPad plan, steps I3 and I4): inputs, outputs, sysex, hot-plug.
+// Web MIDI for the iPad app (iPad plan, steps I3, I4 and I6): inputs, outputs, sysex, hot-plug,
+// the virtual port other apps send to, and the Bluetooth MIDI devices button.
 //
 // An iPad web view has no Web MIDI. The app's native side has a Core MIDI plugin
 // (apps/ipad/ios/App/App/MidiPlugin.swift, reached as Capacitor.Plugins.Midi). This module puts
@@ -16,11 +17,24 @@ const MESSAGE_EVENT = 'midiMessage';
 const PORTS_EVENT = 'portsChanged';
 const MIDI_PERMISSION = 'midi';
 const SYSEX_START = 0xF0;
+/** The Bluetooth row is added to Prefs → MIDI controller → Connection, above this status line. */
+const MIDI_STATUS_ID = 'midiStatus';
+export const BLUETOOTH_ROW_ID = 'midiBluetoothRow';
+export const BLUETOOTH_BUTTON_ID = 'midiBluetooth';
+export const BLUETOOTH_STATUS_ID = 'midiBluetoothStatus';
 
 const TEXT = Object.freeze({
   notBytes: 'MIDI data must be whole numbers from 0 to 255.',
   disconnected: 'The MIDI output is no longer connected.',
   sysexNotAllowed: 'Sysex was not asked for when MIDI access was requested.',
+  // The app's virtual port is named "Project6581" for other apps. In the app's own port list
+  // that name would say nothing, so the list names what it is for.
+  virtualInput: 'Other apps on this iPad',
+  bluetoothTitle: 'Bluetooth MIDI',
+  bluetoothHelp: 'Connect a Bluetooth MIDI keyboard or controller. Once connected, it appears in MIDI input port.',
+  bluetoothButton: 'Bluetooth devices',
+  bluetoothSheetTitle: 'Bluetooth MIDI devices',
+  bluetoothFailed: reason => 'The Bluetooth devices list could not open: ' + reason,
 });
 
 /** An error with the name Web MIDI uses for it, as code may check `error.name`. */
@@ -35,10 +49,10 @@ function reportLater(error) {
 }
 
 /** One MIDI input, with the parts of the Web MIDI MIDIInput the app uses. */
-function createInput({id, name, manufacturer}, reportError) {
+function createInput({id, name, manufacturer, virtual}, reportError) {
   const listeners = new Set();
   const port = {
-    id, name, manufacturer, version: '', type: 'input', state: 'connected', connection: 'open',
+    id, name: virtual ? TEXT.virtualInput : name, manufacturer, version: '', type: 'input', state: 'connected', connection: 'open',
     onmidimessage: null, onstatechange: null,
     addEventListener(type, handler) { if (type === 'midimessage' && typeof handler === 'function') listeners.add(handler); },
     removeEventListener(type, handler) { if (type === 'midimessage') listeners.delete(handler); },
@@ -186,6 +200,44 @@ function answerMidiPermission(nav) {
 }
 
 /**
+ * Adds the Bluetooth MIDI row to Prefs → MIDI controller → Connection. Its button opens the
+ * system's Bluetooth MIDI devices sheet; a device connected there joins the input port list
+ * through the usual port change. Returns the button, or null where the Prefs markup is absent.
+ */
+export function mountBluetoothRow({doc, plugin}) {
+  const midiStatus = doc?.getElementById?.(MIDI_STATUS_ID);
+  if (!midiStatus || doc.getElementById(BLUETOOTH_ROW_ID)) return null;
+  const element = (tag, className, text) => {
+    const node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const row = element('div', 'prefs-row');
+  row.id = BLUETOOTH_ROW_ID;
+  const words = element('span', 'prefs-row-text');
+  words.append(element('span', 'prefs-row-title', TEXT.bluetoothTitle), element('span', 'prefs-row-desc', TEXT.bluetoothHelp));
+  const button = element('button', '', TEXT.bluetoothButton);
+  button.id = BLUETOOTH_BUTTON_ID;
+  button.type = 'button';
+  const status = element('p', 'midi-status prefs-status');
+  status.id = BLUETOOTH_STATUS_ID;
+  // Empty until something fails: the Prefs styles hide an empty status line.
+  status.setAttribute('role', 'status');
+  row.append(words, button);
+  midiStatus.before(row, status);
+  button.addEventListener('click', async () => {
+    try {
+      await plugin.showBluetooth({title: TEXT.bluetoothSheetTitle});
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = TEXT.bluetoothFailed(error?.message || String(error));
+    }
+  });
+  return button;
+}
+
+/**
  * In the iPad app, define navigator.requestMIDIAccess on the native MIDI plugin. Does nothing,
  * and returns false, outside the app, where Web MIDI already exists, or without the plugin.
  */
@@ -198,5 +250,6 @@ export function installIpadMidi({
   const bridge = createMidiBridge({plugin, clock, doc});
   Object.defineProperty(nav, 'requestMIDIAccess', {value: options => bridge.requestAccess(options), configurable: true, writable: true});
   answerMidiPermission(nav);
+  mountBluetoothRow({doc, plugin});
   return true;
 }
