@@ -4,7 +4,7 @@ Status: **planned.** Edward, 2026-12-20; art board choices 2026-12-22; three ope
 
 Related plans: [fx-chains-plan.md](fx-chains-plan.md) (the chains this EQ lives in) and [fx-sid-inserts-plan.md](fx-sid-inserts-plan.md) (the per-SID inserts, whose fixed EQ is not changed here).
 
-The EQ is planned as eleven steps, one pull request each. The art boards are done. This file replaces its first version of 2026-12-20, which gained the art board choices on 2026-12-22. It was rewritten on 2026-12-24 against `main` at commit `e34cdae` (v0.170.4), with Edward’s answers of 2026-12-23 on where the EQ goes, on the gain range and on what Fit may suggest.
+The EQ is planned as eleven steps, E1 to E11, plus E5b, one pull request each. The art boards are done. This file replaces its first version of 2026-12-20, which gained the art board choices on 2026-12-22. It was rewritten on 2026-12-24 against `main` at commit `e34cdae` (v0.170.4), with Edward’s answers of 2026-12-23 on where the EQ goes, on the gain range and on what Fit may suggest.
 
 ## At a glance
 
@@ -104,7 +104,7 @@ The earlier version of this file held the decisions of 2026-12-20 and, since 202
 | 13 | Slices Q0 to Q6. The shared pop-up (Q3b) comes after the EQ section that uses it (Q3). |  | E0 (done) and eleven steps, E1 to E11. The shared pop-up (E5) comes before the EQ pop-up (E6). |
 | 14 | Older notes plan a rollout behind `?ui=2`. | The redesigned interface is the only one (`src/ui-version.js`). | No flag. |
 | 15 | The four Hz and Q faders live in the pop-up. | The controls are the store: `readFxChainsDom` looks every native input up by id. | The pop-up’s body stays in the page while it is closed, so the four inputs never leave the document. |
-| 16 | Q3b lists the close buttons to change. | `index.html` also has `#chordSettingsClose` (class `ss-picker__close`), which the list leaves out. The keyboard drawer’s close already has the bordered look (`.ss-drawer__close` in `src/ui2/components.css`). | E5 includes the chord picker. |
+| 16 | Q3b lists the close buttons to change. | `index.html` also has `#chordSettingsClose` (class `ss-picker__close`) and the four library dialogs’ close buttons (`#presetClose`, `#drumKitClose`, `#gameSequenceClose`, `#drumGrooveClose`), which the list leaves out. The keyboard drawer has no close button: `.ss-drawer__close` in `src/ui2/components.css` is a rule nothing uses, and the drawer hides with `#keyboardToggle`. | E5 covers every close button in the app, Preferences included, and leaves the drawer alone (Edward, 2026-12-24). |
 | 17 | The EQ section is about as wide as DIST. | Six sections then share a band’s row. From the CSS, each fader in the row goes from about 38 to about 30 units wide. | Kept as chosen. E4 checks it on the iPad. |
 | 18 | Each band’s gain runs from -15 to +12 dB. | Edward, 2026-12-23: -12 to +12 dB. | -12 to +12 dB, in steps of 0.5, in the Fields table, the constants and the sixteen inputs. |
 | 19 | Fit never boosts. Its cuts are capped at 6 dB, and 3 dB on the high band. | Edward, 2026-12-23: cuts and small boosts. | The same cuts, plus at most one boost of +1.5 to +3 dB where the other chain leaves room, only together with a cut. |
@@ -401,7 +401,7 @@ export function suggestEqFit(target, other, currentEq);
 **Two limits on boosts, as starting rules.** There is at most one boost in a suggestion, and none without a cut. Room alone, with no clash, suggests nothing.
 
 - The result is `{...currentEq, enabled:true}` with the changed fields. A band with no reason keeps its current values.
-- Every value is clamped to its range, snapped to its step, and must pass `validateFxEq`. No gain is ever below -6 or above +3.
+- Every value is clamped to its range, snapped to its step, and must pass `validateFxEq`. No gain that Fit sets is below -6 or above +3. A band with no reason keeps whatever gain it had.
 - `reasons` are data, such as `{band:'mid', hz:2500, db:-4}`. The page turns them into text from one message table.
 - The numbers above are starting values. Step E10 tunes them against factory grooves and patches, by ear.
 
@@ -416,7 +416,7 @@ export function suggestEqFit(target, other, currentEq);
 
 The art boards settled the layout on 2026-12-22: boards D and G to J on the SID Studio v2 design canvas (https://claude.ai/artifact/7FysQijcEmBpeNjGHBi8Sa). The EQ is a compact section in each chain’s band row, with Hz, Q and Fit in a pop-up.
 
-One thing differs from the boards. They show the EQ chip with a pin mark, fixed before Comp and Limiter. Since 2026-12-23 the chip has no pin and drags like the other five.
+The boards showed the EQ chip with a pin mark until 2026-12-24, when it was taken off. The chip has no pin and drags like the other five.
 
 ### The room the FX page has
 
@@ -507,7 +507,7 @@ export const FX_EQ_SECTION = Object.freeze({key:'eq', title:'EQ', short:'EQ', en
 
 ## Steps
 
-E0, the art board, is done. Eleven steps are left, E1 to E11, one pull request each. Every step leaves `npm test` and `npm run lint` passing and the app working.
+E0, the art board, is done. Twelve steps are left, E1 to E11 and E5b, one pull request each. Every step leaves `npm test` and `npm run lint` passing and the app working.
 
 ### Rules for every step
 
@@ -521,7 +521,7 @@ E0, the art board, is done. Eleven steps are left, E1 to E11, one pull request e
 ### E0. Art board (design): done
 
 - **Done 2026-12-22**, in another chat. Edward chose the compact section (board D), then moved Hz and Q into the ADVANCED pop-up shared with Fit (boards G to J), with Listen by holding a band label.
-- **One thing on the boards is out of date:** the pin mark on the EQ chip, and the note that says the EQ is pinned before Comp and Limiter. Edward’s answer of 2026-12-23 replaces both. This plan did not change the canvas.
+- **Canvas updated 2026-12-24,** on Edward’s word: the pin mark is off the EQ chip on every board, and the note now says the chip drags like the other five.
 
 ### E1. EQ data (`feat:`)
 
@@ -579,7 +579,7 @@ This is the step where the EQ becomes the sixth effect: in the order, in the aud
   - `FX_PROBE_CASES` gains `{id:'eq', label:'EQ', effects:['eq']}` after the Limiter row. The `effects` lists of the `all` and `full` rows gain `'eq'`.
   - `EFFECT_LABELS` gains `eq:'EQ'`.
   - In `setupChains('all')`, after the loop: `synth.eq={...PROBE_EQ}` and `drums.eq={...PROBE_EQ}`.
-  - `partCases`, `setupLatencyMs` and `keepOnly` need no change. Check that `buildGraph` hands the whole settings object to `bus.apply`. If it picks fields, add `eq`.
+  - `partCases`, `setupLatencyMs` and `keepOnly` need no change. `buildGraph` hands the whole object to `bus.apply` (`bus.apply(probeSettings(probeCase.effects),120)`), so it needs no change either.
 - **Calls, page:**
   - `src/ui2/fx-logic.js`: `FX_SECTIONS` gains `FX_EQ_SECTION` between the delay and the compressor entries. The `effects` lists of the Synth and Drums entries in `FX_CHAINS` gain `'eq'` before `'compressor'`. The Master entry is unchanged.
   - `src/ui2/page-fx.js`, in `showOrder`: the loop bound 5 becomes `FX_EFFECTS.length` (import it from `../fx-chains.js`).
@@ -617,27 +617,35 @@ This is the step where the EQ becomes the sixth effect: in the order, in the aud
 
 ### E5. Shared pop-up and close button (`fix:`)
 
-Carried over from the earlier version of this plan (slice Q3b; Edward, 2026-12-22). It does not need E1 to E4, so it can be built at any time before E6.
+Carried over from the earlier version of this plan (slice Q3b; Edward, 2026-12-22), with Edward’s answers of 2026-12-24. It does not need E1 to E4, so it can be built at any time before E6.
 
-- **Files:** `src/ui2/popup.js` (new), `src/ui2/components.css`, `design/ui2/bundle.css`, `src/ui2/lfo-picker.js`, `src/ui2/pitch-sheet.js`, `src/ui2/drum-sheet.js`, `src/ui2/drums-trim-sheet.js`, `src/ui-help-dialog.js`, `src/ui2/shell.js` (the keyboard drawer’s close), `index.html` (`#studioHelpClose`, `#chordSettingsClose`), `test/ui2-popup.test.js` (new), `scripts/browser-smoke.mjs`.
+- **Files:** `src/ui2/popup.js` (new), `src/ui2/components.css`, `design/ui2/bundle.css`, `src/ui2/lfo-picker.js`, `src/ui2/pitch-sheet.js`, `src/ui2/drum-sheet.js`, `src/ui2/drums-trim-sheet.js` (the close button’s class and icon only), `index.html` (`#studioHelpClose`, `#chordSettingsClose`, `#presetClose`, `#drumKitClose`, `#gameSequenceClose`, `#drumGrooveClose`, `#preferencesClose`), `test/ui2-popup.test.js` (new), `scripts/browser-smoke.mjs`.
 - **Calls, pop-up:**
   - `openPopup({anchor, title, tabs, body, onClose})` returns `{close, setTab, place}`. `tabs` is optional. It owns the header, the tabs (`role="tablist"`), the close button, Escape, the outside tap, the return of focus to `anchor`, and `place()`.
   - `placePopup({anchor, size, viewport})` is a pure function in the same file that returns `{left, top, maxHeight}`. `place()` measures the three rectangles and applies the result. The rule is in “ADVANCED pop-up”, under Placement.
   - `place()` runs on open, on resize, on orientation change and when the keyboard drawer goes Slim or Full.
-  - The LFO picker, the pitch designer, the drum sheet and the drums trim sheet move onto `openPopup` in this step.
+  - Nothing uses `openPopup` yet in this step: the EQ’s ADVANCED pop-up is its first user (E6). The four existing pop-ups keep their own open, close and placement code until E5b.
 - **Calls, close button:**
   - One class, `.ss-close`, in `src/ui2/components.css`: 44 by 44 units, a border of `var(--control-edge)`, `border-radius: var(--radius-3)`, a transparent background, `currentColor`, an inline SVG cross of 18 by 18 with `stroke-width: 2.4` and round caps, and a visible `:focus-visible` outline. On dark pop-ups the border is `#6a625a`.
-  - `.ss-close--compact`: the same look at 44 wide and 36 tall, only where a row can’t take 44. Its tap area is extended to 44 tall with a `::before` inset. The keyboard drawer uses it.
-  - It replaces the close buttons of the four pop-ups above, the help dialog (`#studioHelpClose`), the chord picker (`#chordSettingsClose`) and the keyboard drawer. The old per-component close rules are removed.
+  - **Every close button in the app gets it** (Edward, 2026-12-24): the LFO picker, the pitch designer, the drum sheet and the drums trim sheet (made in their `.js` files); and in `index.html` the help dialog (`#studioHelpClose`), the chord picker (`#chordSettingsClose`), the preset, kit, sequence and groove libraries (`#presetClose`, `#drumKitClose`, `#gameSequenceClose`, `#drumGrooveClose`) and Preferences (`#preferencesClose`, today a text button). Each keeps its id, its `aria-label` and its click handler. The old per-component close rules are removed.
+  - **The keyboard drawer is left alone** (Edward, 2026-12-24). It has no close button: it hides with `#keyboardToggle`. The compact close (`.ss-close--compact`, 44 by 36) stays in the design system for a later use and is not copied into the app, so the app holds no unused rule for it.
   - The design system’s rules for `ss-pop`, `ss-close` and `ss-eq__*` are copied from its `components/bundle.css` into `design/ui2/bundle.css` and `src/ui2/components.css`.
-- **Today on `main`:** `.ss-picker__close`, `.ss-pitchsheet__close` and `.ss-dsheet--pop .ss-dsheet__close` are 44 x 44 bare icons. `#studioHelpClose` is 36 x 36 and round. `.ss-drawer__close` is 44 x 36 and already has the border. `#preferencesClose` is a text button. The drums trim sheet uses the drum sheet’s.
-- **Open point for the pull request:** Preferences has a text button, `#preferencesClose`. The earlier version said it keeps its labelled CLOSE button only if Edward says so. Ask him there.
+- **Today on `main`:** `.ss-picker__close`, `.ss-pitchsheet__close` and `.ss-dsheet--pop .ss-dsheet__close` are 44 x 44 bare icons. `#studioHelpClose` is 36 x 36 and round. `#preferencesClose` is a text button. The four library close buttons have their own rules. The drums trim sheet uses the drum sheet’s. `.ss-drawer__close` (44 x 36, bordered) is in `src/ui2/components.css` and `design/ui2/bundle.css`, and nothing uses it.
 - **Tests:**
   - `placePopup`: it fits below the anchor, so it sits below it. Too low: it is shifted up and stays inside the viewport. Too far right: shifted left. Taller than the viewport: `top` is the viewport’s top and `maxHeight` is the viewport’s height.
-  - Every element matching `[aria-label^="Close"]` in the v2 page has the class `ss-close`.
-  - Browser smoke: each close button’s box is at least 44 by 44 CSS px at scale 1. A `.ss-close--compact` is 44 wide and 36 tall, and `elementFromPoint` 4 px above and below its box still returns it.
-  - Escape closes an open pop-up and focus returns to its anchor.
-- **Done when:** every pop-up’s close button looks the same on the iPad, in the light and dark themes. The four moved pop-ups open, close and return focus as before.
+  - Every element matching `[aria-label^="Close"]` in `index.html`, and the close button each of the four pop-up modules makes, has the class `ss-close`.
+  - Browser smoke: each close button’s box is at least 44 by 44 CSS px at scale 1.
+  - With a fake document: Escape closes a pop-up opened with `openPopup`, and focus returns to its anchor.
+- **Done when:** every close button looks the same on the iPad, in the light and dark themes, and each still closes what it closed before.
+
+### E5b. The existing pop-ups move onto the shared pop-up (`fix:`)
+
+Split from E5 (Edward, 2026-12-24). Nothing in E6 to E11 needs it, so it can be built at any time after E5.
+
+- **Read first, then write this step’s calls.** The four files were not read for this plan, and each has its own placement code today: the LFO picker sits right of its anchor with bottoms aligned (`src/ui2/lfo-picker.js`), the drum sheet uses `placeDrumSheet` with its lane column (`src/ui2/drum-sheet.js`), the drums trim sheet measures against its host (`src/ui2/drums-trim-sheet.js`), and the pitch designer is a sheet over the panel (`src/ui2/pitch-sheet.js`). Before coding, list for each what `openPopup` and `placePopup` must offer that they lack, and bring that list to Edward if it changes how any of them looks or opens.
+- **Files:** `src/ui2/lfo-picker.js`, `src/ui2/pitch-sheet.js`, `src/ui2/drum-sheet.js`, `src/ui2/drums-trim-sheet.js`, `src/ui2/popup.js`, their tests.
+- **Tests:** each one’s existing tests keep passing unchanged, apart from selectors for the header.
+- **Done when:** the four open in the same places as before, close on the close button, Escape and an outside tap, and return focus as before, on the iPad and on Raiden.
 
 ### E6. ADVANCED pop-up with Hz and Q (`feat:`)
 
@@ -733,7 +741,7 @@ Carried over from the earlier version of this plan (slice Q3b; Edward, 2026-12-2
   - A mid cut fires, and above 5 kHz the target is 12 dB above the other chain: one boost, with `highGain` between 1.5 and 3 and a reason whose `db` is positive.
   - A mid cut fires, and both the low and the high region have room: only the region with more room gets a boost.
   - A band that got a cut never gets a boost.
-  - Every suggested `eq` passes `validateFxEq`. No gain is below -6 or above +3, and at most one gain is above 0. A band with no reason keeps the values of `currentEq`.
+  - Every suggested `eq` passes `validateFxEq`. Among the bands that have a reason, no gain is below -6 or above +3, and at most one is above 0. A band with no reason keeps the values of `currentEq`, whatever they are.
   - `withoutEq` returns its input for an EQ that is off, and for a -6 dB mid at 1000 Hz, Q 1, it raises the 1000 Hz band by 6.000 dB.
 - **Done when:**
   - A capture alone changes nothing: the preset is not marked as changed until APPLY.
@@ -762,11 +770,12 @@ E0 art board (done)
 E1 data > E2 controls > E3 EQ stage > E4 EQ joins the chain --+
                                                               +--> E6 ADVANCED pop-up > E7 curves
 E5 shared pop-up and close button ----------------------------+        |
+  +--> E5b the four existing pop-ups (any time after E5)                |
                                                                        v
                                   E11 docs < E10 Fit < E9 Listen < E8 overlay
 ```
 
-E1 to E4 and E5 are two separate lines of work and can be built side by side. E4 is the first step you can hear and see. From E6 on, each step needs the one before it.
+E5b hangs off E5 alone. E1 to E4 and E5 are two separate lines of work and can be built side by side. E4 is the first step you can hear and see. From E6 on, each step needs the one before it.
 
 ## Risks, and what to check first
 
@@ -805,13 +814,13 @@ E1 to E4 and E5 are two separate lines of work and can be built side by side. E4
 - **Not done:**
   - Nothing was run in a browser or on a device. The page widths come from the CSS, not from a measurement on the iPad.
   - The curve formulas were checked with a short Node script, which gave the “Test values” table.
-  - Step E5 is carried over from the earlier version. The four pop-up files and the design system’s CSS it copies were not read.
-  - Not read: how `buildGraph` in `src/fx-probe.js` passes its settings on, and how a preset or draft that fails to load is handled.
+  - The four pop-up files that step E5b moves, and the design system’s CSS that E5 copies, were not read. E5b starts by reading them.
+  - Not read: how a preset or draft that fails to load is handled.
 
 ## Next
 
 1. Edward reviews this plan in pull request 462. Merging it is his call.
-2. On Edward’s word, the pin mark comes off the EQ chip on the art boards.
+2. The design system’s Chain EQ guidelines still say the EQ is pinned. They change on Edward’s word.
 3. Building starts with E1 and E5, on Edward’s word.
 
 ## Follow-ups (not planned)
