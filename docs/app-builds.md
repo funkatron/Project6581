@@ -6,7 +6,7 @@ Project6581 is planned to ship as three builds of the same app:
 | --- | --- | --- | --- |
 | Website | GitHub Pages, as today | `web` | Live |
 | Desktop app | Linux, Windows and Mac (Electron) | `desktop` | Builds exist; not yet released |
-| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned. Saving files, MIDI and the backup of saved sounds are not built yet |
+| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, and saves files through the share sheet. MIDI and the backup of saved sounds are not built yet |
 
 The staging step, the desktop app with its installers, the iPad shell, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
 
@@ -186,10 +186,25 @@ To see the page's console and network requests, open Safari on the Mac and use *
 | Resume | Switch to another app and back: sound still works, or the "Enable audio" cover returns and works |
 | Background | Drums running, press Home: the drums keep playing in time for two minutes; Control Centre can pause them, if the system shows a control |
 | Interruption | Start a timer alarm or a call while the drums run; afterwards sound comes back, or the cover returns and works |
+| Saving | Each of these opens the share sheet, and **Save to Files** saves a file with the right name that opens correctly: Prefs → Diagnostics download; an exported preset bank, drum kit, drum groove and game sequence; a WAV recording |
+| Saving, cancelled | Closing the share sheet without choosing anything shows no error |
 
 If part of the app stops or drifts in the background while the drums carry on, note which part. That part is still timed from the page, and the fix is moving its timing into the audio worklet, not a change to the shell.
 
-Not working yet in the iPad app: saving files (recordings, diagnostics, exported banks), MIDI controllers, and the backup of saved sounds.
+### How saving works in the iPad app
+
+An iPad web view ignores a download link. In the iPad app, `src/platform/ipad-save.js` catches every click on a download link (`<a download>` with a `blob:` or `data:` address), on the page or from code, and saves the file through the share sheet instead. The website and the desktop app do not run this code.
+
+| Step | How |
+| --- | --- |
+| 1. Catch the click | One capturing `click` listener on the document, installed by `src/studio-bootstrap.js` before the UI mounts |
+| 2. Write the file | Into the app's cache folder, `exports/<name>`, in base64 pieces of 3 MiB (Capacitor Filesystem `writeFile`, then `appendFile`) |
+| 3. Share it | Capacitor Share opens the share sheet on that file. Closing the sheet is not an error |
+| 4. Clean up | The `exports` folder is emptied each time the app starts |
+
+A save that fails shows an alert with the reason.
+
+Not working yet in the iPad app: MIDI controllers, and the backup of saved sounds.
 
 ## Build and publish with GitHub Actions
 
@@ -281,5 +296,5 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad: saving files, MIDI controllers, backup of saved sounds | The next steps of the iPad plan |
+| iPad: MIDI controllers, backup of saved sounds | The next steps of the iPad plan |
 | iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |
