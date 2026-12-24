@@ -36,6 +36,9 @@ async function launch(dir) {
   page.on('response', response => {
     if (response.status() >= 400) problems.push(response.status() + ' ' + response.url());
   });
+  // Let the shell's own first load finish before asking for the test hooks; a second navigation
+  // started while the first is still under way is cancelled by it.
+  await page.waitForURL(APP_URL + 'index.html', {waitUntil: 'load'});
   await page.goto(TEST_URL);
   // The sound engine has loaded its worklets and WebAssembly and answered.
   await page.waitForFunction(() => globalThis.__project6581Test?.ready?.() === true, null, {timeout: 60000});
