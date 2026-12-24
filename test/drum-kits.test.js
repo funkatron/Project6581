@@ -338,3 +338,10 @@ test('Electro claps through a high-pass on SID 5 (the "Snap" clap, Edward 2026-1
  assert.equal(electro.lanes.sn.presetId,'noise-clap');
  assert.deepEqual(electro.sids[1].filter,{cutoff:1000,resonance:50,volume:90,mode:'highpass'});
 });
+
+test('a kit keeps its Drums EQ (agents/fx-eq-plan.md, E1)',()=>{
+ const eq={enabled:true,lowGain:-3,lowFreq:90,midGain:-4.5,midFreq:2500,midQ:2.5,highGain:1.5,highFreq:8000};
+ const kit=validateKitDefinition({...structuredClone(FACTORY_DRUM_KITS[0]),id:'user-eq',name:'EQ kit',fx:{...defaultDrumsFxChain(),eq}});
+ assert.deepEqual(kit.fx.eq,eq);
+ assert.deepEqual(validateKitDefinition(structuredClone(kit)),kit);
+});
