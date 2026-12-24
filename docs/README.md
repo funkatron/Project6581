@@ -7,6 +7,8 @@ Start with the [playable synth](https://funkatron.github.io/Project6581/) or the
 | Doc | Purpose |
 | --- | --- |
 | [versioning.md](versioning.md) | App version, browser build identifier, and preset compatibility |
+| [app-builds.md](app-builds.md) | Desktop app: staging, running, installers, the `apps` workflow, hands-on checks |
+| [release-checklist-apps.md](release-checklist-apps.md) | Steps to release the desktop app |
 | [../ROADMAP.md](../ROADMAP.md) | Priorities, milestones, completion checklists |
 
 ## Audio engine and behavior
