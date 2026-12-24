@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_PROBE_CASES,PROBE_CLICK_FRAME,setupChains,fillTestSignal,firstArrival,formatFxProbe,formatLiveView,partCases,probeSettings,readLiveLoad,runFxProbe,setupLatencyMs,watchLiveLoad} from '../src/fx-probe.js';
+import {FX_PROBE_CASES,PROBE_CLICK_FRAME,PROBE_EQ,setupChains,fillTestSignal,firstArrival,formatFxProbe,formatLiveView,partCases,probeSettings,readLiveLoad,runFxProbe,setupLatencyMs,watchLiveLoad} from '../src/fx-probe.js';
 import {mountFxProbe} from '../src/fx-probe-ui.js';
 import {validateMasterFx} from '../src/master-fx.js';
 
@@ -86,9 +86,9 @@ test('live load: null without renderCapacity, a reading where it exists, null on
 
 test('setup cases: both chains and the master stage, all off, the page as it is, or everything on',()=>{
  const off=setupChains('off');
- for(const chain of [off.synth,off.drums])assert.ok(['distortion','phaser','delay','compressor','limiter'].every(name=>!chain[name].enabled));
+ for(const chain of [off.synth,off.drums])assert.ok(['distortion','phaser','delay','eq','compressor','limiter'].every(name=>!chain[name].enabled));
  const all=setupChains('all');
- for(const chain of [all.synth,all.drums])assert.ok(['distortion','phaser','delay','compressor','limiter'].every(name=>chain[name].enabled));
+ for(const chain of [all.synth,all.drums])assert.ok(['distortion','phaser','delay','eq','compressor','limiter'].every(name=>chain[name].enabled));
  assert.ok(all.master.compressor.enabled&&all.master.limiter.enabled);
  assert.equal(setupChains('current'),null,'no page state: no current case');
  const drums=off.drums;drums.limiter.enabled=true;
@@ -229,4 +229,27 @@ test('a measurement is marked in the trace and reports itself as running',async(
  assert.equal(seenWhileRunning,true);
  assert.equal(ui.measuring(),false);
  assert.deepEqual(traced,['effects-cost:start','effects-cost:done']);
+});
+
+test('the EQ is measured: its own case, in the all-on cases, in the full setup and as a part (agents/fx-eq-plan.md, E4)',()=>{
+ const byId=id=>FX_PROBE_CASES.find(item=>item.id===id);
+ assert.deepEqual(byId('eq').effects,['eq']);
+ assert.ok(byId('all').effects.includes('eq')&&byId('full').effects.includes('eq'));
+ assert.deepEqual(probeSettings(['eq']).eq,{...PROBE_EQ});
+ assert.equal(probeSettings(['eq']).eq.enabled,true);
+ assert.equal(probeSettings(['delay']).eq,undefined,'only when asked for');
+ const all=setupChains('all');
+ assert.deepEqual(all.synth.eq,{...PROBE_EQ});
+ assert.deepEqual(all.drums.eq,{...PROBE_EQ});
+ assert.equal('eq' in all.master,false);
+ const setup=sampleSetup();
+ setup.chains.synth.eq={...setup.chains.synth.eq,enabled:true,midGain:-6};
+ const parts=partCases(setup);
+ const eqPart=parts.find(item=>item.id==='part-synth-eq');
+ assert.ok(eqPart,'the EQ is a part when it is on');
+ assert.equal(eqPart.chains.synth.eq.enabled,true);
+ assert.equal(eqPart.chains.synth.eq.midGain,-6,'with its own settings');
+ assert.equal(eqPart.chains.synth.distortion.enabled,false);
+ assert.equal(parts.find(item=>item.id==='part-synth-distortion').chains.synth.eq.enabled,false,'and off in the other parts');
+ assert.equal(setupLatencyMs(setup).synth,setupLatencyMs(sampleSetup()).synth,'it adds no delay');
 });

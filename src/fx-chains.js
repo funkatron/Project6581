@@ -5,16 +5,15 @@ import {defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
  * Effect chains (agents/fx-chains-plan.md, X1): the data for a Synth chain, a Drums chain and a
  * master stage. No audio and no DOM here.
  *
- * A chain is {order, distortion, phaser, delay, compressor, limiter, eq}: the five effects' settings
- * as master-fx.js validates them, the order they run in, and the chain's EQ (fx-eq.js). The EQ is
- * data only so far: it is not in the order and no audio reads it (agents/fx-eq-plan.md, E1; it
- * joins the chain in E4). The master stage is {compressor, limiter}, on the sum of both chains.
+ * A chain is {order, distortion, phaser, delay, eq, compressor, limiter}: five effects' settings
+ * as master-fx.js validates them, the chain's EQ (fx-eq.js), and the order the six run in
+ * (agents/fx-eq-plan.md). The master stage is {compressor, limiter}, on the sum of both chains.
  *
  * Saved in the preset: {synth: chain, master: stage}, plus {drums: chain} when the preset has
  * drums. Kits will hold the Drums chain too (plan X1b).
  */
 
-export const FX_EFFECTS=Object.freeze(['distortion','phaser','delay','compressor','limiter']);
+export const FX_EFFECTS=Object.freeze(['distortion','phaser','delay','eq','compressor','limiter']);
 /** The order every chain starts with, and the fixed order of the one chain before chains. */
 export const DEFAULT_FX_ORDER=FX_EFFECTS;
 /** What an effect adds to a chain's delay while it is on, in ms (Diagnostics → Effects cost). */
@@ -60,12 +59,16 @@ function object(value,name){
  return value;
 }
 
-/** The five effect names, each once, in the order they run. Missing: the default order. */
+/** The six effect names, each once, in the order they run. Missing: the default order. */
 export function validateFxOrder(order){
  if(order===undefined||order===null)return [...DEFAULT_FX_ORDER];
- if(!Array.isArray(order)||order.length!==FX_EFFECTS.length)throw new RangeError('FX order must list the five effects');
- for(const name of FX_EFFECTS)if(!order.includes(name))throw new RangeError('FX order must list each effect once');
- return [...order];
+ if(!Array.isArray(order))throw new RangeError('FX order must list the six effects');
+ const next=[...order];
+ // Saved before the EQ existed (five names): the EQ goes right before the compressor, its default place.
+ if(next.length===FX_EFFECTS.length-1&&!next.includes('eq')&&next.includes('compressor'))next.splice(next.indexOf('compressor'),0,'eq');
+ if(next.length!==FX_EFFECTS.length)throw new RangeError('FX order must list the six effects');
+ for(const name of FX_EFFECTS)if(!next.includes(name))throw new RangeError('FX order must list each effect once');
+ return next;
 }
 
 function effects(value){
@@ -190,7 +193,7 @@ export function fxChainLatencyMs(chain){
 }
 
 /**
- * The stages a chain's sound passes, in order: the five effects, with the DC blocker ('dc')
+ * The stages a chain's sound passes, in order: the six effects, with the DC blocker ('dc')
  * right after the last of the distortion, phaser and delay (they are what can add offset).
  */
 export function fxSignalPath(order){
@@ -200,7 +203,7 @@ export function fxSignalPath(order){
  return path;
 }
 
-/** Moves one effect to position `to` (0–4) in a chain's order; the others keep their order. */
+/** Moves one effect to position `to` (0–5) in a chain's order; the others keep their order. */
 export function placeFxEffect(order,name,to){
  const next=validateFxOrder(order),from=next.indexOf(name);
  if(from<0)throw new RangeError('Unknown effect '+name);

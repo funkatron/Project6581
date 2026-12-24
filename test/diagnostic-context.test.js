@@ -58,3 +58,14 @@ test('the studio puts effects, settings, storage and startup failures in the bun
  assert.match(studio,/onDevice:port=>\{if\(port\)traceStudio\('midi-device',/);
  assert.match(read('src/midi-input.js'),/function onStateChange\(event\)\{\n  onDevice\(event\?\.port\?\?null\);/);
 });
+
+test('effects: the EQ is one of the six, and is listed when it is on (agents/fx-eq-plan.md, E4)',()=>{
+ const synth=defaultFxChain();
+ synth.eq.enabled=true;synth.compressor.enabled=true;
+ const fx=fxDiagnostics({synth,drums:defaultFxChain(),master:defaultMasterStage()},null);
+ assert.deepEqual(fx.synth.on,['eq','compressor'],'in the order they run');
+ assert.equal(fx.synth.latencyMs,6,'the EQ adds none');
+ assert.equal(fx.effects.length,6);
+ assert.ok(fx.effects.includes('eq'));
+ assert.equal(fx.synth.order.length,6);
+});
