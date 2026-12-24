@@ -58,7 +58,7 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func now(_ call: CAPPluginCall) {
-        call.resolve(["t": Self.hostTimeMs(mach_absolute_time())])
+        call.resolve(["t": MidiPlugin.hostTimeMs(mach_absolute_time())])
     }
 
     // MARK: - Core MIDI
@@ -67,13 +67,13 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
     private func startIfNeeded() -> String? {
         guard client == 0 else { return nil }
         var newClient = MIDIClientRef()
-        var status = MIDIClientCreateWithBlock(Self.clientName as CFString, &newClient) { [weak self] notification in
+        var status = MIDIClientCreateWithBlock(MidiPlugin.clientName as CFString, &newClient) { [weak self] notification in
             guard notification.pointee.messageID == .msgSetupChanged else { return }
             self?.queue.async { self?.setupChanged() }
         }
         guard status == noErr else { return "Core MIDI could not start (MIDIClientCreateWithBlock \(status))." }
         var newPort = MIDIPortRef()
-        status = MIDIInputPortCreateWithProtocol(newClient, Self.inputPortName as CFString, ._1_0, &newPort) { [weak self] eventList, sourceRefCon in
+        status = MIDIInputPortCreateWithProtocol(newClient, MidiPlugin.inputPortName as CFString, ._1_0, &newPort) { [weak self] eventList, sourceRefCon in
             self?.received(eventList, sourceRefCon)
         }
         guard status == noErr else {
@@ -91,7 +91,7 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         for index in 0..<MIDIGetNumberOfSources() {
             let source = MIDIGetSource(index)
             guard source != 0 else { continue }
-            let id = Self.uniqueID(of: source)
+            let id = MidiPlugin.uniqueID(of: source)
             present[id] = source
             guard connectedSources[id] != source else { continue }
             // The unique ID rides along as the connection's reference value, so the receive
@@ -109,7 +109,7 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         connectSources()
         let lists = portLists()
         DispatchQueue.main.async { [weak self] in
-            self?.notifyListeners(Self.portsEvent, data: lists)
+            self?.notifyListeners(MidiPlugin.portsEvent, data: lists)
         }
     }
 
@@ -118,10 +118,10 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         let id = MIDIUniqueID(truncatingIfNeeded: Int(bitPattern: sourceRefCon))
         var messages: [[String: Any]] = []
         for packet in eventList.unsafeSequence() {
-            let count = min(Int(packet.pointee.wordCount), Self.maximumWords)
-            let time = Self.hostTimeMs(packet.pointee.timeStamp)
+            let count = min(Int(packet.pointee.wordCount), MidiPlugin.maximumWords)
+            let time = MidiPlugin.hostTimeMs(packet.pointee.timeStamp)
             // Read only the words the packet says it has: packets in a list are packed end to end.
-            let first = UnsafeRawPointer(packet).advanced(by: Self.wordsOffset).assumingMemoryBound(to: UInt32.self)
+            let first = UnsafeRawPointer(packet).advanced(by: MidiPlugin.wordsOffset).assumingMemoryBound(to: UInt32.self)
             let words = Array(UnsafeBufferPointer(start: first, count: count))
             for bytes in MidiBytes.bytes(fromWords: words) {
                 messages.append(["t": time, "d": bytes.map { Int($0) }])
@@ -132,7 +132,7 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         // Capacitor's listener table is not thread-safe, and it evaluates JavaScript on the main
         // queue anyway. The time stamp was taken above, so this hop does not change it.
         DispatchQueue.main.async { [weak self] in
-            self?.notifyListeners(Self.messageEvent, data: data)
+            self?.notifyListeners(MidiPlugin.messageEvent, data: data)
         }
     }
 
@@ -142,12 +142,12 @@ public class MidiPlugin: CAPPlugin, CAPBridgedPlugin {
         var inputs: [[String: Any]] = []
         for index in 0..<MIDIGetNumberOfSources() {
             let source = MIDIGetSource(index)
-            if source != 0 { inputs.append(Self.describe(source)) }
+            if source != 0 { inputs.append(MidiPlugin.describe(source)) }
         }
         var outputs: [[String: Any]] = []
         for index in 0..<MIDIGetNumberOfDestinations() {
             let destination = MIDIGetDestination(index)
-            if destination != 0 { outputs.append(Self.describe(destination)) }
+            if destination != 0 { outputs.append(MidiPlugin.describe(destination)) }
         }
         return ["inputs": inputs, "outputs": outputs]
     }
