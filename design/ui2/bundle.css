@@ -131,3 +131,26 @@
 .ss-tabs__tab{flex:1 1 0;min-width:0;min-height:0;margin:0 0 -2px;padding:0;border:0;border-bottom:4px solid transparent;border-radius:4px 4px 0 0;background:none;color:var(--ink-muted);box-shadow:none;font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap;cursor:pointer;touch-action:manipulation}
 .ss-tabs__tab[aria-pressed=true],.ss-tabs__tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tab-tint,var(--accent));background:color-mix(in srgb,var(--tab-tint,var(--accent)) 16%,transparent)}
 .ss-tabs__tab:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+/* Close button: the one close button of every pop-up, sheet and dialog (design system: Close button). */
+button.ss-close{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid var(--control-edge);border-radius:var(--radius-3);background:transparent;color:inherit;box-shadow:none;display:grid;place-items:center;cursor:pointer;font:inherit}
+button.ss-close svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+button.ss-close:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* On a black pop-up, and on an orange header, the border has to show against that ground. */
+:is(.ss-pop,.ss-picker,.ss-dsheet--pop) button.ss-close{color:var(--bar-ink);border-color:#6a625a}
+:is(.ss-pitchsheet__head,.ss-dsheet:not(.ss-dsheet--pop) .ss-dsheet__head,.help-popover-header) button.ss-close{color:var(--block-ink);border-color:var(--block-ink)}
+:is(.ss-pitchsheet__head,.ss-dsheet:not(.ss-dsheet--pop) .ss-dsheet__head,.help-popover-header) button.ss-close:focus-visible{outline-color:var(--block-ink)}
+/* Pop-up: a black panel anchored to its opener; popup.js places it inside the app's viewport. */
+.ss-pop{position:fixed;z-index:60;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:8px 12px 12px;background:var(--bar);color:var(--bar-ink);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);font-family:var(--font-sans)}
+.ss-pop__head{flex:none;display:flex;align-items:center;gap:8px;min-height:44px}
+.ss-pop__title{margin:0 auto 0 0;color:var(--bar-ink);font:700 13px/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+.ss-pop__tabs{display:flex}
+button.ss-pop__tab{min-width:76px;height:44px;min-height:0;margin:0;padding:0 8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--bar-ink);box-shadow:none;font:700 11px/1 var(--font-sans);letter-spacing:.05em;cursor:pointer}
+button.ss-pop__tab[aria-selected=true]{border-bottom-color:var(--accent)}
+button.ss-pop__tab:focus-visible{outline:2px solid var(--focus);outline-offset:calc(-1 * 2px)}
+.ss-pop__body{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+/* Chain EQ (design system: Chain EQ; used from agents/fx-eq-plan.md step E6). */
+.ss-eq__curve{display:block;width:150px;height:44px;background:#1f1c19;border-radius:3px}
+.ss-eq__bands{display:flex;justify-content:space-around}
+button.ss-eq__band{position:relative;min-width:44px;height:28px;min-height:0;margin:0;padding:0 6px;border:1px solid var(--control-edge);border-radius:var(--radius-3);background:transparent;color:var(--ink-muted);box-shadow:none;font:700 10px/1 var(--font-sans);cursor:pointer;touch-action:none}
+button.ss-eq__band::before{content:"";position:absolute;inset:-8px -2px}
+button.ss-eq__band[aria-pressed=true]{background:var(--block);color:var(--block-ink);border-color:var(--block)}

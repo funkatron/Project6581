@@ -7,6 +7,7 @@
 // first).
 // v1 rebuilds the cards (`drum-sids-rendered`) and the LFO (`drum-lfo-rendered`): the open body
 // is adopted again from the new nodes.
+import {createCloseButton} from './popup.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {mountSwitch} from './switch.js?v=__BUILD_ID__';
@@ -25,16 +26,6 @@ function el(doc,tag,className='',text=''){
  if(className)node.className=className;
  if(text)node.textContent=text;
  return node;
-}
-function closeIcon(doc){
- const make=tag=>doc.createElementNS?doc.createElementNS(SVG_NS,tag):doc.createElement(tag);
- const svg=make('svg');
- svg.setAttribute('viewBox','0 0 24 24');
- svg.setAttribute('aria-hidden','true');
- const path=make('path');
- path.setAttribute('d','M5 5 L19 19 M19 5 L5 19');
- svg.append(path);
- return svg;
 }
 /**
  * Where the pop-up goes, in px from the host's left and bottom edges.
@@ -84,9 +75,7 @@ export function createDrumSheet({host,$=id=>globalThis.document.getElementById(i
  const title=el(doc,'h2','ss-module__title ss-dsheet__title');
  const help=el(doc,'button','ss-module__help','?');
  help.type='button';
- const close=el(doc,'button','ss-pitchsheet__close ss-dsheet__close');
- close.type='button';
- close.append(closeIcon(doc));
+ const close=createCloseButton(doc);
  head.append(title,el(doc,'span','ss-dsheet__spacer'),help,close);
  const body=el(doc,'div','ss-dsheet__body');
  // Points at the chip, as the SYNTH LFO picker's arrow does.

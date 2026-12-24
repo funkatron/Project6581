@@ -121,8 +121,6 @@
 .ss-picker__title{margin:0;color:var(--bar-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 .ss-picker__spacer{flex:1}
 .ss-picker__current{font:600 calc(12 * var(--u))/1 var(--font-mono);color:var(--readout-ink)}
-.ss-picker__close{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;margin:calc(-6 * var(--u)) calc(-8 * var(--u)) calc(-6 * var(--u)) 0;padding:0;border:0;background:transparent;color:var(--bar-ink);display:grid;place-items:center;box-shadow:none}
-.ss-picker__close svg{width:calc(20 * var(--u));height:calc(20 * var(--u));stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .ss-picker__row{display:flex;align-items:center;gap:calc(4 * var(--u))}
 .ss-picker__row[hidden]{display:none}
 .ss-picker__lab{width:calc(88 * var(--u));flex:none;font:700 calc(10 * var(--u))/calc(12 * var(--u)) var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:#f0a37a}
@@ -159,8 +157,6 @@
 .ss-pitchsheet__tab:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .ss-pitchsheet__spacer{flex:1}
 .ss-pitchsheet__summary{font:600 calc(12 * var(--u))/1 var(--font-mono);text-transform:none;letter-spacing:0}
-.ss-pitchsheet__close{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;margin:0;padding:0;border:0;background:transparent;color:var(--block-ink);display:grid;place-items:center;box-shadow:none}
-.ss-pitchsheet__close svg{width:calc(22 * var(--u));height:calc(22 * var(--u));stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .ss-pitchsheet__body{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(10 * var(--u));padding:calc(10 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u))}
 /* Two groups (board VibDesigner): Envelope takes the spare height, Pitch & vibrato keeps its own. */
 .ss-pitchsheet__group{display:flex;flex-direction:column;gap:calc(8 * var(--u));min-height:0;padding:calc(8 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u));border:1px solid var(--rule);border-radius:calc(6 * var(--u))}
@@ -339,8 +335,6 @@
 .ss-dsheet--pop .ss-dsheet__head{min-height:0;height:auto;margin:0;padding:0;background:transparent;color:var(--bar-ink)}
 .ss-dsheet--pop .ss-dsheet__title{color:var(--bar-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;white-space:nowrap}
 .ss-dsheet--pop .ss-module__help{color:var(--bar-ink);margin-right:0}
-.ss-dsheet--pop .ss-dsheet__close{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;margin:calc(-6 * var(--u)) calc(-8 * var(--u)) calc(-6 * var(--u)) 0;padding:0;border:0;background:transparent;color:var(--bar-ink);box-shadow:none}
-.ss-dsheet--pop .ss-dsheet__close svg{stroke:currentColor}
 .ss-dsheet--pop .ss-dsheet__body{color:var(--ink);background:color-mix(in srgb,var(--dsheet-tint,var(--drum-kick)) 18%,var(--panel));border-radius:calc(4 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u))}
 .ss-dsheet--pop .ss-dsheet-lfoset{background:transparent}
 .ss-dsheet--pop .ss-dsheet__faders .ss-fader{width:calc(48 * var(--u))}
