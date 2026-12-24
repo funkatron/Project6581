@@ -820,8 +820,7 @@ E5b hangs off E5 alone. E1 to E4 and E5 are two separate lines of work and can b
 ## Next
 
 1. Edward reviews this plan in pull request 462. Merging it is his call.
-2. The design system’s Chain EQ guidelines still say the EQ is pinned. They change on Edward’s word.
-3. Building starts with E1 and E5, on Edward’s word.
+2. Building starts with E1 and E5, on Edward’s word.
 
 ## Follow-ups (not planned)
 
