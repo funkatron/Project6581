@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
+import {createEqStage,createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
+import {EQ_SMOOTH_SECONDS} from '../src/fx-eq.js';
 
 function gainNode(){
  const node={kind:'gain',connections:[],channelCount:0,channelCountMode:'',channelInterpretation:''};
@@ -364,4 +365,91 @@ test('a chain runs its effects in the order given, with the DC blocker after the
  // Bypassed, the last effect stays off the output in any order.
  bus.apply({input:{keys:false,drums:false},order:['limiter','compressor','delay','phaser','distortion']});
  assert.ok(follows(bus.sum,bus.chainSum)&&!follows(bus.chainOut,bus.end));
+});
+
+// EQ stage (agents/fx-eq-plan.md, E3).
+const eqContext=()=>({currentTime:0,createGain:()=>gainNode(),createBiquadFilter:()=>filterNode()});
+/** A context whose params can glide, recording each setTargetAtTime as [value, time, timeConstant]. */
+function glidingContext(){
+ const glides=[];
+ const gliding=param=>{param.setTargetAtTime=(value,time,seconds)=>{param.value=value;glides.push({param,value,seconds})};return param};
+ const context={currentTime:0,glides,
+  createGain(){const node=gainNode();gliding(node.gain);return node},
+  createBiquadFilter(){const node=filterNode();gliding(node.frequency);gliding(node.Q);gliding(node.gain);return node}};
+ return context;
+}
+
+test('EQ stage: new, it is off: the sound takes the dry wire and the filters are not fed',()=>{
+ const eq=createEqStage(eqContext());
+ assert.ok(eq.input.connections.includes(eq.dry));
+ assert.equal(eq.input.connections.includes(eq.low),false);
+ assert.equal(eq.input.connections.includes(eq.listenFilter),false);
+ assert.equal(eq.dry.gain.value,1);
+ assert.equal(eq.wet.gain.value,0);
+ assert.equal(eq.normal.gain.value,1);
+ assert.equal(eq.listenGain.gain.value,0);
+ assert.deepEqual([eq.low.type,eq.mid.type,eq.high.type],['lowshelf','peaking','highshelf']);
+ assert.ok(eq.low.connections.includes(eq.mid)&&eq.mid.connections.includes(eq.high)&&eq.high.connections.includes(eq.wet));
+ assert.ok(eq.dry.connections.includes(eq.normal)&&eq.wet.connections.includes(eq.normal)&&eq.normal.connections.includes(eq.output));
+ assert.ok(eq.listenFilter.connections.includes(eq.listenGain)&&eq.listenGain.connections.includes(eq.output));
+ assert.equal(eq.listening(),null);
+});
+
+test('EQ stage: switched on, the filters are fed and hold the settings; switched off, they are unfed again',()=>{
+ const eq=createEqStage(eqContext());
+ eq.apply({enabled:true,lowGain:-3,lowFreq:90,midGain:-6,midFreq:2500,midQ:2,highGain:1.5,highFreq:8000});
+ assert.ok(eq.input.connections.includes(eq.low));
+ assert.deepEqual([eq.low.gain.value,eq.low.frequency.value],[-3,90]);
+ assert.deepEqual([eq.mid.gain.value,eq.mid.frequency.value,eq.mid.Q.value],[-6,2500,2]);
+ assert.deepEqual([eq.high.gain.value,eq.high.frequency.value],[1.5,8000]);
+ assert.deepEqual([eq.wet.gain.value,eq.dry.gain.value],[1,0]);
+ eq.apply({enabled:true,midGain:-6});
+ assert.equal(eq.input.connections.filter(node=>node===eq.low).length,1,'fed once, however often it is applied');
+ eq.apply({enabled:false,midGain:-6});
+ assert.equal(eq.input.connections.includes(eq.low),false);
+ assert.deepEqual([eq.wet.gain.value,eq.dry.gain.value],[0,1]);
+ assert.equal(eq.mid.gain.value,-6,'the settings stay while it is off');
+});
+
+test('EQ stage: a missing EQ leaves it off, and a bad one is refused',()=>{
+ const eq=createEqStage(eqContext());
+ eq.apply(undefined);
+ assert.equal(eq.input.connections.includes(eq.low),false);
+ assert.equal(eq.dry.gain.value,1);
+ assert.throws(()=>eq.apply({midGain:40}),RangeError);
+});
+
+test('EQ stage: where values can glide, the filters glide with the EQ time constant',()=>{
+ const context=glidingContext(),eq=createEqStage(context);
+ context.glides.length=0;
+ eq.apply({enabled:true,midFreq:3000});
+ const glide=context.glides.find(entry=>entry.param===eq.mid.frequency);
+ assert.equal(glide.value,3000);
+ assert.equal(glide.seconds,EQ_SMOOTH_SECONDS);
+ for(const param of [eq.low.frequency,eq.low.gain,eq.mid.gain,eq.mid.Q,eq.high.frequency,eq.high.gain])
+  assert.equal(context.glides.find(entry=>entry.param===param).seconds,EQ_SMOOTH_SECONDS);
+ assert.ok(context.glides.some(entry=>entry.param===eq.wet.gain&&entry.value===1),'on/off is a crossfade');
+ assert.ok(eq.input.connections.includes(eq.low));
+});
+
+test('EQ stage: Listen plays one band through its own filter and gives the normal path back',()=>{
+ const eq=createEqStage(eqContext());
+ eq.apply({enabled:false,lowFreq:200,midFreq:2500,midQ:3,highFreq:5000});
+ eq.listen('mid');
+ assert.equal(eq.listening(),'mid');
+ assert.ok(eq.input.connections.includes(eq.listenFilter),'works with the EQ off');
+ assert.deepEqual([eq.listenFilter.type,eq.listenFilter.frequency.value,eq.listenFilter.Q.value],['bandpass',2500,3]);
+ assert.deepEqual([eq.normal.gain.value,eq.listenGain.gain.value],[0,1]);
+ eq.apply({enabled:false,lowFreq:200,midFreq:4000,midQ:3,highFreq:5000});
+ assert.equal(eq.listenFilter.frequency.value,4000,'a swept band moves what is heard');
+ eq.listen('low');
+ assert.deepEqual([eq.listenFilter.type,eq.listenFilter.frequency.value],['lowpass',200]);
+ eq.listen('high');
+ assert.deepEqual([eq.listenFilter.type,eq.listenFilter.frequency.value],['highpass',5000]);
+ eq.listen(null);
+ assert.equal(eq.listening(),null);
+ assert.deepEqual([eq.normal.gain.value,eq.listenGain.gain.value],[1,0]);
+ assert.equal(eq.input.connections.includes(eq.listenFilter),false);
+ eq.listen('sideways');
+ assert.equal(eq.listening(),null,'an unknown band is no band');
 });
