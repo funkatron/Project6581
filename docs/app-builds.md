@@ -196,6 +196,9 @@ To see the page's console and network requests, open Safari on the Mac and use *
 | MIDI clock | Clock from another app or device is followed and stays in time (check with a diagnostics export) |
 | Launchkey DAW mode | DAW mode turns on; the pad lights follow the drum sequencer; with Prefs → MIDI's screen option on, the Launchkey screen shows text. Every check in [MIDI controllers](midi-controllers.md) applies |
 | DAW mode after leaving | Switch to another app and back: DAW mode, the pad lights and the screen text are still right |
+| Backup, restore | Save a user preset and wait 5 seconds. In Safari's Web Inspector console run `localStorage.clear()`, then close the app from the app switcher and reopen it: the preset is back, and so are the Prefs settings |
+| Backup, leaving at once | Save another user preset and press Home straight away. Reopen the app, run `localStorage.clear()` in the console, close the app from the app switcher and reopen it: that preset is back too |
+| Backup, no message | Prefs → Audio engine shows no backup message under the SID engine status line |
 
 If part of the app stops or drifts in the background while the drums carry on, note which part. That part is still timed from the page, and the fix is moving its timing into the audio worklet, not a change to the shell.
 
@@ -234,7 +237,20 @@ controller ◀─ Core MIDI ◀─ MidiPlugin.swift ◀─ Capacitor ◀─ ipad
 
 `output.send` ignores its optional time stamp and always sends now; the app never passes one.
 
-Not working yet in the iPad app: the backup of saved sounds.
+### How the backup of saved sounds works in the iPad app
+
+Presets, drum kits, grooves, game sequences and Prefs settings live in the web view's `localStorage`. iPadOS can clear that storage when the iPad runs short of space. In the iPad app, `src/platform/ipad-backup.js` keeps a copy in a file that iPadOS does not clear. The website and the desktop app do not run this code.
+
+| Part | How |
+| --- | --- |
+| What is copied | Every `localStorage` key that starts with `project6581.` (all the app's keys do) |
+| Where | The app's Library folder, `backup/project6581-storage-v1.json`: one JSON object of key and value. Device backups (iCloud, Finder) include it |
+| When it is written | 2 seconds after the last change, and at once when the app leaves the screen. Changes during a write make one more write. Data saved by a build without backups gets its first backup 2 seconds after launch |
+| How it is written | To `…-v1.json.tmp` first, then renamed over the file (Capacitor Filesystem `writeFile`, `rename`) |
+| When it is put back | At launch, only if `localStorage` holds no `project6581.` key. `src/studio-bootstrap.js` waits for this before the studio starts. If the file is missing, the temporary copy is read instead |
+| Noticing changes | The module wraps `Storage.prototype.setItem`, `removeItem` and `clear`, and acts only for `localStorage` |
+
+If a backup cannot be written, a message appears once under the SID engine status line (Prefs → Audio engine); saved sounds stay in `localStorage`. If the backup cannot be read at launch, a message says so and nothing overwrites the file until the app restarts.
 
 ## Build and publish with GitHub Actions
 
@@ -326,5 +342,4 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad: backup of saved sounds | The next step of the iPad plan |
 | iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |

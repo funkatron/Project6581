@@ -8,6 +8,7 @@ import {testHooksEnabled} from './studio-test-hooks.js?v=__BUILD_ID__';
 import {mountPreferencesDialog} from './studio-preferences-ui.js?v=__BUILD_ID__';
 import {installIpadSaving} from './platform/ipad-save.js?v=__BUILD_ID__';
 import {installIpadMidi} from './platform/ipad-midi.js?v=__BUILD_ID__';
+import {installIpadBackup} from './platform/ipad-backup.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
  // iPad app only: download links save through the share sheet. Installed before any UI mounts.
@@ -15,6 +16,14 @@ export function bootSidStudio(){
  // iPad app only: Web MIDI on the native Core MIDI plugin. Installed before the MIDI panel and
  // the UI v2 shell look for navigator.requestMIDIAccess.
  installIpadMidi();
+ // iPad app only: saved sounds are put back from the backup file if iPadOS cleared storage. The
+ // studio reads storage as it starts, so it waits for that. Elsewhere it starts at once.
+ const restoring=installIpadBackup();
+ if(restoring)return restoring.then(startStudio);
+ return startStudio();
+}
+
+function startStudio(){
  // The trace exists before anything starts, so a failure anywhere (startup, a page module,
  // a later uncaught error) shows in Prefs → Diagnostics.
  const studioTrace=createStudioTraceLog();
