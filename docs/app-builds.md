@@ -199,6 +199,7 @@ To see the page's console and network requests, open Safari on the Mac and use *
 | Bluetooth MIDI | Prefs → MIDI controller → Connection → **Bluetooth devices** opens the system's Bluetooth MIDI devices sheet (the first time, iPadOS asks to allow Bluetooth). Connect a Bluetooth MIDI keyboard there and tap **Done**: it appears in **MIDI input port** and plays |
 | Virtual port, from another app | With MIDI input on, choose **Other apps on this iPad** in **MIDI input port**. In a sequencer or keyboard app on the same iPad, choose the MIDI destination **Project6581** and play: Project6581 sounds, also while it is in the background |
 | Virtual port after relaunch | Close the app from the app switcher and reopen it: **MIDI input port** still shows **Other apps on this iPad** as the chosen port, and the other app still plays it |
+| Virtual port, outputs | **Project6581** does not appear among the app's own MIDI outputs; Launchkey DAW mode still finds its DAW port |
 | Backup, restore | Save a user preset and wait 5 seconds. In Safari's Web Inspector console run `localStorage.clear()`, then close the app from the app switcher and reopen it: the preset is back, and so are the Prefs settings |
 | Backup, leaving at once | Save another user preset and press Home straight away. Reopen the app, run `localStorage.clear()` in the console, close the app from the app switcher and reopen it: that preset is back too |
 | Backup, no message | Prefs → Audio engine shows no backup message under the SID engine status line |
