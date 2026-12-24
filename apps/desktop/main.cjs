@@ -11,6 +11,8 @@ const ENTRY_URL = APP_ORIGIN + '/index.html';
 // The app's case colour (--case in src/ui2/tokens.css), so the window does not flash white.
 const WINDOW_BACKGROUND = '#c9c0b0';
 const LICENCE_WINDOW = Object.freeze({width: 800, height: 900});
+// The longest the window stays hidden while the page loads.
+const SHOW_WINDOW_AFTER_MS = 3000;
 // Set by the smoke tests: save downloads here without a dialog.
 const TEST_SAVE_DIR = process.env.P6581_TEST_SAVE_DIR;
 
@@ -129,10 +131,20 @@ function openWindow(state) {
       backgroundThrottling: false,
     },
   });
-  win.once('ready-to-show', () => {
+  // Show the window once the page has painted. On some Macs `ready-to-show` never arrives, so
+  // the end of loading, a failed load and a short wait each show it too: a window with a problem
+  // in it can be reported; no window at all cannot.
+  let shown = false;
+  const show = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
     if (state.maximized) win.maximize();
     win.show();
-  });
+  };
+  win.once('ready-to-show', show);
+  win.webContents.once('did-finish-load', show);
+  win.webContents.once('did-fail-load', show);
+  setTimeout(show, SHOW_WINDOW_AFTER_MS);
   win.loadURL(ENTRY_URL);
   return win;
 }

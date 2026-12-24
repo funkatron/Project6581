@@ -76,6 +76,8 @@ test('loads the staged app from its own address and starts the sound engine with
   // Installers are named by the shell's version, so a packaged build must carry the same one.
   if (PACKAGED) expect(await session.app.evaluate(({app}) => app.getVersion())).toBe(version);
   expect(await page.evaluate(() => globalThis.__project6581Test.getStartupFailures?.() ?? [])).toEqual([]);
+  // Playwright reaches a hidden window too, so check that a person would see this one.
+  await expect.poll(() => session.app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().map(win => win.isVisible()))).toEqual([true]);
   expect(problems).toEqual([]);
 });
 
