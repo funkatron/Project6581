@@ -178,6 +178,9 @@ Open DRUMS.
 - [ ] Comp and Limiter have a level meter that moves during playback, and Reduction shows them working. Dist, Phaser, Delay and EQ have no meter.
 - [ ] Synth and Drums each show six effects: Dist, Phaser, Delay, EQ, Comp, Limiter. Every fader in the two bands is the same width, and no name or value touches the next one.
 - [ ] EQ: the chip drags to any place like the others, and its box moves with it. With the Synth EQ on, pulling Mid down thins the synth and leaves the drums alone; switching it on and off under a held note makes no click.
+- [ ] EQ, ADV (EQ plan E6): the EQ header reads EQ, ADV, ?. ADV is easy to hit and opens a black pop-up with an arrow pointing at ADV, holding Low Hz, Mid Hz, Mid Q and High Hz. The Drums EQ's pop-up is fully on screen with the keyboard open, Full and Slim.
+- [ ] EQ, ADV: with the Synth EQ on and Mid pulled down, moving Mid Hz sweeps what is cut, and a higher Mid Q makes the cut narrower. No zipper noise while a fader moves. ×, a tap outside and Esc (hardware keyboard) close it, and focus returns to ADV.
+- [ ] EQ, ADV: change Hz and Q, save the patch, load another, load it again: Hz and Q are back. A double-tap on a Hz or Q fader returns it to its starting value (120 Hz, 1k, 1.0, 6k).
 - [ ] EQ: a double-tap on Low, Mid or High returns it to +0. A patch saved before the EQ loads with the EQ off, between Delay and Comp, and sounds as before.
 - [ ] Phaser: the Mode list shows Phaser or Flanger whole. Delay: the Rate list shows values such as 1/16D whole. Stereo and Sync are the small switches (lamp over name) and are still easy to hit.
 - [ ] Delay: Rate, Sync and all three faders are always in view. With Sync on, Time is dimmed; with Sync off, Rate is dimmed. Nothing moves.
