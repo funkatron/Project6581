@@ -527,6 +527,10 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [x] Phase 1: Synth chain, Drums chain and master stage (#421–#424), the Drums chain saved with kits and grooves and the FX page with taller faders (#429), effects reordered by dragging the lane buttons (#430). Device checks open: [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [x] Align chains (X6): a preference, off by default (Edward, 2026-12-17).
 - [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).
+- [ ] Pick the effect in a slot (Edward, 2026-12-24). Planned, not scheduled, no plan written yet.
+  - Tap and hold an effect button in a lane at the top of the FX page to open a list of effects, and pick a different one for that slot. A short tap still switches the effect on and off, and a drag still reorders.
+  - Consider a chevron beside each lane's row of effect buttons, so it is visible that the row can be changed. It would also give a way in that needs no tap and hold (keyboard, VoiceOver).
+  - To settle when it is planned: whether an effect can be used twice in a chain or left out of it (today every chain holds each effect once), what happens to the settings of the effect that is replaced, and how older presets, kits and grooves load.
 
 ## Planned: load and save Game Arp sequences
 
