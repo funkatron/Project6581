@@ -483,3 +483,15 @@ test('wave-step factory sounds play steps on all three layered SIDs',()=>{
   }
  }
 });
+
+test('a preset keeps its Synth EQ, and one saved before the EQ loads with it off (agents/fx-eq-plan.md, E1)',()=>{
+ const eq={enabled:true,lowGain:-3,lowFreq:90,midGain:-4.5,midFreq:2500,midQ:2.5,highGain:1.5,highFreq:8000};
+ const settings=defaultPresetSettings();
+ settings.sound.fx.synth.eq=eq;
+ const validated=validatePresetSettings(settings);
+ assert.deepEqual(validated.sound.fx.synth.eq,eq);
+ assert.deepEqual(validatePresetSettings(structuredClone(validated)).sound.fx.synth.eq,eq);
+ const older=defaultPresetSettings();
+ delete older.sound.fx.synth.eq;
+ assert.deepEqual(validatePresetSettings(older).sound.fx.synth.eq,{enabled:false,lowGain:0,lowFreq:120,midGain:0,midFreq:1000,midQ:1,highGain:0,highFreq:6000});
+});

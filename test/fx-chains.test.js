@@ -5,6 +5,8 @@ import {
  validateFxChain,validateFxOrder,validateMasterStage,validatePresetFxChains
 ,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB,fxSignalPath,placeFxEffect} from '../src/fx-chains.js';
 import {defaultMasterFx} from '../src/master-fx.js';
+import {defaultFxEq} from '../src/fx-eq.js';
+import {FX_EFFECT_LATENCY_MS,validateDrumsFxChain,validateFxChains} from '../src/fx-chains.js';
 
 const withOn=(...names)=>{const fx=defaultMasterFx();for(const name of names)fx[name].enabled=true;return fx};
 
@@ -165,4 +167,29 @@ test('trim: 0 dB by default (a fresh Drums chain has the Factory 6581 trim), −
  const empty=fxInputGains({});
  assert.equal(empty.synth,1);
  assert.ok(Math.abs(empty.drums-10**(24/20))<1e-9,'no Drums chain: the default +24 dB');
+});
+
+test('EQ data: every chain carries an EQ, off and flat unless given (plan E1)',()=>{
+ assert.deepEqual(defaultFxChain().eq,defaultFxEq());
+ assert.deepEqual(validateFxChain(undefined).eq,defaultFxEq());
+ assert.deepEqual(validateFxChain({}).eq,defaultFxEq());
+ assert.deepEqual(validateFxChain({eq:{enabled:true,midGain:-6}}).eq,{...defaultFxEq(),enabled:true,midGain:-6});
+ assert.deepEqual(validateDrumsFxChain({eq:{highGain:3}}).eq,{...defaultFxEq(),highGain:3});
+ assert.throws(()=>validateFxChain({eq:{midGain:13}}),RangeError);
+});
+
+test('EQ data: a v6 preset migrates with an EQ on each chain it returns',()=>{
+ assert.deepEqual(migrateMasterFx(null).synth.eq,defaultFxEq());
+ const both=migrateMasterFx({...defaultMasterFx(),input:{keys:true,drums:true}});
+ assert.deepEqual(both.synth.eq,defaultFxEq());
+ assert.deepEqual(both.drums.eq,defaultFxEq());
+ assert.notEqual(both.synth.eq,both.drums.eq);
+});
+
+test('EQ data: the EQ adds no delay, is not in the order yet, and the master stage has none',()=>{
+ assert.equal(FX_EFFECT_LATENCY_MS.eq,0);
+ assert.equal(FX_EFFECTS.includes('eq'),false);
+ assert.equal(validateFxOrder(undefined).includes('eq'),false);
+ assert.equal('eq' in validateFxChains(undefined).master,false);
+ assert.equal('eq' in validateMasterStage({eq:{enabled:true}}),false);
 });

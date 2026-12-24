@@ -1,12 +1,14 @@
 import {defaultMasterFx,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 
 /**
  * Effect chains (agents/fx-chains-plan.md, X1): the data for a Synth chain, a Drums chain and a
  * master stage. No audio and no DOM here.
  *
- * A chain is {order, distortion, phaser, delay, compressor, limiter}: the five effects' settings
- * as master-fx.js validates them, and the order they run in. The master stage is
- * {compressor, limiter}, on the sum of both chains.
+ * A chain is {order, distortion, phaser, delay, compressor, limiter, eq}: the five effects' settings
+ * as master-fx.js validates them, the order they run in, and the chain's EQ (fx-eq.js). The EQ is
+ * data only so far: it is not in the order and no audio reads it (agents/fx-eq-plan.md, E1; it
+ * joins the chain in E4). The master stage is {compressor, limiter}, on the sum of both chains.
  *
  * Saved in the preset: {synth: chain, master: stage}, plus {drums: chain} when the preset has
  * drums. Kits will hold the Drums chain too (plan X1b).
@@ -16,7 +18,7 @@ export const FX_EFFECTS=Object.freeze(['distortion','phaser','delay','compressor
 /** The order every chain starts with, and the fixed order of the one chain before chains. */
 export const DEFAULT_FX_ORDER=FX_EFFECTS;
 /** What an effect adds to a chain's delay while it is on, in ms (Diagnostics → Effects cost). */
-export const FX_EFFECT_LATENCY_MS=Object.freeze({distortion:2.8,phaser:0,delay:0,compressor:6,limiter:6});
+export const FX_EFFECT_LATENCY_MS=Object.freeze({distortion:2.8,phaser:0,delay:0,eq:0,compressor:6,limiter:6});
 
 /** Chain and master level, in dB. */
 export const FX_LEVEL_MIN_DB=-24,FX_LEVEL_MAX_DB=6;
@@ -73,7 +75,7 @@ function effects(value){
 
 /** A chain with every effect off, in the default order. */
 export function defaultFxChain(){
- return {order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(defaultMasterFx())};
+ return {order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(defaultMasterFx()),eq:defaultFxEq()};
 }
 
 /** The Drums chain of a fresh patch: every effect off, trim at FACTORY_DRUMS_TRIM_DB. */
@@ -88,7 +90,7 @@ export function defaultDrumsFxChain(){
 export function validateFxChain(value,defaultTrim=0){
  if(value===undefined||value===null)return {...defaultFxChain(),trim:defaultTrim};
  const chain=object(value,'FX chain');
- return {order:validateFxOrder(chain.order),level:level(chain.level),trim:trim(chain.trim,defaultTrim),...effects(chain)};
+ return {order:validateFxOrder(chain.order),level:level(chain.level),trim:trim(chain.trim,defaultTrim),...effects(chain),eq:validateFxEq(chain.eq)};
 }
 
 /** A checked Drums chain: a missing trim is DEFAULT_DRUMS_TRIM_DB. */
@@ -235,7 +237,7 @@ function switchedOff(row){
  * - Neither group (Bypass): every effect off; the settings are kept on the Synth chain.
  */
 export function migrateMasterFx(value){
- const fx=validateMasterFx(value),chain={order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(fx)};
+ const fx=validateMasterFx(value),chain={order:[...DEFAULT_FX_ORDER],level:0,trim:0,...effects(fx),eq:defaultFxEq()};
  const {keys,drums}=fx.input;
  const copy=()=>structuredClone(chain);
  const allOff=()=>{const off=copy();for(const name of FX_EFFECTS)off[name]=switchedOff(off[name]);return off};
