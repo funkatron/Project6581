@@ -6,7 +6,7 @@ Project6581 is planned to ship as three builds of the same app:
 | --- | --- | --- | --- |
 | Website | GitHub Pages, as today | `web` | Live |
 | Desktop app | Linux, Windows and Mac (Electron) | `desktop` | Builds exist; not yet released |
-| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, and saves files through the share sheet. MIDI and the backup of saved sounds are not built yet |
+| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, saves files through the share sheet, and receives MIDI. MIDI output (Launchkey DAW mode and screen) and the backup of saved sounds are not built yet |
 
 The staging step, the desktop app with its installers, the iPad shell, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
 
@@ -138,6 +138,8 @@ The iPad shell lives in `apps/ipad/`. It is a Capacitor 8 project: a small nativ
 | `package.json`, `package-lock.json` | Capacitor 8.7.1 and the Filesystem and Share plugins, at fixed versions. The version stays `0.0.0`; builds take theirs from the repository `package.json` |
 | `capacitor.config.json` | The bundle ID `com.funkatron.project6581`, the name, and the web view settings |
 | `ios/` | The Xcode project, committed. Plugins come through Swift Package Manager; there is no CocoaPods step |
+| `ios/App/App/MidiPlugin.swift` | The Core MIDI plugin, registered by `MainViewController.swift` |
+| `ios/App/MidiCodec/` | The conversion between MIDI bytes and Core MIDI's packet words, with its tests (`swift test --package-path apps/ipad/ios/App/MidiCodec`, on a Mac). The app compiles the same source file |
 | `www/` | The staged build. Git ignores it |
 
 | Setting | Value | Where |
@@ -188,6 +190,10 @@ To see the page's console and network requests, open Safari on the Mac and use *
 | Interruption | Start a timer alarm or a call while the drums run; afterwards sound comes back, or the cover returns and works |
 | Saving | Each of these opens the share sheet, and **Save to Files** saves a file with the right name that opens correctly: Prefs → Diagnostics download; an exported preset bank, drum kit, drum groove and game sequence; a WAV recording |
 | Saving, cancelled | Closing the share sheet without choosing anything shows no error |
+| MIDI input | With the Launchkey on the iPad's USB-C port: Prefs → MIDI lists it; keys play; the pitch wheel and knobs work; pads play drums on channel 10. The input checks in [MIDI controllers](midi-controllers.md) apply |
+| MIDI hot-plug | Unplug the Launchkey and plug it back in: it leaves the port list, returns, and plays again |
+| MIDI after relaunch | With MIDI input on, close the app from the app switcher and reopen it: MIDI input is on again without a prompt |
+| MIDI clock | Clock from another app or device is followed and stays in time (check with a diagnostics export) |
 
 If part of the app stops or drifts in the background while the drums carry on, note which part. That part is still timed from the page, and the fix is moving its timing into the audio worklet, not a change to the shell.
 
@@ -204,7 +210,23 @@ An iPad web view ignores a download link. In the iPad app, `src/platform/ipad-sa
 
 A save that fails shows an alert with the reason.
 
-Not working yet in the iPad app: MIDI controllers, and the backup of saved sounds.
+### How MIDI works in the iPad app
+
+An iPad web view has no Web MIDI. In the iPad app, `src/platform/ipad-midi.js` defines `navigator.requestMIDIAccess` on top of a native Core MIDI plugin, so the app's MIDI code runs unchanged. The website and the desktop app do not run this code.
+
+```
+controller ─▶ Core MIDI ─▶ MidiPlugin.swift ─▶ Capacitor ─▶ ipad-midi.js ─▶ src/midi-input.js
+              (packet words)  (bytes + host time)  (event)     (Web MIDI shape)
+```
+
+| Part | What it does |
+| --- | --- |
+| `MidiPlugin.swift` | `open()` starts Core MIDI and connects every source. Each incoming packet becomes MIDI 1.0 bytes with its Core MIDI time stamp, sent to the page as a `midiMessage` event. A device coming or going sends `portsChanged` |
+| `MidiBytes.swift` | The pure conversion between packet words and bytes |
+| `ipad-midi.js` | Builds the access object: `inputs` as a Map, `onmidimessage`, `addEventListener('midimessage')`, `onstatechange`. Answers a MIDI permission query with "granted", so a remembered MIDI input turns back on at launch |
+| Time stamps | Clock sync reads `event.timeStamp`. The module measures the gap between the native clock and `performance.now()` (five round trips, the fastest wins) and adds it to each native time, so bridge delay changes when a message arrives but not its time stamp. It measures again each time the app returns to the foreground |
+
+Not working yet in the iPad app: MIDI output (Launchkey DAW mode, pad lights and screen text, sysex), and the backup of saved sounds.
 
 ## Build and publish with GitHub Actions
 
@@ -232,7 +254,7 @@ A pull request that changes the workflow file, `apps/`, `scripts/stage-app.mjs` 
 | desktop (Linux) | `.deb`, `.AppImage` | Smoke tests from source and on the packaged app |
 | desktop (Windows) | `.zip`, setup `.exe` | Smoke tests on the packaged app |
 | desktop (Mac) | universal `.zip`, `.dmg` | Smoke tests on the packaged app; when signed, `spctl` reports it notarized |
-| iPad | unsigned `.ipa` | The built app is iPad only and landscape only, has this version and bundle ID, iPadOS 16.4, the `audio` background mode, the privacy manifest, the SID engine and the iPad-stamped `index.html` |
+| iPad | unsigned `.ipa` | The MIDI byte conversion tests (`swift test`). The built app is iPad only and landscape only, has this version and bundle ID, iPadOS 16.4, the `audio` background mode, the privacy manifest, the SID engine and the iPad-stamped `index.html` |
 | push to itch.io | — | `butler status` lists the new builds |
 
 The SID engine is compiled once on Linux and handed to the desktop and iPad jobs. `.github/actions/build-sid-wasm` holds those steps, with the same cache keys as `pages.yml`.
@@ -296,5 +318,5 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad: MIDI controllers, backup of saved sounds | The next steps of the iPad plan |
+| iPad: MIDI output and sysex, backup of saved sounds | The next steps of the iPad plan |
 | iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |
