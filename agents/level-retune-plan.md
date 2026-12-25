@@ -1,6 +1,15 @@
 # Plan: level retune, a dBFS PRE-FX meter, kits and patches at -6 dBFS (2026-12-25)
 
-Status: planned, nothing built. Repo `funkatron/Project6581`, `main` at `fab7f3d` (0.187.0).
+Status: L1 (#493) and L2 (#494) merged; L3 and L4 built on `feat/level-retune-l3`. Written at `main` `fab7f3d` (0.187.0).
+
+What L3 does differently from the text below:
+
+- **Cap:** no factory patch is lifted more than +12 dB (Edward, 2026-12-25), `FACTORY_SYNTH_TRIM_MAX_DB` in `src/factory-patch-trims.js`. Nine drum and SFX sounds want more.
+- **Mute on load:** a patch load that moves the Synth trim by more than 3 dB (`PATCH_TRIM_HOLD_DB`) mutes the Synth chain's input for 150 ms (`holdSynthInput` in `src/create-residfp-audio.js`). Without it the last patch's tail was lifted by the new trim, up to +18.7 dBFS at the output guard.
+- **`factory()` sets the trim** and throws for a patch without one, in place of a mapping step after the list.
+- **The volume LFOs of Noise Clap and Hit Damage are off** (Edward, 2026-12-25): on a 6581 every volume step clicks, so both buzzed with no note playing.
+- **The table at the end is out of date.** Low Thud Kick (triangle and noise on one voice) empties the chip's noise generator, so the hats, clap and snare measured after it were nearly silent and got far too much trim. The survey script now measures such a patch last. The bug itself is on `main` and not fixed here.
+
 Measurements: `claude/synth-volume-survey-2026-12-25.md` (project doc). The first build step copies this plan to `agents/level-retune-plan.md`.
 
 ## Goal

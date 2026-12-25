@@ -204,6 +204,17 @@ Open DRUMS.
 - [ ] A patch saved before this update with effects on still sounds right.
 - [ ] Split outputs (4-channel interface): the Master band is hatched and says it is not used.
 
+## Levels (level retune, 2026-12-25)
+
+- [ ] Fresh start: the TRIM button in the DRUM SIDS header on DRUMS reads +11.7 dB. Init and the default pattern sound balanced.
+- [ ] A kit and a patch with drums saved before the update load with the same balance to each other as before, 18.5 dB lower.
+- [ ] Each factory kit against three factory patches by ear.
+- [ ] With Preview running on DRUMS and a chord held, the output does not sound crushed.
+- [ ] FX: the Drums PRE-FX readout peaks near -6 dB with the default kit (up to about 0.6 dB over on some hits), and the Synth one stays near or under -6 dB with Init held on C3 E3 G3.
+- [ ] Stepping through the factory patches with ▲ and ▼ while holding a note: no burst of level when a sound loads.
+- [ ] FX: the ? at the top of the MASTER column opens Output guard, and is easy to hit.
+- [ ] Overall volume is lower than before; the iPad's volume makes up for it.
+
 ## Help and accessibility (U9)
 
 Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mjs` (unnamed controls, duplicate ids, landmarks, tab-order jumps on every page, the DRUMS columns and each drum chip panel).

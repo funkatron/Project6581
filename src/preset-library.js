@@ -34,6 +34,7 @@ import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
 import {defaultFxChains,migrateMasterFx,validateDrumsFxChain,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
 import {lowerOldPresetSettings} from './drums-trim-shift.js?v=__BUILD_ID__';
+import {FACTORY_SYNTH_TRIM_DB} from './factory-patch-trims.js?v=__BUILD_ID__';
 // Project6581 preset format v8: `parts` lists what the preset holds (agents/patch-save-parts-plan.md);
 // before it, `includesDrums` said whether the kit and the pattern were held.
 // Since v7: sound.fx is {synth, master} (the Synth chain and the master stage),
@@ -513,6 +514,9 @@ function factory(id,name,category,patch={}){
   if(patch.performance.routing)Object.assign(settings.performance.routing,patch.performance.routing);
   if(patch.performance.scale)settings.performance.scale=validateScaleSettings({...settings.performance.scale,...patch.performance.scale});
  }
+ // A factory sound without a measured trim must not ship: it would play at any level.
+ if(!Object.hasOwn(FACTORY_SYNTH_TRIM_DB,id))throw new RangeError('No Synth trim for the factory preset '+id+' (src/factory-patch-trims.js)');
+ settings.sound.fx.synth.trim=FACTORY_SYNTH_TRIM_DB[id];
  return Object.freeze({id,name,category,settings:validatePresetSettings(settings)});
 }
 // Octave effects deliberately use the existing Game Arp, not nonexistent pitch LFOs.
@@ -1183,11 +1187,12 @@ export const FACTORY_PRESETS=Object.freeze([
   filter:{cutoff:5800,resonance:10,volume:78},
   performance:{routing:{keyboard:'sid1',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
  }),
+ // Its volume LFO is off, as Noise Clap's is: it buzzed with no note playing.
  factory('sfx-hit-damage','Hit Damage','SFX',{
   instrument:{voiceCount:1,unisonCount:1,mode:'mono',detune:0},
   voice:{wave:'noise',attack:0,decay:.11,sustain:0,release:.04},
   filter:{cutoff:4200,resonance:42,volume:72,mode:'bandpass'},
-  lfos:[{enabled:true,wave:'square',rate:18,depth:.55,target:'volume'}],
+  lfos:[{enabled:false,wave:'square',rate:18,depth:.55,target:'volume'}],
   performance:{routing:{keyboard:'sid1',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
  }),
  factory('sfx-door-slide','Door Slide','SFX',{
@@ -1258,7 +1263,8 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle+noise',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:540,resonance:11,volume:92},performance:{game:{enabled:false}}}),
  factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.36,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'lowpass'},performance:{game:{enabled:false}}}),
- factory('noise-clap','Noise Clap','Drums',{voice:{wave:'noise',attack:0,decay:.14,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.clap},filter:{cutoff:3000,resonance:30,volume:68,mode:'bandpass'},lfos:[{enabled:true,wave:'square',rate:18,depth:.52,target:'volume'}],performance:{game:{enabled:false}}}),
+ // Its volume LFO is off: on a 6581 every volume step clicks, so it buzzed with no note playing.
+ factory('noise-clap','Noise Clap','Drums',{voice:{wave:'noise',attack:0,decay:.14,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.clap},filter:{cutoff:3000,resonance:30,volume:68,mode:'bandpass'},lfos:[{enabled:false,wave:'square',rate:18,depth:.52,target:'volume'}],performance:{game:{enabled:false}}}),
  factory('low-tom','Low Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.26,sustain:0,release:.07,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1180,resonance:21,volume:84},performance:{game:{enabled:false}}}),
  // Kit sounds (drum kits plan K2). Drafts from agents/drum-reference-notes.md, tuned by ear in K5.
  // Lanes can't switch waveform per frame, so the classic one-frame noise click is a high pitch chirp.
