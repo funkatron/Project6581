@@ -1,12 +1,16 @@
-"""Draws the Project6581 icon as one design at three levels of detail, and a size ladder sheet.
+"""Draws the Project6581 icon as one design at three levels of detail.
 
-Usage: python3 icon_system.py OUT_DIR
+Usage, from the repository folder (needs Pillow and rsvg-convert):
+  python3 design/app-icon/draw-icon.py install      writes the icon files the apps ship
+  python3 design/app-icon/draw-icon.py sheet DIR    writes a sheet of every size, for review
+
 Edward's direction (2026-12-24): the SID chip with heavy 6581 block lettering, technical-diagram
 detail, the orange audio-out pin, C64C beige with dark; it must work from 16 px to 1024 px on
 Windows, Linux, macOS and the iPad.
 """
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -151,7 +155,7 @@ def masked(image, size):
     return image
 
 
-def main(out_dir):
+def sheet(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ladder = [256, 128, 64, 48, 32, 24, 16]
@@ -197,5 +201,39 @@ def main(out_dir):
     sheet.save(out / "project6581-icon-sizes.png")
 
 
+REPO = Path(__file__).resolve().parents[2]
+IPAD_ICON = REPO / "apps/ipad/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+DESKTOP_BUILD = REPO / "apps/desktop/build"
+LINUX_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
+WINDOWS_SIZES = [16, 24, 32, 48, 64, 128, 256]
+# The .icns file has no 16 px slot of its own here: macOS scales the 32 px drawing down.
+MAC_SIZES = [32, 64, 128, 256, 512, 1024]
+
+
+def install():
+    """Writes the iPad icon and the Linux, Windows and Mac icon files, each size drawn for itself."""
+    with tempfile.TemporaryDirectory() as scratch_name:
+        scratch = Path(scratch_name)
+        # The App Store refuses an icon with transparency, so the iPad icon is saved without it.
+        render(scratch, FULL, "ipad").convert("RGB").save(IPAD_ICON)
+        linux = DESKTOP_BUILD / "icons"
+        linux.mkdir(exist_ok=True)
+        desktop = {size: render(scratch, size, "desktop") for size in LINUX_SIZES}
+        for size, image in desktop.items():
+            image.save(linux / f"{size}x{size}.png")
+        desktop[FULL].save(DESKTOP_BUILD / "icon.png")
+        largest = max(WINDOWS_SIZES)
+        desktop[largest].save(DESKTOP_BUILD / "icon.ico", sizes=[(size, size) for size in WINDOWS_SIZES],
+                              append_images=[desktop[size] for size in WINDOWS_SIZES if size != largest])
+        mac = {size: render(scratch, size, "mac") for size in MAC_SIZES}
+        mac[FULL].save(DESKTOP_BUILD / "icon.icns",
+                       append_images=[mac[size] for size in MAC_SIZES if size != FULL])
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1:] == ["install"]:
+        install()
+    elif len(sys.argv) == 3 and sys.argv[1] == "sheet":
+        sheet(sys.argv[2])
+    else:
+        sys.exit(__doc__)

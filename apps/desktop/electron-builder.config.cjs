@@ -11,6 +11,7 @@ module.exports = {
   // The shell itself. The app is the staged folder, shipped beside it (see main.cjs, APP_ROOT).
   files: ['main.cjs', 'desktop-state.cjs', 'permissions.cjs', 'package.json'],
   extraResources: [{from: 'app-web', to: 'app-web'}],
+  // Each system gets icon files with every size drawn for itself (design/app-icon/draw-icon.py).
   icon: 'build/icon.png',
   // ${os} and ${arch} keep the per-system files apart.
   artifactName: 'Project6581-${version}-${os}-${arch}.${ext}',
@@ -19,6 +20,7 @@ module.exports = {
   // The itch.io app installs the zip builds; the setup program and the disk image are for people who
   // download from the itch.io page directly. Linux's .deb installs by double-click on Ubuntu, Debian and Mint.
   mac: {
+    icon: 'build/icon.icns',
     // itch.io cannot label Intel and Apple silicon builds apart, so ship one universal build.
     target: [{target: 'zip', arch: 'universal'}, {target: 'dmg', arch: 'universal'}],
     category: 'public.app-category.music',
@@ -29,11 +31,13 @@ module.exports = {
     },
   },
   win: {
+    icon: 'build/icon.ico',
     // The program file name. Set per system: at the top level it would also rename the Mac app.
     executableName: 'project6581',
     target: [{target: 'zip', arch: 'x64'}, {target: 'nsis', arch: 'x64'}],
   },
   linux: {
+    icon: 'build/icons',
     // The command people type and the program file name.
     executableName: 'project6581',
     target: ['deb', 'AppImage'],

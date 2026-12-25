@@ -13,7 +13,7 @@ These are done once, by Edward. Until all of them are done, leave **target** at 
 3. **Create the app record.** In [App Store Connect](https://appstoreconnect.apple.com), open **Apps** and add a new app: platform iOS, name `Project6581`, that bundle ID.
 4. **Make the API key.** In App Store Connect, open **Users and Access → Integrations → App Store Connect API**. The first time, press **Request Access** and agree to the terms. Then under **Team Keys**, press **Generate API Key** and give the key the **Admin** role. Download the `.p8` file; Apple offers it once. Note the key ID and the issuer ID shown there.
 5. **Add the four secrets** to the `stores` environment: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID` ([App builds → Settings to add before the first publishing run](app-builds.md#settings-to-add-before-the-first-publishing-run)). On a Mac, `base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy` copies the key in the form `ASC_KEY_P8` needs. The team ID is under **Membership details** at developer.apple.com/account.
-6. **Replace the placeholder icon and launch screen** in `apps/ipad/ios/App/App/Assets.xcassets` (`AppIcon.appiconset` and `Splash.imageset`).
+6. **Replace the placeholder launch screen** in `apps/ipad/ios/App/App/Assets.xcassets/Splash.imageset`. The icon is done ([App builds → The app icon](app-builds.md#the-app-icon)).
 7. **Pass the hands-on table** in [App builds → Check the iPad app by hand](app-builds.md#check-the-ipad-app-by-hand), from Xcode on sigint.
 8. **Link the source from the App Store listing.** Project6581 is GPL-2.0-or-later, so the listing must link to the public source, as Prefs → About and licenses does in the app.
 

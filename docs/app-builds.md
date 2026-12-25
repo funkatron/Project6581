@@ -91,7 +91,7 @@ Build each system's files on that system; the `apps` workflow does this on GitHu
 | --- | --- | --- |
 | `appId` | `com.funkatron.project6581` | Must never change after release |
 | Version | The repository's `package.json` | `apps/desktop/package.json` stays at `0.0.0` |
-| Icon | `apps/desktop/build/icon.png` | A placeholder until the real icon exists |
+| Icon | `apps/desktop/build/`: `icon.icns` (Mac), `icon.ico` (Windows), `icons/` (Linux), `icon.png` | The SID chip lettered 6581. Each size is drawn for itself: see [The app icon](#the-app-icon) |
 
 The `.deb` is the main Linux package. An AppImage may refuse to start on Ubuntu 24.04-based systems, which block the sandbox it needs; the itch.io app is the usual way to run it.
 
@@ -152,7 +152,8 @@ The iPad shell lives in `apps/ipad/`. It is a Capacitor 8 project: a small nativ
 | Background sound | `UIBackgroundModes` = `audio` | `Info.plist` |
 | Audio session | `.playback`, made active at launch and again after an interruption ends | `ios/App/App/AppDelegate.swift` |
 | Privacy manifest | No tracking, nothing collected | `ios/App/App/PrivacyInfo.xcprivacy` |
-| Icon and launch screen | Capacitor's placeholders | Replaced before the first TestFlight build |
+| Icon | The SID chip lettered 6581, 1024 px, no transparency | `ios/App/App/Assets.xcassets/AppIcon.appiconset`. See [The app icon](#the-app-icon) |
+| Launch screen | Capacitor's placeholder | `ios/App/App/Assets.xcassets/Splash.imageset`. Replaced before the first TestFlight build |
 
 The `.playback` audio session is what lets the web view sound with the silent switch on and, with the `audio` background mode, carry on when the app is in the background.
 
@@ -264,6 +265,32 @@ Presets, drum kits, grooves, game sequences and Prefs settings live in the web v
 
 If a backup cannot be written, a message appears once under the SID engine status line (Prefs → Audio engine); saved sounds stay in `localStorage`. If the backup cannot be read at launch, a message says so and nothing overwrites the file until the app restarts.
 
+## The app icon
+
+The icon is the SID chip lettered 6581, in the app's own colours, with the audio output pin (pin 27) in orange. It is one design drawn at three levels of detail, so that it holds from 16 px to 1024 px.
+
+| Size | What is drawn |
+| --- | --- |
+| 256 px and larger | The chip with all 28 pins, pins 1, 14 and 27 numbered, the lead from pin 27, a centre line and a dimension line |
+| 128 px | The chip and the orange lead only |
+| 64 px and smaller | Pixels placed by hand. 64 px is the 32 px drawing doubled, and 48 px the 24 px drawing doubled. At 16 px there is no room for the number: the chip and the orange pin only |
+
+`design/app-icon/draw-icon.py` draws every size and writes the files the apps ship. It needs Python with Pillow, and `rsvg-convert` (the `librsvg2-bin` package on Debian, Ubuntu and Mint). Run it from the repository folder after changing the drawing, and commit the files it writes:
+
+```sh
+python3 design/app-icon/draw-icon.py install
+```
+
+| File it writes | For |
+| --- | --- |
+| `apps/ipad/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` | The iPad app. A full square with no transparency; iPadOS rounds the corners |
+| `apps/desktop/build/icon.icns` | The Mac app, on Apple's 824 px tile |
+| `apps/desktop/build/icon.ico` | The Windows app, 16 to 256 px |
+| `apps/desktop/build/icons/` | The Linux packages, one PNG a size |
+| `apps/desktop/build/icon.png` | The 1024 px drawing, for anything that wants one file |
+
+To look at every size on one sheet before installing, run `python3 design/app-icon/draw-icon.py sheet /tmp/icon-sheet` and open `project6581-icon-sizes.png` there. `test/app-icons.test.js` checks the sizes each file must hold.
+
 ## Build and publish with GitHub Actions
 
 The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on GitHub's Linux, Windows and Mac machines and the iPad app on a Mac machine, so no Mac or Windows computer is needed. It runs when started by hand.
@@ -353,9 +380,10 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | --- | --- |
 | Windows signing | Needs an Azure Artifact Signing account |
 | Mac signing and notarization | Needs an Apple Developer account and the secrets above |
-| The real icon | Artwork |
+| The iPad launch screen | A free-licence photo of a 6581, with its credit in Prefs → About and licenses |
+| A website icon | `index.html` names none yet |
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad: the first TestFlight upload | The workflow is ready. It needs the Apple Developer Program, the app record, the four secrets above, the real icon and a launch screen: see [Before the first iPad upload](release-checklist-apps.md#before-the-first-ipad-upload) |
+| iPad: the first TestFlight upload | The workflow is ready. It needs the Apple Developer Program, the app record, the four secrets above and a launch screen: see [Before the first iPad upload](release-checklist-apps.md#before-the-first-ipad-upload) |
 | iPad: the hands-on checks | Nothing has run on a real iPad yet: [Check the iPad app by hand](#check-the-ipad-app-by-hand) |
