@@ -1187,11 +1187,12 @@ export const FACTORY_PRESETS=Object.freeze([
   filter:{cutoff:5800,resonance:10,volume:78},
   performance:{routing:{keyboard:'sid1',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
  }),
+ // Its volume LFO is off, as Noise Clap's is: it buzzed with no note playing.
  factory('sfx-hit-damage','Hit Damage','SFX',{
   instrument:{voiceCount:1,unisonCount:1,mode:'mono',detune:0},
   voice:{wave:'noise',attack:0,decay:.11,sustain:0,release:.04},
   filter:{cutoff:4200,resonance:42,volume:72,mode:'bandpass'},
-  lfos:[{enabled:true,wave:'square',rate:18,depth:.55,target:'volume'}],
+  lfos:[{enabled:false,wave:'square',rate:18,depth:.55,target:'volume'}],
   performance:{routing:{keyboard:'sid1',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
  }),
  factory('sfx-door-slide','Door Slide','SFX',{

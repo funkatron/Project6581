@@ -7,8 +7,6 @@
  * the runs averaged) and what brings the highest peak of all runs to -6 dBFS. Short sounds are set
  * by their peak, the rest by loudness. A sound change that moves a patch's level, or a new patch,
  * needs its trim measured again: node scripts/level-survey.mjs --ids <id> --trims
- *
- * sfx-hit-damage is held at 0: its volume LFO clicks with no note playing, and a trim would lift that.
  */
 
 /**
@@ -64,7 +62,7 @@ export const FACTORY_SYNTH_TRIM_DB=Object.freeze({
  'sfx-ui-error':10.9,
  'sfx-whoosh':12,
  'sfx-jump':10.6,
- 'sfx-hit-damage':0,
+ 'sfx-hit-damage':12,
  'sfx-door-slide':12,
  'sfx-teleport':5.1,
  'sfx-engine-rev':7.4,
