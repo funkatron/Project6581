@@ -291,7 +291,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
     const fader=keep(mountFader(range,{label:f.label,color:chain.tint,format:v=>compactValue(MASTER_FX_RANGE_FORMATS['fx'+f.id](v)),spoken:MASTER_FX_RANGE_FORMATS['fx'+f.id],curve:f.curve??'linear',defaultValue:f.defaultValue??null,doc}));
     if(f.id==='DelayTime')state.timeFader=fader.element;
    }
-   if(spec.key==='eq')state.eq=mountEqSection({chain,module,$,doc,win,keep});
+   if(spec.key==='eq')state.eq=mountEqSection({chain,module,$,top,doc,win,keep});
   }
  }
  page.append(bands);

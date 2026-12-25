@@ -627,9 +627,17 @@
 .ss-eq-adv-btn:focus-visible{outline:2px solid var(--block-ink);outline-offset:calc(1 * var(--u))}
 .ss-eq-adv-btn[aria-expanded=true]{background:var(--block-ink);color:var(--fx-tint)}
 .ss-eq-adv-holder[hidden]{display:none}
-/* The pop-up's body: one group per band on the chain's colour. It is outside .ss-fx, so the Drums
-   colour of the FX page is set here too. */
-.ss-eq-adv{--drum-snare:var(--fx-drums);display:flex;gap:calc(12 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u));border-radius:calc(4 * var(--u));background:color-mix(in srgb,var(--eq-tint,var(--drum-kick)) 18%,var(--panel));color:var(--ink)}
+/* The pop-up's body: the large curve, then one group per band on the chain's colour. It is outside
+   .ss-fx, so the Drums colour of the FX page is set here too. */
+.ss-eq-adv{--drum-snare:var(--fx-drums);display:flex;flex-direction:column;gap:calc(8 * var(--u))}
+.ss-eq-adv__bands{display:flex;justify-content:space-around;gap:calc(12 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u));border-radius:calc(4 * var(--u));background:color-mix(in srgb,var(--eq-tint,var(--drum-kick)) 18%,var(--panel));color:var(--ink)}
+/* The EQ's curve (E7): light on the dark display, dots in the chain's colour made lighter so they
+   show on it. The mini curve fills the section's top row (102 by 30: the 150 by 44 of the art board,
+   fitted to the section: Edward, 2026-12-24), so the gain faders stay in line with the other
+   sections'. The large one is 330 by 180. Display only. */
+.ss-eq__curve{color:var(--bar-ink);--eq-grid:var(--tick);--eq-dot:color-mix(in srgb,var(--eq-tint,var(--fx-tint,var(--drum-kick))) 70%,#fff);pointer-events:none}
+.ss-eq__curve--mini{flex:1;min-width:0;width:100%;height:calc(30 * var(--u))}
+.ss-eq__curve--large{flex:none;width:calc(330 * var(--u));height:calc(180 * var(--u));border-radius:calc(4 * var(--u))}
 .ss-eq-adv__band{display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u))}
 .ss-eq-adv__band+.ss-eq-adv__band{padding-left:calc(12 * var(--u));border-left:calc(1 * var(--u)) solid var(--tick)}
 .ss-eq-adv__name{font:700 calc(11 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
