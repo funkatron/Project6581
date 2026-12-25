@@ -693,6 +693,18 @@ The original notes for this step:
 
 ### E6. ADVANCED pop-up with Hz and Q (`feat:`)
 
+**Built 2026-12-24.** Differences from the text below:
+
+- **The button reads ADV (Edward, 2026-12-24).** The section is 120 wide, and ADVANCED in the header left no room for the name EQ. Its accessible name is "Synth EQ advanced: frequency and Q". It is drawn 20 tall; its touch area reaches down into the empty row under the header, 44 in all. E7 puts the mini curve in or near that row and must keep the two apart.
+- **`mountEqSection` also takes `win`** and passes it to `openPopup`. It returns `{button, holder, body, faders, popup}`.
+- **ADV pressed while the pop-up is open closes it.**
+- **The body sits on the chain's colour**, as the drum pop-ups' bodies do (`.ss-eq-adv`, `--eq-tint`). The pop-up is outside `.ss-fx`, so `.ss-eq-adv` sets the Drums colour of the FX page itself.
+- **Fader size in the pop-up:** 52 wide, slot 150 tall. A double-tap returns a fader to the default of `src/fx-eq.js`.
+- **Help:** one bullet about ADV was added to `fx-eq` in `src/ui-help-content.js`.
+- **Smoke:** the block runs first in `scripts/browser-smoke.mjs`, while the starting patch is unchanged, so it can check that Mid Hz marks the patch as changed.
+- **Not done:** `agents/ui2-control-inventory.md` got its four rows corrected by hand, not a rerun of `scripts/ui-inventory.mjs`.
+
+
 - **Needs:** E4 and E5.
 - **Arrow (Edward, 2026-12-24):** open the pop-up with `arrow:true`, so it points at the ADVANCED button like every other pop-up.
 - **Files:** `src/ui2/fx-eq-view.js` (new), `src/ui2/page-fx.js`, `src/ui2/pages.css`, `test/fx-eq-view.test.js` (new), `scripts/browser-smoke.mjs`, `docs/ipad-ui2-qa.md`, `agents/ui2-control-inventory.md`.
