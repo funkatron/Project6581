@@ -15,7 +15,7 @@ These are done once, by Edward. Until all of them are done, leave **target** at 
 5. **Add the four secrets** to the `stores` environment: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID` ([App builds → Settings to add before the first publishing run](app-builds.md#settings-to-add-before-the-first-publishing-run)). On a Mac, `base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy` copies the key in the form `ASC_KEY_P8` needs. The team ID is under **Membership details** at developer.apple.com/account.
 6. **Replace the placeholder icon and launch screen** in `apps/ipad/ios/App/App/Assets.xcassets` (`AppIcon.appiconset` and `Splash.imageset`).
 7. **Pass the hands-on table** in [App builds → Check the iPad app by hand](app-builds.md#check-the-ipad-app-by-hand), from Xcode on sigint.
-8. **Write to the reSIDfp maintainer.** Send the courtesy note before the first submission for review. Project6581 is GPL-2.0-or-later, so the App Store listing must link to the public source, as Prefs → About and licenses does in the app.
+8. **Link the source from the App Store listing.** Project6581 is GPL-2.0-or-later, so the listing must link to the public source, as Prefs → About and licenses does in the app.
 
 ## Release a version
 
