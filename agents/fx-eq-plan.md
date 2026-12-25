@@ -752,6 +752,22 @@ The original notes for this step:
 
 ### E8. Spectrum overlay (`feat:`)
 
+**Built 2026-12-24.** Differences from the text below, each found while building:
+
+- **More files:** `src/ui2/fx-eq-spectrum.js` (new), `src/ui2/page-fx.js`, `src/ui2/pages.css`, `src/ui-help-content.js`, `scripts/browser-smoke.mjs`; `test/fx-eq-spectrum.test.js` (new), `test/fx-eq-view.test.js`, `test/sid-startup.test.js` (its harness runs `startSid` with a listed set of names, so it needs `setEqEngine`).
+- **The loop (`createEqSpectrum({$, doc, win})` in `fx-eq-spectrum.js`):** one probe and one `requestAnimationFrame` loop for all four curves. `page-fx.js` makes it and passes it to `mountEqSection` as `spectrum`. It returns `{add(curve), levels(chainKey), sampleRate(), running}`. `levels('synth')` is `{own, other}`, 28 values each, or null while stopped.
+- **When it runs:** only while `#workspace[data-tab=fx]`, the engine runs, the document is visible and Pause visuals is off. A `MutationObserver` on `data-tab`, `visibilitychange` and the engine hand-over start and stop it. Stopping closes the probe (both analysers come off) and draws every curve once more without a spectrum.
+- **Rate:** 30 drawings a second; 4 a second with `prefers-reduced-motion: reduce`. The work is timed as `eqView` (`timeVisualWork`), so Diagnostics lists it.
+- **Hand-over:** `fx-eq-engine.js` also has `onEqEngine(listener)`. The loop needs to hear an engine start and stop: a probe belongs to one engine. `setListen` is handed over as the text says; the engine has no `setEqListen` until E9, so it does nothing yet.
+- **Sample rate:** `mountEqCurve` and `mountEqSection` take `spectrum`, not `sampleRate`. The curves use the probe's rate once there is a probe, and 48000 before that.
+- **`paint()`:** a curve's `refresh()` reads the controls, the canvas's size and its colours, then calls `paint()`. The loop calls `paint()` alone, which reads no layout and no style. The large curve has no size while the pop-up is closed, so only the two mini curves are drawn then.
+- **Scale:** the spectrum has its own scale over the curve's whole height: -12 dB of the engine's full scale at the top, -72 dB at the bottom (the curve's own axis stays +15 to -15 dB). Measured in Chrome at 44.1 kHz: the Init patch's C3 reads -47 dB in its loudest band, the starting drum pattern -40 to -60 dB. A full-scale sine reads -11 dB in its band.
+- **Look:** this chain is filled at 60 %, the other chain is a line at 70 %, each in its chain's colour mixed 70 % with white (`--eq-own`, `--eq-other` on `.ss-eq__curve`; `mountEqSection` sets `--eq-other-tint` on each canvas). Filled or line tells the two apart, not the colour alone. A band below -72 dB is put under the bottom edge, so silence draws nothing.
+- **Level:** `#fxSynthLevel` and `#fxDrumsLevel` are read for every drawing.
+- **Cost, headless Chrome, both mini curves:** 0.75 ms a drawing, of which 0.5 ms is the two `getFloatFrequencyData` calls (an 8192-point FFT each). About 2 % of the main thread at 30 a second.
+- **For E10:** Fit should open a probe of its own (`eqEngine().createProbe()`). Each `getFloatFrequencyData` call is one smoothing step, so a second reader of the loop's analysers would change what both see.
+- **Not checked on a device:** the four Done-when lines below. They are in `docs/ipad-ui2-qa.md`.
+
 - **Files:** `src/master-fx-bus.js`, `src/create-residfp-audio.js`, `src/sid-studio.js`, `src/ui2/fx-eq-view.js` (changed); `src/fx-eq-fit.js` (new: the band functions only in this step); `src/fx-eq-engine.js` (new); `test/fx-eq-fit.test.js` (new); `test/master-fx-bus.test.js`.
 - **Calls:**
   - `export function createEqProbe(context, synthBus, drumsBus)` in `master-fx-bus.js` builds the two analysers described in “Into the engine”, one on each bus’s `toOutput`. The engine’s `createEqProbe()` method returns `createEqProbe(context, bus, drumsBus)`. It lives in the bus file so the fake context can test it.

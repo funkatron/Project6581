@@ -1,7 +1,7 @@
-// The EQ section's own parts on the FX page (agents/fx-eq-plan.md, E6 and E7): the ADV button in
+// The EQ section's own parts on the FX page (agents/fx-eq-plan.md, E6 to E8): the ADV button in
 // the section's header, the pop-up it opens with the bands' Hz and Q faders, and the EQ's curve,
-// small in the section and large in the pop-up. The three gain faders stay on the panel;
-// page-fx.js mounts those.
+// small in the section and large in the pop-up, over the spectrum of both chains. The three gain
+// faders stay on the panel; page-fx.js mounts those.
 //
 // The app reads every native input by id from the document, so the four ranges never leave the
 // page: the pop-up's body is built once and waits in a hidden holder inside the section. Opening
@@ -9,9 +9,10 @@
 import {MASTER_FX_RANGE_FORMATS} from '../master-fx-format.js?v=__BUILD_ID__';
 import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../fx-eq.js?v=__BUILD_ID__';
 import {eqResponseDb,logFrequencies,xAtHz,yAtDb} from '../fx-eq-curve.js?v=__BUILD_ID__';
+import {FIT_BANDS_HZ} from '../fx-eq-fit.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {openPopup} from './popup.js?v=__BUILD_ID__';
-import {FX_EQ_SECTION,compactValue} from './fx-logic.js?v=__BUILD_ID__';
+import {FX_CHAINS,FX_EQ_SECTION,compactValue} from './fx-logic.js?v=__BUILD_ID__';
 
 /** Every string a person reads or hears from this file. */
 const TEXT=Object.freeze({
@@ -34,7 +35,16 @@ const CURVE_RANGE_DB=EQ_GAIN_DB.max+3;
 const CURVE_POINTS=128;
 /** A curve shorter than this, in CSS px, is drawn as the mini curve: thinner line, smaller dots. */
 const MINI_MAX_HEIGHT=60;
-/** Used until the engine's sample rate is passed in. */
+/**
+ * The spectrum has a scale of its own, in dB of the engine's full scale, over the curve's whole
+ * height. A full-scale sine reads -11 dB in its band (the analyser's window), so -12 is the top.
+ */
+const SPECTRUM_TOP_DB=-12,SPECTRUM_BOTTOM_DB=-72;
+/** This chain's fill is see-through, so the grid and the other chain's line show through it. The line is dimmed: it is the background. */
+const SPECTRUM_OWN_ALPHA=0.6,SPECTRUM_OTHER_ALPHA=0.7;
+/** How far under the bottom edge a silent band is put, in CSS px, so its line does not show there. */
+const SPECTRUM_BELOW_EDGE=3;
+/** Used until the engine's sample rate is known. */
 const FALLBACK_SAMPLE_RATE=48000;
 /** Grid lines: the decades, and half the gain range each way. */
 const GRID_HZ=Object.freeze([100,1000,10000]),GRID_DB=Object.freeze([-EQ_GAIN_DB.max/2,EQ_GAIN_DB.max/2]);
@@ -62,65 +72,123 @@ export function readEq(chain,$){
 
 /**
  * Draws one chain's EQ curve on a canvas: a log axis from 20 Hz to 20 kHz, the curve, and one dot
- * per band at the band's Hz. Display only: nothing on it can be pressed or dragged.
+ * per band at the band's Hz. Behind it, while there is one, the spectrum: this chain's filled, the
+ * other chain's as a line. Display only: nothing on it can be pressed or dragged.
  *
  * It redraws when one of the chain's eight EQ controls changes, when the canvas changes size, and
- * on refresh() (page-fx.js calls that after a preset load). Colours come from the canvas's CSS:
- * `color` for the curve, --eq-dot for the dots and --eq-grid for the grid.
+ * on refresh() (page-fx.js calls that after a preset load). paint() draws again with the size,
+ * colours and curve of the last refresh, for the spectrum's loop: it reads no layout and no style.
+ * Colours come from the canvas's CSS: `color` for the curve, --eq-dot for the dots, --eq-grid for
+ * the grid, --eq-own and --eq-other for the spectra.
  *
  * @param {HTMLCanvasElement} canvas
- * @param {object} options chain, $, sampleRate (a number, or a function that returns one)
- * @returns {{element, refresh()}}
+ * @param {object} options chain, $, spectrum (createEqSpectrum()'s result, or null for no spectrum)
+ * @returns {{element, refresh(), paint()}}
  */
-export function mountEqCurve(canvas,{chain,$,sampleRate=FALLBACK_SAMPLE_RATE,doc=globalThis.document,win=globalThis.window}){
+export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window}){
  canvas.setAttribute('role','img');
  const frequencies=logFrequencies(CURVE_POINTS);
- const rate=()=>(typeof sampleRate==='function'?sampleRate():sampleRate)||FALLBACK_SAMPLE_RATE;
- const style=()=>win?.getComputedStyle?.(canvas)??null;
+ /** What paint() needs, from the last refresh: size, colours, EQ. Null until the curve can be drawn. */
+ let drawing=null;
+ let response={rate:0,curve:[],dots:[]};
+ function respond(rate){
+  const {eq}=drawing;
+  response={rate,curve:eqResponseDb(eq,frequencies,rate),dots:eqResponseDb(eq,drawing.dotsHz,rate)};
+ }
  function draw(){
+  drawing=null;
   const eq=readEq(chain,$);
   if(!eq)return;
   canvas.setAttribute('aria-label',(eq.enabled?TEXT.curveName:TEXT.curveOff)(chain.title));
   const box=canvas.getBoundingClientRect?.(),width=box?.width??0,height=box?.height??0;
   const context=canvas.getContext?.('2d');
   if(!context||!width||!height)return;
-  const ratio=win?.devicePixelRatio||1,css=style();
+  const ratio=win?.devicePixelRatio||1,css=win?.getComputedStyle?.(canvas)??null;
+  const colour=(name,fallback)=>css?.getPropertyValue(name).trim()||fallback;
   const pixelWidth=Math.round(width*ratio),pixelHeight=Math.round(height*ratio);
   if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
   if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
-  context.setTransform(ratio,0,0,ratio,0,0);
-  context.clearRect(0,0,width,height);
-  const y=db=>yAtDb(db,height,CURVE_RANGE_DB);
+  const line=css?.color||'#f3ebe2';
+  drawing={context,width,height,ratio,eq,dotsHz:[eq.lowFreq,eq.midFreq,eq.highFreq],mini:height<MINI_MAX_HEIGHT,
+   colours:{line,grid:colour('--eq-grid','#57504a'),dot:colour('--eq-dot',line),own:colour('--eq-own',line),other:colour('--eq-other',line)}};
+  response.rate=0;
+  paint();
+ }
+ function paintGrid(){
+  const {context,width,height,colours,mini}=drawing;
+  const y=db=>Math.round(yAtDb(db,height,CURVE_RANGE_DB))+0.5;
   context.lineWidth=1;
-  context.strokeStyle=css?.getPropertyValue('--eq-grid').trim()||'#57504a';
+  context.strokeStyle=colours.grid;
   context.globalAlpha=0.5;
   context.beginPath();
   for(const hz of GRID_HZ){const x=Math.round(xAtHz(hz,width))+0.5;context.moveTo(x,0);context.lineTo(x,height)}
   // The mini curve is too short for the gain lines: it keeps the decades and the 0 dB line.
-  if(height>=MINI_MAX_HEIGHT)for(const db of GRID_DB){const at=Math.round(y(db))+0.5;context.moveTo(0,at);context.lineTo(width,at)}
+  if(!mini)for(const db of GRID_DB){context.moveTo(0,y(db));context.lineTo(width,y(db))}
   context.stroke();
   context.globalAlpha=1;
   context.beginPath();
-  context.moveTo(0,Math.round(y(0))+0.5);context.lineTo(width,Math.round(y(0))+0.5);
+  context.moveTo(0,y(0));context.lineTo(width,y(0));
   context.stroke();
-  // A switched-off EQ changes nothing, so its curve is drawn faint.
-  context.globalAlpha=eq.enabled?1:0.45;
-  const response=eqResponseDb(eq,frequencies,rate());
-  context.strokeStyle=css?.color||'#f3ebe2';
-  context.lineWidth=height<MINI_MAX_HEIGHT?1.5:2;
-  context.lineJoin='round';
+ }
+ /** One chain's band levels as a path. A band below the scale is under the bottom edge: nothing shows. */
+ function spectrumPath(levels){
+  const {context,width,height}=drawing;
   context.beginPath();
-  frequencies.forEach((hz,i)=>{const x=xAtHz(hz,width),at=y(response[i]);if(i)context.lineTo(x,at);else context.moveTo(x,at)});
-  context.stroke();
-  context.fillStyle=css?.getPropertyValue('--eq-dot').trim()||context.strokeStyle;
-  const radius=height<MINI_MAX_HEIGHT?2.5:4;
-  for(const hz of [eq.lowFreq,eq.midFreq,eq.highFreq]){
-   const [db]=eqResponseDb(eq,[hz],rate());
-   context.beginPath();
-   context.arc(xAtHz(hz,width),y(db),radius,0,2*Math.PI);
+  levels.forEach((db,i)=>{
+   const x=xAtHz(FIT_BANDS_HZ[i],width),share=(SPECTRUM_TOP_DB-db)/(SPECTRUM_TOP_DB-SPECTRUM_BOTTOM_DB);
+   const at=share<1?height*Math.max(0,share):height+SPECTRUM_BELOW_EDGE;
+   if(i)context.lineTo(x,at);else context.moveTo(x,at);
+  });
+ }
+ const heard=levels=>levels.some(db=>db>SPECTRUM_BOTTOM_DB);
+ function paintSpectra({own,other}){
+  const {context,width,height,colours,mini}=drawing;
+  if(heard(own)){
+   spectrumPath(own);
+   const bottom=height+SPECTRUM_BELOW_EDGE;
+   context.lineTo(xAtHz(FIT_BANDS_HZ.at(-1),width),bottom);
+   context.lineTo(xAtHz(FIT_BANDS_HZ[0],width),bottom);
+   context.fillStyle=colours.own;
+   context.globalAlpha=SPECTRUM_OWN_ALPHA;
    context.fill();
+  }
+  if(heard(other)){
+   spectrumPath(other);
+   context.strokeStyle=colours.other;
+   context.lineWidth=mini?1:1.5;
+   context.globalAlpha=SPECTRUM_OTHER_ALPHA;
    context.stroke();
   }
+ }
+ function paintCurve(){
+  const {context,width,height,eq,dotsHz,colours,mini}=drawing;
+  const y=db=>yAtDb(db,height,CURVE_RANGE_DB);
+  // A switched-off EQ changes nothing, so its curve is drawn faint.
+  context.globalAlpha=eq.enabled?1:0.45;
+  context.strokeStyle=colours.line;
+  context.lineWidth=mini?1.5:2;
+  context.beginPath();
+  frequencies.forEach((hz,i)=>{const x=xAtHz(hz,width),at=y(response.curve[i]);if(i)context.lineTo(x,at);else context.moveTo(x,at)});
+  context.stroke();
+  context.fillStyle=colours.dot;
+  dotsHz.forEach((hz,i)=>{
+   context.beginPath();
+   context.arc(xAtHz(hz,width),y(response.dots[i]),mini?2.5:4,0,2*Math.PI);
+   context.fill();
+   context.stroke();
+  });
+ }
+ function paint(){
+  if(!drawing)return;
+  const {context,width,height,ratio}=drawing,rate=spectrum?.sampleRate()||FALLBACK_SAMPLE_RATE;
+  if(response.rate!==rate)respond(rate);
+  context.setTransform(ratio,0,0,ratio,0,0);
+  context.clearRect(0,0,width,height);
+  context.lineJoin='round';
+  paintGrid();
+  const levels=spectrum?.levels(chain.key);
+  if(levels)paintSpectra(levels);
+  paintCurve();
   context.globalAlpha=1;
  }
  // The controls are looked up when the first drawing succeeds: before that the page may not be
@@ -137,8 +205,10 @@ export function mountEqCurve(canvas,{chain,$,sampleRate=FALLBACK_SAMPLE_RATE,doc
  }
  const refresh=()=>{listen();draw()};
  if(typeof win?.ResizeObserver==='function')new win.ResizeObserver(refresh).observe(canvas);
+ const curve={element:canvas,refresh,paint};
+ spectrum?.add(curve);
  refresh();
- return {element:canvas,refresh};
+ return curve;
 }
 
 /**
@@ -148,12 +218,12 @@ export function mountEqCurve(canvas,{chain,$,sampleRate=FALLBACK_SAMPLE_RATE,doc
  *   chain   the chain from FX_CHAINS (title, prefix, tint)
  *   module  the section's createModule() result; the button goes in `head`, the holder in `body`
  *   top     the section's top row: the mini curve goes there. Without it there is no mini curve
- *   sampleRate  for the curves; see mountEqCurve()
+ *   spectrum  createEqSpectrum()'s result, for the curves; see mountEqCurve()
  *   $       id → element
  *   keep    (skin) → skin: page-fx.js refreshes every kept skin after a preset load
  * @returns {{button, holder, body, faders, curves: {mini, large}, readonly popup}} `popup` is null while closed
  */
-export function mountEqSection({chain,module,$,top=null,sampleRate=FALLBACK_SAMPLE_RATE,doc=globalThis.document,win=globalThis.window,keep=skin=>skin}){
+export function mountEqSection({chain,module,$,top=null,spectrum=null,doc=globalThis.document,win=globalThis.window,keep=skin=>skin}){
  const button=el(doc,'button','ss-module__act ss-eq-adv-btn',TEXT.advanced);
  button.type='button';
  button.setAttribute('aria-haspopup','dialog');
@@ -194,7 +264,11 @@ export function mountEqSection({chain,module,$,top=null,sampleRate=FALLBACK_SAMP
  holder.append(body);
  module.body.append(holder);
  // Only now are the four ranges back in the document, where a curve reads them.
- const curve=canvas=>keep(mountEqCurve(canvas,{chain,$,sampleRate,doc,win}));
+ const other=FX_CHAINS.find(entry=>entry.key!==chain.key&&entry.key!=='master');
+ const curve=canvas=>{
+  canvas.style.setProperty('--eq-other-tint','var(--drum-'+other.tint+')');
+  return keep(mountEqCurve(canvas,{chain,$,spectrum,win}));
+ };
  const curves={mini:mini?curve(mini):null,large:curve(large)};
 
  let popup=null;

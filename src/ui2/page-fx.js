@@ -18,6 +18,7 @@ import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
 import {createInputGroup} from './fx-input.js?v=__BUILD_ID__';
 import {mountEqSection} from './fx-eq-view.js?v=__BUILD_ID__';
+import {createEqSpectrum} from './fx-eq-spectrum.js?v=__BUILD_ID__';
 import {FX_CHAINS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle} from './fx-logic.js?v=__BUILD_ID__';
 import {FX_EFFECTS,placeFxEffect} from '../fx-chains.js?v=__BUILD_ID__';
 import {FX_ORDER_ID,FX_TRIM_ID,readFxOrderDom} from '../fx-chains-dom.js?v=__BUILD_ID__';
@@ -208,6 +209,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
 
  // ── Bands ──
  const bands=el(doc,'div','ss-fx-bands');
+ const spectrum=createEqSpectrum({$,doc,win});
  for(const chain of FX_CHAINS){
   const band=el(doc,'section','ss-fx-band ss-fx-band--'+chain.key);
   band.setAttribute('aria-label',chain.title+' effects');
@@ -291,7 +293,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
     const fader=keep(mountFader(range,{label:f.label,color:chain.tint,format:v=>compactValue(MASTER_FX_RANGE_FORMATS['fx'+f.id](v)),spoken:MASTER_FX_RANGE_FORMATS['fx'+f.id],curve:f.curve??'linear',defaultValue:f.defaultValue??null,doc}));
     if(f.id==='DelayTime')state.timeFader=fader.element;
    }
-   if(spec.key==='eq')state.eq=mountEqSection({chain,module,$,top,doc,win,keep});
+   if(spec.key==='eq')state.eq=mountEqSection({chain,module,$,top,spectrum,doc,win,keep});
   }
  }
  page.append(bands);

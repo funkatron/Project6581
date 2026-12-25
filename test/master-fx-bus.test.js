@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEqStage,createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
+import {createEqProbe,createEqStage,createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
 import {EQ_SMOOTH_SECONDS} from '../src/fx-eq.js';
 
 function gainNode(){
@@ -474,4 +474,26 @@ test('EQ stage: Listen plays one band through its own filter and gives the norma
  assert.equal(eq.input.connections.includes(eq.listenFilter),false);
  eq.listen('sideways');
  assert.equal(eq.listening(),null,'an unknown band is no band');
+});
+
+test('EQ probe: one analyser on what each chain sends to the mix, taken off again by close()',()=>{
+ const analysers=[],bus=()=>({toOutput:gainNode()}),synth=bus(),drums=bus(),speakers=gainNode();
+ synth.toOutput.connect(speakers);
+ const context={sampleRate:44100,createAnalyser(){
+  const node={level:analysers.length?-40:-20,getFloatFrequencyData(levels){levels.fill(node.level)}};
+  analysers.push(node);
+  return node;
+ }};
+ const probe=createEqProbe(context,synth,drums);
+ assert.equal(probe.sampleRate,44100);
+ assert.deepEqual(analysers.map(node=>node.fftSize),[8192,8192]);
+ assert.equal(probe.bins,4096);
+ assert.deepEqual(synth.toOutput.connections,[speakers,analysers[0]]);
+ assert.deepEqual(drums.toOutput.connections,[analysers[1]]);
+ const levels=new Float32Array(probe.bins);
+ probe.read('synth',levels);assert.equal(levels[100],-20);
+ probe.read('drums',levels);assert.equal(levels[100],-40);
+ probe.close();probe.close();
+ assert.deepEqual(synth.toOutput.connections,[speakers],'the sound still reaches the mix');
+ assert.deepEqual(drums.toOutput.connections,[]);
 });
