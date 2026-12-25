@@ -30,6 +30,39 @@ for (const engine of engines) {
     }));
     assert.ok(closeBoxes.length >= 6, 'the libraries, Preferences and Help each have the shared close button');
     for (const box of closeBoxes) assert.ok(box.width >= 43.5 && box.height >= 43.5, box.id + ' is ' + box.width + ' by ' + box.height);
+    // FX, chain EQ (agents/fx-eq-plan.md, E6): ADV opens the ADVANCED pop-up inside the app's viewport for both
+    // chains, with the keyboard drawer Full and Slim. Run first, while the starting patch is unchanged.
+    await page.locator('#tabFx').click();
+    const eqPop = () => page.evaluate(() => {
+      const pop = document.querySelector('.ss-pop'), box = pop.getBoundingClientRect(), app = document.querySelector('main').getBoundingClientRect();
+      return { inside: box.left >= app.left && box.top >= app.top && box.right <= app.right && box.bottom <= app.bottom,
+        faders: pop.querySelectorAll('.ss-fader input[type=range]').length };
+    });
+    const eqAdvanced = chain => page.locator('.ss-fx-band--' + chain + ' .ss-fx-sec--eq button[aria-haspopup="dialog"]');
+    for (const drawer of ['Full', 'Slim']) {
+      if (drawer === 'Slim') await page.locator('#ui2SlimToggle').click();
+      for (const chain of ['synth', 'drums']) {
+        await eqAdvanced(chain).click();
+        assert.deepEqual(await eqPop(), { inside: true, faders: 4 }, chain + ' EQ pop-up, keyboard ' + drawer);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.ss-pop').count(), 0, chain + ' EQ pop-up closes on Esc');
+        assert.equal(await eqAdvanced(chain).evaluate(node => node === document.activeElement), true, 'focus back on ADV');
+      }
+    }
+    await page.locator('#ui2SlimToggle').click();
+    // A change made in the pop-up reaches the studio: the patch is marked as changed.
+    const patchChanged = () => page.locator('.ss-shell-patch__dirty').evaluate(node => !node.hidden);
+    assert.equal(await patchChanged(), false, 'the starting patch is unchanged');
+    await eqAdvanced('synth').click();
+    await page.evaluate(() => {
+      const input = document.getElementById('fxEqMidFreq');
+      if (!input.closest('.ss-pop')) throw new Error('fxEqMidFreq is not in the pop-up');
+      input.value = '2000';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert.equal(await patchChanged(), true, 'Mid Hz in the pop-up marks the patch as changed');
+    await page.keyboard.press('Escape');
+    await page.locator('#tabVoice').click();
     // U11: the redesigned interface only. LFOs are part of SYNTH; there is no LFOs tab.
     assert.equal(await page.locator('#tabLfos').count(), 0);
     await page.locator('#tabPlay').click();
