@@ -6,6 +6,7 @@ import {mountEqSection,readEq} from '../src/ui2/fx-eq-view.js';
 import {createModule} from '../src/ui2/module.js';
 import {FX_CHAINS,FX_EQ_SECTION} from '../src/ui2/fx-logic.js';
 import {EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../src/fx-eq.js';
+import {FIT_BANDS_HZ} from '../src/fx-eq-fit.js';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const RANGES={EqLowFreq:EQ_LOW_HZ,EqMidFreq:EQ_MID_HZ,EqMidQ:EQ_MID_Q,EqHighFreq:EQ_HIGH_HZ};
@@ -30,7 +31,7 @@ function countingCanvases(doc){
 }
 
 /** A page with the chain's real EQ controls (read from index.html) waiting in a natives holder. */
-function mounted(chain){
+function mounted(chain,{spectrum=null}={}){
  const doc=createFakeDocument(),natives=doc.createElement('div'),kept=[];
  countingCanvases(doc);
  doc.body.append(natives);
@@ -47,7 +48,7 @@ function mounted(chain){
  const module=createModule({title:'EQ',helpKey:'fx-eq',onHelp(){},doc}),top=doc.createElement('div');
  module.body.append(top);
  doc.body.append(module.element);
- const eq=mountEqSection({chain,module,top,$:id=>doc.getElementById(id),doc,win:{innerWidth:1366,innerHeight:1024},keep:skin=>{kept.push(skin);return skin}});
+ const eq=mountEqSection({chain,module,top,spectrum,$:id=>doc.getElementById(id),doc,win:{innerWidth:1366,innerHeight:1024},keep:skin=>{kept.push(skin);return skin}});
  return {doc,module,top,eq,kept,enabled};
 }
 const allFound=(doc,chain)=>ADVANCED_IDS.every(id=>doc.getElementById(chain.prefix+id)?.id===chain.prefix+id);
@@ -202,4 +203,30 @@ test('EQ curves: mounted while the page is still being built outside the documen
  gain.value='-6';
  fire(gain,'input');
  assert.ok(large.element.paths>before,'and from then on a change redraws');
+});
+
+test('EQ curves: a spectrum\'s levels are drawn behind both curves, and silence or no spectrum draws the curve alone',()=>{
+ const chain=chains[0];
+ let levels=null;
+ const added=[],spectrum={add:curve=>added.push(curve),levels:key=>key===chain.key?levels:null,sampleRate:()=>null};
+ const {eq}=mounted(chain,{spectrum}),{mini,large}=eq.curves;
+ assert.deepEqual(added,[mini,large],'the spectrum\'s loop draws both');
+ const pathsOf=curve=>{const before=curve.element.paths;curve.paint();return curve.element.paths-before};
+ const flat=db=>FIT_BANDS_HZ.map(()=>db);
+ for(const curve of [mini,large]){
+  levels=null;
+  const alone=pathsOf(curve);
+  levels={own:flat(-30),other:flat(-40)};
+  assert.equal(pathsOf(curve),alone+2,'this chain and the other one');
+  levels={own:flat(-30),other:flat(-Infinity)};
+  assert.equal(pathsOf(curve),alone+1,'the other chain is silent');
+  levels={own:flat(-Infinity),other:flat(-Infinity)};
+  assert.equal(pathsOf(curve),alone,'both are silent');
+ }
+});
+
+test('EQ curves: paint() reads no layout, so the spectrum\'s loop does not force one',()=>{
+ const {eq}=mounted(chains[0]),{large}=eq.curves,reads=large.element.layoutReads;
+ large.paint();
+ assert.equal(large.element.layoutReads,reads);
 });

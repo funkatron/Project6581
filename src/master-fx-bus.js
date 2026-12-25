@@ -145,6 +145,36 @@ export function createEqStage(context){
  return {input,output,low,mid,high,dry,wet,normal,listenFilter,listenGain,apply,listen,listening:()=>band};
 }
 
+/** The EQ probe's analysers: bins of about 6 Hz, so the lowest one-third-octave band has one. */
+const EQ_PROBE_FFT_SIZE=8192,EQ_PROBE_SMOOTHING=0.8;
+
+/**
+ * Reads the spectrum of what each chain sends to the mix (agents/fx-eq-plan.md, E8): an analyser on
+ * each bus's `toOutput`, before the chain's Level. The analysers lead nowhere, so the sound does not
+ * change. `read(name, floatArray)` fills in `bins` levels in dB for 'synth' or 'drums'; `close()`
+ * takes both analysers off again.
+ */
+export function createEqProbe(context,synthBus,drumsBus){
+ const tap=bus=>{
+  const analyser=context.createAnalyser();
+  analyser.fftSize=EQ_PROBE_FFT_SIZE;
+  analyser.smoothingTimeConstant=EQ_PROBE_SMOOTHING;
+  bus.toOutput.connect(analyser);
+  return {bus,analyser};
+ };
+ const taps={synth:tap(synthBus),drums:tap(drumsBus)};
+ let closed=false;
+ return {
+  sampleRate:context.sampleRate,fftSize:EQ_PROBE_FFT_SIZE,bins:EQ_PROBE_FFT_SIZE/2,
+  read(name,levels){taps[name].analyser.getFloatFrequencyData(levels)},
+  close(){
+   if(closed)return;
+   closed=true;
+   for(const {bus,analyser} of Object.values(taps))bus.toOutput.disconnect(analyser);
+  }
+ };
+}
+
 /**
  * The distortion (`distIn` → `sum`), the phaser (`modIn` → `post`), the delay (`delayIn` →
  * `delayOut`) and the DC blocker (`chainSum` → `chainOut`), each on its own. The bus wires them
