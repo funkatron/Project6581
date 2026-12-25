@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createFakeDocument,rangeInput,fire} from './fixtures/ui2-fake-dom.mjs';
-import {mountEqSection,readEq} from '../src/ui2/fx-eq-view.js';
+import {createEqListen,mountEqSection,readEq} from '../src/ui2/fx-eq-view.js';
+import {mountFader} from '../src/ui2/fader.js';
+// With the app's own suffix: without it this would be a second copy, with an engine of its own.
+import {setEqEngine} from '../src/fx-eq-engine.js?v=__BUILD_ID__';
 import {createModule} from '../src/ui2/module.js';
 import {FX_CHAINS,FX_EQ_SECTION} from '../src/ui2/fx-logic.js';
 import {EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../src/fx-eq.js';
@@ -31,7 +34,7 @@ function countingCanvases(doc){
 }
 
 /** A page with the chain's real EQ controls (read from index.html) waiting in a natives holder. */
-function mounted(chain,{spectrum=null}={}){
+function mounted(chain,{spectrum=null,listen=null,win={innerWidth:1366,innerHeight:1024}}={}){
  const doc=createFakeDocument(),natives=doc.createElement('div'),kept=[];
  countingCanvases(doc);
  doc.body.append(natives);
@@ -48,8 +51,16 @@ function mounted(chain,{spectrum=null}={}){
  const module=createModule({title:'EQ',helpKey:'fx-eq',onHelp(){},doc}),top=doc.createElement('div');
  module.body.append(top);
  doc.body.append(module.element);
- const eq=mountEqSection({chain,module,top,spectrum,$:id=>doc.getElementById(id),doc,win:{innerWidth:1366,innerHeight:1024},keep:skin=>{kept.push(skin);return skin}});
- return {doc,module,top,eq,kept,enabled};
+ const $=id=>doc.getElementById(id);
+ // With Listen, the three gain faders are on the panel as page-fx.js mounts them.
+ const gains={};
+ if(listen){
+  const row=doc.createElement('div');
+  module.body.append(row);
+  for(const item of FX_EQ_SECTION.faders){row.append($(chain.prefix+item.id));gains[item.band]=mountFader($(chain.prefix+item.id),{label:item.label,doc})}
+ }
+ const eq=mountEqSection({chain,module,top,spectrum,listen:typeof listen==='function'?listen({$,doc,win}):listen,gains,$,doc,win,keep:skin=>{kept.push(skin);return skin}});
+ return {doc,module,top,eq,kept,enabled,gains,win};
 }
 const allFound=(doc,chain)=>ADVANCED_IDS.every(id=>doc.getElementById(chain.prefix+id)?.id===chain.prefix+id);
 
@@ -230,3 +241,156 @@ test('EQ curves: paint() reads no layout, so the spectrum\'s loop does not force
  large.paint();
  assert.equal(large.element.layoutReads,reads);
 });
+
+/** A window that can lose focus, and a #workspace whose page changes are seen as the app's are. */
+function listenPage(chain,{tab='fx'}={}){
+ const calls=[],engine={setListen(chainKey,band){calls.push([chainKey,band])}};
+ let tabChanged=()=>{};
+ const win=Object.assign(new globalThis.EventTarget(),{innerWidth:1366,innerHeight:1024,MutationObserver:class{constructor(run){tabChanged=run}observe(){}}});
+ let workspace;
+ const page=mounted(chain,{win,listen:options=>{
+  workspace=options.doc.createElement('div');
+  workspace.id='workspace';workspace.dataset.tab=tab;
+  options.doc.body.append(workspace);
+  return createEqListen(options);
+ }});
+ setEqEngine(engine);
+ return {...page,calls,engine,show(name){workspace.dataset.tab=name;tabChanged()},heard:()=>calls.splice(0)};
+}
+const withListen=run=>()=>{try{run()}finally{setEqEngine(null)}};
+const pressed=button=>button.getAttribute('aria-pressed');
+const SPACE={key:' '};
+
+test('Listen: the names above the gain faders and the pop-up\'s group names are hold buttons',withListen(()=>{
+ for(const chain of chains){
+  const {eq,gains}=listenPage(chain);
+  assert.deepEqual(Object.keys(eq.listen.section),['low','mid','high']);
+  assert.deepEqual(Object.keys(eq.listen.popup),['low','mid','high']);
+  const names=new Set();
+  for(const [place,buttons] of Object.entries(eq.listen))for(const [band,button] of Object.entries(buttons)){
+   assert.equal(button.tagName,'BUTTON',place+' '+band);
+   assert.equal(button.type,'button');
+   assert.equal(pressed(button),'false');
+   assert.ok(button.getAttribute('aria-label'),'it has a name of its own');
+   names.add(button.getAttribute('aria-label'));
+  }
+  assert.equal(names.size,3,'one name per band, the same in the section and the pop-up');
+  for(const [band,fader] of Object.entries(gains)){
+   assert.equal(fader.element.children[0],eq.listen.section[band],'the button is where the fader\'s name was');
+   assert.equal(fader.label.parentNode,null,'the name is not shown twice');
+  }
+ }
+}));
+
+test('Listen: without it the section is as before, with no buttons',()=>{
+ const {eq}=mounted(chains[0]);
+ assert.deepEqual(eq.listen,{section:{},popup:{}});
+});
+
+test('Listen: pressing a band name plays that band of that chain, and lifting ends it',withListen(()=>{
+ for(const chain of chains){
+  const {eq,heard}=listenPage(chain),mid=eq.listen.section.mid;
+  const down=fire(mid,'pointerdown',{pointerId:4,button:0});
+  assert.deepEqual(heard(),[[chain.key,'mid']]);
+  assert.equal(pressed(mid),'true');
+  assert.equal(down.defaultPrevented,true,'a hold moves no focus and selects no text');
+  assert.ok(mid.captured.has(4),'the lift is heard wherever the pointer is by then');
+  fire(mid,'pointerup',{pointerId:4});
+  assert.deepEqual(heard(),[[chain.key,null]]);
+  assert.equal(pressed(mid),'false');
+  fire(mid,'pointerup',{pointerId:4});
+  assert.deepEqual(heard(),[],'a second lift does nothing');
+  for(const end of ['pointercancel','lostpointercapture','blur']){
+   fire(eq.listen.popup.high,'pointerdown',{pointerId:5,button:0});
+   fire(eq.listen.popup.high,end,{pointerId:5});
+   assert.deepEqual(heard(),[[chain.key,'high'],[chain.key,null]],end);
+  }
+  fire(mid,'pointerdown',{pointerId:6,button:2});
+  assert.deepEqual(heard(),[],'the right mouse button does not listen');
+ }
+}));
+
+test('Listen from the keyboard: Space held, once; Enter does nothing',withListen(()=>{
+ const chain=chains[0],{eq,heard}=listenPage(chain),low=eq.listen.section.low;
+ const down=fire(low,'keydown',SPACE);
+ fire(low,'keydown',{...SPACE,repeat:true});
+ fire(low,'keydown',{...SPACE,repeat:true});
+ assert.deepEqual(heard(),[[chain.key,'low']],'key repeats start nothing new');
+ assert.equal(down.defaultPrevented,true,'Space does not scroll the page');
+ assert.equal(pressed(low),'true');
+ fire(low,'keyup',SPACE);
+ assert.deepEqual(heard(),[[chain.key,null]]);
+ assert.equal(pressed(low),'false');
+ const enter=fire(low,'keydown',{key:'Enter'});
+ fire(low,'keyup',{key:'Enter'});
+ assert.deepEqual(heard(),[]);
+ assert.equal(enter.defaultPrevented,false);
+ assert.equal(pressed(low),'false');
+}));
+
+test('Listen writes no control: no input or change event reaches an EQ input',withListen(()=>{
+ const chain=chains[0],{doc,eq}=listenPage(chain),seen=[];
+ const inputs=[...FX_EQ_SECTION.faders,...FX_EQ_SECTION.advanced].map(item=>doc.getElementById(chain.prefix+item.id));
+ const values=inputs.map(input=>input.value);
+ for(const input of inputs)for(const type of ['input','change'])input.addEventListener(type,()=>seen.push(input.id+' '+type));
+ for(const button of [...Object.values(eq.listen.section),...Object.values(eq.listen.popup)]){
+  fire(button,'pointerdown',{pointerId:1,button:0});fire(button,'pointerup',{pointerId:1});
+  fire(button,'keydown',SPACE);fire(button,'keyup',SPACE);
+ }
+ assert.deepEqual(seen,[]);
+ assert.deepEqual(inputs.map(input=>input.value),values);
+}));
+
+test('Listen: a second hold takes over, and the first one\'s lift then ends nothing',withListen(()=>{
+ const chain=chains[0],{eq,heard}=listenPage(chain),{low,high}=eq.listen.section;
+ fire(low,'pointerdown',{pointerId:1,button:0});
+ fire(high,'pointerdown',{pointerId:2,button:0});
+ assert.deepEqual(heard(),[[chain.key,'low'],[chain.key,'high']]);
+ assert.deepEqual([pressed(low),pressed(high)],['false','true']);
+ fire(low,'pointerup',{pointerId:1});
+ assert.deepEqual(heard(),[],'High is still held');
+ assert.equal(pressed(high),'true');
+ fire(high,'pointerup',{pointerId:2});
+ assert.deepEqual(heard(),[[chain.key,null]]);
+}));
+
+test('Listen ends when the document is hidden, the window loses focus, FX is left or the pop-up closes',withListen(()=>{
+ const chain=chains[0],{doc,win,eq,heard,show}=listenPage(chain),mid=eq.listen.section.mid;
+ const held=()=>{fire(mid,'pointerdown',{pointerId:1,button:0});return heard()};
+ const ended=message=>{assert.deepEqual(heard(),[[chain.key,null]],message);assert.equal(pressed(mid),'false',message)};
+ held();doc.visibilityState='hidden';doc.dispatchEvent(new Event('visibilitychange'));ended('hidden document');
+ doc.visibilityState='visible';doc.dispatchEvent(new Event('visibilitychange'));
+ assert.deepEqual(heard(),[],'becoming visible starts nothing');
+ held();win.dispatchEvent(new Event('blur'));ended('window without focus');
+ held();show('voice');ended('SYNTH page');
+ show('fx');
+ assert.deepEqual(heard(),[],'coming back starts nothing');
+ // The pop-up's own buttons end with it; a hold in the section is not the pop-up's to end.
+ eq.button.dispatchEvent(new Event('click'));
+ const popMid=eq.listen.popup.mid;
+ fire(popMid,'pointerdown',{pointerId:2,button:0});heard();
+ eq.popup.close();
+ assert.deepEqual(heard(),[[chain.key,null]],'pop-up closed');
+ assert.equal(pressed(popMid),'false');
+ eq.button.dispatchEvent(new Event('click'));
+ held();
+ eq.popup.close();
+ assert.deepEqual(heard(),[],'the section\'s hold goes on');
+ assert.equal(pressed(mid),'true');
+ fire(mid,'pointerup',{pointerId:1});
+}));
+
+test('Listen: a press that also starts the engine is heard once the engine runs; with no engine it shows and does nothing',withListen(()=>{
+ const chain=chains[0],{eq,engine,heard}=listenPage(chain),high=eq.listen.section.high;
+ setEqEngine(null);
+ fire(high,'pointerdown',{pointerId:1,button:0});
+ assert.deepEqual(heard(),[]);
+ assert.equal(pressed(high),'true');
+ setEqEngine(engine);
+ assert.deepEqual(heard(),[[chain.key,'high']]);
+ fire(high,'pointerup',{pointerId:1});
+ assert.deepEqual(heard(),[[chain.key,null]]);
+ setEqEngine(null);setEqEngine(engine);
+ assert.deepEqual(heard(),[],'a new engine with nothing held is left alone');
+}));
+

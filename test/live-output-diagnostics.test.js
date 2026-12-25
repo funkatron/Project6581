@@ -34,3 +34,30 @@ test('diagnostic chip limits work, and the output path ends in a plain stage wit
  assert.ok(last,'a plain output stage feeds the destination');
  await audio.close();
 });
+
+test('band Listen goes to one chain\'s bus and is ended on the other',async()=>{
+ class Node{connect(){}disconnect(){}gain={value:1}}
+ class Worklet extends Node{port={postMessage(){},close(){}}}
+ const buses=[];
+ // The engine makes the Synth bus on the worklet node and the Drums bus on none.
+ const makeBus=(context,node)=>{
+  const bus={name:node?'synth':'drums',heard:[],output:new Node(),keysInput:new Node(),drumsInput:new Node(),setStemsAvailable(){},setOnly(){},apply(){},setEqListen(band){bus.heard.push(band)}};
+  buses.push(bus);
+  return bus;
+ };
+ const context={destination:new Node(),state:'running',audioWorklet:{addModule:async()=>{}},createGain:()=>new Node()};
+ const scope=vm.createContext({SID_CHIP_COUNT:6,AudioWorkletNode:Worklet,loadSidWasm:async()=>new ArrayBuffer(8),
+  createSidWriteBatcher:()=>({close(){}}),closeSidContext:async()=>{},createMasterFxBus:makeBus,
+  createMasterStage:()=>({input:new Node(),output:new Node(),apply(){},setSkipped(){}}),setTimeout,clearTimeout});
+ vm.runInContext(source+'\nthis.factory=createReSidFpAudio;',scope);
+ const audio=await scope.factory({context});
+ const heard=name=>buses.find(bus=>bus.name===name).heard.splice(0);
+ audio.setEqListen('synth','mid');
+ assert.deepEqual([heard('synth'),heard('drums')],[['mid'],[null]]);
+ audio.setEqListen('drums','low');
+ assert.deepEqual([heard('synth'),heard('drums')],[[null],['low']]);
+ audio.setEqListen('drums',null);
+ assert.deepEqual([heard('synth'),heard('drums')],[[null],[null]]);
+ await audio.close();
+});
+

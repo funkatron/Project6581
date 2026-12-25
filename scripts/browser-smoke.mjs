@@ -72,6 +72,22 @@ for (const engine of engines) {
     // A change made in the pop-up reaches the studio: the patch is marked as changed.
     const patchChanged = () => page.locator('.ss-shell-patch__dirty').evaluate(node => !node.hidden);
     assert.equal(await patchChanged(), false, 'the starting patch is unchanged');
+    // E9: a band's name above the gain faders is a hold button. Space held shows it pressed, letting go ends it,
+    // and a Listen marks nothing as changed. The names stay in line with the other sections' fader names.
+    for (const chain of ['synth', 'drums']) {
+      const name = page.locator('.ss-fx-band--' + chain + ' .ss-fx-sec--eq button.ss-eq__band--name[data-band="mid"]');
+      await name.focus();
+      await page.keyboard.down('Space');
+      assert.equal(await name.getAttribute('aria-pressed'), 'true', chain + ' MID is held');
+      await page.keyboard.up('Space');
+      assert.equal(await name.getAttribute('aria-pressed'), 'false', chain + ' MID is let go');
+      const tops = await page.evaluate(key => {
+        const top = selector => Math.round(document.querySelector('.ss-fx-band--' + key + ' ' + selector).getBoundingClientRect().top);
+        return [top('.ss-fx-sec--eq .ss-fader__slot'), top('.ss-fx-sec--delay .ss-fader__slot')];
+      }, chain);
+      assert.equal(tops[0], tops[1], chain + ' EQ faders are level with the Delay faders');
+    }
+    assert.equal(await patchChanged(), false, 'a Listen marks nothing as changed');
     await eqAdvanced('synth').click();
     await page.evaluate(() => {
       const input = document.getElementById('fxEqMidFreq');

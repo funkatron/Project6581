@@ -789,6 +789,18 @@ The original notes for this step:
 
 ### E9. Listen (`feat:`)
 
+**Built 2026-12-24.** Differences from the text below:
+
+- **Where the buttons are (Edward, 2026-12-24):** in the section they are the names above the three gain faders, not a row of their own: the mini curve has that row. Each button takes its fader's name's place (`mountFader()` now returns `label`, the name's element; `page-fx.js` passes the three gain faders to `mountEqSection` as `gains`; `FX_EQ_SECTION.faders` carry `band`). In the pop-up they are the three group names.
+- **Size:** in the pop-up the design system's `button.ss-eq__band`, 44 x 28 with its touch area 44 tall. In the section a name is as wide as its fader, about 32 x 18 inside the name's 22 row, so the faders stay level with the other sections'. Its touch area is the fader's width by 26: it reaches up into the gap under the mini curve, not onto the curve and not down onto the fader. That is below the 44 x 44 rule and is the price of the 120-wide section; the pop-up has the full-size ones.
+- **One state for the page:** `createEqListen({$, doc, win})` in `fx-eq-view.js`, made by `page-fx.js` and passed to both sections as `listen`. It returns `{hold(button, chainKey, band), stop(button?), held}`. A second hold takes over from the first (two fingers), and the first one's lift then ends nothing.
+- **More ways it ends:** `lostpointercapture` and the window losing focus, besides the plan's list. The button captures the pointer, so a lift off the button is heard. `pointerdown` calls `preventDefault()`: a hold moves no focus and selects no text.
+- **A press that starts the engine:** the first press on a fresh page also unlocks audio. The band is set when the engine arrives (`onEqEngine`), if the name is still held.
+- **Recording:** `start()` ends Listen in the engine, as the text says. A name still held at that moment stays orange until it is let go; nothing is filtered meanwhile.
+- **More files:** `src/ui2/fader.js`, `src/ui2/fx-logic.js`, `src/ui2/page-fx.js`, `src/ui-help-content.js`, `scripts/browser-smoke.mjs`; `test/live-output-diagnostics.test.js` (the engine's `setEqListen`).
+- **Measured in Chrome at 44.1 kHz, a held C3 and the drum pattern, EQ off:** holding Synth MID (1 kHz, Q 1) leaves the 1 kHz band as it was and takes 18 dB off the 125 Hz band; LOW keeps 125 Hz and takes 36 dB off 1 kHz; HIGH keeps 8 kHz and takes 68 dB off 125 Hz. The drums' levels do not move. Holding Drums LOW does the same to the drums and leaves the synth alone. With MID held in the pop-up, Mid Hz at 4 kHz moves what is heard there.
+- **Not checked on a device:** the Done-when line below. It is in `docs/ipad-ui2-qa.md`.
+
 - **Files:** `src/create-residfp-audio.js`, `src/sid-recorder.js`, `src/ui2/fx-eq-view.js`, `src/ui2/pages.css`, `test/sid-recorder.test.js`, `test/fx-eq-view.test.js`.
 - **Calls:**
   - The engine’s `setEqListen(chain, band)` from “Into the engine”, and the two calls at the top of `start(format)` in `src/sid-recorder.js`.

@@ -146,6 +146,8 @@ export function mountFader(input,{label='',color='global',curve='linear',step,de
 
  return {
   element:root,input,range,reset,slot,
+  /** The name's element, for a caller that puts a control of its own in its place (the EQ's Listen buttons). */
+  label:lab,
   /** Redraw after a write that fired no event. */
   refresh:render,
   /** LFO modulation range in value units; null hides the band. */
