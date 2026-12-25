@@ -643,6 +643,15 @@
 .ss-eq-adv__band+.ss-eq-adv__band{padding-left:calc(12 * var(--u));border-left:calc(1 * var(--u)) solid var(--tick)}
 .ss-eq-adv__name{font:700 calc(11 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 .ss-eq-adv__faders{display:flex}
+/* Band Listen (E9): the band names are buttons to press and hold, the design system's .ss-eq__band
+   (its focus ring and hold behaviour are in components-local.css). In the pop-up they are full size.
+   In the section they are the names above the gain faders (Edward, 2026-12-24), as wide as a fader
+   and inside the name's own row, so the faders stay where they were; the touch area reaches up to
+   the row above, not down over the fader. */
+.ss-eq-adv__band>button.ss-eq__band{color:var(--ink)}
+.ss-fader>button.ss-eq__band--name{min-width:0;width:calc(100% - 2 * var(--u));height:calc(18 * var(--u));margin:calc(4 * var(--u)) 0 0;padding:0;color:var(--ink);letter-spacing:0;font-stretch:condensed}
+.ss-fader>button.ss-eq__band--name::before{inset:calc(-8 * var(--u)) calc(-1 * var(--u)) 0}
+.ss-fader>button.ss-eq__band--name[aria-pressed=true],.ss-eq-adv__band>button.ss-eq__band[aria-pressed=true]{color:var(--block-ink)}
 .ss-eq-adv__faders .ss-fader{width:calc(52 * var(--u))}
 .ss-eq-adv__faders .ss-fader__slot{height:calc(150 * var(--u))}
 .ss-eq-adv .ss-fader__val{white-space:nowrap;letter-spacing:-.04em}

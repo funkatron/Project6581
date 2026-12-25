@@ -99,3 +99,9 @@
 .ss-fader--bar .ss-fader__cap{top:calc(4 * var(--u));bottom:calc(4 * var(--u));height:auto;width:calc(2 * var(--u));margin:0;border-radius:0;box-shadow:none;background:var(--stripe);left:calc(var(--pos, 0) * (100% - 2 * var(--u)))}
 .ss-fader--bar.is-active .ss-fader__slot{outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:0}
 .ss-fader--bar.is-active .ss-fader__cap{outline:0}
+
+/* The EQ's band buttons (EQ plan E9) are held, not tapped: a long press selects no text and opens
+   no callout. The bundle gives them no focus ring. */
+button.ss-eq__band{text-transform:uppercase;letter-spacing:.04em;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button.ss-eq__band:focus-visible{outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:max(1px, calc(1 * var(--u)))}
+

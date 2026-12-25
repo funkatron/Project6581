@@ -21,7 +21,7 @@ export const FX_CHAINS=Object.freeze([
  * the faders that live in its ADVANCED pop-up (E6), not in the section.
  */
 export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:'EQ',enabledId:'EqEnabled',meter:false,top:[],
- faders:[{id:'EqLowGain',label:'Low',defaultValue:0},{id:'EqMidGain',label:'Mid',defaultValue:0},{id:'EqHighGain',label:'High',defaultValue:0}],
+ faders:[{id:'EqLowGain',label:'Low',band:'low',defaultValue:0},{id:'EqMidGain',label:'Mid',band:'mid',defaultValue:0},{id:'EqHighGain',label:'High',band:'high',defaultValue:0}],
  advanced:[{id:'EqLowFreq',label:'Low Hz',band:'low',curve:'log'},{id:'EqMidFreq',label:'Mid Hz',band:'mid',curve:'log'},
   {id:'EqMidQ',label:'Mid Q',band:'mid',curve:'log'},{id:'EqHighFreq',label:'High Hz',band:'high',curve:'log'}]});
 
