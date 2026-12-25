@@ -6,9 +6,9 @@ Project6581 is planned to ship as three builds of the same app:
 | --- | --- | --- | --- |
 | Website | GitHub Pages, as today | `web` | Live |
 | Desktop app | Linux, Windows and Mac (Electron) | `desktop` | Builds exist; not yet released |
-| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, saves files through the share sheet, and has MIDI in and out with sysex (Launchkey DAW mode and screen). The backup of saved sounds is not built yet |
+| iPad app | The App Store (Capacitor) | `ipad` | Builds exist, unsigned; not yet checked on an iPad, and not yet released. The upload to TestFlight is built and waits for the Apple Developer Program settings |
 
-The staging step, the desktop app with its installers, the iPad shell, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
+The staging step, the desktop app with its installers, the iPad app, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
 
 ## What a staged build is
 
@@ -137,6 +137,7 @@ The iPad shell lives in `apps/ipad/`. It is a Capacitor 8 project: a small nativ
 | --- | --- |
 | `package.json`, `package-lock.json` | Capacitor 8.7.1 and the Filesystem and Share plugins, at fixed versions. The version stays `0.0.0`; builds take theirs from the repository `package.json` |
 | `capacitor.config.json` | The bundle ID `com.funkatron.project6581`, the name, and the web view settings |
+| `ExportOptions.plist` | How a signed archive is exported and uploaded to App Store Connect. The workflow adds the team ID from the `APPLE_TEAM_ID` secret |
 | `ios/` | The Xcode project, committed. Plugins come through Swift Package Manager; there is no CocoaPods step |
 | `ios/App/App/MidiPlugin.swift` | The Core MIDI plugin, registered by `MainViewController.swift` |
 | `ios/App/MidiCodec/` | The conversion between MIDI bytes and Core MIDI's packet words, with its tests (`swift test --package-path apps/ipad/ios/App/MidiCodec`, on a Mac). The app compiles the same source file |
@@ -272,12 +273,14 @@ The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on Git
 1. On GitHub, open **Actions → apps → Run workflow**.
 2. Pick the branch or tag to build.
 3. Pick **target**: `desktop` (the default), `ipad` or `all`.
-4. Leave **publish** off for a test build. Turn it on to sign the Mac build and push the desktop builds to itch.io. The iPad build is always unsigned for now.
-5. Download the finished builds from the run's **Artifacts** list: `desktop-linux`, `desktop-windows`, `desktop-mac` and `ipad-unsigned`.
+4. Leave **publish** off for a test build. Turn it on to sign the Mac build, push the desktop builds to itch.io, and upload the iPad build to TestFlight.
+5. Download the finished builds from the run's **Artifacts** list: `desktop-linux`, `desktop-windows` and `desktop-mac`. A run that does not upload the iPad build also lists `ipad-unsigned`, kept for 14 days.
 
 `ipad-unsigned` holds `Project6581-<version>-unsigned.ipa`. Sideloadly or AltStore can sign it with a free Apple Account and install it on your own iPad; such an install stops opening after 7 days. Running from Xcode, above, is the simpler way on sigint.
 
-A publishing run stops for approval at the `stores` environment before each job that uses its secrets: the Mac build and the itch.io upload.
+A publishing run stops for approval at the `stores` environment before each job that uses its secrets: the Mac build, the iPad build and the itch.io upload. Jobs that are waiting at the same time can be approved together.
+
+The iPad build is signed and uploaded only when **publish** is on and all four of its secrets are in the `stores` environment: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID`. With any of them missing, the run warns, names the missing ones, and builds the unsigned `.ipa` instead. Nothing is uploaded.
 
 A pull request that changes the workflow file, `apps/`, `scripts/stage-app.mjs` or the shared WASM build step also runs every build, unsigned and without uploading.
 
@@ -289,7 +292,7 @@ A pull request that changes the workflow file, `apps/`, `scripts/stage-app.mjs` 
 | desktop (Linux) | `.deb`, `.AppImage` | Smoke tests from source and on the packaged app |
 | desktop (Windows) | `.zip`, setup `.exe` | Smoke tests on the packaged app |
 | desktop (Mac) | universal `.zip`, `.dmg` | Smoke tests on the packaged app; when signed, `spctl` reports it notarized |
-| iPad | unsigned `.ipa` | The MIDI byte conversion tests (`swift test`). The built app is iPad only and landscape only, has this version and bundle ID, iPadOS 16.4, the `audio` background mode, the privacy manifest, the SID engine and the iPad-stamped `index.html` |
+| iPad | an Xcode archive. Unsigned runs package it as an unsigned `.ipa`; a signed publishing run uploads it to App Store Connect | The MIDI byte conversion tests (`swift test`). The built app is iPad only and landscape only, has this version and bundle ID, iPadOS 16.4, the `audio` background mode, the privacy manifest, the SID engine and the iPad-stamped `index.html` |
 | push to itch.io | — | `butler status` lists the new builds |
 
 The SID engine is compiled once on Linux and handed to the desktop and iPad jobs. `.github/actions/build-sid-wasm` holds those steps, with the same cache keys as `pages.yml`.
@@ -318,11 +321,12 @@ Add these in the repository's **Settings**.
    | `CSC_LINK` | The Developer ID Application certificate, as a base64 `.p12` |
    | `CSC_KEY_PASSWORD` | That certificate's password |
    | `ASC_KEY_ID`, `ASC_ISSUER_ID` | The App Store Connect API key's ID and issuer ID |
-   | `ASC_KEY_P8` | The API key's `.p8` file, base64 |
+   | `ASC_KEY_P8` | The API key's `.p8` file, base64. For the iPad upload the key needs the Admin role |
+   | `APPLE_TEAM_ID` | Your 10-character Apple team ID. Only the iPad upload uses it |
 
 3. **Secrets and variables → Actions → Variables → New repository variable** named `ITCH_PROJECT`, set to your itch.io account and project, for example `someone/project6581`.
 
-Without the certificate or API key, a publishing run still finishes but warns that the Mac build is unsigned. The Windows build is unsigned until Azure Artifact Signing is set up. The release steps are in the [app release checklist](release-checklist-apps.md).
+Without the certificate or API key, a publishing run still finishes but warns that the Mac build is unsigned. Without the API key or the team ID, it warns that the iPad build is unsigned and not uploaded. The Windows build is unsigned until Azure Artifact Signing is set up. The release steps are in the [app release checklist](release-checklist-apps.md).
 
 ## Test the desktop app
 
@@ -353,4 +357,5 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |
+| iPad: the first TestFlight upload | The workflow is ready. It needs the Apple Developer Program, the app record, the four secrets above, the real icon and a launch screen: see [Before the first iPad upload](release-checklist-apps.md#before-the-first-ipad-upload) |
+| iPad: the hands-on checks | Nothing has run on a real iPad yet: [Check the iPad app by hand](#check-the-ipad-app-by-hand) |
