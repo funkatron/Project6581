@@ -22,7 +22,7 @@ AUDIO_OUT_INDEX = 1   # pin 27: top row, second from the notch end
 
 # Block digits on a 3-wide, 6-tall grid, drawn as square-capped strokes.
 DIGITS = {
-    "1": "M0.7,0 H1.7 V6", "2": "M0,0 H3 V3 H0 V6 H3", "4": "M0,0 V3 H3 M3,0 V6",
+    "1": "M0.4,0 H1.9 V6", "2": "M0,0 H3 V3 H0 V6 H3", "4": "M0,0 V3 H3 M3,0 V6",
     "5": "M3,0 H0 V3 H3 V6 H0", "6": "M3,0 H0 V6 H3 V3 H0", "7": "M0,0 H3 V6",
     "8": "M0,0 H3 V6 H0 Z M0,3 H3",
 }
@@ -42,36 +42,35 @@ def lettering(text, cx, cy, unit, colour, weight, gap=1.5):
 
 def chip_large(detail):
     """The chip in a 1024 box. detail=False: 48 to 128 px. detail=True: 256 px and up."""
-    x, y, w, h = 102, 380, 820, 320
+    x, y, w, h = 92, 334, 840, 360
     pitch, pin_w, pin_h = w / PINS_PER_SIDE, 30, 74
     centre = lambda i: x + pitch * (i + 0.5)
     parts = []
     if detail:
         parts.append(f'<line x1="36" y1="{y + h / 2}" x2="{FULL - 36}" y2="{y + h / 2}" stroke="{MUTED}" '
-                     f'stroke-width="6" stroke-dasharray="46 14 8 14"/>')
+                     f'stroke-width="8" stroke-dasharray="46 14 8 14"/>')
     for i in range(PINS_PER_SIDE):
         top_fill = ACCENT if i == AUDIO_OUT_INDEX else MUTED
         parts.append(f'<rect x="{centre(i) - pin_w / 2}" y="{y - pin_h}" width="{pin_w}" height="{pin_h}" fill="{top_fill}"/>')
         parts.append(f'<rect x="{centre(i) - pin_w / 2}" y="{y + h}" width="{pin_w}" height="{pin_h}" fill="{MUTED}"/>')
     # The audio output: a lead up from pin 27 to a terminal.
-    ax, lead_top = centre(AUDIO_OUT_INDEX), 190
+    ax, lead_top = centre(AUDIO_OUT_INDEX), 168
     parts.append(f'<path d="M{ax},{y - pin_h} V{lead_top} H{ax + 150}" fill="none" stroke="{ACCENT}" stroke-width="18"/>'
                  f'<circle cx="{ax + 150}" cy="{lead_top}" r="34" fill="{ACCENT}"/>')
     parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="{INK}"/>')
     parts.append(f'<path d="M{x},{y + h / 2 - 42} a42,42 0 0 1 0,84 Z" fill="{CASE}"/>')
-    parts.append(lettering("6581", x + w / 2 + 30, y + h / 2, 38, PANEL, 1.25))
+    parts.append(lettering("6581", x + w / 2 + 21, y + h / 2, 42, PANEL, 1.25))
     if detail:
-        number = lambda text, cx, cy: lettering(text, cx, cy, 8, MUTED, 0.85)
-        below, above = y + h + pin_h + 46, y - pin_h - 46
-        parts += [number("1", centre(0), below), number("14", centre(13), below),
-                  number("15", centre(13), above), number("28", centre(0) - 6, above),
-                  number("27", ax + 150 + 84, lead_top)]
-        dim_y, tick, arrow = y + h + pin_h + 128, 20, 26
-        parts.append(f'<g stroke="{MUTED}" stroke-width="7" fill="{MUTED}">'
+        number = lambda text, cx, cy: lettering(text, cx, cy, 11, MUTED, 1.0)
+        below = y + h + pin_h + 56
+        parts += [number("1", centre(0), below), number("14", centre(13) - 8, below),
+                  number("27", ax + 150 + 104, lead_top)]
+        dim_y, tick, arrow = y + h + pin_h + 150, 24, 30
+        parts.append(f'<g stroke="{MUTED}" stroke-width="10" fill="{MUTED}">'
                      f'<line x1="{x}" y1="{dim_y - tick}" x2="{x}" y2="{dim_y + tick}"/>'
                      f'<line x1="{x + w}" y1="{dim_y - tick}" x2="{x + w}" y2="{dim_y + tick}"/>'
                      f'<line x1="{x + arrow}" y1="{dim_y}" x2="{x + w - arrow}" y2="{dim_y}"/>'
-                     f'<path stroke="none" d="M{x},{dim_y} l{arrow},-11 v22 Z M{x + w},{dim_y} l{-arrow},-11 v22 Z"/></g>')
+                     f'<path stroke="none" d="M{x},{dim_y} l{arrow},-13 v26 Z M{x + w},{dim_y} l{-arrow},-13 v26 Z"/></g>')
     return "".join(parts)
 
 
@@ -117,7 +116,8 @@ def chip_pixels(size):
 
 
 def icon_svg(size, shape):
-    """shape 'ipad': full square (iPadOS masks the corners). shape 'desktop': a rounded tile."""
+    """shape 'ipad': full square (iPadOS masks the corners). 'mac': Apple's 824 px tile.
+    'desktop' (Windows and Linux): a larger rounded tile."""
     pixels = size in PIXEL_BASE
     box = PIXEL_BASE[size] if pixels else FULL
     chip = f'<g shape-rendering="crispEdges">{chip_pixels(box)}</g>' if pixels else chip_large(detail=size >= 256)
@@ -126,9 +126,9 @@ def icon_svg(size, shape):
     elif pixels:
         ground = f'<rect width="{box}" height="{box}" rx="{box / 6}" fill="{CASE}"/>'
     else:
-        inset = 44
+        inset = 100 if shape == 'mac' else 28
         ground = (f'<rect x="{inset}" y="{inset}" width="{FULL - 2 * inset}" height="{FULL - 2 * inset}" '
-                  f'rx="190" fill="{CASE}"/>')
+                  f'rx="{(FULL - 2 * inset) * 0.2237}" fill="{CASE}"/>')
         scale = (FULL - 2 * inset) / FULL
         chip = f'<g transform="translate({inset},{inset}) scale({scale})">{chip}</g>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {box} {box}" width="{size}" '
@@ -165,10 +165,13 @@ def main(out_dir):
     y += 56
     ipad = masked(render(out, FULL, "ipad"), big)
     sheet.paste(ipad, (pad, y), ipad)
-    desktop = render(out, FULL, "desktop").resize((big, big), Image.LANCZOS)
-    sheet.paste(desktop, (pad + big + 60, y), desktop)
+    big = 360
+    for column, (shape, label) in enumerate((("mac", "Mac"), ("desktop", "Windows, Linux"))):
+        image = render(out, FULL, shape).resize((big, big), Image.LANCZOS)
+        sheet.paste(image, (pad + 420 + 30 + column * (big + 20), y + 30), image)
+        draw.text((pad + 420 + 30 + column * (big + 20), y + 430), label, font=note, fill="#c8c8c8")
+    big = 420
     draw.text((pad, y + big + 10), "iPad", font=note, fill="#c8c8c8")
-    draw.text((pad + big + 60, y + big + 10), "Mac, Windows, Linux", font=note, fill="#c8c8c8")
     y += big + 70
 
     for label, ground, ink in (("Actual size, dark desktop", "#2b2d31", "#c8c8c8"),
