@@ -389,7 +389,7 @@ export function mountMidiInput({
   }catch{
    enable.checked=false;
    settings.set({enabled:false});
-   setStatus('MIDI access was denied in the browser.');
+   setStatus('MIDI access was denied.');
   }
  }
  enable.addEventListener('change',()=>{
@@ -482,7 +482,7 @@ export function mountMidiInput({
  syncProfileControls();
  if(!navigator.requestMIDIAccess)setStatus('This browser has no Web MIDI. Use desktop Chrome or Edge.');
  else{
-  setStatus('Turn on MIDI input, then allow access when the browser asks.');
+  setStatus('Turn on MIDI input. If asked, allow MIDI access.');
   // Turn input back on after a reload only if the browser already allows MIDI,
   // so the page never prompts without a click.
   if(settings.state.enabled&&permissions?.query){
