@@ -50,6 +50,21 @@ test('WAV recording consumes only the SID worklet PCM stream',async()=>{
  assert.equal(stopCalls,1);
  assert.deepEqual([...new Int16Array(await file.blob.slice(44).arrayBuffer())],[100,-100]);
 });
+test('starting a recording ends the EQ\'s band Listen on both chains first',async()=>{
+ const calls=[];
+ let onChunk;
+ const fake={
+  context:{sampleRate:48000,state:'running'},
+  setEqListen(chain,band){calls.push([chain,band])},
+  startWavCapture(callback){onChunk=callback;calls.push('capture')},
+  async stopWavCapture(){onChunk(new Int16Array([1]))}
+ };
+ const recorder=createSidRecorder(fake,{MediaRecorderClass:null});
+ await recorder.start('wav');
+ assert.deepEqual(calls,[['synth',null],['drums',null],'capture']);
+ await recorder.stop();
+});
+
 test('WAV recorder rejects unsupported M4A on browsers without an AAC recorder',async()=>{
  const recorder=createSidRecorder({context:{state:'running'}},{MediaRecorderClass:{isTypeSupported:()=>false}});
  await assert.rejects(()=>recorder.start('m4a'),/unavailable/);

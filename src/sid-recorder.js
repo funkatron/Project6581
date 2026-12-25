@@ -16,6 +16,8 @@ export function createSidRecorder(audio,{MediaRecorderClass=globalThis.MediaReco
   supportsM4a:Boolean(availableM4a),
   get recording(){return Boolean(session)},
   async start(format){
+   // A recording never holds the EQ's Listen filter (EQ plan E9).
+   audio.setEqListen?.('synth',null);audio.setEqListen?.('drums',null);
    if(session)throw new Error('A recording is already active');
    if(audio.context.state==='closed')throw new Error('SID audio is closed');
    if(format==='wav'){
