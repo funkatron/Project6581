@@ -245,10 +245,13 @@ for (const engine of engines) {
     console.log(engine + ' worklet drums: ' + JSON.stringify(workletShadow));
     assert.deepEqual(Object.keys(workletShadow.workletSkipped ?? {}), [], 'the worklet skipped no drum hits');
     // FX, chain EQ (agents/fx-eq-plan.md, E8): with the engine running, the EQ curves show the spectrum of what
-    // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it; the
-    // module is imported at the app's own address, so it is the app's copy and not a second one.
+    // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it. The
+    // module is imported at the address the app loaded it from (a stamped build has its build id in it), so it
+    // is the app's copy and not a second one.
     const eqDrawings = () => page.evaluate(async () => {
-      const telemetry = await import('./src/live-output-telemetry.js?v=__BUILD_ID__'), stats = telemetry.beginVisualMeasurement();
+      const address = performance.getEntriesByType('resource').map(entry => entry.name).find(name => name.includes('/src/live-output-telemetry.js'));
+      if (!address) throw new Error('live-output-telemetry.js is not among the loaded resources');
+      const telemetry = await import(address), stats = telemetry.beginVisualMeasurement();
       for (let frames = 0; frames < 12; frames++) await new Promise(requestAnimationFrame);
       telemetry.endVisualMeasurement();
       return stats.eqView?.calls ?? 0;
