@@ -6,9 +6,9 @@ Project6581 is planned to ship as three builds of the same app:
 | --- | --- | --- | --- |
 | Website | GitHub Pages, as today | `web` | Live |
 | Desktop app | Linux, Windows and Mac (Electron) | `desktop` | Builds exist; not yet released |
-| iPad app | The App Store (Capacitor) | `ipad` | Not started. It needs a MIDI bridge first, because iPad web views have no Web MIDI |
+| iPad app | The App Store (Capacitor) | `ipad` | The shell exists and builds unsigned, saves files through the share sheet, and has MIDI in and out with sysex (Launchkey DAW mode and screen). The backup of saved sounds is not built yet |
 
-The staging step, the desktop app with its installers, and the workflow that builds and uploads them exist today. The layout follows PETSCII Graphics Lab's app builds.
+The staging step, the desktop app with its installers, the iPad shell, and the workflow that builds them exist today. The layout follows PETSCII Graphics Lab's app builds.
 
 ## What a staged build is
 
@@ -129,16 +129,153 @@ Builds made with **publish** off are unsigned, so macOS blocks a downloaded copy
 
 If no window opens, start it from Terminal to see its messages: `/Applications/Project6581.app/Contents/MacOS/Project6581 --enable-logging`. A line starting `sandbox_extension_issue_file failed` is harmless.
 
+## The iPad app
+
+The iPad shell lives in `apps/ipad/`. It is a Capacitor 8 project: a small native app that shows the staged build in the system web view, at its own address `capacitor://localhost/`. It is iPad only, landscape only, and needs iPadOS 16.4 or later.
+
+| In `apps/ipad/` | What it is |
+| --- | --- |
+| `package.json`, `package-lock.json` | Capacitor 8.7.1 and the Filesystem and Share plugins, at fixed versions. The version stays `0.0.0`; builds take theirs from the repository `package.json` |
+| `capacitor.config.json` | The bundle ID `com.funkatron.project6581`, the name, and the web view settings |
+| `ios/` | The Xcode project, committed. Plugins come through Swift Package Manager; there is no CocoaPods step |
+| `ios/App/App/MidiPlugin.swift` | The Core MIDI plugin, registered by `MainViewController.swift` |
+| `ios/App/MidiCodec/` | The conversion between MIDI bytes and Core MIDI's packet words, with its tests (`swift test --package-path apps/ipad/ios/App/MidiCodec`, on a Mac). The app compiles the same source file |
+| `www/` | The staged build. Git ignores it |
+
+| Setting | Value | Where |
+| --- | --- | --- |
+| Bundle ID | `com.funkatron.project6581` | `capacitor.config.json` and the Xcode project. Fixed after the first App Store upload |
+| Address | `capacitor://localhost/` | Capacitor's default. It owns the saved sounds: never set `ios.scheme` or a hostname after release |
+| Home Screen name | `Project6581` | `CFBundleDisplayName` in `ios/App/App/Info.plist` |
+| Orientation | Landscape left and right | `Info.plist` |
+| Background sound | `UIBackgroundModes` = `audio` | `Info.plist` |
+| Audio session | `.playback`, made active at launch and again after an interruption ends | `ios/App/App/AppDelegate.swift` |
+| Privacy manifest | No tracking, nothing collected | `ios/App/App/PrivacyInfo.xcprivacy` |
+| Icon and launch screen | Capacitor's placeholders | Replaced before the first TestFlight build |
+
+The `.playback` audio session is what lets the web view sound with the silent switch on and, with the `audio` background mode, carry on when the app is in the background.
+
+### Update the app inside the Xcode project
+
+Run this after changing the app's files, and before opening Xcode. It needs the compiled SID engine in `dist/`, as every staged build does.
+
+```sh
+npm ci --prefix apps/ipad && npm run sync --prefix apps/ipad
+```
+
+`sync` stages the app into `apps/ipad/www/` with `--channel ipad`, then copies it into `apps/ipad/ios/App/App/public/` (`cap sync ios`). It works on Linux as well as on a Mac.
+
+### Run it from Xcode (sigint)
+
+1. Get `dist/` without emsdk: open the latest `apps` run on GitHub, download **sid-engine** from its **Artifacts** list, and unzip it into the repository's `dist/` folder.
+2. Run the sync command above.
+3. Open `apps/ipad/ios/App/App.xcodeproj` in Xcode.
+4. Connect the iPad by cable and choose it as the run destination.
+5. In the **App** target's **Signing & Capabilities** tab, pick your team. A free Apple Account works; the install then stops opening after 7 days. Do not commit this change.
+6. Press **Run**. The first time, the iPad asks you to trust the developer in **Settings → General → VPN & Device Management**.
+
+To see the page's console and network requests, open Safari on the Mac and use **Develop → (the iPad) → Project6581**. The iPad needs **Settings → Apps → Safari → Advanced → Web Inspector** on.
+
+### Check the iPad app by hand
+
+| Check | Pass when |
+| --- | --- |
+| Engine files | In Safari's Web Inspector, `dist/residfp.wasm`, every `src/…-worklet.js` module and `src/sid-render-worker.js` load with no error |
+| Version | The footer build line shows this version and ends with `· iPad` |
+| Sound | Notes play with the silent switch on and off |
+| Threaded render | Prefs → Audio engine → Threaded render works, or its existing fallback message shows |
+| Layout | Landscape both ways; no rotation to portrait; nothing under the Home indicator |
+| Resume | Switch to another app and back: sound still works, or the "Enable audio" cover returns and works |
+| Background | Drums running, press Home: the drums keep playing in time for two minutes; Control Centre can pause them, if the system shows a control |
+| Interruption | Start a timer alarm or a call while the drums run; afterwards sound comes back, or the cover returns and works |
+| Saving | Each of these opens the share sheet, and **Save to Files** saves a file with the right name that opens correctly: Prefs → Diagnostics download; an exported preset bank, drum kit, drum groove and game sequence; a WAV recording |
+| Saving, cancelled | Closing the share sheet without choosing anything shows no error |
+| MIDI input | With the Launchkey on the iPad's USB-C port: Prefs → MIDI lists it; keys play; the pitch wheel and knobs work; pads play drums on channel 10. The input checks in [MIDI controllers](midi-controllers.md) apply |
+| MIDI hot-plug | Unplug the Launchkey and plug it back in: it leaves the port list, returns, and plays again |
+| MIDI after relaunch | With MIDI input on, close the app from the app switcher and reopen it: MIDI input is on again without a prompt |
+| MIDI clock | Clock from another app or device is followed and stays in time (check with a diagnostics export) |
+| Launchkey DAW mode | DAW mode turns on; the pad lights follow the drum sequencer; with Prefs → MIDI's screen option on, the Launchkey screen shows text. Every check in [MIDI controllers](midi-controllers.md) applies |
+| DAW mode after leaving | Switch to another app and back: DAW mode, the pad lights and the screen text are still right |
+| Bluetooth MIDI | Prefs → MIDI controller → Connection → **Bluetooth devices** opens the system's Bluetooth MIDI devices sheet (the first time, iPadOS asks to allow Bluetooth). Connect a Bluetooth MIDI keyboard there and tap **Done**: it appears in **MIDI input port** and plays |
+| Virtual port, from another app | With MIDI input on, choose **Other apps on this iPad** in **MIDI input port**. In a sequencer or keyboard app on the same iPad, choose the MIDI destination **Project6581** and play: Project6581 sounds, also while it is in the background |
+| Virtual port after relaunch | Close the app from the app switcher and reopen it: **MIDI input port** still shows **Other apps on this iPad** as the chosen port, and the other app still plays it |
+| Virtual port, outputs | **Project6581** does not appear among the app's own MIDI outputs; Launchkey DAW mode still finds its DAW port |
+| Backup, restore | Save a user preset and wait 5 seconds. In Safari's Web Inspector console run `localStorage.clear()`, then close the app from the app switcher and reopen it: the preset is back, and so are the Prefs settings |
+| Backup, leaving at once | Save another user preset and press Home straight away. Reopen the app, run `localStorage.clear()` in the console, close the app from the app switcher and reopen it: that preset is back too |
+| Backup, no message | Prefs → Audio engine shows no backup message under the SID engine status line |
+
+If part of the app stops or drifts in the background while the drums carry on, note which part. That part is still timed from the page, and the fix is moving its timing into the audio worklet, not a change to the shell.
+
+### How saving works in the iPad app
+
+An iPad web view ignores a download link. In the iPad app, `src/platform/ipad-save.js` catches every click on a download link (`<a download>` with a `blob:` or `data:` address), on the page or from code, and saves the file through the share sheet instead. The website and the desktop app do not run this code.
+
+| Step | How |
+| --- | --- |
+| 1. Catch the click | One capturing `click` listener on the document, installed by `src/studio-bootstrap.js` before the UI mounts |
+| 2. Write the file | Into the app's cache folder, `exports/<name>`, in base64 pieces of 3 MiB (Capacitor Filesystem `writeFile`, then `appendFile`) |
+| 3. Share it | Capacitor Share opens the share sheet on that file. Closing the sheet is not an error |
+| 4. Clean up | The `exports` folder is emptied each time the app starts |
+
+A save that fails shows an alert with the reason.
+
+### How MIDI works in the iPad app
+
+An iPad web view has no Web MIDI. In the iPad app, `src/platform/ipad-midi.js` defines `navigator.requestMIDIAccess` on top of a native Core MIDI plugin, so the app's MIDI code runs unchanged. The website and the desktop app do not run this code.
+
+```
+controller ─▶ Core MIDI ─▶ MidiPlugin.swift ─▶ Capacitor ─▶ ipad-midi.js ─▶ src/midi-input.js
+              (packet words)  (bytes + host time)  (event)     (Web MIDI shape)
+
+controller ◀─ Core MIDI ◀─ MidiPlugin.swift ◀─ Capacitor ◀─ ipad-midi.js ◀─ src/launchkey-daw.js
+              (packet words)  send({id, data})                output.send(bytes)
+```
+
+| Part | What it does |
+| --- | --- |
+| `MidiPlugin.swift` | `open()` starts Core MIDI and connects every source. Each incoming packet becomes MIDI 1.0 bytes with its Core MIDI time stamp, sent to the page as a `midiMessage` event. A device coming or going sends `portsChanged` |
+| `MidiPlugin.swift`, sending | `send({id, data})` turns whole MIDI 1.0 messages into packet words and sends them to that output at once, in the order the page sent them. A sysex message becomes packets of six bytes. Sysex is refused unless MIDI was opened with it |
+| `MidiBytes.swift` | The pure conversion between packet words and bytes, both ways. An incoming sysex message that arrives over several packets is joined per source; one longer than 64 KiB is dropped |
+| `ipad-midi.js` | Builds the access object: `inputs` and `outputs` as Maps, `onmidimessage`, `addEventListener('midimessage')`, `output.send(bytes)`, `onstatechange`. As in Web MIDI, `send` throws for sysex unless access was asked for with sysex, and incoming sysex reaches only such an access. Answers a MIDI permission query with "granted", so a remembered MIDI input turns back on at launch |
+| Time stamps | Clock sync reads `event.timeStamp`. The module measures the gap between the native clock and `performance.now()` (five round trips, the fastest wins) and adds it to each native time, so bridge delay changes when a message arrives but not its time stamp. It measures again each time the app returns to the foreground |
+
+`output.send` ignores its optional time stamp and always sends now; the app never passes one.
+
+Two more ways in, both only in the iPad app:
+
+| Part | What it does |
+| --- | --- |
+| Virtual port | `MidiPlugin.swift` creates a Core MIDI destination named `Project6581` (`MIDIDestinationCreateWithProtocol`) when MIDI opens. Other apps on the iPad send to it. The page gets it as one more input, marked `virtual`, which `ipad-midi.js` lists as **Other apps on this iPad**. Its unique ID is kept in `UserDefaults` (`midi.virtualPortUniqueID`) and asked for again at the next launch, so a remembered port still matches. It is never listed as an output |
+| Bluetooth MIDI | `ipad-midi.js` adds a **Bluetooth devices** row to Prefs → MIDI controller → Connection. Its button calls `showBluetooth({title})`, which presents the system's `CABTMIDICentralViewController` as a sheet with a **Done** button. A device connected there is an ordinary Core MIDI source, so it joins the port list through `portsChanged`. `Info.plist` carries `NSBluetoothAlwaysUsageDescription` |
+
+### How the backup of saved sounds works in the iPad app
+
+Presets, drum kits, grooves, game sequences and Prefs settings live in the web view's `localStorage`. iPadOS can clear that storage when the iPad runs short of space. In the iPad app, `src/platform/ipad-backup.js` keeps a copy in a file that iPadOS does not clear. The website and the desktop app do not run this code.
+
+| Part | How |
+| --- | --- |
+| What is copied | Every `localStorage` key that starts with `project6581.` (all the app's keys do) |
+| Where | The app's Library folder, `backup/project6581-storage-v1.json`: one JSON object of key and value. Device backups (iCloud, Finder) include it |
+| When it is written | 2 seconds after the last change, and at once when the app leaves the screen. Changes during a write make one more write. Data saved by a build without backups gets its first backup 2 seconds after launch |
+| How it is written | To `…-v1.json.tmp` first, then renamed over the file (Capacitor Filesystem `writeFile`, `rename`) |
+| When it is put back | At launch, only if `localStorage` holds no `project6581.` key. `src/studio-bootstrap.js` waits for this before the studio starts. If the file is missing, the temporary copy is read instead |
+| Noticing changes | The module wraps `Storage.prototype.setItem`, `removeItem` and `clear`, and acts only for `localStorage` |
+
+If a backup cannot be written, a message appears once under the SID engine status line (Prefs → Audio engine); saved sounds stay in `localStorage`. If the backup cannot be read at launch, a message says so and nothing overwrites the file until the app restarts.
+
 ## Build and publish with GitHub Actions
 
-The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on GitHub's Linux, Windows and Mac machines, so no Mac or Windows computer is needed. It runs when started by hand.
+The `apps` workflow (`.github/workflows/apps.yml`) builds the desktop app on GitHub's Linux, Windows and Mac machines and the iPad app on a Mac machine, so no Mac or Windows computer is needed. It runs when started by hand.
 
 ### Start a run
 
 1. On GitHub, open **Actions → apps → Run workflow**.
 2. Pick the branch or tag to build.
-3. Leave **publish** off for a test build. Turn it on to sign the Mac build and push the builds to itch.io.
-4. Download the finished builds from the run's **Artifacts** list: `desktop-linux`, `desktop-windows` and `desktop-mac`.
+3. Pick **target**: `desktop` (the default), `ipad` or `all`.
+4. Leave **publish** off for a test build. Turn it on to sign the Mac build and push the desktop builds to itch.io. The iPad build is always unsigned for now.
+5. Download the finished builds from the run's **Artifacts** list: `desktop-linux`, `desktop-windows`, `desktop-mac` and `ipad-unsigned`.
+
+`ipad-unsigned` holds `Project6581-<version>-unsigned.ipa`. Sideloadly or AltStore can sign it with a free Apple Account and install it on your own iPad; such an install stops opening after 7 days. Running from Xcode, above, is the simpler way on sigint.
 
 A publishing run stops for approval at the `stores` environment before each job that uses its secrets: the Mac build and the itch.io upload.
 
@@ -152,9 +289,10 @@ A pull request that changes the workflow file, `apps/`, `scripts/stage-app.mjs` 
 | desktop (Linux) | `.deb`, `.AppImage` | Smoke tests from source and on the packaged app |
 | desktop (Windows) | `.zip`, setup `.exe` | Smoke tests on the packaged app |
 | desktop (Mac) | universal `.zip`, `.dmg` | Smoke tests on the packaged app; when signed, `spctl` reports it notarized |
+| iPad | unsigned `.ipa` | The MIDI byte conversion tests (`swift test`). The built app is iPad only and landscape only, has this version and bundle ID, iPadOS 16.4, the `audio` background mode, the privacy manifest, the SID engine and the iPad-stamped `index.html` |
 | push to itch.io | — | `butler status` lists the new builds |
 
-The SID engine is compiled once on Linux and handed to the three desktop jobs. `.github/actions/build-sid-wasm` holds those steps, with the same cache keys as `pages.yml`.
+The SID engine is compiled once on Linux and handed to the desktop and iPad jobs. `.github/actions/build-sid-wasm` holds those steps, with the same cache keys as `pages.yml`.
 
 ### itch.io channels
 
@@ -215,4 +353,4 @@ The smoke tests cannot hear the sound or reach a real MIDI controller. Those are
 | Listing Electron and Chromium in Prefs → About and licenses | Their licence files already ship beside the program (`LICENSE.electron.txt`, `LICENSES.chromium.html`) |
 | A strict Content Security Policy | `index.html` still has inline scripts, styles and handlers to move out first |
 | Electron fuses | Hardening switches set at packaging time; add before the first public release |
-| iPad app | Needs a Core MIDI bridge for controllers |
+| iPad: TestFlight and the App Store | Needs the Apple Developer Program, the real icon and a launch screen |
