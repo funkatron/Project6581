@@ -818,6 +818,23 @@ The original notes for this step:
 
 ### E10. Fit (`feat:`)
 
+**Built 2026-12-25.** Differences from the text below, each found while building. The last Done-when line (Edward tries three grooves against three patches, and the constants are tuned) is still open.
+
+- **One body, two panels:** the pop-up's body stays one element, so the four ranges never move. The large curve is on both tabs; under it `.ss-eq-adv__bands` (BANDS) or `.ss-eq-fit` (FIT) shows, switched with `hidden` from the pop-up's `onTab`. The pop-up opens on BANDS every time. FIT is as wide as the curve and as tall as BANDS, so the pop-up is 500 tall on both tabs at 1366 x 1024 and the Drums one ends at 1010 of 1024.
+- **`createFitCapture`** takes more than the three arguments the step names: `sampleRate`, `fftSize` and `bins` (the probe's, for `bandLevels`), `usable()` and `now()`. It returns `{result, cancel()}`: `result` is the promise, and `cancel()` resolves it with `{cancelled:true}`. With `now` (the app passes `performance.now`), each wait is shortened by what the last timer overran, so 80 frames take 4.0 s; without it every wait is 50 ms.
+- **`fitSuggestion(capture, targetKey, currentEq, sampleRate)`** is new in `fx-eq-fit.js`: the capture's levels, then `withoutEq`, then `suggestEqFit`. A quiet or cancelled capture gives `{eq:null, reason:'quiet'}`.
+- **Constants beyond the plan's list**, all in `fx-eq-fit.js`: `FIT_SHELF_LEAD_DB` 3 and `FIT_SHELF_FULL_LEAD_DB` 12 (the Low and High cuts' ramp), `FIT_AUDIBLE_DB` -60, `FIT_SILENT_DB` -90 (band levels with no band above it are 'quiet'), `FIT_LOW_REGION_HZ` 160, `FIT_HIGH_REGION_HZ` 5000, `FIT_MID_Q` [4, 2.9, 1.4, 1] and `FIT_FULL_ROOM_DB` 18.
+- **How the rules were read:** "has at least 3 dB more power" below 160 Hz (and above 5 kHz) compares the power sum of the region's bands. The Mid Q counts the clashing bands in a row around the chosen one. A reason's `hz` and `db` are the frequency and gain the EQ band is set to (a 63 Hz clash gives `{band:'low', hz:126, db:-5}`).
+- **Listen and Fit** (the plan did not say): a capture ends a held band first (`listen.stop()`), and a frame taken while a band is held again does not count (`usable`). A capture taken through the Listen filter would be wrong.
+- **APPLY** writes the fields of the bands that have a reason, on top of the EQ as it is at that moment, and switches the EQ on. An edit made to another band between the capture and APPLY is kept. The write is `setControlValue` / `setControlChecked` with `emitChange:false`, then one `change` on `EqEnabled`, as planned; the faders are then refreshed.
+- **UNDO** lasts until the next edit of that chain's EQ. An edit by hand is seen as an `input` or `change` on one of the eight controls. A load fires no event: `mountEqSection` keeps a seventh skin whose `refresh()` (called by `page-fx.js` after a load) drops UNDO when the controls no longer hold what APPLY left. Closing the pop-up keeps UNDO.
+- **CANCEL, closing the pop-up and going back to BANDS:** all three drop the suggestion; the last two also end a running capture and close its probe. Coming back to FIT listens again.
+- **No engine yet** (no sound has played since the page loaded): the tab shows the "play both" text and starts nothing.
+- **The dashed curve:** `mountEqCurve()` returns `suggest(eq)`; the colour is `--eq-suggest`, set to `--led-on`. It is drawn on the large curve only, and only while the FIT tab shows.
+- **Help:** the FIT tab has its own ? button, which opens `fx-eq-fit`; `page-fx.js` passes `onHelp` to `mountEqSection`. The `fx-eq` entry got one line that points to it.
+- **Text:** the reasons are written with the app's own formats (`MASTER_FX_RANGE_FORMATS`), for example "Mid: -4.5 dB at 250 Hz".
+- **Checked in headless Chrome** (Preview on DRUMS, C3 held, the Init patch): a capture took 4.0 s and left `readFxChainsDom($)` and the patch's changed mark as they were; the Synth EQ got "Low: -5 dB at 126 Hz, Mid: -4.5 dB at 250 Hz"; APPLY marked the patch; UNDO brought `readFxChainsDom($)` back to what it was.
+
 - **Files:** `src/fx-eq-fit.js`, `src/ui2/fx-eq-view.js`, `src/ui2/pages.css`, `src/ui-help-content.js` (changed); `test/fx-eq-fit.test.js`, `test/fx-eq-view.test.js`.
 - **Calls:**
   - `suggestEqFit`, `withoutEq` and the `FIT_` constants from “Fit”.

@@ -88,6 +88,25 @@ for (const engine of engines) {
       assert.equal(tops[0], tops[1], chain + ' EQ faders are level with the Delay faders');
     }
     assert.equal(await patchChanged(), false, 'a Listen marks nothing as changed');
+    // E10: the pop-up's FIT tab shows in place of the band groups, inside the app's viewport, and looking at it
+    // (which listens, when the engine runs) marks nothing as changed. Closing it and opening again shows BANDS.
+    for (const chain of ['synth', 'drums']) {
+      await eqAdvanced(chain).click();
+      await page.locator('.ss-pop [role="tab"][data-tab="fit"]').click();
+      const fit = await page.evaluate(() => {
+        const pop = document.querySelector('.ss-pop'), box = pop.getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
+        const shown = selector => { const node = pop.querySelector(selector); return Boolean(node) && !node.hidden && node.getBoundingClientRect().height > 0; };
+        return { inside: box.left >= main.left && box.right <= main.right && box.top >= main.top && box.bottom <= main.bottom,
+          fit: shown('.ss-eq-fit'), bands: shown('.ss-eq-adv__bands'), curve: shown('canvas.ss-eq__curve--large'),
+          actions: pop.querySelectorAll('.ss-eq-fit__actions button:not([hidden])').length };
+      });
+      assert.deepEqual(fit, { inside: true, fit: true, bands: false, curve: true, actions: 3 }, chain + ' EQ pop-up, FIT tab');
+      await page.keyboard.press('Escape');
+      await eqAdvanced(chain).click();
+      assert.equal(await page.locator('.ss-pop .ss-eq-adv__bands').isVisible(), true, chain + ' EQ pop-up opens on BANDS again');
+      await page.keyboard.press('Escape');
+    }
+    assert.equal(await patchChanged(), false, 'the FIT tab marks nothing as changed');
     await eqAdvanced('synth').click();
     await page.evaluate(() => {
       const input = document.getElementById('fxEqMidFreq');

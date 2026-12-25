@@ -26,7 +26,7 @@ function countingCanvases(doc){
   node.paths=0;node.dots=0;
   const noop=()=>{};
   node.getContext=()=>({setTransform:noop,clearRect:noop,moveTo:noop,lineTo:noop,stroke:noop,fill:noop,
-   beginPath(){node.paths++},arc(x,y){node.dots++;node.lastDot={x,y}}});
+   beginPath(){node.paths++},arc(x,y){node.dots++;node.lastDot={x,y}},setLineDash(dash){if(dash.length)node.dashed=(node.dashed??0)+1}});
   canvases.push(node);
   return node;
  };
@@ -34,7 +34,7 @@ function countingCanvases(doc){
 }
 
 /** A page with the chain's real EQ controls (read from index.html) waiting in a natives holder. */
-function mounted(chain,{spectrum=null,listen=null,win={innerWidth:1366,innerHeight:1024}}={}){
+function mounted(chain,{spectrum=null,listen=null,onHelp=null,win={innerWidth:1366,innerHeight:1024}}={}){
  const doc=createFakeDocument(),natives=doc.createElement('div'),kept=[];
  countingCanvases(doc);
  doc.body.append(natives);
@@ -59,7 +59,7 @@ function mounted(chain,{spectrum=null,listen=null,win={innerWidth:1366,innerHeig
   module.body.append(row);
   for(const item of FX_EQ_SECTION.faders){row.append($(chain.prefix+item.id));gains[item.band]=mountFader($(chain.prefix+item.id),{label:item.label,doc})}
  }
- const eq=mountEqSection({chain,module,top,spectrum,listen:typeof listen==='function'?listen({$,doc,win}):listen,gains,$,doc,win,keep:skin=>{kept.push(skin);return skin}});
+ const eq=mountEqSection({chain,module,top,spectrum,listen:typeof listen==='function'?listen({$,doc,win}):listen,gains,onHelp,$,doc,win,keep:skin=>{kept.push(skin);return skin}});
  return {doc,module,top,eq,kept,enabled,gains,win};
 }
 const allFound=(doc,chain)=>ADVANCED_IDS.every(id=>doc.getElementById(chain.prefix+id)?.id===chain.prefix+id);
@@ -80,7 +80,7 @@ test('EQ pop-up body: the four Hz and Q faders, grouped by band, with the EQ\'s 
  for(const chain of chains){
   const {doc,eq,kept}=mounted(chain);
   assert.deepEqual(Object.keys(eq.faders),ADVANCED_IDS);
-  assert.equal(kept.length,6,'page-fx.js refreshes the four faders and the two curves after a preset load');
+  assert.equal(kept.length,7,'page-fx.js refreshes the four faders, the two curves and Fit\'s Undo after a preset load');
   for(const id of ADVANCED_IDS){
    const {input}=eq.faders[id],range=RANGES[id];
    assert.equal(input.id,chain.prefix+id);
@@ -394,3 +394,220 @@ test('Listen: a press that also starts the engine is heard once the engine runs;
  assert.deepEqual(heard(),[],'a new engine with nothing held is left alone');
 }));
 
+
+// ── Fit (E10) ──
+const FIT_RATE=48000,FIT_FFT=8192;
+/**
+ * A page with an engine whose probe reads one tone per chain (dB per bin of the engine's scale),
+ * and a clock the test runs by hand. `finish()` runs a whole capture and lets its result arrive.
+ */
+function fitPage(chain,{synth={hz:2500,db:-20},drums={hz:2500,db:-20},listen=false}={}){
+ const timers=[],probes=[],tones={synth,drums};
+ const engine={setListen(){},createProbe(){
+  const probe={sampleRate:FIT_RATE,fftSize:FIT_FFT,bins:FIT_FFT/2,closed:false,reads:0,
+   read(name,buffer){probe.reads++;buffer.fill(-200);if(tones[name])buffer[Math.round(tones[name].hz*FIT_FFT/FIT_RATE)]=tones[name].db},
+   close(){probe.closed=true}};
+  probes.push(probe);
+  return probe;
+ }};
+ const win=Object.assign(new globalThis.EventTarget(),{innerWidth:1366,innerHeight:1024,setTimeout:(fn,ms)=>timers.push({fn,ms})});
+ const page=mounted(chain,{win,listen:listen?options=>createEqListen(options):null});
+ setEqEngine(engine);
+ const $=id=>page.doc.getElementById(id);
+ const events=[];
+ for(const id of ['EqEnabled',...FX_EQ_SECTION.faders.map(item=>item.id),...ADVANCED_IDS])
+  for(const type of ['input','change'])$(chain.prefix+id).addEventListener(type,()=>events.push(type+':'+id));
+ const arrived=()=>new Promise(resolve=>globalThis.setImmediate(resolve));
+ return {...page,$,timers,probes,tones,events,arrived,
+  openFit(){fire(page.eq.button,'click');page.eq.popup.setTab('fit')},
+  async finish(){while(timers.length)timers.shift().fn();await arrived()}};
+}
+const withEngine=run=>async()=>{try{await run()}finally{setEqEngine(null)}};
+const eqOf=(chain,$)=>readEq(chain,$);
+
+test('Fit: the pop-up has two tabs, and BANDS is the one shown when it opens, each time',withEngine(async()=>{
+ const chain=chains[0],{eq,timers}=fitPage(chain),bands=eq.body.find(node=>node.classList.contains('ss-eq-adv__bands'));
+ assert.ok(eq.body.contains(eq.fit.panel),'the FIT tab waits in the same body');
+ fire(eq.button,'click');
+ const tabs=eq.popup.head.findAll(node=>node.getAttribute('role')==='tab');
+ assert.deepEqual(tabs.map(tab=>tab.dataset.tab),['bands','fit']);
+ assert.deepEqual([bands.hidden,eq.fit.panel.hidden],[false,true]);
+ assert.equal(timers.length,0,'opening the pop-up listens to nothing');
+ fire(tabs[1],'click');
+ assert.deepEqual([bands.hidden,eq.fit.panel.hidden],[true,false]);
+ assert.ok(eq.popup.holder.contains(eq.curves.large.element),'the large curve is on both tabs');
+ eq.popup.close();
+ fire(eq.button,'click');
+ assert.deepEqual([eq.popup.tab(),bands.hidden,eq.fit.panel.hidden],['bands',false,true]);
+}));
+
+test('Fit: choosing the FIT tab listens with a probe of its own, 80 frames, and closes it',withEngine(async()=>{
+ const chain=chains[0],page=fitPage(chain),{eq,probes,timers}=page;
+ page.openFit();
+ assert.equal(probes.length,1);
+ assert.equal(eq.fit.busy,true);
+ assert.equal(eq.fit.again.disabled,true,'no second capture while one runs');
+ fire(eq.fit.again,'click');
+ assert.equal(probes.length,1);
+ assert.equal(timers[0].ms,50);
+ await page.finish();
+ assert.equal(probes[0].reads,160,'80 frames of two chains');
+ assert.equal(probes[0].closed,true);
+ assert.equal(eq.fit.busy,false);
+ assert.equal(eq.fit.again.disabled,false);
+}));
+
+test('Fit: a capture changes nothing. It shows a suggestion: reasons, a dashed curve, APPLY and CANCEL',withEngine(async()=>{
+ for(const chain of chains){
+  const page=fitPage(chain),{eq,$,events}=page,before=eqOf(chain,$),large=eq.curves.large.element;
+  assert.deepEqual([eq.fit.apply.disabled,eq.fit.cancel.disabled,eq.fit.undo.hidden],[true,true,true]);
+  page.openFit();
+  await page.finish();
+  assert.deepEqual(eqOf(chain,$),before,'no control was written');
+  assert.deepEqual(events,[],'and no event fired: nothing is marked as changed');
+  assert.ok(eq.fit.suggestion.eq.midGain<0,'both chains play the same band: a Mid cut');
+  assert.equal(eq.fit.suggestion.eq.midFreq,2500);
+  assert.equal(eq.fit.reasons.children.length,eq.fit.suggestion.reasons.length);
+  assert.ok(eq.fit.status.textContent,'it says what it found');
+  assert.deepEqual([eq.fit.apply.disabled,eq.fit.cancel.disabled,eq.fit.undo.hidden],[false,false,true]);
+  assert.ok(large.dashed>0,'the suggestion is drawn dashed on the large curve');
+  assert.ok(!eq.curves.mini.element.dashed,'and not on the mini curve');
+ }
+}));
+
+test('Fit: APPLY writes the suggestion as one edit, and UNDO puts back exactly what was there',withEngine(async()=>{
+ const chain=chains[0],page=fitPage(chain),{eq,$,events,enabled}=page;
+ const set=(id,value)=>{$(chain.prefix+id).value=String(value)};
+ set('EqLowGain',2.5);set('EqHighFreq',9000);set('EqMidGain',3);set('EqMidQ',0.7);
+ const before=eqOf(chain,$);
+ assert.equal(before.enabled,false);
+ page.openFit();
+ await page.finish();
+ const {suggestion}=eq.fit;
+ fire(eq.fit.apply,'click');
+ assert.deepEqual(events,['change:EqEnabled'],'the app hears one change, on the on switch');
+ const after=eqOf(chain,$);
+ assert.equal(enabled.checked,true,'the EQ is switched on');
+ assert.deepEqual([after.midGain,after.midFreq,after.midQ],[suggestion.eq.midGain,2500,suggestion.eq.midQ]);
+ assert.deepEqual([after.lowGain,after.highFreq],[2.5,9000],'the bands with no reason are left alone');
+ assert.equal(eq.fit.suggestion,null);
+ assert.deepEqual([eq.fit.apply.disabled,eq.fit.cancel.disabled,eq.fit.undo.hidden],[true,true,false]);
+ assert.equal(eq.faders.EqMidFreq.input.value,'2500');
+ events.length=0;
+ fire(eq.fit.undo,'click');
+ assert.deepEqual(events,['change:EqEnabled']);
+ assert.deepEqual(eqOf(chain,$),before);
+ assert.equal(eq.fit.undo.hidden,true);
+}));
+
+test('Fit: an edit made to another band after the capture is kept by APPLY',withEngine(async()=>{
+ const chain=chains[0],page=fitPage(chain),{eq,$}=page;
+ page.openFit();
+ await page.finish();
+ const low=$(chain.prefix+'EqLowGain');
+ low.value='-4.5';
+ fire(low,'input');
+ fire(eq.fit.apply,'click');
+ assert.equal(eqOf(chain,$).lowGain,-4.5);
+}));
+
+test('Fit: UNDO is there until the next edit of the chain\'s EQ, by hand or by a load',withEngine(async()=>{
+ const chain=chains[0];
+ const applied=async()=>{const page=fitPage(chain);page.openFit();await page.finish();fire(page.eq.fit.apply,'click');return page};
+ const byHand=await applied(),high=byHand.$(chain.prefix+'EqHighGain');
+ high.value='1';
+ fire(high,'input');
+ assert.equal(byHand.eq.fit.canUndo,false,'a fader moved');
+ assert.equal(byHand.eq.fit.undo.hidden,true);
+ const closed=await applied();
+ closed.eq.popup.close();
+ assert.equal(closed.eq.fit.canUndo,true,'closing the pop-up keeps it');
+ const loaded=await applied();
+ for(const skin of loaded.kept)skin.refresh?.();
+ assert.equal(loaded.eq.fit.canUndo,true,'a refresh with nothing changed keeps it');
+ // A preset load writes the controls and fires no event; page-fx.js then refreshes every skin.
+ loaded.$(chain.prefix+'EqMidGain').value='0';
+ for(const skin of loaded.kept)skin.refresh?.();
+ assert.equal(loaded.eq.fit.canUndo,false,'a load');
+}));
+
+test('Fit: CANCEL drops the suggestion, and so does closing the pop-up; neither writes a control',withEngine(async()=>{
+ const chain=chains[1],page=fitPage(chain),{eq,$,events}=page,before=eqOf(chain,$),large=eq.curves.large.element;
+ page.openFit();
+ await page.finish();
+ const dashed=large.dashed;
+ fire(eq.fit.cancel,'click');
+ assert.equal(eq.fit.suggestion,null);
+ assert.equal(eq.fit.reasons.children.length,0);
+ assert.deepEqual([eq.fit.apply.disabled,eq.fit.cancel.disabled],[true,true]);
+ eq.curves.large.refresh();
+ assert.equal(large.dashed,dashed,'the dashed curve is gone');
+ fire(eq.fit.again,'click');
+ await page.finish();
+ assert.ok(eq.fit.suggestion,'LISTEN AGAIN listens again');
+ eq.popup.close();
+ assert.equal(eq.fit.suggestion,null);
+ assert.deepEqual(eqOf(chain,$),before);
+ assert.deepEqual(events,[]);
+}));
+
+test('Fit: closing the pop-up or going back to BANDS ends a capture, and its probe is closed',withEngine(async()=>{
+ const chain=chains[0],page=fitPage(chain),{eq,probes,timers}=page;
+ page.openFit();
+ timers.shift().fn();
+ eq.popup.close();
+ await page.arrived();
+ assert.equal(probes[0].closed,true);
+ assert.equal(eq.fit.busy,false);
+ await page.finish();
+ assert.equal(eq.fit.suggestion,null,'the frame that was waiting brings no suggestion');
+ page.openFit();
+ eq.popup.setTab('bands');
+ await page.arrived();
+ assert.equal(probes[1].closed,true);
+ assert.equal(eq.fit.again.disabled,false);
+}));
+
+test('Fit: one chain silent, spectra apart, or no engine: no suggestion, nothing to apply, and it says why',withEngine(async()=>{
+ const chain=chains[0];
+ const quiet=fitPage(chain,{drums:null});
+ quiet.openFit();
+ await quiet.finish();
+ const apart=fitPage(chain,{synth:{hz:4000,db:-20},drums:{hz:63,db:-20}});
+ apart.openFit();
+ await apart.finish();
+ const off=fitPage(chain);
+ setEqEngine(null);
+ off.openFit();
+ for(const page of [quiet,apart,off]){
+  assert.equal(page.eq.fit.suggestion,null);
+  assert.equal(page.eq.fit.apply.disabled,true);
+  assert.ok(page.eq.fit.status.textContent);
+  assert.equal(page.eq.fit.again.disabled,false);
+ }
+ assert.equal(off.probes.length,0);
+ assert.equal(off.timers.length,0);
+}));
+
+test('Fit and Listen: a capture ends a held band, and frames during a new hold do not count',withEngine(async()=>{
+ const chain=chains[0],page=fitPage(chain,{listen:true}),{eq,timers}=page,mid=eq.listen.section.mid;
+ fire(mid,'pointerdown',{pointerId:1,button:0});
+ assert.equal(pressed(mid),'true');
+ page.openFit();
+ assert.equal(pressed(mid),'false','the capture ended the hold');
+ // Held again for 60 of the 80 frames: 20 are left, fewer than a capture needs.
+ fire(mid,'pointerdown',{pointerId:2,button:0});
+ for(let n=0;n<60;n++)timers.shift().fn();
+ fire(mid,'pointerup',{pointerId:2});
+ await page.finish();
+ assert.equal(eq.fit.suggestion,null);
+}));
+
+test('Fit: with onHelp the FIT tab has a help button for the Fit entry, and without it none',()=>{
+ const asked=[],{eq}=mounted(chains[0],{onHelp:key=>asked.push(key)});
+ const isHelp=node=>node.classList.contains('ss-eq-fit__help'),help=eq.fit.panel.find(isHelp);
+ fire(help,'click');
+ assert.deepEqual(asked,['fx-eq-fit']);
+ assert.ok(help.getAttribute('aria-label'));
+ assert.equal(mounted(chains[0]).eq.fit.panel.find(isHelp),null);
+});
