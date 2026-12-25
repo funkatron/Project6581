@@ -5,14 +5,15 @@
  * Playwright (as scripts/browser-smoke.mjs); set CHROME_PATH to use an installed Chrome.
  *
  *   node scripts/level-survey.mjs [--out file.json] [--ids id,id] [--no-kits] [--trims]
- *                                 [--target -20] [--ceiling -6] [--port 8766]
+ *                                 [--target dBFS] [--ceiling dBFS] [--port 8766]
  *
  * Figures are dBFS as the stem reaches the output guard (see level-survey-lib.mjs): a patch with its
  * Synth trim as loaded, a kit with its Drums trim. Each patch plays as it loads (Root Arp and Game Arp as
  * saved, full velocity): one C held 2 s, then C E G held 2 s. C2 for Bass, C3 for Showcase and Drums, C4
  * for the rest. --trims prints the Synth trim each patch needs: the smaller of (target − its louder take)
  * and (ceiling − its higher peak), added to the trim it has now, and no more than
- * FACTORY_SYNTH_TRIM_MAX_DB (src/factory-patch-trims.js).
+ * FACTORY_SYNTH_TRIM_MAX_DB (src/factory-patch-trims.js). Without --target and --ceiling they are
+ * LEVELS below: one-shot groups at the kits' level, the rest 4 dB louder.
  */
 import {existsSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] : fallback; };
 const out = option('--out', null), only = option('--ids', null)?.split(',') ?? null, port = Number(option('--port', 8766));
-const target = Number(option('--target', -20)), ceiling = Number(option('--ceiling', -6));
+const ONE_SHOT_LEVEL = {target: -20, ceiling: -6}, PLAYED_LEVEL = {target: -16, ceiling: -3};
+const LEVELS = {SFX: ONE_SHOT_LEVEL, Drums: ONE_SHOT_LEVEL};
+/** The loudness target and peak ceiling of a patch group, in dBFS. */
+const levelFor = group => {
+  const level = LEVELS[group] ?? PLAYED_LEVEL;
+  return {target: Number(option('--target', level.target)), ceiling: Number(option('--ceiling', level.ceiling))};
+};
 const BASE_NOTE = {Bass: 36, Drums: 48, Showcase: 48}, DEFAULT_BASE_NOTE = 60;
 const HOLD_MS = 2000, TAIL_MS = 700, KIT_MS = 4300;
 // Computer keys: A is the C at the on-screen keyboard's left end, then a semitone each.
@@ -36,7 +43,7 @@ const KEY_LAYOUT = 'awsedftgyhujkolp;';
 if (!existsSync(path.join(root, 'dist/residfp.wasm'))) throw new Error('Missing dist/residfp.wasm');
 const server = await serve(root, port);
 const {browser, page, errors} = await openApp(port);
-const results = {when: new Date().toISOString(), target, ceiling, kits: [], presets: [], errors};
+const results = {when: new Date().toISOString(), kits: [], presets: [], errors};
 
 /** The engine node is made again when the engine reloads: move the meter to the newest one. */
 async function ensureMeter() {
@@ -97,6 +104,7 @@ const stopsNoise = preset => preset.settings.sound.engines.slice(0, 3).some(({vo
 const tenth = value => Math.round(value * 10) / 10;
 /** The Synth trim that puts the patch's louder take at the target, or its higher peak at the ceiling. */
 function wantedTrim(row) {
+  const {target, ceiling} = levelFor(row.group);
   const loud = Math.max(row.note.loud, row.chord.loud), peak = Math.max(row.note.peak, row.chord.peak);
   return Math.max(FX_TRIM_MIN_DB, Math.min(FACTORY_SYNTH_TRIM_MAX_DB, tenth(row.synthTrim + Math.min(target - loud, ceiling - peak))));
 }

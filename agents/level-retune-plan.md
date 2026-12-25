@@ -1,9 +1,10 @@
 # Plan: level retune, a dBFS PRE-FX meter, kits and patches at -6 dBFS (2026-12-25)
 
-Status: L1 (#493) and L2 (#494) merged; L3 and L4 built on `feat/level-retune-l3`. Written at `main` `fab7f3d` (0.187.0).
+Status: built and merged: L1 (#493), L2 (#494), L3 and L4 (#495). Written at `main` `fab7f3d` (0.187.0).
 
 What L3 does differently from the text below:
 
+- **Played patches are 4 dB louder than planned** (Edward's first listen, 2026-12-25: the synth was too quiet). Target -16 dBFS with peaks to -3, in place of -20 and -6. SFX and Drums patches and the kits keep the planned figures.
 - **Cap:** no factory patch is lifted more than +12 dB (Edward, 2026-12-25), `FACTORY_SYNTH_TRIM_MAX_DB` in `src/factory-patch-trims.js`. Nine drum and SFX sounds want more.
 - **Mute on load:** a patch load that moves the Synth trim by more than 3 dB (`PATCH_TRIM_HOLD_DB`) mutes the Synth chain's input for 150 ms (`holdSynthInput` in `src/create-residfp-audio.js`). Without it the last patch's tail was lifted by the new trim, up to +18.7 dBFS at the output guard.
 - **`factory()` sets the trim** and throws for a patch without one, in place of a mapping step after the list.

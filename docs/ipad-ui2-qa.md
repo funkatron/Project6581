@@ -210,7 +210,7 @@ Open DRUMS.
 - [ ] A kit and a patch with drums saved before the update load with the same balance to each other as before, 18.5 dB lower.
 - [ ] Each factory kit against three factory patches by ear.
 - [ ] With Preview running on DRUMS and a chord held, the output does not sound crushed.
-- [ ] FX: the Drums PRE-FX readout peaks near -6 dB with the default kit (up to about 0.6 dB over on some hits), and the Synth one stays near or under -6 dB with Init held on C3 E3 G3.
+- [ ] FX: the Drums PRE-FX readout peaks near -6 dB with the default kit (up to about 0.6 dB over on some hits), and the Synth one stays under -3 dB with Init held on C3 E3 G3.
 - [ ] Stepping through the factory patches with ▲ and ▼ while holding a note: no burst of level when a sound loads.
 - [ ] FX: the ? at the top of the MASTER column opens Output guard, and is easy to hit.
 - [ ] Overall volume is lower than before; the iPad's volume makes up for it.
