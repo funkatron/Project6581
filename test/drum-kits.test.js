@@ -250,9 +250,16 @@ test('every kit plays the factory groove with each lane gated on its steps',asyn
 const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
 const noWasm=!existsSync(wasmPath)&&'needs dist/residfp.wasm';
 const rmsDb=samples=>{let sum=0;for(const s of samples)sum+=s*s;return 20*Math.log10(Math.sqrt(sum/samples.length)||1e-9)};
-// Zero crossings per ms while the drum sounds: 1 ms windows above −50 dBFS (silence between hits is not counted).
+// The render plays a kit at its Drums trim. With the level retune (agents/level-retune-plan.md, L2)
+// the trims came down 18.5 dB and these recordings about 14 dB (at the old level the 16-bit
+// recording clipped), so both floors came down with them.
+/** A lane played alone over one bar is audible above this RMS (dBFS); the quietest are near -48. */
+const LANE_AUDIBLE_RMS_DB=-58;
+/** A 1 ms window counts as sounding above this RMS (dBFS). */
+const SOUNDING_FLOOR_DB=-60;
+// Zero crossings per ms while the drum sounds: 1 ms windows above SOUNDING_FLOOR_DB (silence between hits is not counted).
 const crossingsPerMs=samples=>{
- const win=Math.round(SAMPLE_RATE/1000),floor=10**(-50/20);let n=0,ms=0;
+ const win=Math.round(SAMPLE_RATE/1000),floor=10**(SOUNDING_FLOOR_DB/20);let n=0,ms=0;
  for(let start=1;start+win<=samples.length;start+=win){
   let sum=0,count=0;
   for(let i=start;i<start+win;i++){sum+=samples[i]*samples[i];if((samples[i]>=0)!==(samples[i-1]>=0))count++}
@@ -276,7 +283,7 @@ test('rendered: every kit renders each lane, and kits differ in brightness',{ski
    assert.deepEqual(r.errors,[],kit.id+' '+id);
    const {samples}=decodeWavMonoPcm(Buffer.from(r.wav));
     lanes[id]={rms:rmsDb(samples),zcr:crossingsPerMs(samples)};
-   assert.ok(lanes[id].rms>-45,kit.id+' '+id+' is audible ('+lanes[id].rms.toFixed(1)+' dB)');
+   assert.ok(lanes[id].rms>LANE_AUDIBLE_RMS_DB,kit.id+' '+id+' is audible ('+lanes[id].rms.toFixed(1)+' dB)');
   }
   profile[kit.id]=lanes;
  }

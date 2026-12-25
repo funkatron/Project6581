@@ -169,6 +169,11 @@ for(const {id,rows} of TIMING_CASES){
  });
 }
 
+/**
+ * The least a hit may span, peak to peak, on the recording's 16-bit scale: 300 before the level
+ * retune, less its 18.5 dB (agents/level-retune-plan.md, L2). The closed hat is the quietest, near 133.
+ */
+const HIT_SOUNDS_SPAN=36;
 test('rendered: a hit sounds the same whichever voice plays it',{skip},async()=>{
  // Three hits, 2 s apart (one per voice of the SID). Peak-to-peak of the first 100 ms.
  for(const lane of ['kick','sn','ch','oh']){
@@ -180,7 +185,7 @@ test('rendered: a hit sounds the same whichever voice plays it',{skip},async()=>
    return high-low;
   });
   const most=Math.max(...peaks),least=Math.min(...peaks);
-  assert.ok(least>300,lane+' sounds ('+peaks.join(', ')+')');
+  assert.ok(least>HIT_SOUNDS_SPAN,lane+' sounds ('+peaks.join(', ')+')');
   // Noise hits differ a little from hit to hit (the noise itself); a late or held hit differed by 25–70 %.
   assert.ok((most-least)/most<0.15,lane+': the three hits are alike ('+peaks.join(', ')+')');
  }

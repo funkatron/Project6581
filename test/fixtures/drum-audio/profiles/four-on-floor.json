@@ -6,6 +6,6 @@
   "skipFirstBar": true,
   "minActiveSteps": 14,
   "maxActiveSteps": 32,
-  "minRms": 0.0006,
+  "minRms": 0.00008,
   "comment": "Kick+CH every step (CH on all 16); expect ~16 active windows after voice policy (no OH steal)."
 }

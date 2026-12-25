@@ -21,7 +21,7 @@ function zeroBusOutput(output){
 // The engine mixes six chips at 1/6 so a full mix cannot clip, which leaves one SID
 // very quiet. Bus outputs get +18 dB; the output guard after the FX keeps peaks
 // under 0 dBFS (create-residfp-audio.js).
-// Must match BUS_OUTPUT_GAIN_DB in src/fx-chains.js (the PRE-FX meter takes it back off).
+// Must match BUS_OUTPUT_GAIN_DB in src/fx-chains.js (PRE_FX_OFFSET_DB and the EQ spectrum and Fit use it).
 const BUS_OUTPUT_GAIN=10**(18/20);
 // Start-up pop (Edward, 2026-12-20: audible in the app). A chip that (re)starts jumps, then
 // its output slides back over about 400 ms. After the engine starts, a whole-engine model
