@@ -23,7 +23,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const args=process.argv.slice(2);
 const port=Number(args[args.indexOf('--port')+1])||8793;
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
-const PRESET_KEY='project6581.user-presets.v8';
+const PRESET_KEY='project6581.user-presets.v9';
 const LEFT_OUT=['effects','kit','pattern','phrase','tempo'];
 const KICK=0,TEST_STEP=6;
 function serve(){
@@ -112,7 +112,7 @@ async function seed(page,start){
   const presets=leftOut.map(part=>({id:'parts-no-'+part,name:'Parts no '+part,
    settings:stripPresetParts(withPresetParts(changed,PRESET_PARTS.filter(name=>name!==part)))}));
   presets.push({id:'parts-all',name:'Parts all',settings:changed});
-  localStorage.setItem(key,JSON.stringify({version:8,presets}));
+  localStorage.setItem(key,JSON.stringify({version:9,presets}));
  },{key:PRESET_KEY,lane:KICK,step:TEST_STEP,leftOut:LEFT_OUT,start});
 }
 

@@ -233,7 +233,14 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
    side.append(head,input.element);
   }else{
    side.append(...name);
-   if(chain.key==='master')side.append(note);
+   if(chain.key==='master'){
+    // The output guard follows the master stage and has no controls, so its help sits here.
+    const help=el(doc,'button','ss-module__help ss-fx-band__help','?');
+    help.type='button';
+    help.setAttribute('aria-label','Help: output guard');
+    help.addEventListener('click',()=>onHelp('output-guard'));
+    side.append(note,help);
+   }
   }
   const row=el(doc,'div','ss-fx-band__row');
   band.append(side,row);

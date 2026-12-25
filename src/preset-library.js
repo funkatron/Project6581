@@ -33,19 +33,24 @@ import {LFO_TARGET_ORDER,LFO_WAVES,SYNCED_LFO_DIVISIONS} from './lfo-modulation.
 import {validateVoiceWave} from './sid-waveform.js?v=__BUILD_ID__';
 import {normalizeAftertouch} from './aftertouch.js?v=__BUILD_ID__';
 import {defaultFxChains,migrateMasterFx,validateDrumsFxChain,validatePresetFxChains} from './fx-chains.js?v=__BUILD_ID__';
+import {lowerOldPresetSettings} from './drums-trim-shift.js?v=__BUILD_ID__';
 // Project6581 preset format v8: `parts` lists what the preset holds (agents/patch-save-parts-plan.md);
 // before it, `includesDrums` said whether the kit and the pattern were held.
 // Since v7: sound.fx is {synth, master} (the Synth chain and the master stage),
 // plus {drums} (the Drums chain) in a preset saved with drums.
 // v3–v6 had one chain with an Input switch; it is turned into chains on load (migrateMasterFx).
-export const PRESET_VERSION=8;
-export const PRESET_STORAGE_KEY='project6581.user-presets.v8';
+// v9: Drums trims on the level retune's scale (agents/level-retune-plan.md, L2.4). A bank or file
+// before it has its Drums trims lowered as it is read (lowerOldPresetSettings); a patch has no
+// version of its own.
+export const PRESET_VERSION=9;
+export const PRESET_STORAGE_KEY='project6581.user-presets.v9';
+export const LEGACY_PRESET_STORAGE_KEY_V8='project6581.user-presets.v8';
 export const LEGACY_PRESET_STORAGE_KEY_V7='project6581.user-presets.v7';
 export const LEGACY_PRESET_STORAGE_KEY_V6='project6581.user-presets.v6';
 export const LEGACY_PRESET_STORAGE_KEY_V5='project6581.user-presets.v5';
 export const LEGACY_PRESET_STORAGE_KEY_V4='project6581.user-presets.v4';
 export const LEGACY_PRESET_STORAGE_KEY_V3='project6581.user-presets.v3';
-export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6,7,8]);
+export const IMPORTABLE_PRESET_VERSIONS=Object.freeze([3,4,5,6,7,8,9]);
 export const MAX_USER_PRESETS=100;
 const MODES=['lowpass','bandpass','highpass'];
 const ASSIGNMENTS=['mono','legato','duo','poly'];
@@ -1364,13 +1369,18 @@ function readStoredPresetBank(storage,key,expectedVersion){
  const bank=object(JSON.parse(raw),'stored preset bank');
  if(bank.version!==expectedVersion||!Array.isArray(bank.presets)||bank.presets.length>MAX_USER_PRESETS)
   throw new RangeError('Unsupported or oversized preset bank');
- return bank.presets.map(p=>validatePreset(p,{requireId:true}));
+ // Lower the raw settings, then validate: the boost check needs the rows as they were saved.
+ return bank.presets.map(p=>validatePreset(expectedVersion<PRESET_VERSION?lowerOldPreset(p):p,{requireId:true}));
+}
+/** A patch of a bank or file from before v9, with its Drums trim lowered. */
+function lowerOldPreset(preset){
+ return preset&&typeof preset==='object'&&preset.settings&&typeof preset.settings==='object'?{...preset,settings:lowerOldPresetSettings(preset.settings)}:preset;
 }
 export function readUserPresets(storage){
  let items=readStoredPresetBank(storage,PRESET_STORAGE_KEY,PRESET_VERSION);
  if(items!==null){unique(items);return items}
  // Older banks: read, bring up to this version, write under the new key and drop the old one.
- for(const [key,version] of [[LEGACY_PRESET_STORAGE_KEY_V7,7],[LEGACY_PRESET_STORAGE_KEY_V6,6],[LEGACY_PRESET_STORAGE_KEY_V5,5],[LEGACY_PRESET_STORAGE_KEY_V4,4],[LEGACY_PRESET_STORAGE_KEY_V3,3]]){
+ for(const [key,version] of [[LEGACY_PRESET_STORAGE_KEY_V8,8],[LEGACY_PRESET_STORAGE_KEY_V7,7],[LEGACY_PRESET_STORAGE_KEY_V6,6],[LEGACY_PRESET_STORAGE_KEY_V5,5],[LEGACY_PRESET_STORAGE_KEY_V4,4],[LEGACY_PRESET_STORAGE_KEY_V3,3]]){
   const old=readStoredPresetBank(storage,key,version);
   if(old===null)continue;
   items=old.map(p=>({...p,settings:validatePresetSettings(p.settings)}));
@@ -1408,10 +1418,11 @@ export function importPresetFile(raw){
  if(typeof raw!=='string'||raw.length>2*1024*1024)throw new RangeError('Preset file is too large');
  const file=object(JSON.parse(raw),'preset file');
  if(!IMPORTABLE_PRESET_VERSIONS.includes(file.version))
-  throw new RangeError('Unsupported preset version. Import v3 to v8 JSON only; older formats are not supported.');
+  throw new RangeError('Unsupported preset version. Import v3 to v9 JSON only; older formats are not supported.');
  const rawPresets=file.type==='project6581-preset'?[file.preset]
   :file.type==='project6581-preset-bank'&&Array.isArray(file.presets)?file.presets:null;
- const presets=rawPresets?rawPresets.map(normalizeImportedPreset):null;
+ const old=file.version<PRESET_VERSION;
+ const presets=rawPresets?rawPresets.map(preset=>normalizeImportedPreset(old?lowerOldPreset(preset):preset)):null;
  if(!presets||presets.length>MAX_USER_PRESETS)throw new TypeError('Not a Project6581 preset file');
  const names=new Set();
  for(const p of presets){const n=p.name.toLowerCase();if(names.has(n))throw new RangeError('Duplicate name in imported bank');names.add(n)}

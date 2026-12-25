@@ -157,7 +157,7 @@ test('C64-inspired prototype bank covers four distinct categories without changi
  const legacy=['deep-bass','arcade-lead','chiptune-pluck','pulsing-pad','soft-flute','filter-motion'];
  for(const id of [...legacy,...prototypes.map(([id])=>id)])
   assert.ok(FACTORY_PRESETS.some(p=>p.id===id),'legacy or prototype factory sound removed: '+id);
- assert.equal(PRESET_VERSION,8);
+ assert.equal(PRESET_VERSION,9);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.distortion.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.delay.enabled,false);
@@ -304,7 +304,7 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  }
  for(const preset of FACTORY_PRESETS)
   assert.ok(FACTORY_GROUPS.includes(factoryGroup(preset.category)),preset.id+' has no browser group');
- assert.equal(PRESET_VERSION,8);
+ assert.equal(PRESET_VERSION,9);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.compressor.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.distortion.enabled,false);
  assert.equal(FACTORY_PRESETS[0].settings.sound.fx.synth.delay.enabled,false);
@@ -494,4 +494,48 @@ test('a preset keeps its Synth EQ, and one saved before the EQ loads with it off
  const older=defaultPresetSettings();
  delete older.sound.fx.synth.eq;
  assert.deepEqual(validatePresetSettings(older).sound.fx.synth.eq,{enabled:false,lowGain:0,lowFreq:120,midGain:0,midFreq:1000,midQ:1,highGain:0,highFreq:6000});
+});
+
+// Level retune (agents/level-retune-plan.md, L2.4): banks and files before v9 hold Drums trims on
+// the old scale, 18.5 dB higher. A patch has no version of its own; its bank or file does.
+function drumsPreset(id,name,drumsTrim){
+ const settings=defaultPresetSettings();
+ settings.sound.fx.drums.trim=drumsTrim;
+ settings.sound.fx.synth.trim=-4;
+ return {id,name,settings};
+}
+const LEGACY_V8_KEY='project6581.user-presets.v8';
+
+test('a v8 bank moves to the v9 key with its Drums trims 18.5 dB lower; Synth trims stay',()=>{
+ const storage=makeStorage();
+ storage.setItem(LEGACY_V8_KEY,JSON.stringify({version:8,presets:[drumsPreset('a','Old',27)]}));
+ const [item]=readUserPresets(storage);
+ assert.equal(item.settings.sound.fx.drums.trim,8.5);
+ assert.equal(item.settings.sound.fx.synth.trim,-4);
+ assert.equal(storage.getItem(LEGACY_V8_KEY),null,'the v8 key is gone');
+ const stored=JSON.parse(storage.getItem(PRESET_STORAGE_KEY));
+ assert.equal(stored.version,9);
+ assert.equal(stored.presets[0].settings.sound.fx.drums.trim,8.5);
+ assert.equal(readUserPresets(storage)[0].settings.sound.fx.drums.trim,8.5,'a second read does not lower it again');
+});
+
+test('a v9 bank keeps its Drums trims, and is read before any older bank',()=>{
+ const storage=makeStorage();
+ storage.setItem(PRESET_STORAGE_KEY,JSON.stringify({version:9,presets:[drumsPreset('a','New',8.5)]}));
+ storage.setItem(LEGACY_V8_KEY,JSON.stringify({version:8,presets:[drumsPreset('b','Old',27)]}));
+ const items=readUserPresets(storage);
+ assert.deepEqual(items.map(item=>[item.name,item.settings.sound.fx.drums.trim]),[['New',8.5]]);
+ assert.throws(()=>readUserPresets({...makeStorage(),getItem:key=>key===PRESET_STORAGE_KEY?JSON.stringify({version:8,presets:[]}):null}),RangeError,'a v9 key holding another version');
+});
+
+test('patch files: v8 and older are lowered on import, v9 is not, v10 is refused',()=>{
+ const {id:_id,...preset}=drumsPreset('a','File',27);
+ const file=(version,type='project6581-preset')=>JSON.stringify(type==='project6581-preset'?{type,version,preset}:{type,version,presets:[preset]});
+ assert.equal(importPresetFile(file(8))[0].settings.sound.fx.drums.trim,8.5);
+ assert.equal(importPresetFile(file(8,'project6581-preset-bank'))[0].settings.sound.fx.drums.trim,8.5);
+ assert.equal(importPresetFile(file(7))[0].settings.sound.fx.drums.trim,8.5);
+ assert.equal(importPresetFile(file(9))[0].settings.sound.fx.drums.trim,27);
+ assert.equal(importPresetFile(file(8))[0].settings.sound.fx.synth.trim,-4);
+ assert.throws(()=>importPresetFile(file(10)),RangeError);
+ assert.equal(JSON.parse(exportPreset({name:'File',settings:preset.settings})).version,9);
 });

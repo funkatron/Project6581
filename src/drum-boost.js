@@ -1,4 +1,4 @@
-import {DEFAULT_DRUMS_TRIM_DB,FX_TRIM_MAX_DB,FX_TRIM_MIN_DB} from './fx-chains.js?v=__BUILD_ID__';
+import {DEFAULT_DRUMS_TRIM_DB,DRUMS_TRIM_SHIFT_DB,FX_TRIM_MAX_DB,FX_TRIM_MIN_DB} from './fx-chains.js?v=__BUILD_ID__';
 import {drumBusVolumeForLane,drumLaneLevelGain} from './drum-lane-trigger.js?v=__BUILD_ID__';
 
 /**
@@ -47,10 +47,15 @@ export function convertDrumRow(row,boost,top,kickLane=null){
  return {...rest,filter:{...rest.filter,volume:tenth(next)}};
 }
 
-/** The Drums trim that replaces boosts topping at `top`, on a chain whose trim was `oldTrim`. */
+/**
+ * The Drums trim that replaces boosts topping at `top`, on a chain whose trim was `oldTrim`.
+ * Boost data is always from before the level retune (agents/level-retune-plan.md), so the trim
+ * also comes down by DRUMS_TRIM_SHIFT_DB here, and nowhere else for such data.
+ */
 export function convertedDrumsTrim(oldTrim,top){
  const base=oldTrim===undefined||oldTrim===null?0:Number(oldTrim);
- return Math.max(FX_TRIM_MIN_DB,Math.min(FX_TRIM_MAX_DB,(Number.isFinite(base)?base:0)+top));
+ const next=(Number.isFinite(base)?base:0)+top-DRUMS_TRIM_SHIFT_DB;
+ return Math.max(FX_TRIM_MIN_DB,Math.min(FX_TRIM_MAX_DB,tenth(next)));
 }
 
 /**

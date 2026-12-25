@@ -2,19 +2,25 @@ import {cleanPresetName,validatePresetSettings} from './preset-library.js?v=__BU
 import {validateKitDefinition} from './drum-kits.js?v=__BUILD_ID__';
 import {validateDrumGroove} from './drum-groove.js?v=__BUILD_ID__';
 import {validateGameSequence} from './game-sequence-library.js?v=__BUILD_ID__';
+import {lowerOldKit,lowerOldPresetSettings} from './drums-trim-shift.js?v=__BUILD_ID__';
 
 /**
  * Drafts (agents/drafts-plan.md, D2): a changed preset, kit, groove or Game Arp sequence kept when loading another
  * one would replace it. No DOM: the caller passes the storage (localStorage, or a fake in tests).
  *
- * localStorage['project6581.drafts.v1'] = {version:1, drafts:[{id, kind, name, savedAt, data}]},
+ * localStorage['project6581.drafts.v1'] = {version:2, drafts:[{id, kind, name, savedAt, data}]},
  * newest first, at most MAX_DRAFTS_PER_KIND of each kind. data is {settings} for a preset,
  * {kit} for a kit, {groove} for a groove and {sequence} for a Game Arp sequence, each checked
  * by that kind's own validator.
  */
 
 export const DRAFTS_STORAGE_KEY='project6581.drafts.v1';
-export const DRAFTS_VERSION=1;
+/**
+ * 2 since the level retune (agents/level-retune-plan.md, L2.4). Version 1 drafts hold Drums trims
+ * on the old scale: they are lowered as the list is read, and the list is written back as 2.
+ */
+export const DRAFTS_VERSION=2;
+const OLD_TRIM_VERSION=1;
 export const MAX_DRAFTS_PER_KIND=20;
 export const DRAFT_KINDS=Object.freeze(['preset','kit','groove','sequence']);
 
@@ -28,6 +34,19 @@ const VALIDATE_DATA={
 export function newDraftId(){
  if(globalThis.crypto?.randomUUID)return 'draft-'+globalThis.crypto.randomUUID();
  return 'draft-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+}
+
+/**
+ * A row of a version 1 list with its Drums trims lowered, before it is validated. A groove is
+ * read as a version 1 groove, which lowers it (validateDrumGroove).
+ */
+function lowerOldDraft(row){
+ const data=row?.data;
+ if(!data||typeof data!=='object')return row;
+ if(row.kind==='preset'&&data.settings)return {...row,data:{...data,settings:lowerOldPresetSettings(data.settings)}};
+ if(row.kind==='kit'&&data.kit)return {...row,data:{...data,kit:lowerOldKit(data.kit)}};
+ if(row.kind==='groove'&&data.groove&&typeof data.groove==='object')return {...row,data:{...data,groove:{...data.groove,version:OLD_TRIM_VERSION}}};
+ return row;
 }
 
 /** A checked draft row; throws TypeError or RangeError like the other validators. */
@@ -62,15 +81,23 @@ export function readDrafts(storage){
  let bank;
  try{bank=JSON.parse(raw)}
  catch{throw new RangeError('Stored drafts are not valid JSON')}
- if(!bank||typeof bank!=='object'||bank.version!==DRAFTS_VERSION||!Array.isArray(bank.drafts))
+ if(!bank||typeof bank!=='object'||![OLD_TRIM_VERSION,DRAFTS_VERSION].includes(bank.version)||!Array.isArray(bank.drafts))
   throw new RangeError('Stored drafts use an unknown format');
+ const old=bank.version===OLD_TRIM_VERSION;
  const drafts=[];
  let dropped=0;
  for(const row of bank.drafts){
-  try{drafts.push(validateDraft(row))}
+  try{drafts.push(validateDraft(old?lowerOldDraft(row):row))}
   catch{dropped++}
  }
- return {drafts:trimPerKind(newestFirst(drafts)),dropped};
+ const safe=trimPerKind(newestFirst(drafts));
+ // Written back as this version. A failed write (storage full) loses nothing: the next read
+ // starts from the same version 1 list and lowers it once again.
+ if(old){
+  try{storage.setItem(DRAFTS_STORAGE_KEY,JSON.stringify({version:DRAFTS_VERSION,drafts:safe}))}
+  catch{/* the drafts are still read */}
+ }
+ return {drafts:safe,dropped};
 }
 
 /** Checks every draft, then stores them with one setItem. A storage error is thrown unchanged. */

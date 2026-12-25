@@ -1,5 +1,7 @@
 // Reading data saved with the old per-drum-SID Boost (agents/drum-boost-removal-plan.md): the
-// boosts become the Drums trim and lower bus volumes, and the drums sound the same.
+// boosts become the Drums trim and lower bus volumes. Since the level retune
+// (agents/level-retune-plan.md, L2.3) that trim is also DRUMS_TRIM_SHIFT_DB lower, as every Drums
+// trim is, so old data keeps its balance with the factory kits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
@@ -7,7 +9,7 @@ import {convertDrumBoosts,convertDrumRow,convertedDrumsTrim,oldDrumBoosts} from 
 import {FACTORY_DRUM_KITS,validateKitDefinition} from '../src/drum-kits.js';
 import {defaultPresetSettings,validatePresetSettings} from '../src/preset-library.js';
 import {buildDrumGroove,validateDrumGroove} from '../src/drum-groove.js';
-import {DEFAULT_DRUMS_TRIM_DB,defaultDrumsFxChain} from '../src/fx-chains.js';
+import {DEFAULT_DRUMS_TRIM_DB,DRUMS_TRIM_SHIFT_DB,defaultDrumsFxChain} from '../src/fx-chains.js';
 import {loadWorklet,pageMirrorMessages} from '../scripts/drum-sequence-node-render.mjs';
 import {createDefaultEngines} from '../src/sid-engines.js';
 
@@ -25,9 +27,11 @@ test('the highest boost becomes the trim; lower ones turn the bus volume down',(
  assert.deepEqual(rows.map(r=>r.filter.volume),[50.1,85,25.1],'0.1 % steps');
  assert.equal(rows.some(r=>'outputBoostDb' in r),false);
  assert.deepEqual(convertDrumRow(row(80,24),24,24),row(80));
- assert.equal(convertedDrumsTrim(undefined,24),24,'no old trim');
- assert.equal(convertedDrumsTrim(-6,24),18);
- assert.equal(convertedDrumsTrim(20,24),36,'kept in range');
+ assert.equal(convertedDrumsTrim(undefined,24),5.5,'no old trim: the boost less the retune shift');
+ assert.equal(convertedDrumsTrim(-6,24),-0.5);
+ assert.equal(convertedDrumsTrim(36,24),36,'kept in range');
+ assert.equal(convertedDrumsTrim(-24,0),-24,'kept in range');
+ assert.equal(convertedDrumsTrim(6.2,24),11.7,'one decimal');
  assert.equal(convertDrumBoosts([row(100),row(100),row(100)]),null);
  // The kick plays bus volume × 1.1 capped at 100 %: at level 100 the cap held the old kick at
  // 100 %, so the new volume gives 100 % × −6 dB after the × 1.1. At level 50 there was no cap.
@@ -46,15 +50,15 @@ function oldKit(id,boosts,volumes){
 test('an old kit loads as the factory kit it became, at its old level',()=>{
  for(const [id,boosts,volumes] of [['clean-8580',[18,24,24],[100,85,100]],['electro',[12,24,24],[100,90,100]],['lofi-noise',[24,24,24],[100,90,100]],['boss-fight',[24,24,18],[100,90,100]]]){
   const kit=FACTORY_DRUM_KITS.find(k=>k.id===id);
-  assert.deepEqual(validateKitDefinition(oldKit(id,boosts,volumes)),{...kit,trim:24},id);
+  assert.deepEqual(validateKitDefinition(oldKit(id,boosts,volumes)),{...kit,trim:5.5},id);
  }
 });
 
 test('an old kit with a Drums chain: the chain trim adds to the top boost; new kits keep their trim',()=>{
  const old=oldKit('clean-8580',[18,24,24],[100,85,100]);
  const kit=validateKitDefinition({...old,fx:{...defaultDrumsFxChain(),trim:-3}});
- assert.equal(kit.trim,21);
- assert.equal(kit.fx.trim,21);
+ assert.equal(kit.trim,2.5);
+ assert.equal(kit.fx.trim,2.5);
  const fresh=validateKitDefinition({...structuredClone(FACTORY_DRUM_KITS[1]),trim:6});
  assert.equal(fresh.trim,6);
  const {trim:_trim,...untrimmed}=structuredClone(FACTORY_DRUM_KITS[1]);
@@ -69,7 +73,7 @@ test('an old preset: boosts become its Drums trim and lower SID and bus volumes'
  settings.sound.fx.drums.trim=-6;
  const result=validatePresetSettings(settings);
  assert.equal(result.sound.engines.some(engine=>'outputBoostDb' in engine),false);
- assert.equal(result.sound.fx.drums.trim,18);
+ assert.equal(result.sound.fx.drums.trim,-0.5);
  assert.deepEqual([result.sound.engines[3].filter.volume,result.sound.engines[5].filter.volume],[45.6,25.1],'the kick SID allows for the kick cap');
  assert.deepEqual([result.sound.drumBuses[0].filter.volume,result.sound.drumBuses[2].filter.volume],[45.6,25.1]);
  assert.deepEqual(validatePresetSettings(result),result,'a converted preset reads back unchanged');
@@ -81,18 +85,19 @@ test('an old groove: with a Drums chain its trim takes the boost, without one dr
  const old={...groove,drumSids:[row(100,18),row(100,24),row(100,24)]};
  const loaded=validateDrumGroove(old);
  assert.deepEqual(loaded.drumSids.map(r=>r.filter.volume),[45.6,100,100]);
- assert.equal(loaded.drumTrim,24);
+ assert.equal(loaded.drumTrim,5.5);
  assert.equal(loaded.drumFx,null);
  const withFx=validateDrumGroove({...old,drumFx:{...defaultDrumsFxChain(),trim:0}});
- assert.equal(withFx.drumFx.trim,24);
+ assert.equal(withFx.drumFx.trim,5.5);
  assert.equal(withFx.drumTrim,null);
  const legacy=validateDrumGroove({...groove,drumSids:null,drumEngine:{...createDefaultEngines(6581)[3],outputBoostDb:12}});
- assert.equal(legacy.drumTrim,12);
+ assert.equal(legacy.drumTrim,-6.5);
  assert.equal('outputBoostDb' in legacy.drumEngine,false);
 });
 
 // Rendered: old kit (boosts on the chips) against the converted kit (Drums trim on every chip,
-// as drum-sequence-node-render.mjs stands it in), each lane alone, peaks within 0.6 dB.
+// as drum-sequence-node-render.mjs stands it in), each lane alone, peaks within 0.6 dB once the
+// retune's shift is put back on the converted kit.
 const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
 const skip=!existsSync(wasmPath)&&'needs dist/residfp.wasm';
 const SR=48000,BLOCK=128,BPM=120,SETTLE_MS=1500;
@@ -132,7 +137,8 @@ test('rendered: a converted kit plays each lane within 0.6 dB of the old one',{s
   const converted=validateKitDefinition(old);
   for(let lane=0;lane<4;lane++){
    const before=await lanePeak(oldPlain,boosts,lane);
-   const after=await lanePeak(converted,[converted.trim,converted.trim,converted.trim],lane);
+   const gain=converted.trim+DRUMS_TRIM_SHIFT_DB;
+   const after=await lanePeak(converted,[gain,gain,gain],lane);
    assert.ok(before>-60,id+' lane '+lane+' sounds');
    assert.ok(Math.abs(after-before)<=0.6,id+' lane '+lane+': '+before.toFixed(2)+' → '+after.toFixed(2)+' dB');
   }

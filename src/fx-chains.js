@@ -1,4 +1,4 @@
-import {defaultMasterFx,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {OUTPUT_TRIM_DB,defaultMasterFx,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 import {defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 
 /**
@@ -25,18 +25,40 @@ export const FX_LEVEL_MIN_DB=-24,FX_LEVEL_MAX_DB=6;
 /** Input trim of the Synth and Drums chains, in dB: the gain of the stem going into the chain. */
 export const FX_TRIM_MIN_DB=-24,FX_TRIM_MAX_DB=36;
 /**
- * The Drums trim of a chain that has none: +24 dB, the level the old per-SID drum Boost gave by
- * default (agents/drum-boost-removal-plan.md). The drum SIDs now run at unity; the trim lifts them.
+ * The level retune (agents/level-retune-plan.md, L2): every Drums trim came down by this much, so
+ * the loudest factory kit peaks at -6 dBFS at the output guard. Drums trims saved before it are
+ * lowered by the same amount when read (lowerOldDrumsTrim, src/drums-trim-shift.js).
  */
-export const DEFAULT_DRUMS_TRIM_DB=24;
+export const DRUMS_TRIM_SHIFT_DB=18.5;
+/**
+ * The Drums trim of a chain that has none: the level the old per-SID drum Boost gave by default
+ * (+24 dB, agents/drum-boost-removal-plan.md), less DRUMS_TRIM_SHIFT_DB. The drum SIDs run at
+ * unity; the trim lifts them.
+ */
+export const DEFAULT_DRUMS_TRIM_DB=5.5;
 /** The Drums trim of a fresh patch: the Factory 6581 kit's (src/drum-kits.js). Saved data without a trim gets the one above. */
-export const FACTORY_DRUMS_TRIM_DB=30.2;
+export const FACTORY_DRUMS_TRIM_DB=11.7;
 /**
  * The SID engine's stems reach the chains multiplied by this (BUS_OUTPUT_GAIN in
- * src/residfp-worklet.js, which must match). The PRE-FX meter takes it back off, so it reads in
- * dB of the engine's full scale, as the factory headroom test does.
+ * src/residfp-worklet.js, which must match).
  */
 export const BUS_OUTPUT_GAIN_DB=18;
+/**
+ * What follows a chain's input before the output guard, in dB: the bus gain and the output trim.
+ * A level on the engine's scale plus this is dBFS at the output guard, which is what the PRE-FX
+ * meter reads (src/fx-levels.js) and what the factory headroom test checks.
+ */
+export const PRE_FX_OFFSET_DB=BUS_OUTPUT_GAIN_DB+OUTPUT_TRIM_DB;
+
+/**
+ * A Drums trim saved before the level retune, on today's scale: DRUMS_TRIM_SHIFT_DB lower, to
+ * one decimal, not under the trim range. Anything that is not a finite number is returned as it
+ * is (a missing trim stays missing and gets its default; a bad one is left for the validator).
+ */
+export function lowerOldDrumsTrim(value){
+ if(typeof value!=='number'||!Number.isFinite(value))return value;
+ return Math.max(FX_TRIM_MIN_DB,Math.round((value-DRUMS_TRIM_SHIFT_DB)*10)/10);
+}
 
 /** A trim in dB (FX_TRIM_MIN_DB…FX_TRIM_MAX_DB); missing: `fallback`. RangeError otherwise. */
 export function validateFxTrim(value,fallback=0){return trim(value,fallback)}

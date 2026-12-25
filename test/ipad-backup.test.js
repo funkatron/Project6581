@@ -6,7 +6,7 @@ import {
   installIpadBackup,
 } from '../src/platform/ipad-backup.js';
 
-const PRESETS_KEY = BACKUP_KEY_PREFIX + 'user-presets.v8';
+const PRESETS_KEY = BACKUP_KEY_PREFIX + 'user-presets.v9';
 const KITS_KEY = BACKUP_KEY_PREFIX + 'user-drum-kits.v1';
 const OTHER_KEY = 'someone-else.setting';
 
