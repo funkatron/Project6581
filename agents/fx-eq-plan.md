@@ -724,6 +724,17 @@ The original notes for this step:
 
 ### E7. Curves (`feat:`)
 
+**Built 2026-12-24.** Differences from the text below:
+
+- **Mini curve size (Edward, 2026-12-24):** fitted to the section, not 150 x 44. It fills the section's top row, about 102 x 30 (the same proportions), so the gain faders stay in line with the other sections' faders. `mountEqSection` takes `top`, that row. E9's band labels have no row of their own yet.
+- **Reading the EQ:** `readEq(chain, $)` in `fx-eq-view.js` reads the chain's eight controls. `readFxChainsDom($)` reads every control of every chain and is not needed here.
+- **Sample rate:** `mountEqCurve` and `mountEqSection` take `sampleRate` (a number or a function). `page-fx.js` passes none, so the curves use 48000. E8 brings the engine's analyser and should pass its rate. At 44.1 kHz the drawn curve differs by less than a line's width.
+- **Not in the document at mount:** `page-fx.js` builds the page before putting it in the document, so the curves find no controls at first. They draw, and start listening, on the first resize or `refresh()`.
+- **Off:** a switched-off EQ's curve is drawn at 45 % and its accessible name says the EQ is off.
+- **Colours:** the curve is `--bar-ink` on the dark display, the dots are the chain's colour mixed 70 % with white so they show on it, the grid is `--tick`. Grid lines at 100 Hz, 1 kHz, 10 kHz and 0 dB; the large curve also has +6 and -6 dB.
+- **Redraw after a preset load:** through `keep`, as the faders are, not through `onPresetState` directly.
+
+
 - **Files:** `src/fx-eq-curve.js` (new), `src/ui2/fx-eq-view.js`, `src/ui2/pages.css`, `scripts/browser-smoke.mjs` (changed), `test/fx-eq-curve.test.js` (new).
 - **Calls:**
   - The four functions of “Curve maths”, plus four pure axis helpers in the same module: `xAtHz(hz, width)`, `hzAtX(x, width)`, `yAtDb(db, height, rangeDb)`, `dbAtY(y, height, rangeDb)`. The x axis is logarithmic from 20 Hz to 20 kHz: `hzAtX = 20 * 1000^(x/width)`.
