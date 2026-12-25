@@ -225,6 +225,26 @@ for (const engine of engines) {
     const workletShadow = (await timing()).drumShadow;
     console.log(engine + ' worklet drums: ' + JSON.stringify(workletShadow));
     assert.deepEqual(Object.keys(workletShadow.workletSkipped ?? {}), [], 'the worklet skipped no drum hits');
+    // FX, chain EQ (agents/fx-eq-plan.md, E8): with the engine running, the EQ curves show the spectrum of what
+    // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it; the
+    // module is imported at the app's own address, so it is the app's copy and not a second one.
+    const eqDrawings = () => page.evaluate(async () => {
+      const telemetry = await import('./src/live-output-telemetry.js?v=__BUILD_ID__'), stats = telemetry.beginVisualMeasurement();
+      for (let frames = 0; frames < 12; frames++) await new Promise(requestAnimationFrame);
+      telemetry.endVisualMeasurement();
+      return stats.eqView?.calls ?? 0;
+    });
+    const tabBeforeEq = await page.evaluate(() => document.querySelector('[role="tab"][aria-selected="true"]').id);
+    await page.locator('#tabFx').click();
+    assert.ok(await eqDrawings() > 0, 'the EQ spectrum draws while FX is on screen');
+    const drumsCurve = '.ss-fx-band--drums .ss-eq__curve--mini';
+    const quietCurve = await page.locator(drumsCurve).evaluate(canvas => canvas.toDataURL());
+    await page.evaluate(() => document.getElementById('drumSeqRun').click());
+    await page.waitForFunction(([selector, quiet]) => document.querySelector(selector).toDataURL() !== quiet, [drumsCurve, quietCurve], { timeout: 10000 });
+    await page.evaluate(() => document.getElementById('drumSeqStop').click());
+    await page.locator('#tabVoice').click();
+    assert.equal(await eqDrawings(), 0, 'the EQ spectrum stops when FX is left');
+    await page.locator('#' + tabBeforeEq).click();
     const initialWasmFetches = await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(entry => entry.name.includes('/dist/residfp.wasm')).length);
     assert.equal(initialWasmFetches, 1, 'initial SID startup must fetch WASM once');

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {closeSidContext} from '../src/sid-audio-lifecycle.js';
 import {createSidWriteBatcher} from '../src/sid-write-batcher.js';
 import {needsAudioResume} from '../src/sid-note-gate.js';
+import {eqEngine,setEqEngine} from '../src/fx-eq-engine.js';
 
 const html=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
 const startup='const useAudioClockLfo=true;\n'+html.slice(html.indexOf('function updateSidLed(){'),html.indexOf('async function stopAndSaveRecording(){'))
@@ -50,7 +51,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   noteControllers:null,noteControllerOptions:()=>({}),syncNoteControllerReport(){},selectNoteController(){},
   workletGameArpTiming:{refresh(){},enabled:false},syncWorkletGameArpReport(){},receiveGeneratorReport(){},
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
-  flushQueuedKeys(){},refreshEngineStatus(){},
+  flushQueuedKeys(){},refreshEngineStatus(){},setEqEngine,
   forcedSidModel:()=>null,
   createThreadedRenderPref:()=>({state:{enabled:false,workers:3,leadBlocks:8}}),
   stopAndSaveRecording(){},
@@ -129,8 +130,10 @@ test('trusted activation resumes pending initialization; stale resume never over
 test('processor failure after readiness retires the engine and allows a single clean retry',async()=>{
  const a=app();const pending=a.scope.startSid();await settle();
  a.attempts[0].options.onStatus({type:'ready',renderer:true});await pending;
+ assert.ok(eqEngine(),'the FX page is handed the running engine');
  a.attempts[0].options.onStatus({type:'error',message:'processor crashed'});await settle();
  assert.equal(a.scope.sidAudio,null);assert.equal(a.contexts[0].closeCalls,1);
+ assert.equal(eqEngine(),null,'the FX page no longer has the retired engine');
  assert.equal(a.$('recordToggle').disabled,true);assert.equal(a.$('sidStart').disabled,false);
  assert.match(a.$('sidEngineStatus').textContent,/processor crashed/);
 });
