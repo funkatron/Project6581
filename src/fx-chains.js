@@ -60,6 +60,9 @@ export function lowerOldDrumsTrim(value){
  return Math.max(FX_TRIM_MIN_DB,Math.round((value-DRUMS_TRIM_SHIFT_DB)*10)/10);
 }
 
+/** A patch load that moves the Synth trim by more than this mutes the synth while it changes over. */
+export const PATCH_TRIM_HOLD_DB=3;
+
 /** A trim in dB (FX_TRIM_MIN_DB…FX_TRIM_MAX_DB); missing: `fallback`. RangeError otherwise. */
 export function validateFxTrim(value,fallback=0){return trim(value,fallback)}
 function trim(value,fallback=0){

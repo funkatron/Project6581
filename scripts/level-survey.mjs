@@ -11,7 +11,8 @@
  * Synth trim as loaded, a kit with its Drums trim. Each patch plays as it loads (Root Arp and Game Arp as
  * saved, full velocity): one C held 2 s, then C E G held 2 s. C2 for Bass, C3 for Showcase and Drums, C4
  * for the rest. --trims prints the Synth trim each patch needs: the smaller of (target − its louder take)
- * and (ceiling − its higher peak), added to the trim it has now.
+ * and (ceiling − its higher peak), added to the trim it has now, and no more than
+ * FACTORY_SYNTH_TRIM_MAX_DB (src/factory-patch-trims.js).
  */
 import {existsSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -19,7 +20,8 @@ import {fileURLToPath} from 'node:url';
 import {attachMeter, delay, figures, openApp, serve} from './level-survey-lib.mjs';
 import {FACTORY_PRESETS, factoryGroup} from '../src/preset-library.js';
 import {FACTORY_DRUM_KITS} from '../src/drum-kits.js';
-import {FX_TRIM_MAX_DB, FX_TRIM_MIN_DB} from '../src/fx-chains.js';
+import {FX_TRIM_MIN_DB} from '../src/fx-chains.js';
+import {FACTORY_SYNTH_TRIM_MAX_DB} from '../src/factory-patch-trims.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -85,11 +87,18 @@ async function loadPreset(id) {
   await delay(500);
 }
 
+/**
+ * True for a patch that plays noise together with another wave on one voice. As on the real chip, that
+ * empties the voice's noise generator, and noise patches played after it are nearly silent: such a
+ * patch is measured last.
+ */
+const stopsNoise = preset => preset.settings.sound.engines.slice(0, 3).some(({voice}) => voice.wave !== 'noise' && voice.wave.includes('noise'));
+
 const tenth = value => Math.round(value * 10) / 10;
 /** The Synth trim that puts the patch's louder take at the target, or its higher peak at the ceiling. */
 function wantedTrim(row) {
   const loud = Math.max(row.note.loud, row.chord.loud), peak = Math.max(row.note.peak, row.chord.peak);
-  return Math.max(FX_TRIM_MIN_DB, Math.min(FX_TRIM_MAX_DB, tenth(row.synthTrim + Math.min(target - loud, ceiling - peak))));
+  return Math.max(FX_TRIM_MIN_DB, Math.min(FACTORY_SYNTH_TRIM_MAX_DB, tenth(row.synthTrim + Math.min(target - loud, ceiling - peak))));
 }
 
 try {
@@ -112,7 +121,7 @@ try {
     await delay(500);
   }
 
-  for (const preset of FACTORY_PRESETS) {
+  for (const preset of [...FACTORY_PRESETS].sort((a, b) => stopsNoise(a) - stopsNoise(b))) {
     if (only && !only.includes(preset.id)) continue;
     const group = factoryGroup(preset.category), base = BASE_NOTE[group] ?? DEFAULT_BASE_NOTE;
     const row = {id: preset.id, group, base};

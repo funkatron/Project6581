@@ -1,5 +1,7 @@
 # Plan: remove the drum SID Boost; the pre-FX Drums trim carries the level
 
+> Since 2026-12-25 every Drums trim is 18.5 dB lower and the Pre-FX meter reads dBFS at the output: see `agents/level-retune-plan.md`. Levels below are on the older scale.
+
 Owner decisions (Edward, 2026-12-21):
 - Remove the per-drum-SID **Boost** (0/+6/+12/+18/+24 dB). "Trim should be handled by the inputs to the effects, period": the pre-effects **Drums trim** must be able to raise the drums as far as needed.
 - Do it with **sound design + level**: the trim takes the level the boost used to give, then a measured sound-design pass makes the kits louder at the source so they need less trim.

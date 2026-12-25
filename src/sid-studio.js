@@ -63,7 +63,7 @@ import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {setEqEngine} from './fx-eq-engine.js?v=__BUILD_ID__';
-import {DEFAULT_DRUMS_TRIM_DB,bypassFxChains,defaultFxChains,validateDrumsFxChain,validateFxTrim,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
+import {DEFAULT_DRUMS_TRIM_DB,PATCH_TRIM_HOLD_DB,bypassFxChains,defaultFxChains,validateDrumsFxChain,validateFxTrim,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
 import {FX_BYPASS_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
@@ -3062,6 +3062,8 @@ function applyPresetControls(next,{silenceAudio=true,deferPlayback=false}={}){
  const keepDrums=!presetHasPart(next,'kit'),keepPattern=!presetHasPart(next,'pattern');
  const playback=capturePlayback();
  drumChipFilterStamp.fill('');
+ // Before anything reaches the chips: what still sounds must not be heard at the new Synth trim.
+ if(Math.abs((next.sound.fx?.synth?.trim??0)-Number($(FX_TRIM_ID.synth).value))>PATCH_TRIM_HOLD_DB)sidAudio?.holdSynthInput?.();
  // Full panic when routing/voices/models require silence; always reset arp/seq UI state.
  if(silenceAudio)panic();
  resetPerformanceGenerators({keepDrums:true,keepPhrase:playback.phrase});

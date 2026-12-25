@@ -7,6 +7,10 @@ import {defaultDrumsFxChain,fxAlignDelaysMs,fxInputGains,fxOutputGains,migrateMa
 import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
+/** How long a patch load keeps the Synth chain's input muted, and the time constant it mutes with. */
+const PATCH_TRIM_HOLD_SECONDS=0.15;
+const PATCH_TRIM_MUTE_SECONDS=0.001;
+
 // Preload on page load; unlock audio separately during a trusted user gesture.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
@@ -47,11 +51,26 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
   };
   // Input trim: the gain of the stem going into each chain, so the effects, bypass, master
   // stage, recordings and split outputs all hear it. Without stems it has nothing to act on.
+  let synthHeldUntil=0;
   const applyInputGains=()=>{
     if(closed||!bus)return;
     const gains=fxInputGains(lastChains),now=context.currentTime||0;
-    bus.keysInput.gain.setTargetAtTime(gains.synth,now,0.005);
+    bus.keysInput.gain.setTargetAtTime(gains.synth,Math.max(now,synthHeldUntil),0.005);
     drumsBus.drumsInput.gain.setTargetAtTime(gains.drums,now,0.005);
+  };
+  // A patch load that changes the Synth trim: the last patch's voices ring on for a moment and the
+  // chips pop as their settings change, and the new trim would lift both by up to 28 dB. The stem
+  // is muted from before the change until they have died away; applyInputGains brings it back.
+  const holdSynthInput=()=>{
+    if(closed||!bus)return;
+    const gain=bus.keysInput.gain,now=context.currentTime||0;
+    if(typeof gain.cancelScheduledValues!=='function')return;
+    synthHeldUntil=now+PATCH_TRIM_HOLD_SECONDS;
+    const from=gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(from,now);
+    gain.setTargetAtTime(0,now,PATCH_TRIM_MUTE_SECONDS);
+    applyInputGains();
   };
   // Align chains (a preference, off by default): the faster chain waits for the slower one.
   let alignChains=false;
@@ -566,6 +585,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       /** {synth, drums, master}: a chain for each group and the master stage. */
       setFxChains(chains,bpm){applyChains(chains,bpm)},
+      holdSynthInput,
       /** {synth:{mute,solo}, drums:{mute,solo}, master:{mute}}; not saved anywhere. */
       setFxMutes(mutes){fxMutes=validateFxMutes(mutes);applyOutputGains()},
       /** 'stereo' or 'split' (synth 1–2, drums 3–4). Returns {wanted, active, reason, maxChannels}. */
