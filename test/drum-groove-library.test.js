@@ -50,7 +50,8 @@ test('bad stored data and bad files are refused',()=>{
  assert.throws(()=>parseGrooveFileText('{not json'),SyntaxError);
  assert.throws(()=>parseGrooveFileText(JSON.stringify({format:'6581kit',version:1})),RangeError);
  assert.throws(()=>parseGrooveFileText(JSON.stringify({format:'6581drum-bank',version:1})),RangeError);
- assert.throws(()=>parseGrooveFileText(JSON.stringify({format:'6581drum',version:2})),RangeError);
+ assert.throws(()=>parseGrooveFileText(JSON.stringify({format:'6581drum',version:3,name:'x'})),RangeError);
+ assert.throws(()=>parseGrooveFileText(JSON.stringify({format:'6581drum-bank',version:3,grooves:[]})),RangeError);
 });
 
 test('one groove exports as a .6581drum.json file that the old reader and the library both read',()=>{
@@ -94,4 +95,42 @@ test('Groove library actions: Save needs a changed groove from My grooves; Renam
  assert.equal(grooveActionState({currentId:'gone',changed:true,userGrooves}).rename,false,'a deleted groove is not selected');
  assert.equal(grooveActionState({currentId:null,changed:false,userGrooves:[]}).exportAll,false);
  assert.match(grooveFilename('Funk Break #2'),/^funk-break-2\.6581drum\.json$/);
+});
+
+// Level retune (agents/level-retune-plan.md, L2.4): version 1 banks and files hold Drums trims
+// on the old scale, 18.5 dB higher.
+test('a version 1 groove bank reads with its Drums trims 18.5 dB lower and is stored as version 2',()=>{
+ const storage=memoryStorage();
+ const groove={...userGroove('Old'),drumTrim:27,version:1};
+ storage.setItem(USER_GROOVE_STORAGE_KEY,JSON.stringify({version:1,grooves:[groove]}));
+ assert.equal(readUserGrooves(storage)[0].drumTrim,8.5);
+ const stored=JSON.parse(storage.items.get(USER_GROOVE_STORAGE_KEY));
+ assert.equal(stored.version,2);
+ assert.equal(stored.grooves[0].drumTrim,8.5);
+ assert.equal(stored.grooves[0].id,groove.id);
+ assert.equal(readUserGrooves(storage)[0].drumTrim,8.5,'a second read does not lower it again');
+});
+
+test('a version 2 groove bank keeps its trims, whatever version its rows name',()=>{
+ const storage=memoryStorage();
+ const saved=writeUserGrooves(storage,[{...userGroove('New'),drumTrim:8.5}]);
+ assert.equal(JSON.parse(storage.items.get(USER_GROOVE_STORAGE_KEY)).version,2);
+ assert.equal(readUserGrooves(storage)[0].drumTrim,8.5);
+ storage.setItem(USER_GROOVE_STORAGE_KEY,JSON.stringify({version:2,grooves:[{...saved[0],version:1}]}));
+ assert.equal(readUserGrooves(storage)[0].drumTrim,8.5);
+});
+
+test('groove files: version 1 is lowered, version 2 is not; a bank row without a version takes the bank\'s',()=>{
+ const groove={...userGroove('Funk'),drumTrim:27};
+ const file=version=>{const {id:_id,...rest}=groove;return JSON.stringify({...rest,version})};
+ assert.equal(parseGrooveFileText(file(1)).grooves[0].drumTrim,8.5);
+ assert.equal(parseGrooveFileText(file(2)).grooves[0].drumTrim,27);
+ assert.equal(JSON.parse(serializeGrooveFile(groove)).version,2);
+ const row=version=>{const {id:_id,version:_version,...rest}=groove;return version===undefined?rest:{...rest,version}};
+ const bank=(version,rows)=>JSON.stringify({format:'6581drum-bank',version,grooves:rows});
+ assert.equal(parseGrooveFileText(bank(1,[row()])).grooves[0].drumTrim,8.5);
+ assert.equal(parseGrooveFileText(bank(1,[row(1)])).grooves[0].drumTrim,8.5);
+ assert.equal(parseGrooveFileText(bank(2,[row()])).grooves[0].drumTrim,27);
+ assert.equal(parseGrooveFileText(bank(2,[row(2)])).grooves[0].drumTrim,27);
+ assert.equal(JSON.parse(serializeGrooveBank([groove])).version,2);
 });

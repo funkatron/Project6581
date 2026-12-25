@@ -1,4 +1,4 @@
-import {BUS_OUTPUT_GAIN_DB} from './fx-chains.js?v=__BUILD_ID__';
+import {OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
 // FX meter levels (E7) from the audio engine to the UI: post-effect stereo peaks for each
 // chain and the master stage, and the compressor and limiter gain reduction (dB).
 export const FX_METER_TAPS=Object.freeze(['distortion','phaser','delay','compressor','limiter']);
@@ -28,12 +28,16 @@ export function fxLevelsFromEvent(event){
   input:{synth:pair(event?.input?.synth),drums:pair(event?.input?.drums)}};
 }
 
-/** PRE-FX meter: 16 cells of 3 dB, from −48 dB to 0 dB of the engine's full scale. */
+/** PRE-FX meter: 16 cells of 3 dB, from −48 dBFS to 0 dBFS (full scale at the output). */
 export const PRE_FX_CELLS=16,PRE_FX_CELL_DB=3;
-/** A chain input's linear peak in dB of the engine's full scale (−Infinity for silence). */
+/**
+ * A chain input's linear peak in dBFS as it reaches the output guard (−Infinity for silence):
+ * the peak is taken after the bus gain and the trim, and only the output trim follows it
+ * (agents/level-retune-plan.md, L2.5).
+ */
 export function preFxDb(peak){
  const value=Math.abs(Number(peak)||0);
- return value>0?20*Math.log10(value)-BUS_OUTPUT_GAIN_DB:-Infinity;
+ return value>0?20*Math.log10(value)+OUTPUT_TRIM_DB:-Infinity;
 }
 /** Lit cells for a PRE-FX level in dB. */
 export function preFxCells(db,cells=PRE_FX_CELLS){

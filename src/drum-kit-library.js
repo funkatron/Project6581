@@ -2,6 +2,7 @@ import {FACTORY_DRUM_KITS,validateKitDefinition} from './drum-kits.js?v=__BUILD_
 import {validateDrumKit} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {cleanPresetName,DRUM_LFO_SIDS} from './preset-library.js?v=__BUILD_ID__';
 import {DRUM_ENGINE_INDEX} from './sid-engines.js?v=__BUILD_ID__';
+import {lowerOldKit} from './drums-trim-shift.js?v=__BUILD_ID__';
 
 /**
  * User drum kits (drum kits plan, section 7, K8): storage and kit files. No DOM.
@@ -11,11 +12,16 @@ import {DRUM_ENGINE_INDEX} from './sid-engines.js?v=__BUILD_ID__';
  */
 
 export const USER_DRUM_KIT_STORAGE_KEY='project6581.user-drum-kits.v1';
-export const USER_DRUM_KIT_VERSION=1;
+/**
+ * 2 since the level retune (agents/level-retune-plan.md, L2.4). A version 1 bank or file holds
+ * Drums trims on the old scale: they are lowered as it is read (lowerOldKit).
+ */
+export const USER_DRUM_KIT_VERSION=2;
+const OLD_TRIM_VERSION=1;
 export const MAX_USER_DRUM_KITS=50;
 export const DRUM_KIT_FILE_FORMAT='6581kit';
 export const DRUM_KIT_BANK_FORMAT='6581kit-bank';
-const KIT_FILE_VERSION=1;
+const KIT_FILE_VERSION=2;
 const MINE='mine';
 const IMPORTED='imported';
 
@@ -75,15 +81,18 @@ function checkCount(kits){
 
 /**
  * The stored user kits ([] when none). A kit named like a factory kit (one added after it was
- * saved) is renamed "<name> (mine)" and the bank is written back once.
+ * saved) is renamed "<name> (mine)" and the bank is written back once. A version 1 bank has its
+ * Drums trims lowered and is written back as this version.
  */
 export function readUserKits(storage){
  const raw=storage.getItem(USER_DRUM_KIT_STORAGE_KEY);
  if(raw===null)return [];
  const bank=JSON.parse(raw);
- if(!bank||typeof bank!=='object'||bank.version!==USER_DRUM_KIT_VERSION||!Array.isArray(bank.kits))
+ if(!bank||typeof bank!=='object'||![OLD_TRIM_VERSION,USER_DRUM_KIT_VERSION].includes(bank.version)||!Array.isArray(bank.kits))
   throw new RangeError('Stored drum kits use an unknown format');
- const kits=checkCount(bank.kits).map(validateUserKit);
+ const old=bank.version===OLD_TRIM_VERSION;
+ // Lower the raw kits, then validate: the boost check needs the rows as they were saved.
+ const kits=checkCount(bank.kits).map(kit=>validateUserKit(old?lowerOldKit(kit):kit));
  const factoryNames=new Set(FACTORY_DRUM_KITS.map(kit=>nameKey(kit.name)));
  const taken=new Set([...factoryNames,...kits.map(kit=>nameKey(kit.name))]);
  let renamed=false;
@@ -95,7 +104,7 @@ export function readUserKits(storage){
   return {...kit,name};
  });
  checkKitNames(safe);
- if(renamed)storage.setItem(USER_DRUM_KIT_STORAGE_KEY,JSON.stringify({version:USER_DRUM_KIT_VERSION,kits:safe}));
+ if(renamed||old)storage.setItem(USER_DRUM_KIT_STORAGE_KEY,JSON.stringify({version:USER_DRUM_KIT_VERSION,kits:safe}));
  return safe;
 }
 
@@ -129,10 +138,11 @@ export function parseKitFileText(text){
   kits=checkCount(file.kits);
  }
  else throw new RangeError('Not a drum kit file');
- if(file.version!==KIT_FILE_VERSION)throw new RangeError('Unknown drum kit file version '+file.version);
+ if(![OLD_TRIM_VERSION,KIT_FILE_VERSION].includes(file.version))throw new RangeError('Unknown drum kit file version '+file.version);
+ const old=file.version===OLD_TRIM_VERSION;
  return {kits:kits.map(kit=>{
   if(!kit||typeof kit!=='object'||Array.isArray(kit))throw new TypeError('Drum kit definition must be an object');
-  return validateUserKit({...kit,id:newUserKitId()});
+  return validateUserKit({...(old?lowerOldKit(kit):kit),id:newUserKitId()});
  })};
 }
 

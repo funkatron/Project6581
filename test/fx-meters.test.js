@@ -115,10 +115,11 @@ test('engine levels: each chain and the master stage are reported apart, in ster
  }
 });
 
-test('pre-FX: the input taps come last, and read in dB of the engine full scale',async()=>{
+test('pre-FX: the input taps come last, and read in dBFS at the output guard',async()=>{
  const {preFxDb,preFxCells,formatPreFxDb,PRE_FX_CELLS}=await import('../src/fx-levels.js');
- assert.ok(Math.abs(preFxDb(10**(18/20)))<1e-9,'full scale reads 0 dB');
- assert.ok(Math.abs(preFxDb(10**(12/20))+6)<1e-9);
+ assert.ok(Math.abs(preFxDb(1)-0.57)<1e-9,'a chain input at 1.0 is the output trim over full scale');
+ assert.ok(Math.abs(preFxDb(10**(-6.57/20))+6)<0.001);
+ assert.ok(Math.abs(preFxDb(-(10**(-0.57/20))))<1e-9,'full scale at the output reads 0 dB, either sign');
  assert.equal(preFxDb(0),-Infinity);
  assert.equal(preFxCells(-6),14);
  assert.equal(preFxCells(0),PRE_FX_CELLS);

@@ -34,7 +34,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const args=process.argv.slice(2);
 const port=Number(args[args.indexOf('--port')+1])||8779;
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
-const PRESET_KEY='project6581.user-presets.v8';
+const PRESET_KEY='project6581.user-presets.v9';
 // From Init: this load needs silence (more voices), this one doesn't.
 const FACTORY_SILENCING='deep-bass';
 const FACTORY_QUIET='showcase-follin-ghouls';
@@ -108,7 +108,7 @@ async function seedUserPresets(page){
   delete withDrums.parts; // as saved before K6
   const base=JSON.parse(localStorage.getItem(key)).presets.find(preset=>preset.name===saved).settings;
   const noDrums=stripPresetParts(withPresetParts(base,presetPartsFor({includeDrums:false})));
-  localStorage.setItem(key,JSON.stringify({version:8,presets:[
+  localStorage.setItem(key,JSON.stringify({version:9,presets:[
    {id:'smoke-with-drums',name:'Smoke with drums',settings:withDrums},
    {id:'smoke-no-drums',name:'Smoke no drums',settings:noDrums}
   ]}));

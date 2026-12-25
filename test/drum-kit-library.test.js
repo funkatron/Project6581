@@ -32,7 +32,7 @@ function userKit(name, base = FACTORY_DRUM_KITS[0]) {
   return kitFromCurrent({id: newUserKitId(), name, ...currentFrom(base)});
 }
 
-const storedBank = kits => JSON.stringify({version: 1, kits});
+const storedBank = kits => JSON.stringify({version: 2, kits});
 const withoutIdAndName = ({id: _id, name: _name, ...rest}) => rest;
 
 test('newUserKitId gives distinct ids that a kit accepts', () => {
@@ -88,7 +88,7 @@ test('write then read round-trips', () => {
   const kits = [userKit('One'), userKit('Two', FACTORY_DRUM_KITS[2])];
   const written = writeUserKits(storage, kits);
   assert.deepEqual(readUserKits(storage), written);
-  assert.equal(JSON.parse(storage.items.get(USER_DRUM_KIT_STORAGE_KEY)).version, 1);
+  assert.equal(JSON.parse(storage.items.get(USER_DRUM_KIT_STORAGE_KEY)).version, 2);
 });
 
 test('a stored kit named like a factory kit reads back as "(mine)" and the bank is rewritten', () => {
@@ -109,10 +109,10 @@ test('"(mine)" skips a name already taken', () => {
   assert.deepEqual(readUserKits(storage).map(kit => kit.name), ['Electro (mine 2)', 'Electro (mine)']);
 });
 
-test('a bad stored bank throws: version 2, more than 50 kits, duplicate names', () => {
+test('a bad stored bank throws: version 3, more than 50 kits, duplicate names', () => {
   const kit = userKit('One');
   const bad = [
-    JSON.stringify({version: 2, kits: [kit]}),
+    JSON.stringify({version: 3, kits: [kit]}),
     storedBank(Array.from({length: MAX_USER_DRUM_KITS + 1}, (_, i) => ({...kit, id: 'user-' + i, name: 'Kit ' + i}))),
     storedBank([kit, {...kit, id: 'user-other'}])
   ];
@@ -153,7 +153,7 @@ test('parseKitFileText throws on bad JSON, an unknown format or version, and a b
   const kit = userKit('Solo');
   assert.throws(() => parseKitFileText('{not json'), SyntaxError);
   assert.throws(() => parseKitFileText(JSON.stringify({format: '6581drum', version: 1, kit})), RangeError);
-  assert.throws(() => parseKitFileText(JSON.stringify({format: DRUM_KIT_FILE_FORMAT, version: 2, kit})), RangeError);
+  assert.throws(() => parseKitFileText(JSON.stringify({format: DRUM_KIT_FILE_FORMAT, version: 3, kit})), RangeError);
   assert.throws(() => parseKitFileText(JSON.stringify({format: DRUM_KIT_FILE_FORMAT, version: 1, kit: {...kit, sids: []}})), RangeError);
   assert.throws(() => parseKitFileText(JSON.stringify({format: DRUM_KIT_FILE_FORMAT, version: 1, kit: null})), TypeError);
 });
@@ -195,4 +195,30 @@ test('kitFromCurrent holds the Drums chain when given, and it survives storage a
   const plain = kitFromCurrent({id: newUserKitId(), name: 'No effects', ...currentFrom(FACTORY_DRUM_KITS[0])});
   assert.equal('fx' in plain, false);
   assert.equal('fx' in parseKitFileText(serializeKitFile(plain)).kits[0], false);
+});
+
+// Level retune (agents/level-retune-plan.md, L2.4): version 1 banks and files hold Drums trims
+// on the old scale, 18.5 dB higher.
+test('a version 1 bank reads with its Drums trims 18.5 dB lower and is stored as version 2', () => {
+  const kit = {...userKit('Old'), trim: 27};
+  const storage = memoryStorage({[USER_DRUM_KIT_STORAGE_KEY]: JSON.stringify({version: 1, kits: [kit]})});
+  assert.equal(readUserKits(storage)[0].trim, 8.5);
+  const stored = JSON.parse(storage.items.get(USER_DRUM_KIT_STORAGE_KEY));
+  assert.equal(stored.version, 2);
+  assert.equal(stored.kits[0].trim, 8.5);
+  assert.equal(readUserKits(storage)[0].trim, 8.5, 'a second read does not lower it again');
+  assert.equal(storage.writes.length, 1);
+});
+
+test('a version 2 bank keeps its trims; a version 1 kit file is lowered, a version 2 file is not', () => {
+  const kit = {...userKit('New'), trim: 8.5};
+  const storage = memoryStorage({[USER_DRUM_KIT_STORAGE_KEY]: storedBank([kit])});
+  assert.equal(readUserKits(storage)[0].trim, 8.5);
+  assert.equal(storage.writes.length, 0);
+  const file = version => JSON.stringify({format: DRUM_KIT_FILE_FORMAT, version, kit: {...kit, trim: 27}});
+  assert.equal(parseKitFileText(file(1)).kits[0].trim, 8.5);
+  assert.equal(parseKitFileText(file(2)).kits[0].trim, 27);
+  assert.equal(JSON.parse(serializeKitFile(kit)).version, 2);
+  const bank = JSON.stringify({format: DRUM_KIT_BANK_FORMAT, version: 1, kits: [{...kit, trim: 27}]});
+  assert.equal(parseKitFileText(bank).kits[0].trim, 8.5);
 });

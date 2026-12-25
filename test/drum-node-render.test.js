@@ -46,7 +46,7 @@ test('worklet drums gate the kick on its steps and the WAV covers the bars plus 
  const {writes,gains,impl}=fakeWebAssembly();
  const {wav,frames,errors}=await renderDrumFixture({wasmBytes:new Uint8Array(8),fixture,bpm:120,bars:2,WebAssemblyImpl:impl});
  assert.deepEqual(errors,[]);
- assert.deepEqual(gains,[0,0,0,24,24,24],'drum chips get the page\'s output boost');
+ assert.deepEqual(gains,[0,0,0,6,6,6],'drum chips get the default Drums trim (+5.5 dB), which the chip gain takes in whole dB');
  const stepFrames=stepMilliseconds(120,4)*SAMPLE_RATE/1000;
  assert.ok(frames>=stepFrames*32,'two bars recorded');
  // Kick on steps 1, 5, 9, 13, through two bars and on into the tail, one per four steps.

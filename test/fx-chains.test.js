@@ -164,11 +164,11 @@ test('Align chains: off adds nothing; on, the chain with less effect delay waits
 
 test('trim: 0 dB by default (a fresh Drums chain has the Factory 6581 trim), −24 to +36 dB or refused, and kept by bypass',async()=>{
  const {fxInputGains,FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,bypassFxChains,DEFAULT_DRUMS_TRIM_DB,defaultDrumsFxChain,validateDrumsFxChain,defaultFxChains}=await import('../src/fx-chains.js');
- assert.deepEqual([FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,DEFAULT_DRUMS_TRIM_DB],[-24,36,24]);
- assert.equal(defaultDrumsFxChain().trim,30.2);
- assert.equal(defaultFxChains().drums.trim,30.2);
+ assert.deepEqual([FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,DEFAULT_DRUMS_TRIM_DB],[-24,36,5.5]);
+ assert.equal(defaultDrumsFxChain().trim,11.7);
+ assert.equal(defaultFxChains().drums.trim,11.7);
  assert.equal(defaultFxChains().synth.trim,0);
- assert.equal(validateDrumsFxChain({...defaultFxChain(),trim:undefined}).trim,24,'a Drums chain without a trim loads at +24 dB');
+ assert.equal(validateDrumsFxChain({...defaultFxChain(),trim:undefined}).trim,5.5,'a Drums chain without a trim loads at the default');
  assert.equal(defaultFxChain().trim,0);
  assert.equal(validateFxChain({...defaultFxChain(),trim:undefined}).trim,0,'an older chain loads at 0 dB');
  assert.equal(validateFxChain({...defaultFxChain(),trim:-6}).trim,-6);
@@ -184,7 +184,7 @@ test('trim: 0 dB by default (a fresh Drums chain has the Factory 6581 trim), −
  assert.ok(Math.abs(gains.drums-10**(3/20))<1e-9);
  const empty=fxInputGains({});
  assert.equal(empty.synth,1);
- assert.ok(Math.abs(empty.drums-10**(24/20))<1e-9,'no Drums chain: the default +24 dB');
+ assert.ok(Math.abs(empty.drums-10**(5.5/20))<1e-9,'no Drums chain: the default trim');
 });
 
 test('EQ data: every chain carries an EQ, off and flat unless given (plan E1)',()=>{
@@ -219,4 +219,15 @@ test('EQ in the chain: no delay, in the order, covered by Bypass and by "is the 
  assert.equal(off.drums.eq.enabled,false);
  assert.equal(off.synth.eq.midGain,-6,'settings stay');
  assert.equal(chains.synth.eq.enabled,true,'the input is not changed');
+});
+
+test('level retune: an old Drums trim comes down 18.5 dB, within the trim range; the PRE-FX offset is the bus gain plus the output trim',async()=>{
+ const {lowerOldDrumsTrim,DRUMS_TRIM_SHIFT_DB,PRE_FX_OFFSET_DB,FX_TRIM_MIN_DB}=await import('../src/fx-chains.js');
+ assert.equal(DRUMS_TRIM_SHIFT_DB,18.5);
+ assert.equal(lowerOldDrumsTrim(30.2),11.7);
+ assert.equal(lowerOldDrumsTrim(27),8.5);
+ assert.equal(lowerOldDrumsTrim(-20),FX_TRIM_MIN_DB,'not under the range');
+ assert.equal(lowerOldDrumsTrim(undefined),undefined,'a missing trim stays missing');
+ assert.equal(lowerOldDrumsTrim('3'),'3','a bad trim is left for the validator');
+ assert.ok(Math.abs(PRE_FX_OFFSET_DB-18.57)<1e-9);
 });

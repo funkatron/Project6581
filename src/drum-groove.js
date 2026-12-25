@@ -7,9 +7,16 @@ import {
 } from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {validateDrumsFxChain,validateFxTrim} from './fx-chains.js?v=__BUILD_ID__';
 import {convertDrumBoosts,convertDrumRow,convertedDrumsTrim} from './drum-boost.js?v=__BUILD_ID__';
+import {lowerOldGroove} from './drums-trim-shift.js?v=__BUILD_ID__';
 
 export const DRUM_GROOVE_FORMAT = '6581drum';
-export const DRUM_GROOVE_VERSION = 1;
+/**
+ * 2 since the level retune (agents/level-retune-plan.md, L2.4). A version 1 groove holds Drums
+ * trims on the old scale: validateDrumGroove lowers them and returns the groove as this version,
+ * so validating it again changes nothing.
+ */
+export const DRUM_GROOVE_VERSION = 2;
+export const OLD_TRIM_GROOVE_VERSION = 1;
 
 function object(v, name) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new TypeError(name + ' must be an object');
@@ -64,11 +71,13 @@ function convertGrooveBoosts(root) {
 
 /** Validate standalone groove file (pattern + kit + optional SID 4 slice + optional SID 4–6 rows). */
 export function validateDrumGroove(value) {
-  const root = convertGrooveBoosts(object(value, 'groove'));
-  const format = root.format;
+  const raw = object(value, 'groove');
+  const format = raw.format;
   if (format !== DRUM_GROOVE_FORMAT) throw new RangeError('Groove format must be ' + DRUM_GROOVE_FORMAT);
-  const version = Number(root.version);
-  if (version !== DRUM_GROOVE_VERSION) throw new RangeError('Unsupported groove version');
+  const version = Number(raw.version);
+  if (version !== DRUM_GROOVE_VERSION && version !== OLD_TRIM_GROOVE_VERSION) throw new RangeError('Unsupported groove version');
+  // Lower the raw trims first: the boost check needs the rows as they were saved.
+  const root = convertGrooveBoosts(version === OLD_TRIM_GROOVE_VERSION ? lowerOldGroove(raw) : raw);
   const name = cleanPresetName(root.name ?? 'Drum groove');
   const drumSequence = validateDrumSequence(root.drumSequence ?? defaultDrumSequence());
   const drumKit = validateDrumKit(root.drumKit ?? defaultDrumKit());

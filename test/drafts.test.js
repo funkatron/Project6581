@@ -85,14 +85,14 @@ test('only the newest draft of a kind is compared, so going back to older change
 test('a stored list with one bad row reads the others and counts the bad one',()=>{
  const good=addDraft([],entry('kit','Electro',kitData()),5)[0];
  const bad={...good,id:'draft-bad',data:{kit:{...good.data.kit,sids:[]}}};
- const storage=memoryStorage({[DRAFTS_STORAGE_KEY]:JSON.stringify({version:1,drafts:[bad,good]})});
+ const storage=memoryStorage({[DRAFTS_STORAGE_KEY]:JSON.stringify({version:2,drafts:[bad,good]})});
  const {drafts,dropped}=readDrafts(storage);
  assert.equal(dropped,1);
  assert.deepEqual(drafts.map(draft=>draft.id),[good.id]);
 });
 
 test('an unknown version, a non-list or bad JSON throws',()=>{
- for(const stored of [JSON.stringify({version:2,drafts:[]}),JSON.stringify({version:1,drafts:{}}),'{nope'])
+ for(const stored of [JSON.stringify({version:3,drafts:[]}),JSON.stringify({version:2,drafts:{}}),'{nope'])
   assert.throws(()=>readDrafts(memoryStorage({[DRAFTS_STORAGE_KEY]:stored})),RangeError,stored);
 });
 
@@ -106,7 +106,7 @@ test('invalid drafts are refused',()=>{
 });
 
 test('a failed write leaves the stored drafts unchanged and rethrows the storage error',()=>{
- const stored=JSON.stringify({version:1,drafts:addDraft([],entry('kit','Electro',kitData()),1)});
+ const stored=JSON.stringify({version:2,drafts:addDraft([],entry('kit','Electro',kitData()),1)});
  const storage=failingStorage(stored);
  assert.throws(()=>keepDraft(storage,entry('preset','Sound',presetData()),2),{name:'QuotaExceededError'});
  assert.equal(storage.items.get(DRAFTS_STORAGE_KEY),stored);
@@ -203,4 +203,42 @@ test('a sequence draft is kept, validated and listed under its own kind',async()
  assert.equal(draftsOfKind(drafts,'groove').length,0);
  assert.deepEqual(drafts[0].data.sequence.steps,steps);
  assert.throws(()=>validateDraft({...drafts[0],data:{sequence:{name,length:5,steps,rate}}}));
+});
+
+// Level retune (agents/level-retune-plan.md, L2.4): version 1 drafts hold Drums trims on the old
+// scale, 18.5 dB higher.
+test('version 1 drafts read with their Drums trims 18.5 dB lower and are stored as version 2',()=>{
+ const settings=structuredClone(FACTORY_PRESETS[0].settings);
+ settings.parts=['sound','effects','kit','pattern','phrase','tempo'];
+ settings.sound.fx.drums={...structuredClone(settings.sound.fx.synth),trim:27};
+ settings.sound.fx.synth.trim=-4;
+ const groove={...buildDrumGroove({name:'Groove',drumSequence:defaultDrumSequence(),drumKit:defaultDrumKit(),drumTrim:27}),version:1};
+ const rows=[
+  {id:'draft-preset',kind:'preset',name:'Sound',savedAt:3,data:{settings}},
+  {id:'draft-kit',kind:'kit',name:'Kit',savedAt:2,data:{kit:{...structuredClone(FACTORY_DRUM_KITS[1]),trim:27}}},
+  {id:'draft-groove',kind:'groove',name:'Groove',savedAt:1,data:{groove}}
+ ];
+ const storage=memoryStorage({[DRAFTS_STORAGE_KEY]:JSON.stringify({version:1,drafts:rows})});
+ const check=({drafts,dropped})=>{
+  assert.equal(dropped,0);
+  assert.equal(drafts[0].data.settings.sound.fx.drums.trim,8.5);
+  assert.equal(drafts[0].data.settings.sound.fx.synth.trim,-4,'the Synth trim is untouched');
+  assert.equal(drafts[1].data.kit.trim,8.5);
+  assert.equal(drafts[2].data.groove.drumTrim,8.5);
+ };
+ check(readDrafts(storage));
+ assert.equal(JSON.parse(storage.items.get(DRAFTS_STORAGE_KEY)).version,2);
+ check(readDrafts(storage));
+});
+
+test('version 2 drafts keep their trims; a version 1 list that cannot be written back still reads',()=>{
+ const kit={...structuredClone(FACTORY_DRUM_KITS[1]),trim:8.5};
+ const rows=[{id:'draft-kit',kind:'kit',name:'Kit',savedAt:2,data:{kit}}];
+ const current=memoryStorage({[DRAFTS_STORAGE_KEY]:JSON.stringify({version:2,drafts:rows})});
+ assert.equal(readDrafts(current).drafts[0].data.kit.trim,8.5);
+ const old=JSON.stringify({version:1,drafts:[{...rows[0],data:{kit:{...kit,trim:27}}}]});
+ const full=failingStorage(old);
+ assert.equal(readDrafts(full).drafts[0].data.kit.trim,8.5);
+ assert.equal(full.items.get(DRAFTS_STORAGE_KEY),old);
+ assert.equal(readDrafts(full).drafts[0].data.kit.trim,8.5,'read again from the old list: lowered once');
 });
