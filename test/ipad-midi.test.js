@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate} from 'node:timers';
 import {
-  BLUETOOTH_BUTTON_ID, BLUETOOTH_ROW_ID, BLUETOOTH_STATUS_ID, OFFSET_SAMPLES, PLUGIN_NAME,
-  createMidiBridge, installIpadMidi, mountBluetoothRow,
+  BLUETOOTH_BUTTON_ID, BLUETOOTH_ROW_ID, BLUETOOTH_STATUS_ID, ENABLE_ID, OFFSET_SAMPLES, PLUGIN_NAME, SCREEN_READOUT_ID,
+  createMidiBridge, installIpadMidi, mountBluetoothRow, useAppHelpText,
 } from '../src/platform/ipad-midi.js';
 
 const LAUNCHKEY = {id: '101', name: 'Launchkey MK3 37 MIDI', manufacturer: 'Focusrite - Novation'};
@@ -388,4 +388,16 @@ test('installing MIDI in the app adds the Bluetooth row; outside the app it does
   assert.equal(installIpadMidi({nav: {}, capacitor: {isNativePlatform: () => false}, clock: fakeClock(), doc: onWebsite}), false);
   assert.equal(onWebsite.getElementById(BLUETOOTH_BUTTON_ID), null);
   await settled();
+});
+
+test('in the app the browser help text under two MIDI controls is replaced; other rows are left alone', () => {
+  const BROWSER_TEXT = 'written for browsers';
+  const rows = new Map(['midiEnable', 'midiLcd', 'midiDawMode'].map(id => [id, {textContent: BROWSER_TEXT}]));
+  const doc = {getElementById: id => (rows.has(id) ? {closest: () => ({querySelector: () => rows.get(id)})} : null)};
+  useAppHelpText(doc);
+  assert.notEqual(rows.get(ENABLE_ID).textContent, BROWSER_TEXT);
+  assert.notEqual(rows.get(SCREEN_READOUT_ID).textContent, BROWSER_TEXT);
+  assert.equal(rows.get('midiDawMode').textContent, BROWSER_TEXT);
+  assert.doesNotThrow(() => useAppHelpText({getElementById: () => null}));
+  assert.doesNotThrow(() => useAppHelpText(fakeDocument()));
 });

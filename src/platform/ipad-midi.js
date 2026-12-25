@@ -22,6 +22,11 @@ const MIDI_STATUS_ID = 'midiStatus';
 export const BLUETOOTH_ROW_ID = 'midiBluetoothRow';
 export const BLUETOOTH_BUTTON_ID = 'midiBluetooth';
 export const BLUETOOTH_STATUS_ID = 'midiBluetoothStatus';
+/** Prefs controls whose help text in the page describes browsers, and is wrong in the app. */
+export const ENABLE_ID = 'midiEnable';
+export const SCREEN_READOUT_ID = 'midiLcd';
+const PREFS_ROW = '.prefs-row';
+const PREFS_ROW_HELP = '.prefs-row-desc';
 
 const TEXT = Object.freeze({
   notBytes: 'MIDI data must be whole numbers from 0 to 255.',
@@ -34,6 +39,8 @@ const TEXT = Object.freeze({
   bluetoothHelp: 'Connect a Bluetooth MIDI keyboard or controller. Once connected, it appears in MIDI input port.',
   bluetoothButton: 'Bluetooth devices',
   bluetoothSheetTitle: 'Bluetooth MIDI devices',
+  enableHelp: 'Play from a MIDI keyboard or controller on the iPad’s USB-C port or over Bluetooth, or from another app. Turns back on when the app reopens.',
+  screenReadoutHelp: 'Shows the name and value of the parameter a knob controls. Needs DAW mode.',
   bluetoothFailed: reason => 'The Bluetooth devices list could not open: ' + reason,
 });
 
@@ -200,6 +207,17 @@ function answerMidiPermission(nav) {
 }
 
 /**
+ * The page's MIDI help text is written for browsers ("Needs Web MIDI: desktop Chrome or Edge",
+ * "Chrome asks once for SysEx permission"). In the app neither holds, so say what does.
+ */
+export function useAppHelpText(doc) {
+  for (const [id, text] of [[ENABLE_ID, TEXT.enableHelp], [SCREEN_READOUT_ID, TEXT.screenReadoutHelp]]) {
+    const help = doc?.getElementById?.(id)?.closest?.(PREFS_ROW)?.querySelector?.(PREFS_ROW_HELP);
+    if (help) help.textContent = text;
+  }
+}
+
+/**
  * Adds the Bluetooth MIDI row to Prefs → MIDI controller → Connection. Its button opens the
  * system's Bluetooth MIDI devices sheet; a device connected there joins the input port list
  * through the usual port change. Returns the button, or null where the Prefs markup is absent.
@@ -251,5 +269,6 @@ export function installIpadMidi({
   Object.defineProperty(nav, 'requestMIDIAccess', {value: options => bridge.requestAccess(options), configurable: true, writable: true});
   answerMidiPermission(nav);
   mountBluetoothRow({doc, plugin});
+  useAppHelpText(doc);
   return true;
 }
