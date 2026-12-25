@@ -311,6 +311,47 @@ for (const engine of engines) {
       await switchModel(8580);
       await switchModel(6581);
     }
+    // FX, chain EQ spectrum (agents/fx-eq-plan.md, E8): the engine's analysers are read while the FX page shows and
+    // not away from it, and with the drums playing the Drums EQ's small curve fills with the chain's colour. Run
+    // last, so it also covers an engine that has been restarted.
+    await page.evaluate(() => {
+      const read = globalThis.AnalyserNode.prototype.getFloatFrequencyData;
+      globalThis.__eqSpectrumReads = 0;
+      globalThis.AnalyserNode.prototype.getFloatFrequencyData = function (array) { globalThis.__eqSpectrumReads++; return read.call(this, array); };
+    });
+    const spectrumReads = () => page.evaluate(() => globalThis.__eqSpectrumReads);
+    const afterFrames = count => page.evaluate(frames => new Promise(resolve => {
+      const tick = () => { if (--frames > 0) requestAnimationFrame(tick); else resolve(); };
+      requestAnimationFrame(tick);
+    }), count);
+    // Pixels with a colour: the curve and the grid are grey, the spectra are in the chains' colours.
+    const drumsCurveColour = () => {
+      const canvas = document.querySelector('.ss-fx-band--drums .ss-eq__curve--mini');
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 40 && Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 40) count++;
+      }
+      return count;
+    };
+    await page.locator('#tabFx').click();
+    await page.waitForFunction(() => globalThis.__eqSpectrumReads >= 4, null, { timeout: 5000 });
+    const quietColour = await page.evaluate(drumsCurveColour);
+    await page.evaluate(() => document.getElementById('drumSeqRun').click());
+    // A suspended context (no gesture has reached it) plays nothing, so there is no spectrum to see.
+    if (await page.evaluate(() => globalThis.__project6581Test.ready())) {
+      await page.waitForFunction('(' + drumsCurveColour + ')() > ' + (quietColour + 100), null, { timeout: 10000 })
+        .catch(() => assert.fail('the Drums EQ curve shows no spectrum while the drums play'));
+    } else console.log(engine + ' EQ spectrum: audio is suspended, colour check skipped');
+    await page.locator('#tabVoice').click();
+    await afterFrames(4);
+    const readsAway = await spectrumReads();
+    await afterFrames(30);
+    assert.equal(await spectrumReads(), readsAway, 'the EQ spectrum is not read away from the FX page');
+    await page.locator('#tabFx').click();
+    await page.waitForFunction(before => globalThis.__eqSpectrumReads > before, readsAway, { timeout: 5000 });
+    await page.evaluate(() => document.getElementById('drumSeqStop').click());
+    await page.locator('#tabVoice').click();
     const summary = Object.fromEntries(Object.entries(timings).map(([operation, values]) => [
       operation, {
         count: values.length,

@@ -752,6 +752,19 @@ The original notes for this step:
 
 ### E8. Spectrum overlay (`feat:`)
 
+**Built 2026-12-24.** Differences from the text below:
+
+- **Hand-over (`src/fx-eq-engine.js`):** `engine` is `{createProbe, setListen, sampleRate}`. `sampleRate` is the context's, and `page-fx.js` passes it to the curves, so they no longer assume 48000. There is also `onEqEngine(listener)`: the overlay starts when the engine does and stops when it goes, with no idle loop before audio starts.
+- **The overlay (`createEqSpectrum({$, doc, win})` in `fx-eq-view.js`):** one for the page, made in `page-fx.js` and passed to both sections as `spectrum`. It returns `{watch(draw), bands(chain), hold(token), release(token), update(), running}`. `mountEqCurve` takes `spectrum` and draws from `spectrum.bands(key)`.
+- **When it runs:** `#workspace` has `data-tab="fx"` or an ADV pop-up is open (the pop-up calls `hold`, and `release` on close), the document is not hidden, and the engine's hand-over is set. A `MutationObserver` on `#workspace` and `visibilitychange` call `update()`. While it runs it has one probe; when it stops it closes the probe.
+- **Frames:** 30 a second at most, 4 with reduced motion. Visual pause (Diagnostics) skips the frames. Silence is drawn once, to clear the last sound, and then not again until either chain sounds.
+- **Scale:** the spectrum has its own, -12 dB at the top of the canvas and -72 dB at the bottom, in dB of the engine's full scale. A held note of the Init patch and the factory kit both read about -45 dB in their loudest band. `SPECTRUM_TOP_DB` and `SPECTRUM_FLOOR_DB` in `fx-eq-view.js`.
+- **Colours:** `--eq-own` and `--eq-other` on `.ss-eq__curve`. Both are the chain's colour mixed with white (80 % and 70 %) so they show on the dark display. The fill is drawn at 70 %, the line at 60 %.
+- **`bandBins(sampleRate, fftSize)`** in `fx-eq-fit.js` gives each band's first and last bin. `bandLevels` uses it, and the tests check the bins through it. `FIT_BAND_EDGE` is the band's half width, 2^(1/6).
+- **Tests** for the hand-over are in `test/fx-eq-engine.test.js`, and `test/sid-startup.test.js` checks that the app sets and clears it.
+- **Not built:** a muted chain still shows its spectrum. `toOutput` is before the chain's Level and Mute; the Level is added, as the plan says, and Mute is not looked at.
+- **Probe before a gesture:** the hand-over is set when the engine is ready, which can be before the context runs. The analysers then read silence, which is drawn once.
+
 - **Files:** `src/master-fx-bus.js`, `src/create-residfp-audio.js`, `src/sid-studio.js`, `src/ui2/fx-eq-view.js` (changed); `src/fx-eq-fit.js` (new: the band functions only in this step); `src/fx-eq-engine.js` (new); `test/fx-eq-fit.test.js` (new); `test/master-fx-bus.test.js`.
 - **Calls:**
   - `export function createEqProbe(context, synthBus, drumsBus)` in `master-fx-bus.js` builds the two analysers described in “Into the engine”, one on each bus’s `toOutput`. The engine’s `createEqProbe()` method returns `createEqProbe(context, bus, drumsBus)`. It lives in the bus file so the fake context can test it.

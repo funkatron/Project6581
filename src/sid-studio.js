@@ -62,6 +62,7 @@ import {mountAudioBufferPref} from "./audio-buffer-ui.js?v=__BUILD_ID__";
 import {mountAudioSampleRatePref} from "./audio-sample-rate-ui.js?v=__BUILD_ID__";
 import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPause,visualPaused,threadStatsWindow} from './live-output-telemetry.js?v=__BUILD_ID__';
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
+import {setEqEngine} from './fx-eq-engine.js?v=__BUILD_ID__';
 import {DEFAULT_DRUMS_TRIM_DB,bypassFxChains,defaultFxChains,validateDrumsFxChain,validateFxTrim,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
 import {FX_BYPASS_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
@@ -2542,6 +2543,7 @@ async function startSid({gesture=false}={}){
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
     if(typeof audio.setFxChains==='function')sendFxToAudio(audio);
+    setEqEngine({createProbe:()=>audio.createEqProbe(),setListen:(chain,band)=>audio.setEqListen?.(chain,band),sampleRate:audio.context.sampleRate});
     audio.setDcBlock?.(fxDcBlock.enabled);
     outputLayout.apply();
     audio.setFxAlign?.(fxAlign.enabled);
@@ -2582,7 +2584,7 @@ async function startSid({gesture=false}={}){
     // Retire callbacks before cleanup, including delayed resume/port events.
     ++sidAttempt;sidContextRetired=true;
     if(context)context.onstatechange=null;
-    sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;
+    sidAudio=null;setEqEngine(null);sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;
     $('recordToggle').disabled=true;
     let message=err.message||String(err);
     try{if(audio)await audio.close();else if(context)await closeSidContext(context)}catch(cleanup){sidCleanupBlocked=true;message+='; '+cleanup.message}
@@ -2604,7 +2606,7 @@ async function retireSidAudio(){
   ++sidAttempt;sidContextRetired=true;
   if(context)context.onstatechange=null;
   panic();
-  sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;
+  sidAudio=null;setEqEngine(null);sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;
   pendingSidClose=(async()=>{
     try{if(audio)await audio.close();else if(context)await closeSidContext(context)}
     catch(error){sidCleanupBlocked=true;throw error}

@@ -708,3 +708,39 @@ export function createMasterFxBus(context,source){
   delayDry:both.delayDry,delayWet:both.delayWet,delaySend:both.delaySend,feedback:both.feedback,echo:both.echo
  };
 }
+
+/** The EQ probe's analysers: 4096 bins, 5.9 Hz apart at 48 kHz, each frame smoothed over the last few. */
+export const EQ_PROBE_FFT_SIZE=8192,EQ_PROBE_SMOOTHING=0.8;
+
+/**
+ * The spectrum of what each chain sends to the mix (agents/fx-eq-plan.md, E8): one analyser on
+ * each bus's `toOutput`, which is after the chain's last effect and before its Level. Side
+ * branches: the audible path is unchanged.
+ *
+ * `read(name, floatArray)` fills the array with dB per bin for 'synth' or 'drums', on the bus scale
+ * (subtract BUS_OUTPUT_GAIN_DB for the engine's full scale). `close()` disconnects both analysers.
+ */
+export function createEqProbe(context,synthBus,drumsBus){
+ const sources={synth:synthBus.toOutput,drums:drumsBus.toOutput},analysers={};
+ const close=()=>{
+  for(const [name,analyser] of Object.entries(analysers)){
+   // Closing twice, or after the context has gone, is not an error.
+   try{sources[name].disconnect(analyser)}catch{}
+   delete analysers[name];
+  }
+ };
+ try{
+  for(const [name,source] of Object.entries(sources)){
+   const analyser=context.createAnalyser();
+   analyser.fftSize=EQ_PROBE_FFT_SIZE;
+   analyser.smoothingTimeConstant=EQ_PROBE_SMOOTHING;
+   source.connect(analyser);
+   analysers[name]=analyser;
+  }
+ }catch(error){close();throw error}
+ return {
+  sampleRate:context.sampleRate,fftSize:EQ_PROBE_FFT_SIZE,bins:EQ_PROBE_FFT_SIZE/2,
+  read(name,floatArray){analysers[name]?.getFloatFrequencyData(floatArray)},
+  close
+ };
+}

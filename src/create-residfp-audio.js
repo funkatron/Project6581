@@ -2,7 +2,7 @@ import {SID_CHIP_COUNT} from './sid-engines.js?v=__BUILD_ID__';
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {loadSidWasm} from './sid-wasm-cache.js?v=__BUILD_ID__';
 import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
-import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
+import {createEqProbe,createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
 import {defaultDrumsFxChain,fxAlignDelaysMs,fxInputGains,fxOutputGains,migrateMasterFx,validateDrumsFxChain,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
@@ -388,6 +388,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           }))),
           close:cleanup
         };
+      },
+      /** Chain EQ (E8): the spectrum of each chain's output, for the EQ's curves. See createEqProbe() in master-fx-bus.js. */
+      createEqProbe(){
+        if(closed||!bus||!drumsBus)throw new Error('EQ probe is unavailable');
+        return createEqProbe(context,bus,drumsBus);
       },
       /** DC blocker (20 Hz low cut) at the end of the effects chain; a preference, on by default. */
       setDcBlock(enabled){bus?.setDcBlock?.(enabled);drumsBus?.setDcBlock?.(enabled)},

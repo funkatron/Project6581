@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEqStage,createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
+import {EQ_PROBE_FFT_SIZE,createEqProbe,createEqStage,createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
 import {EQ_SMOOTH_SECONDS} from '../src/fx-eq.js';
 
 function gainNode(){
@@ -474,4 +474,38 @@ test('EQ stage: Listen plays one band through its own filter and gives the norma
  assert.equal(eq.input.connections.includes(eq.listenFilter),false);
  eq.listen('sideways');
  assert.equal(eq.listening(),null,'an unknown band is no band');
+});
+
+function analyserNode(){
+ return {kind:'analyser',fftSize:0,smoothingTimeConstant:0,reads:0,getFloatFrequencyData(array){this.reads++;array.fill(-30)}};
+}
+
+test('EQ probe: one analyser on each chain\'s output, read by chain name, and close() disconnects both',()=>{
+ const analysers=[],context={sampleRate:44100,createAnalyser(){const node=analyserNode();analysers.push(node);return node}};
+ const synth={toOutput:gainNode()},drums={toOutput:gainNode()};
+ const probe=createEqProbe(context,synth,drums);
+ assert.equal(analysers.length,2);
+ assert.ok(analysers.every(node=>node.fftSize===EQ_PROBE_FFT_SIZE&&node.smoothingTimeConstant>0));
+ assert.deepEqual(synth.toOutput.connections,[analysers[0]]);
+ assert.deepEqual(drums.toOutput.connections,[analysers[1]]);
+ assert.deepEqual([probe.sampleRate,probe.fftSize,probe.bins],[44100,8192,4096]);
+ const frame=new Float32Array(probe.bins);
+ probe.read('drums',frame);
+ assert.deepEqual([analysers[0].reads,analysers[1].reads],[0,1]);
+ assert.equal(frame[100],-30);
+ probe.read('master',frame);
+ assert.deepEqual([analysers[0].reads,analysers[1].reads],[0,1],'an unknown chain reads nothing');
+ probe.close();
+ assert.deepEqual([synth.toOutput.connections,drums.toOutput.connections],[[],[]]);
+ assert.doesNotThrow(()=>probe.close(),'closing twice is not an error');
+ probe.read('synth',frame);
+ assert.equal(analysers[0].reads,0,'a closed probe reads nothing');
+});
+
+test('EQ probe: when the second analyser cannot be made, the first is disconnected and the error is passed on',()=>{
+ let made=0;
+ const context={sampleRate:48000,createAnalyser(){if(made++)throw new Error('no analyser');return analyserNode()}};
+ const synth={toOutput:gainNode()},drums={toOutput:gainNode()};
+ assert.throws(()=>createEqProbe(context,synth,drums),/no analyser/);
+ assert.deepEqual(synth.toOutput.connections,[]);
 });

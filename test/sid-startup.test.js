@@ -14,7 +14,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve()};
 
 function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=false,closedBeforeSettled=false,earlyError=false}={}){
- const elements=new Map(),contexts=[],attempts=[],timers=new Map();let timerId=0;
+ const elements=new Map(),contexts=[],attempts=[],eqEngines=[],timers=new Map();let timerId=0;
  const $=id=>{
   if(!elements.has(id))elements.set(id,{hidden:false,disabled:false,textContent:'',value:id==='chip'?'6581':'1',dataset:{},setAttribute(){},querySelector(){return {disabled:false}}});
   return elements.get(id);
@@ -29,6 +29,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
  const statusUi=readFileSync(new URL('../src/sid-engine-status-ui.js',import.meta.url),'utf8').replace(/export function/g,'function');
  const scope=vm.createContext({$,AudioContext:Context,performance:{now:()=>0},needsAudioResume,
   visualPaused:()=>false,timeVisualWork:(_name,run)=>run(),
+  setEqEngine:engine=>{eqEngines.push(engine)},
   engines:[
    {model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},
    {model:6581,pan:0,outputBoostDb:0,voice:{enabled:true},filter:{}},
@@ -56,7 +57,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   stopAndSaveRecording(){},
   loadModule:async path=>moduleHang?new Promise(()=>{}):path.includes('create-residfp')?{createReSidFpAudio:async options=>{
    if(engineError)throw Error('SID engine download failed');
-   const audio={context:options.context,write(){},setTimingEnabled(){},setKeyLatencyMeasureEnabled(){},setEventLogging(){},close:()=>scope.closeSidContext(options.context)};
+   const audio={context:options.context,createEqProbe:()=>({from:audio}),write(){},setTimingEnabled(){},setKeyLatencyMeasureEnabled(){},setEventLogging(){},close:()=>scope.closeSidContext(options.context)};
    attempts.push({options,audio});
    if(earlyError){options.onStatus({type:'ready',renderer:true});options.onStatus({type:'error',message:'failed after ready'})}
    return audio;
@@ -64,7 +65,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
  });
  vm.runInContext(statusUi+'\n'+lifecycle+'\n'+startup+'\n'+unlock,scope);
  const fire=ms=>{for(const [id,timer] of [...timers])if(timer.ms===ms){timers.delete(id);timer.fn()}};
- return {scope,$,contexts,attempts,timers,fire};
+ return {scope,$,contexts,attempts,eqEngines,timers,fire};
 }
 
 test('startup creates one suspended context without an ungestured resume, and deduplicates calls',async()=>{
@@ -133,6 +134,17 @@ test('processor failure after readiness retires the engine and allows a single c
  assert.equal(a.scope.sidAudio,null);assert.equal(a.contexts[0].closeCalls,1);
  assert.equal(a.$('recordToggle').disabled,true);assert.equal(a.$('sidStart').disabled,false);
  assert.match(a.$('sidEngineStatus').textContent,/processor crashed/);
+});
+
+test('the EQ views get the engine\'s probe when it starts and lose it when the engine is retired',async()=>{
+ const a=app();const pending=a.scope.startSid();await settle();
+ assert.equal(a.eqEngines.some(Boolean),false,'nothing to read before the engine is ready');
+ a.attempts[0].options.onStatus({type:'ready',renderer:true});await pending;
+ const engine=a.eqEngines.at(-1);
+ assert.equal(engine.createProbe().from,a.attempts[0].audio,'the probe comes from the running engine');
+ assert.equal(typeof engine.setListen,'function');
+ a.attempts[0].options.onStatus({type:'error',message:'processor crashed'});await settle();
+ assert.equal(a.eqEngines.at(-1),null);
 });
 
 test('module timeout and early engine failure both close their contexts and expose retry',async()=>{

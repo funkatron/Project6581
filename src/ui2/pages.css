@@ -635,7 +635,10 @@
    show on it. The mini curve fills the section's top row (102 by 30: the 150 by 44 of the art board,
    fitted to the section: Edward, 2026-12-24), so the gain faders stay in line with the other
    sections'. The large one is 330 by 180. Display only. */
-.ss-eq__curve{color:var(--bar-ink);--eq-grid:var(--tick);--eq-dot:color-mix(in srgb,var(--eq-tint,var(--fx-tint,var(--drum-kick))) 70%,#fff);pointer-events:none}
+/* The spectra behind the curve (E8): this chain's filled in its own colour, the other chain's a
+   line in that chain's colour. Both are made lighter, as the dots are, to show on the dark display.
+   fx-eq-view.js sets --eq-other-tint. */
+.ss-eq__curve{color:var(--bar-ink);--eq-grid:var(--tick);--eq-dot:color-mix(in srgb,var(--eq-tint,var(--fx-tint,var(--drum-kick))) 70%,#fff);--eq-own:color-mix(in srgb,var(--eq-tint,var(--fx-tint,var(--drum-kick))) 80%,#fff);--eq-other:color-mix(in srgb,var(--eq-other-tint,var(--tick)) 70%,#fff);pointer-events:none}
 .ss-eq__curve--mini{flex:1;min-width:0;width:100%;height:calc(30 * var(--u))}
 .ss-eq__curve--large{flex:none;width:calc(330 * var(--u));height:calc(180 * var(--u));border-radius:calc(4 * var(--u))}
 .ss-eq-adv__band{display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u))}
