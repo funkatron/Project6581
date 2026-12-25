@@ -59,7 +59,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     drumsBus.drumsInput.gain.setTargetAtTime(gains.drums,now,0.005);
   };
   // A patch load that changes the Synth trim: the last patch's voices ring on for a moment and the
-  // chips pop as their settings change, and the new trim would lift both by up to 28 dB. The stem
+  // chips pop as their settings change, and a higher trim would lift both. The stem
   // is muted from before the change until they have died away; applyInputGains brings it back.
   const holdSynthInput=()=>{
     if(closed||!bus)return;
