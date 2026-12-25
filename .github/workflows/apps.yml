@@ -1,8 +1,9 @@
 # Builds the desktop app for Linux, Windows and Mac, and the iPad app. When asked, pushes the
-# desktop builds to itch.io. The iPad build is unsigned for now; uploading it to TestFlight is
-# added with the Apple Developer Program account. Started by hand only (Actions → apps → Run
-# workflow). Nothing reaches a store until Edward approves the run at the `stores` environment.
-# See docs/app-builds.md and docs/release-checklist-apps.md.
+# desktop builds to itch.io and uploads the iPad build to App Store Connect (TestFlight). The
+# iPad upload happens only once its four secrets are in the `stores` environment; until then a
+# publishing run warns and builds the iPad app unsigned. Started by hand only (Actions → apps →
+# Run workflow). Nothing reaches a store until Edward approves the run at the `stores`
+# environment. See docs/app-builds.md and docs/release-checklist-apps.md.
 #
 # A pull request that changes this file, an app or the staging step also runs every build job,
 # unsigned and with no upload, so all of them are checked before they merge.
@@ -17,7 +18,7 @@ on:
         options: [desktop, ipad, all]
         default: desktop
       publish:
-        description: Sign the Mac build and push the desktop builds to itch.io (needs approval)
+        description: Sign and upload — desktop to itch.io, iPad to TestFlight (needs approval)
         type: boolean
         default: false
   pull_request:
@@ -225,6 +226,13 @@ jobs:
     if: github.event_name == 'pull_request' || inputs.target != 'desktop'
     runs-on: macos-26
     timeout-minutes: 45
+    # Signing and uploading need the App Store Connect key kept in the `stores` environment, so a
+    # publishing run waits here for approval. Other runs build unsigned and need no approval.
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true && 'stores' || '' }}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       # Full history: the build stamp works out the version from it (scripts/stamp-build.mjs).
       - uses: actions/checkout@v4
@@ -237,6 +245,27 @@ jobs:
         with:
           name: sid-engine
           path: dist
+      # A publishing run signs and uploads only when all four settings are present. With any
+      # missing it warns and builds unsigned, as the Mac desktop build does, so a desktop
+      # release is not held up before the Apple Developer Program account exists.
+      - name: Choose signed or unsigned
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          signed=false
+          if [ "$PUBLISH" = true ]; then
+            missing=""
+            for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+              [ -n "${!name}" ] || missing="$missing $name"
+            done
+            if [ -z "$missing" ]; then
+              echo "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+              signed=true
+            else
+              echo "::warning::Missing from the stores environment:$missing. The iPad build is unsigned and is not uploaded to TestFlight (docs/app-builds.md)."
+            fi
+          fi
+          echo "IPAD_SIGNED=$signed" >> "$GITHUB_ENV"
       - run: npm ci --prefix apps/ipad
       - name: Stage the app and copy it into the Xcode project
         run: npm run sync --prefix apps/ipad
@@ -244,17 +273,22 @@ jobs:
       # The pure MIDI byte conversion, on the Mac itself: no simulator needed.
       - name: MIDI byte conversion tests
         run: swift test --package-path apps/ipad/ios/App/MidiCodec
-      - name: Note that the build is unsigned
-        if: env.PUBLISH == 'true'
-        run: echo "::warning::The iPad build is unsigned and is not uploaded. TestFlight upload is not set up yet (docs/app-builds.md)."
-      # The build number is this workflow's run number, so every later upload has a higher one.
+      # Signed runs sign automatically with the API key; other runs build without signing.
+      # The build number is this workflow's run number, so every upload has a higher one.
       - name: Build the app
         run: |
           version=$(node -p "require('./package.json').version")
+          if [ "$IPAD_SIGNED" = true ]; then
+            signing=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8"
+              -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+              DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
+          else
+            signing=(CODE_SIGNING_ALLOWED=NO)
+          fi
           xcodebuild -project apps/ipad/ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/P6581.xcarchive" \
             MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
-            CODE_SIGNING_ALLOWED=NO archive
+            "${signing[@]}" archive
       # Check the built app, not the project: iPad only, landscape only, this version, background
       # sound allowed, and the iPad-stamped app inside it.
       - name: Check the built app
@@ -275,8 +309,9 @@ jobs:
           grep -q "v$version " "$app/public/index.html"
           grep -q '· iPad</p>' "$app/public/index.html"
       # An unsigned .ipa for testing on your own iPad: Sideloadly or AltStore signs it with a free
-      # Apple Account. Such an install stops opening after 7 days.
+      # Apple Account. Such an install stops opening after 7 days. Signed runs skip this.
       - name: Package the unsigned app
+        if: env.IPAD_SIGNED != 'true'
         run: |
           version=$(node -p "require('./package.json').version")
           ipa="$RUNNER_TEMP/ipa/Project6581-$version-unsigned.ipa"
@@ -287,11 +322,26 @@ jobs:
           unzip -l "$ipa" | grep -q ' Payload/App.app/public/index.html$'
           ls -l "$ipa"
       - uses: actions/upload-artifact@v4
+        if: env.IPAD_SIGNED != 'true'
         with:
           name: ipad-unsigned
           if-no-files-found: error
           retention-days: 14
           path: ${{ runner.temp }}/ipa/*.ipa
+      # Export signs the app for the App Store and uploads it; it then appears in TestFlight.
+      - name: Upload to App Store Connect
+        if: env.IPAD_SIGNED == 'true'
+        run: |
+          cp apps/ipad/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/P6581.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded build $GITHUB_RUN_NUMBER. It appears in TestFlight once Apple has processed it."
+      - name: Remove the API key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
 
   desktop-publish:
     name: push to itch.io
