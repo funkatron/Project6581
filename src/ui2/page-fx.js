@@ -296,7 +296,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
     if(f.id==='DelayTime')state.timeFader=fader.element;
     if(f.band)gains[f.band]=fader;
    }
-   if(spec.key==='eq')state.eq=mountEqSection({chain,module,$,top,spectrum,listen,gains,doc,win,keep});
+   if(spec.key==='eq')state.eq=mountEqSection({chain,module,$,top,spectrum,listen,gains,onHelp,doc,win,keep});
   }
  }
  page.append(bands);
