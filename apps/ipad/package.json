@@ -1,0 +1,22 @@
+{
+  "name": "project6581-ipad",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Project6581 as an iPad app (Capacitor). Builds take their version from the repository package.json. See docs/app-builds.md.",
+  "license": "GPL-2.0-or-later",
+  "author": "Ed Finkler",
+  "homepage": "https://funkatron.github.io/Project6581/",
+  "scripts": {
+    "stage": "node ../../scripts/stage-app.mjs --out apps/ipad/www --channel ipad",
+    "sync": "npm run stage && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.7.1",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "appId": "com.funkatron.project6581",
+  "appName": "Project6581",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  }
+}

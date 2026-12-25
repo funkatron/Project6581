@@ -1,6 +1,6 @@
 # MIDI controllers
 
-Prefs → **MIDI controller**. Desktop Chrome or Edge only (iPad Safari has no Web MIDI).
+Prefs → **MIDI controller**. In a browser: desktop Chrome or Edge only (iPad Safari has no Web MIDI). The iPad app has MIDI of its own; see [App builds](app-builds.md).
 
 ## Saved settings
 
