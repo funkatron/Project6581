@@ -124,13 +124,16 @@ for (const engine of engines) {
     const drumColumns = () => page.evaluate(() => [...document.querySelectorAll('.ss-dsid')].map(column => ({
       bus: column.dataset.drumBus,
       readouts: column.querySelectorAll('.ss-dsid__ros .ss-readout').length,
+      lfo: column.querySelectorAll('.ss-dsid__ros .ss-dsid__lfo').length,
+      model: column.querySelectorAll('.ss-dsid__model .ss-readout').length,
       waves: column.querySelectorAll('.ss-dsid__wave').length,
       faders: column.querySelectorAll('.ss-dsid__groups .ss-fader').length,
       width: Math.round(column.getBoundingClientRect().width)
     })));
     const columnsBefore = await drumColumns();
-    assert.deepEqual(columnsBefore.map(c => [c.bus, c.readouts, c.waves, c.faders]),
-      [['0', 3, 5, 11], ['1', 3, 5, 11], ['2', 3, 5, 11]], 'Sound Pitch Model, four waves and Steps, and A D S R · PW Depth Rate · Cut Res · Vol Pan per SID');
+    // Model sits under the Output faders, not in the top row (#468, the column without Boost).
+    assert.deepEqual(columnsBefore.map(c => [c.bus, c.readouts, c.lfo, c.model, c.waves, c.faders]),
+      [['0', 2, 1, 1, 5, 11], ['1', 2, 1, 1, 5, 11], ['2', 2, 1, 1, 5, 11]], 'Sound, Pitch and the LFO pair in the top row, Model under Output, four waves and Steps, and A D S R · PW Depth Rate · Cut Res · Vol Pan per SID');
     assert.equal(await page.locator('.ss-dsid .ss-meter, .ss-dsid .ss-drums-ms, .ss-dsid .ss-led').count(), 0, 'no meter, M/S or On in the drum SID columns');
     const snareCutoff = page.locator('.ss-dsid[data-drum-bus="1"] input[data-filter="cutoff"]');
     const cutoffBefore = Number(await snareCutoff.inputValue());
@@ -242,10 +245,13 @@ for (const engine of engines) {
     console.log(engine + ' worklet drums: ' + JSON.stringify(workletShadow));
     assert.deepEqual(Object.keys(workletShadow.workletSkipped ?? {}), [], 'the worklet skipped no drum hits');
     // FX, chain EQ (agents/fx-eq-plan.md, E8): with the engine running, the EQ curves show the spectrum of what
-    // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it; the
-    // module is imported at the app's own address, so it is the app's copy and not a second one.
+    // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it. The
+    // module is imported at the address the app loaded it from (a stamped build has its build id in it), so it
+    // is the app's copy and not a second one.
     const eqDrawings = () => page.evaluate(async () => {
-      const telemetry = await import('./src/live-output-telemetry.js?v=__BUILD_ID__'), stats = telemetry.beginVisualMeasurement();
+      const address = performance.getEntriesByType('resource').map(entry => entry.name).find(name => name.includes('/src/live-output-telemetry.js'));
+      if (!address) throw new Error('live-output-telemetry.js is not among the loaded resources');
+      const telemetry = await import(address), stats = telemetry.beginVisualMeasurement();
       for (let frames = 0; frames < 12; frames++) await new Promise(requestAnimationFrame);
       telemetry.endVisualMeasurement();
       return stats.eqView?.calls ?? 0;
