@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {biquadCoefficients,biquadGainDb,dbAtY,eqResponseDb,hzAtX,logFrequencies,xAtHz,yAtDb} from '../src/fx-eq-curve.js';
+import {biquadCoefficients,biquadGainDb,dbAtY,eqResponseDb,hzAtX,logFrequencies,shelfQBells,xAtHz,yAtDb} from '../src/fx-eq-curve.js';
 import {defaultFxEq} from '../src/fx-eq.js';
 
 const RATE=48000;
@@ -30,6 +30,28 @@ test('two bands add up: the response equals the sum of each band alone',()=>{
  const both=eqResponseDb({...low,midGain:mid.midGain,midFreq:mid.midFreq,midQ:mid.midQ},frequencies,RATE);
  const a=eqResponseDb(low,frequencies,RATE),b=eqResponseDb(mid,frequencies,RATE);
  both.forEach((db,i)=>near(db,a[i]+b[i],1e-9,'at '+frequencies[i]+' Hz'));
+});
+
+/** A shelf with a Q, straight from the filter cookbook: what the node's shelf and the two bells must add up to. */
+function shelfWithQ(type,freq,db,q){
+ const A=10**(db/40),w=2*Math.PI*freq/RATE,c=Math.cos(w),r=Math.sqrt(A)*Math.sin(w)/q,s=type==='lowshelf'?1:-1;
+ return [A*((A+1)-s*(A-1)*c+r),s*2*A*((A-1)-s*(A+1)*c),A*((A+1)-s*(A-1)*c-r),(A+1)+s*(A-1)*c+r,-s*2*((A-1)+s*(A+1)*c),(A+1)+s*(A-1)*c-r];
+}
+test('a shelf with a Q is exact: the plain shelf and its two bells equal the cookbook\'s shelf with that Q',()=>{
+ const frequencies=logFrequencies(64);
+ for(const [band,type,freqs] of [['low','lowshelf',[30,120,600]],['high','highshelf',[1500,6000,16000]]])
+  for(const freq of freqs)for(const db of [-12,-3.5,0,6,12])for(const q of [0.3,0.6,0.7,1,2]){
+   const drawn=eqResponseDb({...defaultFxEq(),[band+'Freq']:freq,[band+'Gain']:db,[band+'Q']:q},frequencies,RATE);
+   const exact=shelfWithQ(type,freq,db,q/0.7*Math.SQRT1_2);
+   drawn.forEach((value,i)=>near(value,biquadGainDb(exact,frequencies[i],RATE),1e-6,[type,freq,db,q,frequencies[i]].join(' ')));
+  }
+});
+
+test('a shelf\'s bells are flat at the default Q, and cancel out when the shelf has no gain',()=>{
+ for(const bell of shelfQBells('lowshelf',120,9,0.7,RATE))assert.equal(Math.abs(bell.gain),0);
+ const [a,b]=shelfQBells('highshelf',6000,0,2,RATE);
+ near(a.freq,b.freq,1e-9);near(a.gain,-b.gain,1e-9);assert.equal(a.q,b.q);
+ assert.ok(Math.abs(a.gain)>3,'they do have a gain');
 });
 
 test('enabled is ignored: the caller decides whether to draw the curve',()=>{

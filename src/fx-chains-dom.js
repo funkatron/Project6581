@@ -31,9 +31,9 @@ const FIELDS=Object.freeze([
  ['compressor','ratio','CompressorRatio','number'],['compressor','makeup','CompressorMakeup','number'],
  ['limiter','enabled','LimiterEnabled','check'],['limiter','input','LimiterInput','number'],
  ['limiter','ceiling','LimiterCeiling','number'],['limiter','release','LimiterRelease','number'],
- ['eq','enabled','EqEnabled','check'],['eq','lowGain','EqLowGain','number'],['eq','lowFreq','EqLowFreq','number'],
+ ['eq','enabled','EqEnabled','check'],['eq','lowGain','EqLowGain','number'],['eq','lowFreq','EqLowFreq','number'],['eq','lowQ','EqLowQ','number'],
  ['eq','midGain','EqMidGain','number'],['eq','midFreq','EqMidFreq','number'],['eq','midQ','EqMidQ','number'],
- ['eq','highGain','EqHighGain','number'],['eq','highFreq','EqHighFreq','number']
+ ['eq','highGain','EqHighGain','number'],['eq','highFreq','EqHighFreq','number'],['eq','highQ','EqHighQ','number']
 ]);
 const fieldsOf=part=>FIELDS.filter(([effect])=>part!=='master'||MASTER_EFFECTS.includes(effect));
 

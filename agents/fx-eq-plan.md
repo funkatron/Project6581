@@ -12,9 +12,9 @@ Each chain (Synth and Drums) gets one EQ with a low shelf, a sweepable mid bell 
 
 |  |  |
 | --- | --- |
-| **Controls** | 7 per chain, plus on/off. On the panel: Low, Mid and High gain. In the ADV pop-up: the same three gains (since 2026-12-25), Low Hz, Mid Hz, Mid Q and High Hz. |
+| **Controls** | 9 per chain, plus on/off. On the panel: Low, Mid and High gain. In the ADV pop-up: the same three gains, and Hz and Q for each band (Low Q and High Q since 2026-12-25). |
 | **Fit aids** | A curve display, a spectrum overlay of both chains, band Listen, and Fit (it analyses both chains and suggests settings). |
-| **Cost** | Three biquad filters per chain. 0 ms of added delay. Switched off, it is out of the signal path. |
+| **Cost** | Seven biquad filters per chain (three bands, and two for each shelf's Q). 0 ms of added delay. Switched off, it is out of the signal path. |
 | **Saved** | Synth EQ with the preset. Drums EQ with the kit, and so with grooves and presets that carry drums. |
 | **Status** | Built. Device checks and the by-ear tuning of Fit are open. |
 
@@ -471,7 +471,10 @@ export const FX_EQ_SECTION = Object.freeze({key:'eq', title:'EQ', short:'EQ', en
 
 - **Opening:** the ADVANCED button opens it with the shared pop-up of step E5, `openPopup({anchor, title, tabs, body, onClose})`. It is black, like every pop-up. The title is “Synth EQ · Advanced” or “Drums EQ · Advanced”.
 - **BANDS tab:** a large curve (330 x 180) with the spectra, and four vertical faders: LOW Hz, MID Hz, MID Q and HIGH Hz, each group under its band label. Hold a band label to Listen here too. Gain stays on the panel.
-  - **Changed 2026-12-25 (Edward):** Gain is here as well, first in each band group, because setting a band meant going back and forth to the panel. The real `#fx…Gain` ranges stay on the panel; the pop-up's faders are twins that write to them (`mountTwinFader` in `src/ui2/fx-eq-view.js`). The curve and the pop-up's body are 385 wide for the seven faders.
+  - **Changed 2026-12-25 (Edward):** Gain is here as well, first in each band group, because setting a band meant going back and forth to the panel. The real `#fx…Gain` ranges stay on the panel; the pop-up's faders are twins that write to them (`mountTwinFader` in `src/ui2/fx-eq-view.js`). 
+  - **Changed 2026-12-25 (Edward): the dots of the large curve can be dragged**, sideways for Hz and up and down for Gain (`mountEqDots`). For that, each dot in the large curve sits at its band's own Gain, not on the summed curve; in the mini curve the dots stay on the curve. Only on BANDS.
+  - **Changed 2026-12-25 (Edward): Low Q and High Q**, 0.3 to 2, default 0.7. A `BiquadFilterNode` shelf ignores its Q, so each shelf is followed by two `peaking` nodes that turn it into exactly the shelf with that Q (`shelfQBells` in `src/fx-eq-curve.js` has the maths). At the default both are flat, and an EQ saved before this has no `lowQ` or `highQ` and sounds the same. An older build that loads a newer file ignores the two fields. At +12 dB a Q of 2 goes 4.6 dB past the gain and dips 4.6 dB on the other side. When Fit suggests a shelf it sets that shelf's Q to the default.
+  - The curve and the pop-up's body are 475 wide for the nine faders.
 - **FIT tab:** the large curve with the suggestion as a dashed red line, LISTEN AGAIN (4 s), the reasons, APPLY and CANCEL. After APPLY, UNDO until the next edit.
 - **Placement (Edward, 2026-12-22):** anchored to the EQ section, opening downward. It must never extend past the bottom or any other edge of the app’s viewport. After layout it is measured against the v2 shell’s scaled viewport, not `window`, and shifted up, then left or right, until it fits. If it cannot fit, it goes to the top of the viewport and its body scrolls, while the tabs and the close button stay visible. It is placed again on resize, on orientation change and when the keyboard drawer goes Slim or Full. The Drums EQ, the lowest one, is the case to test.
 - **Closing:** the shared close button, Escape, or a tap outside. Focus returns to ADVANCED.

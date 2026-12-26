@@ -9,7 +9,7 @@
  */
 
 import {BUS_OUTPUT_GAIN_DB} from './fx-chains.js?v=__BUILD_ID__';
-import {EQ_BANDS,EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
+import {EQ_BANDS,EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 import {eqResponseDb} from './fx-eq-curve.js?v=__BUILD_ID__';
 
 /** One-third-octave centres, in Hz. */
@@ -131,7 +131,8 @@ export function suggestEqFit(target,other,currentEq){
  const put=(band,hz,db,q=null)=>{
   eq[band+'Freq']=snap(HZ_RANGE[band],hz);
   eq[band+'Gain']=snap(EQ_GAIN_DB,db);
-  if(q!==null)eq.midQ=snap(EQ_MID_Q,q);
+  // A shelf is suggested as a plain one: its rules count on where a plain shelf reaches its full gain.
+  eq[band+'Q']=band==='mid'?snap(EQ_MID_Q,q):EQ_SHELF_Q.default;
   set[band]={band,hz:eq[band+'Freq'],db:eq[band+'Gain']};
  };
 

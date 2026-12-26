@@ -62,7 +62,7 @@ for (const engine of engines) {
       if (drawer === 'Slim') await page.locator('#ui2SlimToggle').click();
       for (const chain of ['synth', 'drums']) {
         await eqAdvanced(chain).click();
-        assert.deepEqual(await eqPop(), { inside: true, faders: 7, curve: true }, chain + ' EQ pop-up, keyboard ' + drawer);
+        assert.deepEqual(await eqPop(), { inside: true, faders: 9, curve: true }, chain + ' EQ pop-up, keyboard ' + drawer);
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.ss-pop').count(), 0, chain + ' EQ pop-up closes on Esc');
         assert.equal(await eqAdvanced(chain).evaluate(node => node === document.activeElement), true, 'focus back on ADV');
@@ -124,6 +124,16 @@ for (const engine of engines) {
       return [twin.value, document.getElementById('fxEqLowGain').value].map(Number);
     });
     assert.deepEqual(gains, [-6, -6], 'Low Gain in the pop-up moves Low on the panel');
+    // The large curve's dots are handles: the Mid dot (2000 Hz, 0 dB) dragged up and to the right.
+    const curveBox = await page.locator('.ss-pop canvas.ss-eq__curve--large').boundingBox();
+    const eqX = hz => curveBox.x + curveBox.width * Math.log10(hz / 20) / 3, eqY = db => curveBox.y + curveBox.height * (15 - db) / 30;
+    await page.mouse.move(eqX(2000), eqY(0));
+    await page.mouse.down();
+    await page.mouse.move(eqX(3000), eqY(3), { steps: 4 });
+    await page.mouse.move(eqX(4000), eqY(6), { steps: 4 });
+    await page.mouse.up();
+    const [midHz, midDb] = await page.evaluate(() => ['fxEqMidFreq', 'fxEqMidGain'].map(id => Number(document.getElementById(id).value)));
+    assert.ok(Math.abs(midHz - 4000) < 100 && Math.abs(midDb - 6) <= 0.5, 'the Mid dot was dragged to ' + midHz + ' Hz, ' + midDb + ' dB');
     await page.keyboard.press('Escape');
     await page.locator('#tabVoice').click();
     // U11: the redesigned interface only. LFOs are part of SYNTH; there is no LFOs tab.

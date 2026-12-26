@@ -1,16 +1,17 @@
 // The EQ section's own parts on the FX page (agents/fx-eq-plan.md, E6 to E10): the ADV button in
 // the section's header, the pop-up it opens with the bands' Gain, Hz and Q faders, the EQ's curve, small
 // in the section and large in the pop-up, over the spectrum of both chains, and band Listen: the
-// band names are buttons to press and hold. The three gain faders are on the panel, where
+// band names are buttons to press and hold. The dots of the large curve can be dragged: sideways for
+// Hz, up and down for Gain (Edward, 2026-12-25). The three gain faders are on the panel, where
 // page-fx.js mounts them, and the pop-up has a second set (Edward, 2026-12-25). The pop-up's second tab is Fit: it listens to both chains and suggests settings
 // for this chain's EQ. Nothing changes until APPLY.
 //
-// The app reads every native input by id from the document, so the four ranges never leave the
+// The app reads every native input by id from the document, so the six Hz and Q ranges never leave the
 // page: the pop-up's body is built once and waits in a hidden holder inside the section. Opening
 // moves the body into the pop-up, and closing moves it back.
 import {MASTER_FX_RANGE_FORMATS} from '../master-fx-format.js?v=__BUILD_ID__';
-import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../fx-eq.js?v=__BUILD_ID__';
-import {eqResponseDb,logFrequencies,xAtHz,yAtDb} from '../fx-eq-curve.js?v=__BUILD_ID__';
+import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../fx-eq.js?v=__BUILD_ID__';
+import {dbAtY,eqResponseDb,hzAtX,logFrequencies,xAtHz,yAtDb} from '../fx-eq-curve.js?v=__BUILD_ID__';
 import {FIT_BANDS_HZ,createFitCapture,fitSuggestion} from '../fx-eq-fit.js?v=__BUILD_ID__';
 import {eqEngine,onEqEngine} from '../fx-eq-engine.js?v=__BUILD_ID__';
 import {setControlChecked,setControlValue} from '../ui-control.js?v=__BUILD_ID__';
@@ -49,13 +50,17 @@ const TEXT=Object.freeze({
  })
 });
 /** What a double-tap on each fader returns it to. */
-const DEFAULTS=Object.freeze({EqLowFreq:EQ_LOW_HZ.default,EqMidFreq:EQ_MID_HZ.default,EqMidQ:EQ_MID_Q.default,EqHighFreq:EQ_HIGH_HZ.default});
+const DEFAULTS=Object.freeze({EqLowFreq:EQ_LOW_HZ.default,EqLowQ:EQ_SHELF_Q.default,EqMidFreq:EQ_MID_HZ.default,EqMidQ:EQ_MID_Q.default,EqHighFreq:EQ_HIGH_HZ.default,EqHighQ:EQ_SHELF_Q.default});
 
 /** The eq object's fields and the controls they are read from. */
-const EQ_FIELDS=Object.freeze({lowGain:'EqLowGain',lowFreq:'EqLowFreq',midGain:'EqMidGain',midFreq:'EqMidFreq',midQ:'EqMidQ',highGain:'EqHighGain',highFreq:'EqHighFreq'});
+const EQ_FIELDS=Object.freeze({lowGain:'EqLowGain',lowFreq:'EqLowFreq',lowQ:'EqLowQ',midGain:'EqMidGain',midFreq:'EqMidFreq',midQ:'EqMidQ',highGain:'EqHighGain',highFreq:'EqHighFreq',highQ:'EqHighQ'});
 const EQ_ENABLED_ID='EqEnabled';
 /** The fields Fit may set in each band. */
-const BAND_FIELDS=Object.freeze({low:['lowGain','lowFreq'],mid:['midGain','midFreq','midQ'],high:['highGain','highFreq']});
+const BAND_FIELDS=Object.freeze({low:['lowGain','lowFreq','lowQ'],mid:['midGain','midFreq','midQ'],high:['highGain','highFreq','highQ']});
+/** Each band's Hz range, for a dragged dot. */
+const HZ_RANGE=Object.freeze({low:EQ_LOW_HZ,mid:EQ_MID_HZ,high:EQ_HIGH_HZ});
+/** How near a press must be to a dot of the large curve to take hold of it, in CSS px. */
+const DOT_REACH=28;
 /** The chain Level controls: Fit compares the chains as they are heard. */
 const LEVEL_ID=Object.freeze({synth:'fxSynthLevel',drums:'fxDrumsLevel'});
 /** Fit's suggested curve: dashes and gaps, in CSS px. */
@@ -102,10 +107,11 @@ export function readEq(chain,$){
 
 /**
  * Draws one chain's EQ curve on a canvas: a log axis from 20 Hz to 20 kHz, the curve, and one dot
- * per band at the band's Hz. Behind it, while there is one, the spectrum: this chain's filled, the
- * other chain's as a line. Display only: nothing on it can be pressed or dragged.
+ * per band at the band's Hz: on the curve in the mini one, and at the band's own Gain in the large
+ * one, where mountEqDots() makes them handles. Behind it, while there is one, the spectrum: this chain's filled, the
+ * other chain's as a line.
  *
- * It redraws when one of the chain's eight EQ controls changes, when the canvas changes size, and
+ * It redraws when one of the chain's EQ controls changes, when the canvas changes size, and
  * on refresh() (page-fx.js calls that after a preset load). paint() draws again with the size,
  * colours and curve of the last refresh, for the spectrum's loop: it reads no layout and no style.
  * Colours come from the canvas's CSS: `color` for the curve, --eq-dot for the dots, --eq-grid for
@@ -127,7 +133,7 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
  let overlay=null;
  function respond(rate){
   const {eq}=drawing;
-  response={rate,curve:eqResponseDb(eq,frequencies,rate),dots:eqResponseDb(eq,drawing.dotsHz,rate)};
+  response={rate,curve:eqResponseDb(eq,frequencies,rate),dots:drawing.mini?eqResponseDb(eq,drawing.dotsHz,rate):[eq.lowGain,eq.midGain,eq.highGain]};
  }
  function draw(){
   drawing=null;
@@ -208,7 +214,7 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   context.fillStyle=colours.dot;
   dotsHz.forEach((hz,i)=>{
    context.beginPath();
-   context.arc(xAtHz(hz,width),y(response.dots[i]),mini?2.5:4,0,2*Math.PI);
+   context.arc(xAtHz(hz,width),y(response.dots[i]),mini?2.5:7,0,2*Math.PI);
    context.fill();
    context.stroke();
   });
@@ -257,6 +263,57 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
  spectrum?.add(curve);
  refresh();
  return curve;
+}
+
+/**
+ * Makes the large curve's dots handles: a drag moves the band's Hz sideways and its Gain up and
+ * down, as the same `input` and `change` events its faders send. A press takes the nearest dot
+ * within DOT_REACH and keeps the distance to it, so the dot does not jump under the finger. The
+ * faders do the same from the keyboard. `enabled()` false (the FIT tab) leaves the curve alone.
+ */
+function mountEqDots(canvas,{chain,$,enabled}){
+ let drag=null;
+ const range=(band,part)=>$(chain.prefix+EQ_FIELDS[band+part]);
+ const place=event=>{const box=canvas.getBoundingClientRect();return {x:event.clientX-box.left,y:event.clientY-box.top,width:box.width,height:box.height}};
+ function dotAt({x,y,width,height}){
+  let best=null;
+  for(const band of Object.keys(HZ_RANGE)){
+   const dx=xAtHz(Number(range(band,'Freq').value),width)-x,dy=yAtDb(Number(range(band,'Gain').value),height,CURVE_RANGE_DB)-y,far=Math.hypot(dx,dy);
+   if(far<=DOT_REACH&&(!best||far<best.far))best={band,dx,dy,far};
+  }
+  return best;
+ }
+ function write(input,value,{min,max,step}){
+  const next=Math.min(max,Math.max(min,Math.round(value/step)*step));
+  if(Number(input.value)===next)return;
+  setControlValue(input,next,{emitChange:false});
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  drag.moved.add(input);
+ }
+ canvas.addEventListener('pointerdown',event=>{
+  if(drag||event.button>0||!enabled())return;
+  const dot=dotAt(place(event));
+  if(!dot)return;
+  event.preventDefault?.();
+  canvas.setPointerCapture?.(event.pointerId);
+  drag={...dot,id:event.pointerId,moved:new Set()};
+  canvas.classList.add('is-dragging');
+ });
+ canvas.addEventListener('pointermove',event=>{
+  const at=place(event);
+  if(!drag){canvas.classList.toggle('is-over-dot',enabled()&&Boolean(dotAt(at)));return}
+  if(event.pointerId!==drag.id)return;
+  write(range(drag.band,'Freq'),hzAtX(at.x+drag.dx,at.width),HZ_RANGE[drag.band]);
+  write(range(drag.band,'Gain'),dbAtY(at.y+drag.dy,at.height,CURVE_RANGE_DB),EQ_GAIN_DB);
+ });
+ const end=event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  const {moved}=drag;
+  drag=null;
+  canvas.classList.remove('is-dragging');
+  for(const input of moved)input.dispatchEvent(new Event('change',{bubbles:true}));
+ };
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,end);
 }
 
 /**
@@ -432,13 +489,14 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  holder.hidden=true;
  holder.append(body);
  module.body.append(holder);
- // Only now are the four ranges back in the document, where a curve reads them.
+ // Only now are the ranges back in the document, where a curve reads them.
  const other=FX_CHAINS.find(entry=>entry.key!==chain.key&&entry.key!=='master');
  const curve=canvas=>{
   canvas.style.setProperty('--eq-other-tint','var(--drum-'+other.tint+')');
   return keep(mountEqCurve(canvas,{chain,$,spectrum,win}));
  };
  const curves={mini:mini?curve(mini):null,large:curve(large)};
+ mountEqDots(large,{chain,$,enabled:()=>!bands.hidden});
  let popup=null;
 
  // ── The FIT tab (E10) ──

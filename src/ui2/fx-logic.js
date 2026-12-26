@@ -22,8 +22,9 @@ export const FX_CHAINS=Object.freeze([
  */
 export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:'EQ',enabledId:'EqEnabled',meter:false,top:[],
  faders:[{id:'EqLowGain',label:'Low',band:'low',defaultValue:0},{id:'EqMidGain',label:'Mid',band:'mid',defaultValue:0},{id:'EqHighGain',label:'High',band:'high',defaultValue:0}],
- advanced:[{id:'EqLowFreq',label:'Low Hz',band:'low',curve:'log'},{id:'EqMidFreq',label:'Mid Hz',band:'mid',curve:'log'},
-  {id:'EqMidQ',label:'Mid Q',band:'mid',curve:'log'},{id:'EqHighFreq',label:'High Hz',band:'high',curve:'log'}]});
+ advanced:[{id:'EqLowFreq',label:'Low Hz',band:'low',curve:'log'},{id:'EqLowQ',label:'Low Q',band:'low',curve:'log'},{id:'EqMidFreq',label:'Mid Hz',band:'mid',curve:'log'},
+  {id:'EqMidQ',label:'Mid Q',band:'mid',curve:'log'},{id:'EqHighFreq',label:'High Hz',band:'high',curve:'log'},
+  {id:'EqHighQ',label:'High Q',band:'high',curve:'log'}]});
 
 /**
  * One section per effect. Control ids are what follows the chain's prefix; `format` names the

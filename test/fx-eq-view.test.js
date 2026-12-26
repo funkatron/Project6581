@@ -8,11 +8,12 @@ import {mountFader} from '../src/ui2/fader.js';
 import {setEqEngine} from '../src/fx-eq-engine.js?v=__BUILD_ID__';
 import {createModule} from '../src/ui2/module.js';
 import {FX_CHAINS,FX_EQ_SECTION} from '../src/ui2/fx-logic.js';
-import {EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../src/fx-eq.js';
+import {EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
+import {xAtHz,yAtDb} from '../src/fx-eq-curve.js';
 import {FIT_BANDS_HZ} from '../src/fx-eq-fit.js';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const RANGES={EqLowFreq:EQ_LOW_HZ,EqMidFreq:EQ_MID_HZ,EqMidQ:EQ_MID_Q,EqHighFreq:EQ_HIGH_HZ};
+const RANGES={EqLowFreq:EQ_LOW_HZ,EqLowQ:EQ_SHELF_Q,EqMidFreq:EQ_MID_HZ,EqMidQ:EQ_MID_Q,EqHighFreq:EQ_HIGH_HZ,EqHighQ:EQ_SHELF_Q};
 const ADVANCED_IDS=FX_EQ_SECTION.advanced.map(item=>item.id);
 const chains=FX_CHAINS.filter(chain=>chain.key!=='master');
 
@@ -80,7 +81,7 @@ test('EQ pop-up body: Gain, Hz and Q faders, grouped by band, with the EQ\'s own
  for(const chain of chains){
   const {doc,eq,kept}=mounted(chain);
   assert.deepEqual(Object.keys(eq.faders),ADVANCED_IDS);
-  assert.equal(kept.length,10,'page-fx.js refreshes the seven faders, the two curves and Fit\'s Undo after a preset load');
+  assert.equal(kept.length,12,'page-fx.js refreshes the nine faders, the two curves and Fit\'s Undo after a preset load');
   for(const id of ADVANCED_IDS){
    const {input}=eq.faders[id],range=RANGES[id];
    assert.equal(input.id,chain.prefix+id);
@@ -90,7 +91,7 @@ test('EQ pop-up body: Gain, Hz and Q faders, grouped by band, with the EQ\'s own
   }
   const groups=eq.body.find(node=>node.classList.contains('ss-eq-adv__bands')).children;
   assert.deepEqual(groups.map(group=>group.dataset.band),['low','mid','high']);
-  assert.deepEqual(groups.map(group=>group.findAll(node=>node.type==='range').length),[2,3,2]);
+  assert.deepEqual(groups.map(group=>group.findAll(node=>node.type==='range').length),[3,3,3]);
   assert.ok(groups.every(group=>group.getAttribute('role')==='group'&&group.getAttribute('aria-label')));
   for(const {id,band} of FX_EQ_SECTION.faders){
    const native=doc.getElementById(chain.prefix+id),twin=eq.twins[band].input;
@@ -120,7 +121,50 @@ test('EQ pop-up Gain: a move is an edit of the real control, and the real contro
  }
 });
 
-test('EQ pop-up: the four inputs are found by id before it opens, while it is open and after it closes',()=>{
+test('EQ curve: a dot is dragged sideways for Hz and up or down for Gain, as edits of the real controls',()=>{
+ for(const chain of chains){
+  const {doc,eq}=mounted(chain),canvas=eq.curves.large.element,{width,height}=canvas.rect,heard=[];
+  const input=name=>doc.getElementById(chain.prefix+name),value=name=>Number(input(name).value);
+  for(const name of ['EqMidFreq','EqMidGain','EqLowGain'])for(const type of ['input','change'])input(name).addEventListener(type,()=>heard.push(type+' '+name));
+  const at=(hz,db)=>({clientX:xAtHz(hz,width),clientY:yAtDb(db,height,15),pointerId:7,button:0});
+  // Pressed a little off the dot: it keeps that distance and does not jump.
+  const press=at(1000,0);press.clientX+=5;press.clientY-=4;
+  assert.equal(fire(canvas,'pointerdown',press).defaultPrevented,true);
+  assert.deepEqual(heard,[],'a press alone changes nothing');
+  const move=at(2500,-6);move.clientX+=5;move.clientY-=4;
+  fire(canvas,'pointermove',{...move,pointerId:9});
+  assert.deepEqual(heard,[],'another finger does not move it');
+  fire(canvas,'pointermove',move);
+  assert.deepEqual([value('EqMidFreq'),value('EqMidGain')],[2500,-6]);
+  assert.equal(eq.twins.mid.input.value,'-6','the fader under it follows');
+  fire(canvas,'pointermove',at(20,40));
+  assert.deepEqual([value('EqMidFreq'),value('EqMidGain')],[EQ_MID_HZ.min,12],'held inside the band\'s own range');
+  assert.ok(heard.every(entry=>entry.startsWith('input')));
+  fire(canvas,'pointerup',move);fire(canvas,'lostpointercapture',move);
+  assert.deepEqual(heard.filter(entry=>entry.startsWith('change')).sort(),['change EqMidFreq','change EqMidGain'],'one change each at the end');
+  fire(canvas,'pointermove',at(5000,3));
+  assert.equal(value('EqMidGain'),12,'let go is let go');
+  assert.deepEqual([value('EqLowGain'),value('EqHighGain')],[0,0]);
+ }
+});
+
+test('EQ curve: a press away from the dots, with another button, or on the FIT tab moves nothing',()=>{
+ const chain=chains[0],{doc,eq}=mounted(chain),canvas=eq.curves.large.element,{width,height}=canvas.rect;
+ const gain=doc.getElementById(chain.prefix+'EqMidGain'),drag=(from,button=0)=>{
+  const at=db=>({clientX:xAtHz(1000,width),clientY:yAtDb(db,height,15),pointerId:1,button});
+  fire(canvas,'pointerdown',at(from));fire(canvas,'pointermove',at(from-3));fire(canvas,'pointerup',at(from-3));
+  return gain.value;
+ };
+ assert.equal(drag(14),'0','too far from the dot');
+ assert.equal(drag(0,2),'0','the right button');
+ fire(eq.button,'click');
+ eq.body.find(node=>node.classList.contains('ss-eq-adv__bands')).hidden=true;
+ assert.equal(drag(0),'0','the FIT tab');
+ eq.body.find(node=>node.classList.contains('ss-eq-adv__bands')).hidden=false;
+ assert.equal(drag(0),'-3','and back on BANDS it moves');
+});
+
+test('EQ pop-up: the inputs are found by id before it opens, while it is open and after it closes',()=>{
  for(const chain of chains){
   const {doc,module,eq}=mounted(chain);
   assert.equal(eq.holder.hidden,true);
@@ -230,7 +274,7 @@ test('EQ curves: mounted while the page is still being built outside the documen
  let eq;
  assert.doesNotThrow(()=>{eq=mountEqSection({chain,module,top,gains,$,doc,win:{}})});
  const {mini,large}=eq.curves;
- assert.equal(Object.keys(eq.faders).length,4,'the Hz and Q faders were still found');
+ assert.equal(Object.keys(eq.faders).length,6,'the Hz and Q faders were still found');
  assert.deepEqual(Object.keys(eq.twins),['low','mid','high'],'and the pop-up has its Gain faders');
  assert.equal(mini.element.paths+large.element.paths,0,'nothing to draw from yet');
  doc.body.append(page);

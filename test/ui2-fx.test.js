@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
 import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
-import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q} from '../src/fx-eq.js';
+import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
 import {DEFAULT_FX_ORDER,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -92,7 +92,7 @@ test('controls ⇄ chains: the page starts at the defaults, and a written chain 
  next.master.limiter={enabled:true,input:3,ceiling:-1,release:200};
  next.master.level=1.5;
  next.synth.phaser.stereo=true;
- next.synth.eq={enabled:true,lowGain:-3,lowFreq:90,midGain:-4.5,midFreq:2500,midQ:2.5,highGain:1.5,highFreq:8000};
+ next.synth.eq={enabled:true,lowGain:-3,lowFreq:90,lowQ:1.4,midGain:-4.5,midFreq:2500,midQ:2.5,highGain:1.5,highFreq:8000,highQ:0.4};
  next.drums.eq={...next.drums.eq,enabled:true,highGain:-6};
  for(const part of ['synth','drums','master'])writeFxPartDom($,part,next[part]);
  assert.deepEqual(validateFxChains(readFxChainsDom($)),next);
@@ -147,7 +147,7 @@ test('wiring: the studio sends chains and mutes; the page and the drawer share o
 
 test('EQ controls: both chains have them in the store, the master stage has none, and each fader has its text',()=>{
  const $=fakeDom(),ranges=[...FX_EQ_SECTION.faders,...FX_EQ_SECTION.advanced];
- assert.equal(ranges.length,7);
+ assert.equal(ranges.length,9);
  for(const prefix of ['fx','fxDrums']){
   assert.equal(controls.find(c=>c.id===prefix+FX_EQ_SECTION.enabledId).type,'checkbox');
   for(const item of ranges)assert.equal(controls.find(c=>c.id===prefix+item.id).type,'range',prefix+item.id);
@@ -175,7 +175,7 @@ test('level meters: only the compressor and the limiter show one after the effec
 test('EQ controls: each range in index.html matches the EQ\'s own range, step and default',()=>{
  const tagOf=id=>new RegExp('<input id="'+id+'"[^>]*>').exec(fxPanel)[0];
  const attr=(tag,name)=>Number(new RegExp('\\b'+name+'="([^"]+)"').exec(tag)[1]);
- const expected={EqLowGain:EQ_GAIN_DB,EqMidGain:EQ_GAIN_DB,EqHighGain:EQ_GAIN_DB,EqLowFreq:EQ_LOW_HZ,EqMidFreq:EQ_MID_HZ,EqHighFreq:EQ_HIGH_HZ,EqMidQ:EQ_MID_Q};
+ const expected={EqLowGain:EQ_GAIN_DB,EqMidGain:EQ_GAIN_DB,EqHighGain:EQ_GAIN_DB,EqLowFreq:EQ_LOW_HZ,EqMidFreq:EQ_MID_HZ,EqHighFreq:EQ_HIGH_HZ,EqMidQ:EQ_MID_Q,EqLowQ:EQ_SHELF_Q,EqHighQ:EQ_SHELF_Q};
  for(const prefix of ['fx','fxDrums'])for(const [id,range] of Object.entries(expected)){
   const tag=tagOf(prefix+id);
   assert.deepEqual({min:attr(tag,'min'),max:attr(tag,'max'),step:attr(tag,'step'),value:attr(tag,'value')},{min:range.min,max:range.max,step:range.step,value:range.default},prefix+id);
