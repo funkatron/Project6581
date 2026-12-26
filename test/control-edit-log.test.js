@@ -37,7 +37,7 @@ test('old edits are let go, so a long session does not grow the log',()=>{
 });
 
 test('watch: input and change events are noted by the control\'s id, or its own label, and never its value',()=>{
- const doc=new EventTarget(),lines=[],log=createControlEditLog({now:()=>0,trace:(type,details)=>lines.push(details)});
+ const doc=new globalThis.EventTarget(),lines=[],log=createControlEditLog({now:()=>0,trace:(type,details)=>lines.push(details)});
  log.watch(doc);
  const fire=(type,target)=>{const event=new Event(type);Object.defineProperty(event,'target',{value:target});doc.dispatchEvent(event)};
  const label=text=>({value:'typed text',getAttribute:name=>name==='aria-label'?text:null});
