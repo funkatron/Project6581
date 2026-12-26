@@ -93,48 +93,94 @@ export function mountKeyboard(deps){
  const {$,keys,names,keyboardState,traceInput,panic,restartGenerators,gameEnabled,latchOn,isSeqPreview,
   pitchInScale=()=>true,getArpKeyVisual,transport,
   // Prefs → On-screen keyboard velocity (pointer and computer keys).
-  keyboardVelocity=()=>FULL_VELOCITY}=deps;
+  keyboardVelocity=()=>FULL_VELOCITY,
+  // After the keys are named for another octave: the studio moves what it marks on them.
+  octaveChanged=()=>{},
+  doc=globalThis.document,win=globalThis.window}=deps;
  const {keyDown,keyUp,flushQueuedKeys,clearQueuedKeys}=createKeyGesture(deps);
  const MIN_OCTAVE=0,MAX_OCTAVE=7;
- const compactKeyboard=()=>matchMedia('(max-width:900px), (max-height:620px)').matches;
+ const compactKeyboard=()=>win.matchMedia('(max-width:900px), (max-height:620px)').matches;
+ /** Keys under a finger, and computer keys held down, each with the note it started: a release ends that note, whatever the key is named by then. */
+ const underFinger=new Map(),typed=new Map();
+ const keyClass=note=>'key'+(names[note%12].includes('♯')?' black':'')+(pitchInScale(note)?' scale-in':' scale-out');
+ function nameKey(key,note){
+  key.dataset.note=String(note);
+  key.textContent=names[note%12]+(Math.floor(note/12)-1);
+  key.setAttribute('aria-label','Play '+key.textContent);
+  keys.set(note,key);
+ }
+ function showOctave(){
+  $('octaveLabel').textContent='C'+keyboardState.octave+'–C'+(keyboardState.octave+(compactKeyboard()?1:2));
+  $('octaveDown').disabled=keyboardState.octave===MIN_OCTAVE;
+  $('octaveUp').disabled=keyboardState.octave===MAX_OCTAVE;
+ }
  /** restartPreview:false when the caller restarts a running Seq preview itself (a preset load carries on from its step). */
  function renderKeyboard({restartPreview=true}={}){
   const resumePreview=restartPreview&&isSeqPreview()&&gameEnabled();
   clearQueuedKeys();panic();
   transport.clearHeld(); // Pointer capture cannot survive keyboard reconstruction.
   if(!latchOn())transport.clearLatched();
-  keys.clear();
+  keys.clear();underFinger.clear();typed.clear();
   $('keyboard').replaceChildren();
   const start=(keyboardState.octave+1)*12;
   const count=compactKeyboard()?13:25;
   for(let i=0;i<count;i++){
    const note=start+i;
-   const key=document.createElement('button');
+   const key=doc.createElement('button');
    key.type='button';
-   const inScale=pitchInScale(note);
-   key.className='key'+(names[note%12].includes('♯')?' black':'')+(inScale?' scale-in':' scale-out');
-   key.dataset.note=String(note);
-   key.textContent=names[note%12]+(Math.floor(note/12)-1);
-   key.setAttribute('aria-label','Play '+key.textContent);
+   key.className=keyClass(note);
+   nameKey(key,note);
    let activePointer=null;
-   key.addEventListener('pointerdown',e=>{if(activePointer!==null)return;e.preventDefault();activePointer=e.pointerId;key.setPointerCapture(e.pointerId);key.classList.add('down');traceInput(note,'pointer','down',()=>keyDown(note,{velocity:keyboardVelocity()}))});
-   const end=e=>{if(activePointer!==e.pointerId)return;activePointer=null;key.classList.remove('down');traceInput(note,'pointer',e.type,()=>keyUp(note))};
+   key.addEventListener('pointerdown',e=>{
+    if(activePointer!==null)return;
+    e.preventDefault();activePointer=e.pointerId;key.setPointerCapture(e.pointerId);key.classList.add('down');
+    // The key's note now: an octave change names the keys again.
+    const pressed=Number(key.dataset.note);
+    underFinger.set(key,pressed);
+    traceInput(pressed,'pointer','down',()=>keyDown(pressed,{velocity:keyboardVelocity()}));
+   });
+   const end=e=>{
+    if(activePointer!==e.pointerId)return;
+    activePointer=null;key.classList.remove('down');
+    const pressed=underFinger.get(key);
+    underFinger.delete(key);
+    if(pressed!==undefined)traceInput(pressed,'pointer',e.type,()=>keyUp(pressed));
+   };
    key.addEventListener('pointerup',end);
    key.addEventListener('pointercancel',end);
    key.addEventListener('lostpointercapture',end);
    $('keyboard').append(key);
-   keys.set(note,key);
   }
-  $('octaveLabel').textContent='C'+keyboardState.octave+'–C'+(keyboardState.octave+(compactKeyboard()?1:2));
-  $('octaveDown').disabled=keyboardState.octave===MIN_OCTAVE;
-  $('octaveUp').disabled=keyboardState.octave===MAX_OCTAVE;
+  showOctave();
   getArpKeyVisual?.().refresh();
   if(resumePreview)restartGenerators();
  }
- $('octaveDown').addEventListener('click',()=>{keyboardState.octave=Math.max(MIN_OCTAVE,keyboardState.octave-1);renderKeyboard()});
- $('octaveUp').addEventListener('click',()=>{keyboardState.octave=Math.min(MAX_OCTAVE,keyboardState.octave+1);renderKeyboard()});
+ /**
+  * Another octave (Edward, 2026-12-26): the keys are named again in place and nothing stops. Held and
+  * latched notes, the arps, the sequence and the drums play on, and a held key still ends the note it
+  * started. The keys are not made again, so a finger keeps its key.
+  */
+ function shiftOctave(delta){
+  const octave=Math.max(MIN_OCTAVE,Math.min(MAX_OCTAVE,keyboardState.octave+delta));
+  if(octave===keyboardState.octave)return;
+  keyboardState.octave=octave;
+  const start=(octave+1)*12,held=new Set(typed.values());
+  keys.clear();
+  [...$('keyboard').children].forEach((key,i)=>{
+   const note=start+i;
+   key.className=keyClass(note);
+   nameKey(key,note);
+   // Down: a finger is on this key, or its note is held from the computer's keys.
+   if(underFinger.has(key)||held.has(note))key.classList.add('down');
+  });
+  showOctave();
+  getArpKeyVisual?.().refresh();
+  octaveChanged();
+ }
+ $('octaveDown').addEventListener('click',()=>shiftOctave(-1));
+ $('octaveUp').addEventListener('click',()=>shiftOctave(1));
  let wasCompact=compactKeyboard();
- window.addEventListener('resize',()=>{const compact=compactKeyboard();if(compact!==wasCompact){wasCompact=compact;renderKeyboard()}});
+ win.addEventListener('resize',()=>{const compact=compactKeyboard();if(compact!==wasCompact){wasCompact=compact;renderKeyboard()}});
  renderKeyboard();
  function setKeyboardVisible(visible){
   if(!visible){
@@ -146,15 +192,33 @@ export function mountKeyboard(deps){
   $('keyboardPanel').classList.toggle('is-collapsed',!visible);
   $('keyboardToggle').setAttribute('aria-expanded',String(visible));
   $('keyboardToggle').textContent=visible?'Hide keyboard ▲':'Show keyboard ▼';
-  try{window.localStorage.setItem('project6581.keyboard-visible',visible?'yes':'no')}catch{}
+  try{win.localStorage.setItem('project6581.keyboard-visible',visible?'yes':'no')}catch{}
  }
  $('keyboardToggle').addEventListener('click',()=>{
   const visible=!$('keyboard').hidden;
   setKeyboardVisible(!visible);
  });
- try{if(window.localStorage.getItem('project6581.keyboard-visible')==='no')setKeyboardVisible(false)}catch{}
+ try{if(win.localStorage.getItem('project6581.keyboard-visible')==='no')setKeyboardVisible(false)}catch{}
  const layout='awsedftgyhujkolp;';
- window.addEventListener('keydown',e=>{if(e.repeat||e.target.matches('input,select,button,textarea,[contenteditable="true"]'))return;const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;const key=keys.get(note);if(key){e.preventDefault();key.classList.add('down');traceInput(note,'keyboard','down',()=>keyDown(note,{velocity:keyboardVelocity()}))}}});
- window.addEventListener('keyup',e=>{const idx=layout.indexOf(e.key.toLowerCase());if(idx>=0){const note=(keyboardState.octave+1)*12+idx;keys.get(note)?.classList.remove('down');if(transport.isHeld(note))traceInput(note,'keyboard','up',()=>keyUp(note));else keyUp(note)}});
+ win.addEventListener('keydown',e=>{
+  if(e.repeat||e.target.matches('input,select,button,textarea,[contenteditable="true"]'))return;
+  const idx=layout.indexOf(e.key.toLowerCase());
+  if(idx<0||typed.has(idx))return;
+  const note=(keyboardState.octave+1)*12+idx,key=keys.get(note);
+  if(!key)return;
+  e.preventDefault();
+  typed.set(idx,note);
+  key.classList.add('down');
+  traceInput(note,'keyboard','down',()=>keyDown(note,{velocity:keyboardVelocity()}));
+ });
+ win.addEventListener('keyup',e=>{
+  const idx=layout.indexOf(e.key.toLowerCase());
+  if(idx<0)return;
+  // The note this key started, not the one it has after an octave change.
+  const note=typed.get(idx)??(keyboardState.octave+1)*12+idx;
+  typed.delete(idx);
+  keys.get(note)?.classList.remove('down');
+  if(transport.isHeld(note))traceInput(note,'keyboard','up',()=>keyUp(note));else keyUp(note);
+ });
  return {flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard};
 }
