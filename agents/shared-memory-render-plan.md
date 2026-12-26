@@ -20,7 +20,8 @@ planned:  worklet <==== shared memory ====> worker
 
 ## Out of scope
 
-- Moving the app to project6581.com. It would also give the headers (Cloudflare `_headers`), but saved sounds belong to the address `funkatron.github.io` and would have to be moved. It is the fallback if the service worker fails; see Risks.
+- **The GitHub Pages address.** It cannot send the headers, and this plan no longer adds a service worker to fake them (decided 2026-12-26, with the choice to host the studio at https://app.project6581.com as well: [docs/cloudflare-app-hosting.md](../docs/cloudflare-app-hosting.md)). There, threaded render keeps using messages, as now.
+- Moving saved sounds from one address to the other. Export and import do it by hand today.
 - The iPad app (Capacitor). Its pages come from `capacitor://localhost`, where these headers are not set. It gets the WebKit change with iPadOS.
 - Any change to the sound, the WASM, or single-thread render.
 
@@ -29,32 +30,33 @@ planned:  worklet <==== shared memory ====> worker
 | # | Fact or assumption | Source |
 | --- | --- | --- |
 | 1 | `SharedArrayBuffer` needs `crossOriginIsolated`: headers COOP `same-origin` and COEP `require-corp` on the page | [web.dev](https://web.dev/articles/coop-coep) |
-| 2 | GitHub Pages cannot send them, but a service worker can add them to its answers | [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) |
+| 2 | GitHub Pages cannot send them. Cloudflare can: `workers/app/_headers` sends both for every file at `app.project6581.com` | [Cloudflare `_headers`](https://developers.cloudflare.com/workers/static-assets/headers/) |
 | 3 | **Safari trap 1:** a `SharedArrayBuffer` sent to an AudioWorklet with `postMessage` arrived as a copy. Only `processorOptions` was fixed, in 2022. So the memory must exist before the node is made | [WebKit 237144](https://bugs.webkit.org/show_bug.cgi?id=237144) |
-| 4 | **Safari trap 2:** with a service worker that adds COEP, module workers started at the same time can fail to load. Start them one after the other | [WebKit 322883](https://bugs.webkit.org/show_bug.cgi?id=322883), open |
+| 4 | Safari trap 2 (module workers failing to load together under a service worker that adds COEP, [WebKit 322883](https://bugs.webkit.org/show_bug.cgi?id=322883)) does **not** apply: there is no service worker. Step 0 still counts the workers that load |  |
 | 5 | The app loads nothing from another address. The one cross-origin call, to `diagnostics.project6581.com`, uses CORS, which COEP allows | Searched `index.html` and `src/` |
 | 6 | Assumed: `Atomics.notify` works inside an AudioWorklet, and `Atomics.wait` inside a worker, in Safari | Step 0 checks it |
 
 ## Step 0. Probe page: is it needed, and does it work? (one pull request, `chore:`)
 
-**Files, all new:** `lab/shared-memory-probe/index.html`, `probe.js`, `probe-worklet.js`, `probe-worker.js`, `sw.js`. No app file changes. `scripts/sid-lab-stage-preview.mjs` already copies `lab/`, so it is on the PR preview. Remove the folder when this plan ends.
+**Files, all new:** `lab/shared-memory-probe/index.html`, `probe.js`, `probe-worklet.js`, `probe-worker.js`. No app file changes. `scripts/sid-lab-stage-preview.mjs` already copies `lab/`, so it deploys with the app. **It must be opened at `https://app.project6581.com/lab/shared-memory-probe/`**, so this step waits for that address to be live; a PR preview on GitHub Pages is not isolated. Remove the folder when this plan ends.
 
 **The page has one button, Run, and a table of results.** Run does this:
 
-1. `navigator.serviceWorker.register('./sw.js')`; reload once when `!crossOriginIsolated`. `sw.js` answers `fetch` with `new Response(r.body,{status,statusText,headers})` with the two headers and `Cross-Origin-Resource-Policy: same-origin` added; `skipWaiting()` on install, `clients.claim()` on activate.
+1. Reads `crossOriginIsolated`. When it is false the page says so, names the address above, and runs only the Messages test.
 2. **Messages:** a worker answers numbered `MessagePort` messages from the worklet. The page blocks itself for 100 ms, twice a second, for 10 s (`while(performance.now()<end);`). The worklet posts the longest wait for an answer, in ms.
 3. **Shared memory:** the same 10 s, with an `Int32Array` on a `SharedArrayBuffer` passed in `processorOptions`: the worklet does `Atomics.store` and `Atomics.notify`, the worker `Atomics.wait` and `Atomics.store`.
-4. **Six module workers**, started together and then one after the other: how many loaded.
+4. **Six module workers**, started together: how many loaded.
 
-**Results shown:** Safari version, `crossOriginIsolated`, longest wait for each way, workers loaded for each way.
+**Results shown:** Safari version, `crossOriginIsolated`, longest wait for each way, workers loaded.
 
-**Done when:** in headless Chrome the page shows `crossOriginIsolated: true` and a shared-memory wait under 10 ms, and Edward has run it on the iPad from a preview.
+**Done when:** in headless Chrome the page shows `crossOriginIsolated: true` and a shared-memory wait under 10 ms, and Edward has run it on the iPad at the address above.
 
 | Result on the iPad | Then |
 | --- | --- |
 | Messages under 20 ms | Safari has the fix. **Stop: this plan is not needed** |
 | Messages near 100 ms, shared under 10 ms | Build steps 1 to 4 |
-| Shared memory fails, or the page is not isolated | Stop. Look at Cloudflare hosting, or wait for Safari |
+| Shared memory fails | Stop. Wait for Safari |
+| The page is not isolated | Check `curl -sI https://app.project6581.com/` for the two headers (`workers/app/_headers`) |
 
 ## Step 1. The ring (one pull request, `chore:`; nothing uses it yet)
 
@@ -105,7 +107,7 @@ Start each part on an 8-byte boundary. The slot of block `b` is `b % RING_SLOTS`
 2. **`src/sid-render-worker.js`**: the `init` message may hold `{ring,index}` in place of `port`. After `ready`, loop: `next()`, `applyThreadOps`, `sid_render_range`, `finish`. The loop blocks this worker's event loop; that is fine, it gets no more messages. An error: `fail()`, then `self.postMessage({type:'error',…})`.
 3. **`src/create-residfp-audio.js`**
    - `const shared=threadedRender&&globalThis.crossOriginIsolated===true`. Make the ring **before** `new AudioWorkletNode(context,'residfp-processor',…)` and pass it as `processorOptions:{ring}` (trap 1).
-   - Start shared workers one after the other: `await` each `ready` (trap 2). The `deadline()` around them stays.
+   - Workers start together, as now. The `deadline()` around them stays.
    - Not isolated: `MessagePort`s, exactly as now.
    - `threadInfo` gets `transport:'shared'|'messages'`. It is already in the bundle and in `missedBlocks`.
    - On close: `ring.close()`, then `terminate()` as today.
@@ -122,27 +124,21 @@ Start each part on an 8-byte boundary. The slot of block `b` is `b % RING_SLOTS`
 
 **Done when:** tests pass, and in Chrome, served with the two headers (`serve()` in `scripts/level-survey-lib.mjs` sends them), `threadInfo.transport` is `shared` and a page blocked for 100 ms twice a second for 20 s misses no block after the first 5 s. With the headers off, transport is `messages` and sound plays.
 
-## Step 3. Isolate the live page (one pull request, `feat:`)
+## Step 3. The app says which way it runs (in step 2's pull request)
 
-- **New `sw.js`** beside `index.html`, from step 0. It only adds headers: **no caching**, so a deploy shows at once, as now. It answers only same-origin requests.
-- **New `src/isolation.js`**: `ensureIsolation({win,nav,storage})`, called first in `src/studio-bootstrap.js`.
-  - Does nothing unless threaded render is on (`readThreadedRender().enabled`), so nobody else gets a service worker.
-  - Does nothing when already isolated, in the iPad app (`Capacitor.isNativePlatform()`), or without `serviceWorker`.
-  - Registers `./sw.js`, then reloads **once**: `sessionStorage['project6581.isolation-reload']='1'`. Still not isolated after that: carry on with messages and trace `isolation-failed`.
-- **Turning threaded render on** needs a reload when the page is not isolated. Ask first, in the settings row, because a reload stops the sound. Turning it off unregisters the service worker at the next start.
-- `scripts/sid-lab-stage-preview.mjs`: copy `sw.js`. A preview in `/pr-N/` gets its own, for its own folder.
-- `apps/desktop/main.cjs`: add the two headers in `protocol.handle`; no service worker there.
+The page is isolated by its address, so there is nothing to load or register.
 
-**Tests, `test/isolation.test.js`:** off by default; one reload and never two; a failed registration still starts the app; the iPad app is left alone. `scripts/browser-smoke.mjs`: with threaded render saved as on, the page becomes isolated and a note plays.
+- **Settings row for threaded render** (`src/ui2/`, where `readThreadedRender` is shown): when it is on and `crossOriginIsolated` is false in Safari, one line of help says the shared way is at app.project6581.com. No reload.
+- `apps/desktop/main.cjs`: add the two headers in `protocol.handle`, so the desktop app is isolated too.
+- `scripts/browser-smoke.mjs`: its server sends the two headers; with threaded render saved as on, `threadInfo.transport` is `shared` and a note plays.
 
-**Done when:** the smoke test passes in Chromium and WebKit (workflow "Optional browser smoke"), and on a preview Edward's iPad shows `transport: shared` in the bundle.
+**Done when:** the smoke test passes in Chromium and WebKit (workflow "Optional browser smoke"), and the iPad shows `transport: shared` in the bundle at app.project6581.com.
 
-## Step 4. Check on the iPad, and docs (in step 3's pull request)
+## Step 4. Check on the iPad, and docs (in step 2's pull request)
 
 - [ ] Threaded render on, drums and Game Arp, 5 minutes on FX, dragging EQ dots for the last one: `missedBlocks.share` under 0.001 after the first 10 s, and no pops.
-- [ ] Saved patches, kits, grooves and drafts are all there after the reload.
 - [ ] Send to support, exports and WAV recording work.
-- [ ] Threaded render off: no reload, no service worker.
+- [ ] At the GitHub Pages address: `transport: messages`, and sound plays as before.
 - `docs/live-output-diagnostics.md`: the Safari note and `transport`. `ROADMAP.md`: tick the entry.
 
 ## Risks
@@ -150,11 +146,10 @@ Start each part on an 8-byte boundary. The slot of block `b` is `b % RING_SLOTS`
 | Risk | First check | Way out |
 | --- | --- | --- |
 | Safari gets its own fix first | Step 0's "messages" row, on each Safari update | Stop; keep step 0's result in this file |
-| The service worker breaks loading for someone | It runs only for people with threaded render on | A `sw.js` that unregisters itself, shipped the same day |
 | Shared memory is still a copy in the AudioWorklet | Step 0 | Cloudflare hosting would not help; wait for Safari |
-| Isolation by service worker fails in Safari | Step 0 | Host on Cloudflare with `_headers`, with a page that moves saved sounds over |
+| The headers break something at the new address | Step 0, and the checks in `docs/cloudflare-app-hosting.md` | Remove `workers/app/_headers` and deploy; the app runs as on GitHub Pages |
 | Waking six workers each block costs too much on 4 cores | `missedBlocks` with 3 and 6 workers | Make 3 workers the only choice on 4 cores |
 
 ## Size
 
-Four pull requests. Step 0 is small and decides the rest. Steps 1 and 2 are the main work. Step 3 is small but touches how the app loads, so it is checked on every target.
+Three pull requests, after app.project6581.com is live. Step 0 is small and decides the rest. Steps 1 and 2 are the main work; steps 3 and 4 ride with step 2.
