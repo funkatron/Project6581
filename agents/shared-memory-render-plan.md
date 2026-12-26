@@ -38,6 +38,8 @@ planned:  worklet <==== shared memory ====> worker
 
 ## Step 0. Probe page: is it needed, and does it work? (one pull request, `chore:`)
 
+**Built 2026-12-26** (`lab/shared-memory-probe/`). In headless Chrome, isolated: messages 5 ms, shared memory 4 ms, 6 of 6 workers. Waits are wall-clock time taken when the answer arrives, not counted blocks: blocks come in bursts. Not isolated, the page runs the Messages test only, so that half can be run on the iPad at the GitHub Pages address today. The iPad run is still to do.
+
 **Files, all new:** `lab/shared-memory-probe/index.html`, `probe.js`, `probe-worklet.js`, `probe-worker.js`. No app file changes. `scripts/sid-lab-stage-preview.mjs` already copies `lab/`, so it deploys with the app. **It must be opened at `https://app.project6581.com/lab/shared-memory-probe/`**, so this step waits for that address to be live; a PR preview on GitHub Pages is not isolated. Remove the folder when this plan ends.
 
 **The page has one button, Run, and a table of results.** Run does this:
