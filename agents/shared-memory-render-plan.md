@@ -1,6 +1,6 @@
 # Threaded render through shared memory
 
-Status: **step 0 done, 2026-12-26: the plan is worth building** (results under Step 0). Steps 1 to 4 are not built. Edward chose "Plan a real fix" over a warning on Safari.
+Status: **step 0 done, 2026-12-26: the plan is worth building** (results under Step 0). Step 1 is built (`src/sid-shared-ring.js`); steps 2 to 4 are not. Edward chose "Plan a real fix" over a warning on Safari.
 
 ## Goal
 
@@ -102,7 +102,9 @@ Start each part on an 8-byte boundary. The slot of block `b` is `b % RING_SLOTS`
 - `next()` in the worker: while `requested <= done[me]`, `Atomics.wait(requested, seen, 1000)`; returns `{b,ops}`, or null when closed.
 - `finish(b,…)`: write the result, then `Atomics.store(done[me],b+1)`.
 - `result(worker,b)`: null while `Atomics.load(done[worker])<=b`, else views on the slot. No copy, no new arrays per block.
-- `full(b)`: true when some worker has not finished block `b-RING_SLOTS`. Writing `b` would overwrite what that worker still needs.
+- `full(b)`: true when some worker has not finished block `b-RING_SLOTS`. Writing `b` would overwrite what that worker still needs. A worker that called `fail()` is skipped, so its chips go silent and the others keep playing.
+
+**As built:** the ring imports `sid-thread-mix.js`, which gained `wholeOpsLength(ops,limit)` (where an op stream may be cut). The page closes the ring with `ringForWorklet(ring).close()`.
 
 **Tests, `test/sid-shared-ring.test.js`** (Node has `SharedArrayBuffer`): ops and results come back unchanged over 200 blocks, so the slots wrap; a result is null until finished; ops with a fraction (gain -3.5) survive; too many ops spill to the next block in order, with no op split; `full()` with a stopped worker; `close()` ends a waiting `next()`, with a real `worker_threads` worker.
 

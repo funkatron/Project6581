@@ -54,6 +54,18 @@ export function applyThreadOps(e,ops){
  return count;
 }
 
+// How much of an op stream fits in `limit` numbers without cutting an op in two.
+export function wholeOpsLength(ops,limit){
+ if(ops.length<=limit)return ops.length;
+ let length=0;
+ for(;;){
+  const args=OP_ARGS[ops[length]];
+  if(args===undefined)throw Error('Malformed SID thread op at '+length);
+  if(length+1+args>limit)return length;
+  length+=1+args;
+ }
+}
+
 // Copies one instance's bus accumulators into a block-sized Int32Array.
 export function readBusAccumulators(e,frames,target=new Int32Array(BUS_COUNT*frames)){
  for(let bus=0;bus<BUS_COUNT;bus++)

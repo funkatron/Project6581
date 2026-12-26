@@ -8,7 +8,7 @@ const browser=['window','document','navigator','location','performance','console
  'TextDecoder','Worker','MessageChannel','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','PointerEvent','DOMParser',
  'MutationObserver','ResizeObserver','IntersectionObserver','getComputedStyle','matchMedia','localStorage',
  'sessionStorage','crypto','alert','confirm','prompt','globalThis','self','btoa','atob','Image','CSS','Intl',
- 'DataView','ArrayBuffer','SharedArrayBuffer','Float32Array','Int16Array','Uint8Array','Int32Array','Uint32Array',
+ 'DataView','ArrayBuffer','SharedArrayBuffer','Atomics','Float32Array','Int16Array','Uint8Array','Int32Array','Uint32Array',
  'Float64Array','Uint16Array','Int8Array','Map','Set','WeakMap','WeakSet','Promise','Symbol','Proxy','Reflect','BigInt'];
 const worklet=['AudioWorkletProcessor','registerProcessor','sampleRate','currentFrame','currentTime','port'];
 const node=['process','Buffer','__dirname','__filename','global'];
