@@ -68,10 +68,7 @@ export function createDrumsTrimSheet({host,head,$=id=>globalThis.document.getEle
   extras:[el(doc,'span','ss-dsheet__spacer'),help],arrow:true,mount:host,keep:true,outside:'scrim',place,
   focus:()=>range,
   onOpen(){
-   stopLevels=onFxLevels(levels=>{
-    const pre=levels.input?.drums;
-    if(pre)input.set(pre[0],pre[1]);
-   });
+   stopLevels=onFxLevels(levels=>input.set(...levels.drumsInput));
   },
   onClose(){
    stopLevels?.();

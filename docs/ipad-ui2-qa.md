@@ -175,7 +175,8 @@ Open DRUMS.
 - [ ] Faders are clearly taller than before, and taller again with the keyboard slim or hidden. The Drums lane and band are slate blue.
 - [ ] Lists (Mode, Rate) are the same height as the lists on SYNTH. Lane buttons M and S are still easy to hit at their smaller size.
 - [ ] The time under each chain name grows as effects are switched on, and is 0 ms with all off.
-- [ ] Comp and Limiter have a level meter that moves during playback, and Reduction shows them working. Dist, Phaser, Delay and EQ have no meter.
+- [ ] The Master Limiter has the page's only level meter, and it moves during playback. Reduction shows each Comp and Limiter working; its number changes about 4 times a second.
+- [ ] With Threaded render on, drums and the Game Arp playing: switching to FX and staying there brings no pops. In the bundle, `threaded.missingBlocks` hardly grows.
 - [ ] Synth and Drums each show six effects: Dist, Phaser, Delay, EQ, Comp, Limiter. Every fader in the two bands is the same width, and no name or value touches the next one.
 - [ ] EQ: the chip drags to any place like the others, and its box moves with it. With the Synth EQ on, pulling Mid down thins the synth and leaves the drums alone; switching it on and off under a held note makes no click.
 - [ ] EQ, ADV (EQ plan E6): the EQ header reads EQ, ADV, ?. ADV is easy to hit and opens a black pop-up with an arrow pointing at ADV, holding Gain, Hz and Q for each band. The Drums EQ's pop-up is fully on screen with the keyboard open, Full and Slim.

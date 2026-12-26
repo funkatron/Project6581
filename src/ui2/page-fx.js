@@ -2,9 +2,9 @@
 // - Top: a lane per chain (Synth, Drums, Master), tinted like the drum lanes: a level bar
 //   holding the chain's name, mute, solo, then the chain's effects in order as on/off buttons.
 // - Below: a band per chain in the same colour with every effect in view: its lists and
-//   switches, vertical faders and a meter after the effect. Master is at the right. The lane
+//   switches and vertical faders, and one level meter, after the master limiter. Master is at the right. The lane
 //   buttons are the only on/off switches; a switched-off effect's controls are dimmed.
-// Adopts the #fxNatives controls (same nodes, ids and listeners). Levels and the compressor and
+// Adopts the #fxNatives controls (same nodes, ids and listeners). The level and the compressor and
 // limiter Reduction values arrive through fx-levels.js at UI rate.
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
@@ -15,11 +15,11 @@ import {mountLedToggle} from './led-toggle.js?v=__BUILD_ID__';
 import {createModule,tintBackground} from './module.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
 import {meterDisplayFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
-import {onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
+import {createReductionHold,onFxLevels,formatReduction} from '../fx-levels.js?v=__BUILD_ID__';
 import {createInputGroup} from './fx-input.js?v=__BUILD_ID__';
 import {createEqListen,mountEqSection} from './fx-eq-view.js?v=__BUILD_ID__';
 import {createEqSpectrum} from './fx-eq-spectrum.js?v=__BUILD_ID__';
-import {FX_CHAINS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle} from './fx-logic.js?v=__BUILD_ID__';
+import {FX_CHAINS,compactValue,fxChainSections,fxDelayText,fxHasMeter,fxSpokenTitle} from './fx-logic.js?v=__BUILD_ID__';
 import {FX_EFFECTS,placeFxEffect} from '../fx-chains.js?v=__BUILD_ID__';
 import {FX_ORDER_ID,FX_TRIM_ID,readFxOrderDom} from '../fx-chains-dom.js?v=__BUILD_ID__';
 
@@ -224,12 +224,12 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   const trimRange=FX_TRIM_ID[chain.key]?$(FX_TRIM_ID[chain.key]):null;
   let input=null;
   if(trimRange){
-   // Input trim and PRE-FX meter (agents/fx-input-trim-plan.md): under the name, lined up
-   // row for row with the effect faders.
+   // Input trim (agents/fx-input-trim-plan.md): under the name, lined up row for row with the
+   // effect faders. Its PRE-FX meter is in the Drums trim pop-up on DRUMS only.
    side.classList.add('ss-fx-band__side--input');
    const head=el(doc,'div','ss-fx-band__head');
    head.append(...name);
-   input=createInputGroup({chain,range:trimRange,doc,keep});
+   input=createInputGroup({chain,range:trimRange,doc,keep,meter:false});
    side.append(head,input.element);
   }else{
    side.append(...name);
@@ -253,15 +253,13 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
    module.element.classList.add('ss-fx-sec','ss-fx-sec--'+spec.key);
    // pages.css sizes the section from these, so every fader in a band is the same width.
    module.element.style.setProperty('--fx-faders',String(spec.faders.length));
-   module.element.classList.toggle('has-meter',spec.meter!==false);
    row.append(module.element);
    const state=part.sections[spec.key]={module,spec};
    const top=el(doc,'div','ss-fx-top');
    const faders=el(doc,'div','ss-fx-faders');
    const body=el(doc,'div','ss-fx-body');
    body.append(faders);
-   // Only the compressor and the limiter show a level meter after the effect (spec.meter).
-   if(spec.meter!==false){
+   if(fxHasMeter(chain,spec)){
     const meter=createMeter({cells:16,channels:2,label:chain.title+' '+fxSpokenTitle(spec)+' output level, left and right',doc});
     meter.element.classList.add('ss-fx-post');
     body.append(meter.element);
@@ -343,18 +341,16 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
  panel.addEventListener('click',soon);
  $('fxBypass')?.addEventListener('change',soon);
  onPresetState(soon);
+ const reductions=createReductionHold(),outputMeter=parts.master.sections.limiter.meter;
  onFxLevels(levels=>{
   if(levels.split!==split){split=levels.split;refresh()}
+  outputMeter.set(...levels.output.map(meterDisplayFraction));
+  const deepest=reductions.push(levels);
+  if(!deepest)return;
   for(const chain of FX_CHAINS){
-   const source=levels[chain.key];
-   const pre=levels.input?.[chain.key];
-   if(parts[chain.key].input&&pre)parts[chain.key].input.set(pre[0],pre[1]);
    for(const [key,state] of Object.entries(parts[chain.key].sections)){
-    if(!state.meter)continue;
-    const [l,r]=source.post[key]??[0,0];
-    state.meter.set(meterDisplayFraction(l),meterDisplayFraction(r));
     if(!state.reduction)continue;
-    const text=formatReduction(source.reduction[key]);
+    const text=formatReduction(deepest[chain.key][key]);
     if(state.reduction.textContent!==text)state.reduction.textContent=text;
    }
   }

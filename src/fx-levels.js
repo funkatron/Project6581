@@ -1,31 +1,24 @@
 import {OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
-// FX meter levels (E7) from the audio engine to the UI: post-effect stereo peaks for each
-// chain and the master stage, and the compressor and limiter gain reduction (dB).
-export const FX_METER_TAPS=Object.freeze(['distortion','phaser','delay','compressor','limiter']);
-export const MASTER_METER_TAPS=Object.freeze(['compressor','limiter']);
+// FX meter levels (E7) from the audio engine to the UI: the stereo peaks at the two places a meter
+// shows, and the compressor and limiter gain reduction (dB) of each chain and the master stage.
+/** Where the meter worklet listens, in its input order. */
+export const FX_METER_TAPS=Object.freeze(['output','drumsInput']);
 const listeners=new Set();
 
 function reduction(source){
- const r=source?.reduction??{};
- return {compressor:Math.min(0,Number(r.compressor)||0),limiter:Math.min(0,Number(r.limiter)||0)};
+ return {compressor:Math.min(0,Number(source?.compressor)||0),limiter:Math.min(0,Number(source?.limiter)||0)};
 }
-function pairs(peaks,keys){
- const post={};
- keys.forEach((key,i)=>{post[key]=[Number(peaks?.[i*2])||0,Number(peaks?.[i*2+1])||0]});
- return post;
-}
-const chain=source=>({post:pairs(source?.peaks,FX_METER_TAPS),reduction:reduction(source)});
+const pair=value=>[Number(value?.[0])||0,Number(value?.[1])||0];
 /**
- * Turns the worklet's flat peaks into {split, synth, drums, master}: for each chain
- * {post:{effect:[l,r]}, reduction:{compressor,limiter}}; the master stage has the compressor
- * and limiter only. `split` is true while the drums play on their own outputs, where the
- * master stage is skipped.
+ * An `fx-levels` event as {split, output:[l,r], drumsInput:[l,r], synth, drums, master}: `output` is
+ * after the master limiter, `drumsInput` the Drums chain's input after its trim (PRE-FX), and each
+ * stage is {reduction:{compressor,limiter}}. `split` is true while the drums play on their own
+ * outputs, where the master stage is skipped.
  */
 export function fxLevelsFromEvent(event){
- const pair=value=>[Number(value?.[0])||0,Number(value?.[1])||0];
- return {split:event?.split===true,synth:chain(event?.synth),drums:chain(event?.drums),
-  master:{post:pairs(event?.master?.peaks,MASTER_METER_TAPS),reduction:reduction(event?.master)},
-  input:{synth:pair(event?.input?.synth),drums:pair(event?.input?.drums)}};
+ const stage=key=>({reduction:reduction(event?.reduction?.[key])});
+ return {split:event?.split===true,output:pair(event?.output),drumsInput:pair(event?.drumsInput),
+  synth:stage('synth'),drums:stage('drums'),master:stage('master')};
 }
 
 /** PRE-FX meter: 16 cells of 3 dB, from −48 dBFS to 0 dBFS (full scale at the output). */
@@ -59,6 +52,29 @@ export function formatReduction(db){
  return '−'+Math.abs(value).toFixed(1)+' dB';
 }
 
+/** Time between two updates of the Reduction values, in ms. */
+export const REDUCTION_HOLD_MS=250;
+/**
+ * The Reduction values change with every level event, about 30 times a second, and new text makes the
+ * browser lay the page out again: that took more of the main thread than anything else on the FX page.
+ * `push(levels, now)` returns the deepest reductions since the last ones it returned, as
+ * {synth, drums, master} of {compressor, limiter}, at most once every REDUCTION_HOLD_MS; else null.
+ */
+export function createReductionHold(){
+ let held=null,shownAt=-Infinity;
+ return {push(levels,now=performance.now()){
+  const deepest={};
+  for(const stage of ['synth','drums','master']){
+   const next=levels[stage].reduction,before=held?.[stage];
+   deepest[stage]={compressor:Math.min(next.compressor,before?.compressor??0),limiter:Math.min(next.limiter,before?.limiter??0)};
+  }
+  held=deepest;
+  if(now-shownAt<REDUCTION_HOLD_MS)return null;
+  shownAt=now;held=null;
+  return deepest;
+ }};
+}
+
 export function onFxLevels(listener){
  listeners.add(listener);
  return ()=>listeners.delete(listener);
@@ -69,15 +85,8 @@ export function publishFxLevels(event){
  for(const listener of listeners)listener(levels);
 }
 
-/**
- * The meter worklet's peaks as an `fx-levels` event: the Synth chain's taps, the Drums chain's
- * and the master stage's two, each with its gain reduction.
- */
-export function fxLevelsEvent(peaks,taps,split,synthReduction,drumsReduction,masterReduction){
- const width=taps*2;
- return {type:'fx-levels',split:Boolean(split),
-  synth:{peaks:peaks.subarray(0,width),reduction:synthReduction},
-  drums:{peaks:peaks.subarray(width,width*2),reduction:drumsReduction},
-  master:{peaks:peaks.subarray(width*2,width*2+4),reduction:masterReduction},
-  input:{synth:peaks.subarray(width*2+4,width*2+6),drums:peaks.subarray(width*2+6,width*2+8)}};
+/** The meter worklet's peaks (FX_METER_TAPS, stereo pairs) as an `fx-levels` event, with the gain reductions. */
+export function fxLevelsEvent(peaks,split,reduction){
+ const at=name=>{const i=FX_METER_TAPS.indexOf(name)*2;return peaks.subarray(i,i+2)};
+ return {type:'fx-levels',split:Boolean(split),output:at('output'),drumsInput:at('drumsInput'),reduction};
 }
