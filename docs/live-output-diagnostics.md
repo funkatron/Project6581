@@ -78,6 +78,10 @@ On Raiden with drums and an arp: at 11 ms, a lot more popping than at 21 ms with
 - Polish: detect a sustained clock shortfall and suggest threaded render, showing the added latency.
 - Why overload produces total silence rather than crackle in Chrome on Linux is not established.
 
+## The studio trace
+
+The bundle's `studioTrace.trace.entries` holds the newest 1024 events and the newest 512 note lines (note on, off and skipped, and each drum hit), in the order they happened. They are kept apart, so playing does not push events out. `overwritten` counts every line dropped and `overwrittenEvents` those that were events. The Activity view shows the newest 256 lines.
+
 ## Dropouts while playing
 
 Diagnostics watches the audio clock against real time once a second. When the audio falls behind by more than 3% it logs an `audio-dropout` line, and Copy bundle keeps the last 20 under `dropouts.recent`. Each one has:
@@ -85,6 +89,7 @@ Diagnostics watches the audio clock against real time once a second. When the au
 - `seconds`, `lostMs`, `worstRatio`: how long it lasted, how much audio was lost, and the worst second (0.9 = 10% short).
 - `pageLateMs`: how late the page's own once-a-second check ran. A large value means the page itself was busy at the same time (a redraw, a preset load); near 0 means the audio fell behind on its own.
 - `stalls`: whether the whole page was held up during the same seconds. `frameGapMaxMs` is the longest time between two animation frames (null when none went over 50 ms), `framesOver50ms` how many did. `longTasks` lists script that ran over 50 ms (`{count, maxMs, totalMs}`), or null where the browser does not report it (Safari). A frame gap about as long as `lostMs` means the tab as a whole stopped, usually the system or browser rather than the studio; a gap with long tasks means the studio's own script was busy; no gap means the audio fell behind on its own.
+- `controlEdits`: controls changed during the same seconds, by hand or from MIDI: `count` edits in all, and `controls` with the count for each control's name. `count` 0 means nothing was being changed. Names only, never values. A control shown twice (Gain in the EQ's ADV pop-up) counts under both. The activity log also has one `control-edit` line each time a control starts to move. Buttons that fire no change event are not in it.
 - `page`: the page that was open (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
 - `playing`: whether drums, the arp or a phrase were playing.
 - `fx`: how many effects were on in each chain, and their delay.
