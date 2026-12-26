@@ -10,6 +10,24 @@ export function isDrumOwner(ownerKey) {
   return typeof ownerKey === 'string' && ownerKey.startsWith('drum:');
 }
 
+/**
+ * Voices a kit lane plays in place of its factory patch's own. Low Thud Kick got a new sound as a
+ * patch (Edward, 2026-12-25: it was nearly silent on its own). Kits built on it, saved ones
+ * included, name only the patch, so a lane keeps the voice they were tuned with.
+ */
+const LANE_VOICES = Object.freeze({
+  'low-thud-kick': {
+    voice: {
+      wave: 'triangle+noise',
+      pitchEnvelope: {
+        enabled: true, interpolation: 'curve', end: 'hold',
+        points: [{ms: 0, semitones: 0}, {ms: 28, semitones: -22}, {ms: 160, semitones: -8}],
+      },
+    },
+    filter: {cutoff: 540},
+  },
+});
+
 /** Factory preset voice (+ legacy filter snapshot). Lane level shapes loudness via sustain (shared bus filter). */
 export function drumLaneTimbre(factorySettings, lane) {
   if (!factorySettings?.sound?.engines?.[0]) {
@@ -17,8 +35,9 @@ export function drumLaneTimbre(factorySettings, lane) {
   }
   const source = factorySettings.sound.engines[0];
   const level = Math.max(0, Math.min(100, Math.round(Number(lane.level) || 0)));
-  const voice = structuredClone(source.voice);
-  const filter = structuredClone(source.filter);
+  const own = Object.hasOwn(LANE_VOICES, lane.presetId ?? '') ? LANE_VOICES[lane.presetId] : null;
+  const voice = structuredClone({...source.voice, ...own?.voice});
+  const filter = structuredClone({...source.filter, ...own?.filter});
   if (lane.voice && typeof lane.voice === 'object') {
     Object.assign(voice, lane.voice);
     if (lane.voice.pitchEnvelope) {

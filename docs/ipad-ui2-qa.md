@@ -219,6 +219,7 @@ Open DRUMS.
 - [ ] With Preview running on DRUMS and a chord held, the output does not sound crushed.
 - [ ] FX: the Drums PRE-FX readout peaks near -6 dB with the default kit (up to about 0.6 dB over on some hits), and the Synth one stays under -3 dB with Init held on C3 E3 G3.
 - [ ] Stepping through the factory patches with ▲ and ▼ while holding a note: no burst of level when a sound loads.
+- [ ] Low Thud Kick (Drums group) is a clear low thud as a patch, and the Factory 6581 and Boss Fight kicks sound as before.
 - [ ] Load Low Thud Kick and play it, then load Clean Snare and Open Noise Hat: both sound as loud as after a fresh start.
 - [ ] FX: the ? at the top of the MASTER column opens Output guard, and is easy to hit.
 - [ ] Overall volume is lower than before; the iPad's volume makes up for it.
