@@ -48,6 +48,7 @@ export class FakeElement extends globalThis.EventTarget{
  }
  removeChild(node){const at=this.children.indexOf(node);if(at>=0)this.children.splice(at,1);node.parentNode=null;return node}
  remove(){this.parentNode?.removeChild(this)}
+ replaceChildren(...nodes){for(const child of [...this.children])this.removeChild(child);this.append(...nodes)}
  contains(node){for(let n=node;n;n=n.parentNode)if(n===this)return true;return false}
  focus(){this.ownerDocument.activeElement=this}
  getBoundingClientRect(){this.layoutReads++;return {...this.rect}}
