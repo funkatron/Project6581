@@ -42,7 +42,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   audioBuffer:{latencyHint:()=>'interactive',engineStarted(){}},
   audioSampleRate:{requested:()=>null,rejected(){},engineStarted(){}},
   syncEnginePans(){},
-  workletMirror:{reset(){},revision:0,digestAt:()=>null},
+  workletMirror:{reset(){},revision:0,digestAt:()=>null},syncWorkletMirror(){},
   syncSynthSidMutes(){},
   performanceInstrument:{getState:()=>({voiceCount:1,unisonCount:1,mode:'mono',detune:12}),detune:12,unisonCount:1,syncDetuneDisplay(){}},
   setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id),
@@ -227,4 +227,16 @@ test('error after ready but before factory return prevents assigning a failed en
  assert.equal(a.scope.sidAudio,null);assert.equal(a.contexts[0].state,'closed');
  assert.match(a.$('sidEngineStatus').textContent,/failed after ready/);
  assert.equal(a.$('sidSpinner').hidden,true);
+});
+
+test('a new engine has the sequence before anything can start the drums on it',async()=>{
+ const a=app(),sent=[];
+ a.scope.workletMirror.reset=()=>sent.push('reset');
+ a.scope.syncWorkletMirror=()=>sent.push('sequence');
+ // Start-up goes on after the engine is in place, and drum Run can be pressed meanwhile.
+ a.scope.syncEngineChipModels=()=>new Promise(()=>{});
+ void a.scope.startSid();await settle();
+ a.attempts[0].options.onStatus({type:'ready',renderer:true});await settle();
+ assert.equal(a.scope.sidAudio,a.attempts[0].audio);
+ assert.deepEqual(sent,['reset','sequence']);
 });

@@ -161,7 +161,7 @@ WebKit 26.0 (Playwright, Linux), the same machine and settings:
 
 The first seconds miss blocks on both transports, as before this change; it is not looked into here.
 
-**Found on the way, not fixed:** in WebKit, drum Run pressed in the first moment after a load is sometimes silent until Stop and Run, although the drums show as running. It happens on `main` (0.195.4) with threaded render off too, when the worklet plays the drums (`workletDrumTiming.playing`). The smoke test waits for the sequence to reach the worklet first.
+**Found on the way, fixed in 0.196.1:** drum Run pressed in the first moment after a load was sometimes silent until Stop and Run, with threaded render off too. The page sent a new engine the sequence only with its next modulation update; a Run before that was dropped.
 
 ## Step 3. The app says which way it runs (in step 2's pull request)
 
