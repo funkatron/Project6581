@@ -23,7 +23,6 @@ const ACC_LENGTH=BUS_COUNT*THREAD_BLOCK_FRAMES;
 const RUNNING=0,CLOSED=1;
 // A worker wakes this often without a request, in case close() came just before it went to sleep.
 const WAIT_MS=1000;
-const NO_OPS=Object.freeze([]);
 
 function layout(workers){
  let bytes=0;
@@ -77,7 +76,7 @@ export function ringForWorklet({buffer,ranges}){
    ring.opCount[slot]=length;
    Atomics.store(ring.requested,0,b+1);
    Atomics.notify(ring.requested,0);
-   return length===ops.length?NO_OPS:ops.slice(length);
+   return ops.slice(length);
   },
   /** One worker's block b, or null until it is finished. A view: use it before b+RING_SLOTS is requested. */
   result(worker,b){return Atomics.load(ring.done,worker)<=b?null:results[worker][b%RING_SLOTS]},
@@ -89,6 +88,12 @@ export function ringForWorklet({buffer,ranges}){
    for(let worker=0;worker<ranges.length;worker++)
     if(Atomics.load(ring.done,worker)<=b-RING_SLOTS&&Atomics.load(ring.failed,worker)===0)return true;
    return false;
+  },
+  /** How many workers have failed. */
+  failures(){
+   let count=0;
+   for(let worker=0;worker<ranges.length;worker++)count+=Atomics.load(ring.failed,worker);
+   return count;
   },
   /** Ends every worker's next(). */
   close(){Atomics.store(ring.state,0,CLOSED);Atomics.notify(ring.requested,0)},

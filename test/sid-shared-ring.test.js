@@ -99,7 +99,9 @@ test('the ring is full while a stopped worker still needs the slot, and frees wh
 
 test('a failed worker gives no results and does not fill the ring for the others',()=>{
  const {worklet,workers:[running,failed]}=ringWithWorkers([[0,3],[3,3]]);
+ assert.equal(worklet.failures(),0);
  failed.fail();
+ assert.equal(worklet.failures(),1);
  for(let b=0;b<RING_SLOTS*2;b++){
   assert.equal(worklet.full(b),false);
   worklet.request(b,[]);running.next();running.finish(b,accFor(0,b),peaksFor(0,b,3));
