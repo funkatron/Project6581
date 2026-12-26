@@ -87,7 +87,7 @@ export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,
  if(covered.size!==THREAD_CHIP_COUNT)throw Error('Chip ranges must cover all six chips');
  let pending=[],next=0,closed=false;
  const results=ports.map(()=>new Map());
- const stats={lead,workers:ports.length,blocks:0,missingBlocks:0,lateResults:0,workerErrors:0};
+ const stats={lead,workers:ports.length,blocks:0,missingBlocks:0,silentBlocks:0,lateResults:0,workerErrors:0};
  const sums=new Int32Array(BUS_COUNT*THREAD_BLOCK_FRAMES);
  ports.forEach((port,index)=>{
   port.onmessage=({data})=>{
@@ -127,15 +127,16 @@ export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,
    send(next+lead,ops);
    sums.fill(0);
    const peaks=view(Float32Array,local.sid_chip_peaks_ptr(),THREAD_CHIP_COUNT);
-   let missing=false;
+   let missing=0;
    ranges.forEach(([first,count],index)=>{
     const result=results[index].get(next);
-    if(!result){missing=true;for(let c=first;c<first+count;c++)peaks[c]*=0.85;return}
+    if(!result){missing++;for(let c=first;c<first+count;c++)peaks[c]*=0.85;return}
     results[index].delete(next);
     for(let i=0;i<sums.length;i++)sums[i]+=result.acc[i];
     for(let c=0;c<count;c++)peaks[first+c]=result.peaks[c];
    });
    if(missing)stats.missingBlocks++;
+   if(missing===ranges.length)stats.silentBlocks++;
    mixBusAccumulators(sums,frames,view(Int16Array,local.sid_pcm_ptr(),frames*2),
     view(Float32Array,local.sid_keys_pcm_ptr(),frames*2),view(Float32Array,local.sid_drums_pcm_ptr(),frames*2));
    next++;stats.blocks++;

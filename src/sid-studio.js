@@ -79,6 +79,7 @@ import {fxDiagnostics,storageUsage,storedSettings,traceStorageFailures} from "./
 import {createDropoutWatch,dropoutRecentEvents} from "./dropout-watch.js?v=__BUILD_ID__";
 import {createPageStalls} from "./page-stalls.js?v=__BUILD_ID__";
 import {createControlEditLog} from "./control-edit-log.js?v=__BUILD_ID__";
+import {createMissedBlocksLog} from "./missed-blocks-log.js?v=__BUILD_ID__";
 import {createMidiClockFollower,readTempoSource,readClockOffsetMs,readClockTransport,ticksPerStep,effectiveMasterBpm} from "./midi-clock-follow.js?v=__BUILD_ID__";
 import {mountTempoSourcePref,mountClockOffsetPref,mountClockTransportPref,mountClockPortPref,paintMasterTempo} from "./midi-clock-ui.js?v=__BUILD_ID__";
 import {createClockPortFilter,readClockPort} from "./midi-clock-port.js?v=__BUILD_ID__";
@@ -245,7 +246,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   timing:diagnosticTimingSnapshot(),startup:[...sidStartupLog],
   fx:(()=>{try{return fxDiagnostics(readFxChainsDom($),readFxMutesDom($),{align:fxAlign.enabled,bypassed:$(FX_BYPASS_ID).checked})}catch(error){return {error:String(error?.message??error)}}})(),
   preferences:storedSettings(globalThis.localStorage),storage:storageUsage(globalThis.localStorage),
-  startupFailures:guard.failed(),dropouts:dropoutWatch.stats(),effectsCost:fxProbeUi?.last?.()??null
+  startupFailures:guard.failed(),dropouts:dropoutWatch.stats(),missedBlocks:missedBlocksLog.stats(),effectsCost:fxProbeUi?.last?.()??null
  }),updateAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 // Setup: current measures the FX page's effects as they are, with Align chains.
@@ -286,6 +287,13 @@ const dropoutWatch=createDropoutWatch({
  recent:sinceMs=>dropoutRecentEvents(studioTrace.snapshot().entries,sinceMs,performance.now())
 });
 dropoutWatch.start();
+// Threaded render's missed blocks: pops that the dropout watch cannot see.
+const missedBlocksLog=createMissedBlocksLog({
+ page:()=>$('workspace')?.dataset.tab??null,
+ trace:(type,details)=>studioTrace.add(type,details),
+ context:(fromMs,toMs)=>({stalls:pageStalls.between(fromMs,toMs),controlEdits:controlEditLog.between(fromMs,toMs),
+  threads:sidAudio?.threadInfo??null,visualsPaused:visualPaused(),fx:dropoutFxContext(),playing:dropoutPlaying()})
+});
 // What was playing at the time of a dropout.
 function dropoutPlaying(){
  return {drums:drum.running===true,arp:performanceArp.gameOn===true,phrase:Boolean(synthPhrasePlaying())};
@@ -2534,6 +2542,7 @@ async function startSid({gesture=false}={}){
         audioTiming.lastWorkletFrame=event.audioFrame??null;
         audioTiming.lastWorkletReportAtMs=performance.now();
         audioTiming.threaded=event.threaded??null;
+        missedBlocksLog.report(audioTiming.threaded,event.renderBudgetMs);
         if($('audioTimingDetails').open)updateAudioTimingReport();
         const peak=(event.peak*100).toFixed(2);
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
@@ -2588,7 +2597,7 @@ async function startSid({gesture=false}={}){
     // Retire callbacks before cleanup, including delayed resume/port events.
     ++sidAttempt;sidContextRetired=true;
     if(context)context.onstatechange=null;
-    sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;setEqEngine(null);
+    sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;setEqEngine(null);missedBlocksLog.reset();
     $('recordToggle').disabled=true;
     let message=err.message||String(err);
     try{if(audio)await audio.close();else if(context)await closeSidContext(context)}catch(cleanup){sidCleanupBlocked=true;message+='; '+cleanup.message}
@@ -2610,7 +2619,7 @@ async function retireSidAudio(){
   ++sidAttempt;sidContextRetired=true;
   if(context)context.onstatechange=null;
   panic();
-  sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;setEqEngine(null);
+  sidAudio=null;sidController=null;noteControllers=null;sidRecorder=null;activeSidModel=null;setEqEngine(null);missedBlocksLog.reset();
   pendingSidClose=(async()=>{
     try{if(audio)await audio.close();else if(context)await closeSidContext(context)}
     catch(error){sidCleanupBlocked=true;throw error}

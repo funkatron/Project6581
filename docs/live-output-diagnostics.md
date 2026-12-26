@@ -82,6 +82,16 @@ On Raiden with drums and an arp: at 11 ms, a lot more popping than at 21 ms with
 
 The bundle's `studioTrace.trace.entries` holds the newest 1024 events and the newest 512 note lines (note on, off and skipped, and each drum hit), in the order they happened. They are kept apart, so playing does not push events out. `overwritten` counts every line dropped and `overwrittenEvents` those that were events. The Activity view shows the newest 256 lines.
 
+## Missed blocks (threaded render)
+
+With threaded render on, a 2.7 ms block whose chips do not arrive in time is played without them. One is a pop; many in a row are a gap. The dropout watch does not see them, because the audio clock keeps running. The bundle has them under `missedBlocks`:
+
+- `share`: missed blocks as a part of all blocks (0.06 = 6%). `missed` counts blocks without at least one chip, `silent` those without any chip, `lostMs` the time in missed blocks.
+- `byPage`: the same for each page (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
+- `recent`: the newest 20 runs, each with its time, length, pages, page stalls, moved controls, and whether visuals were paused. A run ends after about a second without a miss, or after about 10 seconds. The activity log has a `missed-blocks` line for each.
+
+**Safari:** messages between a worker and an AudioWorklet go through the page's main thread, so a page busy for longer than the render-ahead (11 or 21 ms) silences every chip at once. WebKit changed this on 2026-12-22 ([83555](https://github.com/WebKit/WebKit/pull/83555)); Safari 27.0.1 is older. Many `silent` blocks together with page stalls are this.
+
 ## Dropouts while playing
 
 Diagnostics watches the audio clock against real time once a second. When the audio falls behind by more than 3% it logs an `audio-dropout` line, and Copy bundle keeps the last 20 under `dropouts.recent`. Each one has:
