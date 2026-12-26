@@ -62,7 +62,7 @@ for (const engine of engines) {
       if (drawer === 'Slim') await page.locator('#ui2SlimToggle').click();
       for (const chain of ['synth', 'drums']) {
         await eqAdvanced(chain).click();
-        assert.deepEqual(await eqPop(), { inside: true, faders: 4, curve: true }, chain + ' EQ pop-up, keyboard ' + drawer);
+        assert.deepEqual(await eqPop(), { inside: true, faders: 7, curve: true }, chain + ' EQ pop-up, keyboard ' + drawer);
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.ss-pop').count(), 0, chain + ' EQ pop-up closes on Esc');
         assert.equal(await eqAdvanced(chain).evaluate(node => node === document.activeElement), true, 'focus back on ADV');
@@ -115,6 +115,15 @@ for (const engine of engines) {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     assert.equal(await patchChanged(), true, 'Mid Hz in the pop-up marks the patch as changed');
+    // The pop-up's Gain is a second fader on the panel's control: moving it moves the real one.
+    const gains = await page.evaluate(() => {
+      const twin = document.querySelector('.ss-pop .ss-eq-adv__bands .ss-fader input[type=range]:not([id])');
+      twin.value = '-6';
+      twin.dispatchEvent(new Event('input', { bubbles: true }));
+      twin.dispatchEvent(new Event('change', { bubbles: true }));
+      return [twin.value, document.getElementById('fxEqLowGain').value].map(Number);
+    });
+    assert.deepEqual(gains, [-6, -6], 'Low Gain in the pop-up moves Low on the panel');
     await page.keyboard.press('Escape');
     await page.locator('#tabVoice').click();
     // U11: the redesigned interface only. LFOs are part of SYNTH; there is no LFOs tab.
