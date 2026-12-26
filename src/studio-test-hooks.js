@@ -43,6 +43,7 @@ export function mountStudioTestHooks({
  getMidiClock,
  getAudioTiming,
  getSidModel,
+ getThreadedRender,
  getMasterTempo,
  panic,
  applyDrumKit,
@@ -98,6 +99,8 @@ export function mountStudioTestHooks({
   },
   /** The SID model the running engine was built for (6581 or 8580), or null. */
   sidModel:()=>getSidModel?.()??null,
+  /** Threaded render: {info: workers, render-ahead, transport; stats: block counts}, each null when off. */
+  threadedRender:()=>structuredClone(getThreadedRender?.()??null),
   /** The tempo LFOs and the delay use ({bpm, fxBpm}) and the master BPM slider's own value. */
   masterTempo:()=>getMasterTempo?.()??null,
   exportStudioTrace:()=>studioTrace.snapshot(),

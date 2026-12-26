@@ -15,7 +15,7 @@ const PATCH_TRIM_MUTE_SECONDS=0.001;
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
-  let renderWorkers=[];
+  let renderWorkers=[],closeRing=null;
   let node=null,batcher=null,closed=false,bus=null,drumsBus=null,master=null,stemsLive=false,busOut=null,tap=null,wavUsesTap=false,meter=null,outputStage=null,layout=null,recordRaw=null,recordGuarded=null;
   // Output guard, between the master bus and everything that takes its output (speakers,
   // recordings): a soft knee from −1 dBFS up, so a peak over full scale is rounded off, not
@@ -113,6 +113,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     try{recordRaw?.disconnect()}catch{}
     try{recordGuarded?.disconnect()}catch{}
     try{outputStage?.disconnect()}catch{}
+    closeRing?.();closeRing=null;
     for(const worker of renderWorkers){worker.onmessage=null;worker.terminate()}
     renderWorkers=[];
     if(node){node.port.onmessage=null;node.onprocessorerror=null;node.port.close();node.disconnect();eventLog?.add('sid-worklet-disconnected',{contextId,model})}
@@ -154,11 +155,25 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     }
     // Opt-in threaded render (diagnostics, session-only): required when requested.
     if(threadedRender)await deadline(context.audioWorklet.addModule('./src/sid-thread-mix.js?v='+version),'Threaded render module loading');
+    // Shared memory needs a cross-origin isolated page (app.project6581.com, the desktop app).
+    // Elsewhere the workers and the worklet send messages.
+    const sharedRender=threadedRender&&globalThis.crossOriginIsolated===true;
+    if(sharedRender)await deadline(context.audioWorklet.addModule('./src/sid-shared-ring.js?v='+version),'Shared memory module loading');
     onProgress('Preparing SID engine…');
     const bytes=await deadline(loadSidWasm('./dist/residfp.wasm?v='+version),'SID engine preparation');
     if(closed)throw Error('SID engine closed before initialization');
     onProgress('Initializing SID audio processor…');
-    node=new AudioWorkletNode(context,'residfp-processor',{numberOfOutputs:3,outputChannelCount:[2,2,2]});
+    const threadMix=threadedRender?await import('./sid-thread-mix.js?v=__BUILD_ID__'):null;
+    const threadRanges=threadMix?threadMix.THREAD_LAYOUTS[threadWorkers]??threadMix.DEFAULT_THREAD_RANGES:null;
+    let ring=null;
+    if(sharedRender){
+      const {createSharedRing,ringForWorklet}=await import('./sid-shared-ring.js?v=__BUILD_ID__');
+      ring=createSharedRing(threadRanges);
+      closeRing=ringForWorklet(ring).close;
+    }
+    if(closed)throw Error('SID engine closed before initialization');
+    // The ring goes in processorOptions, not in a message: see sid-shared-ring.js.
+    node=new AudioWorkletNode(context,'residfp-processor',{numberOfOutputs:3,outputChannelCount:[2,2,2],...(ring?{processorOptions:{ring}}:{})});
     if(typeof createMasterFxBus==='function'){
       // Two chains (agents/fx-chains-plan.md): the Synth chain on the keys stem, the Drums chain
       // on the drums stem, then the master stage on their sum. Until the SID engine reports
@@ -317,24 +332,31 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     let threadInfo=null;
     if(threadedRender){
       onProgress('Starting SID render workers…');
-      const {DEFAULT_THREAD_RANGES,DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,THREAD_LAYOUTS,threadLatencyMs}=await import('./sid-thread-mix.js?v=__BUILD_ID__');
-      const ranges=THREAD_LAYOUTS[threadWorkers]??DEFAULT_THREAD_RANGES;
+      const {DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,threadLatencyMs}=threadMix;
+      const ranges=threadRanges;
       const lead=THREAD_LEAD_CHOICES.includes(threadLeadBlocks)?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS;
-      const ports=await deadline(Promise.all(ranges.map(([first,count])=>new Promise((resolve,reject)=>{
+      const ports=await deadline(Promise.all(ranges.map(([first,count],index)=>new Promise((resolve,reject)=>{
         const worker=new Worker('./src/sid-render-worker.js?v='+version,{type:'module'});
         renderWorkers.push(worker);
-        const channel=new MessageChannel();
+        const channel=ring?null:new MessageChannel();
         worker.onerror=event=>reject(new Error('SID render worker failed: '+(event?.message??'unknown error')));
         worker.onmessage=({data})=>{
-          if(data?.type==='ready'){worker.onmessage=null;resolve(channel.port2)}
+          if(data?.type==='ready'){
+            // With messages, a later error comes through the worklet; with shared memory, from here.
+            worker.onmessage=ring?({data:late})=>{
+              if(!closed&&late?.type==='error')onStatus({type:'error',message:'Render worker: '+late.message});
+            }:null;
+            resolve(channel?.port2);
+          }
           else if(data?.type==='error')reject(new Error('SID render worker: '+data.message));
         };
         const copy=bytes.slice(0);
-        worker.postMessage({type:'init',bytes:copy,model:forceModel??model,sampleRate:context.sampleRate,first,count,port:channel.port1},[copy,channel.port1]);
+        worker.postMessage({type:'init',bytes:copy,model:forceModel??model,sampleRate:context.sampleRate,first,count,
+          ...(ring?{ring,index}:{port:channel.port1})},ring?[copy]:[copy,channel.port1]);
       }))),'SID render worker startup');
       if(closed)throw Error('SID engine closed before initialization');
-      threadInfo={workers:ports.length,leadBlocks:lead,latencyMs:threadLatencyMs(lead,context.sampleRate)};
-      node.port.postMessage({type:'threaded-render',ports,ranges:ranges.map(range=>[...range]),lead},ports);
+      threadInfo={workers:ranges.length,leadBlocks:lead,latencyMs:threadLatencyMs(lead,context.sampleRate),transport:ring?'shared':'messages'};
+      node.port.postMessage({type:'threaded-render',shared:Boolean(ring),ranges:ranges.map(range=>[...range]),lead,...(ring?{}:{ports})},ring?[]:ports);
       eventLog?.add('sid-threaded-render',{contextId,...threadInfo});
     }
     if(forceModel)node.port.postMessage({type:'force-model',model:forceModel});

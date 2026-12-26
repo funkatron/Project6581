@@ -54,6 +54,8 @@ Moving meters, a valid WAV and a running context are consistent with this: they 
 - Three render workers each clock two of the six native chips (`sid_render_range`) and return int32 bus accumulators for a numbered 128-frame block. The SID AudioWorklet remains the only clock: it mixes block *n* from every worker when it renders block *n*, with the same divisor, clamp and stem scale as `sid_render`. All note, drum, generator and FX code is unchanged.
 - Register writes made during block *n* are applied by the workers before block *n* + lead. Cost: a fixed latency of the render-ahead time (8 blocks, 21.3 ms at 48 kHz, by default). A block that arrives late is dropped and counted; it never shifts timing. The five-second measurement reports missing blocks for its own window and since engine start.
 - Output differs from single-thread output only by dither. libresidfp gives all chips of one model a single shared dither-noise index, so chips rendered in separate instances draw different dither values: about −86 dBFS RMS (6581) and −91 dBFS (8580) in the parity test. Timing and level match. The vendor library is not patched.
+- **Transport:** where the page is cross-origin isolated (https://app.project6581.com and the desktop app) the worklet and the workers share memory (`src/sid-shared-ring.js`), and the page takes no part. Elsewhere (the GitHub Pages address, the iPad app) they send messages. The bundle's `threadedRender.transport` says which: `shared` or `messages`. The sound is the same.
+- With shared memory, a worker more than 64 blocks (171 ms) behind pauses the engine in silence until it catches up; no register write is lost. A worker that fails leaves its chips silent and is counted in `workerErrors`; the others keep playing.
 - Chip limits are unavailable while it is on.
 - **Workers** (Diagnostics, saved with the setting): 3 × 2 chips (default) or 6 × 1 chip, which halves each worker's load; changing it while threaded render is on restarts the engine.
 - **Render-ahead** (Diagnostics, saved with the setting): 21 ms (8 blocks, default) or 11 ms (4 blocks). The shorter setting halves the added latency with more risk of dropouts on a slow CPU. Changing it while threaded render is on restarts the engine.
@@ -90,7 +92,9 @@ With threaded render on, a 2.7 ms block whose chips do not arrive in time is pla
 - `byPage`: the same for each page (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
 - `recent`: the newest 20 runs, each with its time, length, pages, page stalls, moved controls, and whether visuals were paused. A run ends after about a second without a miss, or after about 10 seconds. The activity log has a `missed-blocks` line for each.
 
-**Safari:** messages between a worker and an AudioWorklet go through the page's main thread, so a page busy for longer than the render-ahead (11 or 21 ms) silences every chip at once. WebKit changed this on 2026-12-22 ([83555](https://github.com/WebKit/WebKit/pull/83555)); Safari 27.0.1 is older. Many `silent` blocks together with page stalls are this.
+The first seconds after the engine starts always miss some blocks, on both transports, so judge a session by its later part or by `recent`.
+
+**Safari, with `transport: messages`:** messages between a worker and an AudioWorklet go through the page's main thread, so a page busy for longer than the render-ahead (11 or 21 ms) silences every chip at once. WebKit changed this on 2026-12-22 ([83555](https://github.com/WebKit/WebKit/pull/83555)); Safari 27.0.1 is older. Many `silent` blocks together with page stalls are this. At https://app.project6581.com the transport is `shared`, which does not wait for the page.
 
 ## Dropouts while playing
 

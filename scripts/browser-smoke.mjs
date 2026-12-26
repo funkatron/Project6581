@@ -391,6 +391,23 @@ for (const engine of engines) {
       await switchModel(8580);
       await switchModel(6581);
     }
+    // Threaded render, saved as on: the page is isolated (scripts/serve-isolated.mjs), so the render workers
+    // use shared memory, and what they render is heard.
+    await page.evaluate(() => localStorage.setItem('project6581.threaded-render', JSON.stringify({ enabled: true, workers: 3, leadBlocks: 8 })));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitReady(6581);
+    const threaded = () => page.evaluate(() => globalThis.__project6581Test.threadedRender());
+    assert.equal((await threaded()).info?.transport, 'shared', 'the render workers use shared memory');
+    await page.evaluate(() => document.getElementById('drumSeqRun').click());
+    await page.waitForFunction(() => globalThis.__project6581Test.threadedRender().stats?.blocks >= 1000, null, { timeout: 20000 });
+    const threadedPeak = await page.evaluate(async () => {
+      const { bytes } = await globalThis.__project6581Test.capturePcmWav(1500);
+      const wavHeaderBytes = 44;
+      return new Int16Array(bytes.slice(wavHeaderBytes).buffer).reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    });
+    console.log(engine + ' threaded render: ' + JSON.stringify(await threaded()) + '; peak ' + threadedPeak);
+    assert.ok(threadedPeak > 1000, 'the drums are heard through the render workers');
+    await page.evaluate(() => document.getElementById('drumSeqStop').click());
     const summary = Object.fromEntries(Object.entries(timings).map(([operation, values]) => [
       operation, {
         count: values.length,

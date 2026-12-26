@@ -47,7 +47,7 @@ jobs:
           npx playwright install --with-deps ${{ (inputs.browser == 'both' || inputs.browser == '') && 'chromium webkit' || inputs.browser }}
       - name: Serve application
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/project6581-server.log 2>&1 &
+          node scripts/serve-isolated.mjs 8765 > /tmp/project6581-server.log 2>&1 &
           echo $! > /tmp/project6581-server.pid
       - name: Startup safety net smoke (Chromium)
         run: node scripts/startup-guard-smoke.mjs

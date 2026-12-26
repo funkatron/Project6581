@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createThreadedRenderPref,readThreadedRender,normalizeThreadedRender,threadedRenderStatus,THREADED_RENDER_KEY,THREADED_RENDER_DEFAULTS} from '../src/threaded-render-pref.js';
+import {createThreadedRenderPref,readThreadedRender,normalizeThreadedRender,threadedRenderStatus,threadedRenderHeldUpByPage,THREADED_RENDER_KEY,THREADED_RENDER_DEFAULTS} from '../src/threaded-render-pref.js';
 
 const storage=initial=>{const map=new Map(initial);return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),map}};
 
@@ -54,4 +54,18 @@ test('Prefs has an off-by-default toggle whose status matches the module, and bo
  assert.match(studio,/threadedRenderPrefInput\?\.addEventListener\('change',\(\)=>requestThreadedRender\(\{enabled:threadedRenderPrefInput\.checked\}\)\)/);
  assert.match(studio,/outputDiagnosticThreaded\.addEventListener\('change',\(\)=>requestThreadedRender\(\{enabled:outputDiagnosticThreaded\.checked\}\)\)/);
  assert.match(studio,/if\(sidAudio\)outputDiagnosticRestart\.click\(\);/);
+});
+
+test('only Safari without isolation is told about the address with shared memory',()=>{
+ const safari='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15';
+ const chrome='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+ const heldUp=options=>threadedRenderHeldUpByPage({isolated:false,nativeApp:false,userAgent:safari,...options});
+ assert.equal(heldUp(),true);
+ assert.equal(heldUp({isolated:true}),false);
+ assert.equal(heldUp({nativeApp:true}),false,'the iPad app has no address to change');
+ assert.equal(heldUp({userAgent:chrome}),false);
+ const on={enabled:true,workers:3,leadBlocks:8};
+ assert.match(threadedRenderStatus(on,{heldUpByPage:true}),/app\.project6581\.com/);
+ assert.doesNotMatch(threadedRenderStatus(on),/app\.project6581\.com/);
+ assert.doesNotMatch(threadedRenderStatus({enabled:false},{heldUpByPage:true}),/app\.project6581\.com/);
 });

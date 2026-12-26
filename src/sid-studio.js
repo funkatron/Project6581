@@ -54,7 +54,7 @@ import {bindTransportDom} from "./transport-dom.js?v=__BUILD_ID__";
 import {createPerformanceRoutingState} from "./performance-routing-state.js?v=__BUILD_ID__";
 import {createPerformanceInstrumentState} from "./performance-instrument-state.js?v=__BUILD_ID__";
 import {setControlChecked,setControlValue} from "./ui-control.js?v=__BUILD_ID__";
-import {createThreadedRenderPref,threadedRenderStatus,threadedLeadMs} from "./threaded-render-pref.js?v=__BUILD_ID__";
+import {createThreadedRenderPref,threadedRenderStatus,threadedRenderHeldUpByPage,threadedLeadMs} from "./threaded-render-pref.js?v=__BUILD_ID__";
 import {mountThreadedSuggest} from "./threaded-suggest.js?v=__BUILD_ID__";
 import {mountAudioOutputPref} from "./audio-output-ui.js?v=__BUILD_ID__";
 import {mountOutputLayoutPref} from "./output-layout-pref.js?v=__BUILD_ID__";
@@ -2857,7 +2857,7 @@ outputDiagnosticMeasure.addEventListener('click',async()=>{
    'Clock ratio: '+(elapsed/wall*100).toFixed(1)+'%',
    'WASM render avg/max: '+ms(report.renderAvgMs)+' / '+ms(report.renderMaxMs),
    'Render budget: '+ms(report.renderBudgetMs),
-   'Threaded render: '+(report.threadInfo?report.threadInfo.workers+' workers · +'+report.threadInfo.latencyMs.toFixed(1)+' ms latency':'off'),
+   'Threaded render: '+(report.threadInfo?report.threadInfo.workers+' workers · '+(report.threadInfo.transport==='shared'?'shared memory':'messages')+' · +'+report.threadInfo.latencyMs.toFixed(1)+' ms latency':'off'),
    ...(report.threadInfo?['Missing blocks this measurement: '+(report.threadWindow?report.threadWindow.missingBlocks+' of '+report.threadWindow.blocks:'not reported'),
     'Missing blocks since engine start: '+(report.threadStats?report.threadStats.missingBlocks+' of '+report.threadStats.blocks:'not reported')]:[]),
    'Animation frames: '+frameStats.count+' · longest gap '+ms(frameStats.maxGapMs)+' · >50 ms: '+frameStats.over50ms,
@@ -2906,7 +2906,7 @@ function syncThreadedRenderControls(){
  setControlValue(outputDiagnosticThreadWorkers,state.workers,{emitChange:false});
  setControlValue(outputDiagnosticThreadLead,state.leadBlocks,{emitChange:false});
  const status=$('threadedRenderPrefStatus');
- if(status)status.textContent=threadedRenderStatus(state);
+ if(status)status.textContent=threadedRenderStatus(state,{heldUpByPage:threadedRenderHeldUpByPage()});
 }
 // Views request a change; while the engine is busy or recording, a change that
 // would restart it is refused and the controls snap back.
@@ -3348,6 +3348,7 @@ if(testHooksEnabled()){
   getMidiClock:()=>({...clockFollow.snapshot(performance.now()),port:clockPorts.snapshot(performance.now()).source}),
   getAudioTiming:()=>audioTiming,
   getSidModel:()=>activeSidModel,
+  getThreadedRender:()=>({info:sidAudio?.threadInfo??null,stats:audioTiming.threaded??null}),
   getMasterTempo:()=>({bpm:masterTempoBpm(),fxBpm:masterFxBpm(),slider:Number($('masterBpm').value)}),
   panic,
   applyDrumKit:applyKitById,

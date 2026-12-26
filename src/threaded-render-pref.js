@@ -26,11 +26,17 @@ export function readThreadedRender(storage=globalThis.localStorage){
  }catch{return normalizeThreadedRender(null)}
 }
 
-export function threadedRenderStatus(state){
+/** True when threaded render has to use messages in Safari, which a busy page holds up. */
+export function threadedRenderHeldUpByPage({isolated=globalThis.crossOriginIsolated===true,userAgent=globalThis.navigator?.userAgent??'',nativeApp=globalThis.Capacitor?.isNativePlatform?.()===true}={}){
+ return !isolated&&!nativeApp&&/AppleWebKit/.test(userAgent)&&!/Chrome|Chromium|Edg|Android/.test(userAgent);
+}
+
+export function threadedRenderStatus(state,{heldUpByPage=false}={}){
  const s=normalizeThreadedRender(state);
  if(!s.enabled)return 'Off: all six SIDs render on the audio thread (lowest latency).';
  const layout=s.workers===6?'6 workers × 1 chip':'3 workers × 2 chips';
- return 'On: '+layout+', about '+LEAD_MS[s.leadBlocks]+' ms added latency. Saved in this browser.';
+ return 'On: '+layout+', about '+LEAD_MS[s.leadBlocks]+' ms added latency. Saved in this browser.'+
+  (heldUpByPage?' In Safari a busy page can cause pops here; app.project6581.com does not have this problem.':'');
 }
 
 /**

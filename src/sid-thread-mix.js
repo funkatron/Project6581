@@ -9,6 +9,9 @@
 // request for block n+lead and applied by every worker before it renders that
 // block, so the cost is a fixed latency of `lead` blocks, never drift.
 //
+// The requests and results travel by shared memory where the page is
+// cross-origin isolated (sid-shared-ring.js), otherwise by MessagePort.
+//
 // Loaded into the AudioWorklet with addModule (sets globalThis.project6581ThreadMix)
 // and imported by the render worker and tests.
 
@@ -85,11 +88,39 @@ export function mixBusAccumulators(sums,frames,pcm,keys,drums){
  }
 }
 
+// Requests and results over one MessagePort per worker, with the methods of
+// ringForWorklet (sid-shared-ring.js). `isPast(b)` tells whether block b has been mixed.
+function messageLink(ports,{isPast,onLate,onError}){
+ const results=ports.map(()=>new Map());
+ let failures=0,closed=false;
+ ports.forEach((port,index)=>{
+  port.onmessage=({data})=>{
+   if(closed)return;
+   if(data?.type==='error'){failures++;onError(String(data.message));return}
+   if(!Number.isInteger(data?.b))return;
+   if(isPast(data.b)){onLate();return}
+   results[index].set(data.b,data);
+  };
+ });
+ return {
+  request(b,ops){for(const port of ports)port.postMessage({b,ops});return []},
+  result(worker,b){
+   const result=results[worker].get(b);
+   if(!result)return null;
+   results[worker].delete(b);
+   return result;
+  },
+  full:()=>false,
+  failures:()=>failures,
+  close(){closed=true;for(const port of ports){port.onmessage=null;try{port.close()}catch{}}},
+ };
+}
+
 // Stand-in for the native exports inside the worklet. The processor keeps its
 // own instance (`local`) for validation and its output memory; rendering is
-// delegated to the workers behind `ports` (one per range).
-export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,lead=DEFAULT_THREAD_LEAD_BLOCKS,onError=()=>{}}){
- if(!Array.isArray(ports)||ports.length!==ranges.length||!ports.length)throw Error('One render worker per chip range is required');
+// delegated to the workers behind `ring` (ringForWorklet) or `ports` (one per range).
+export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT_THREAD_RANGES,lead=DEFAULT_THREAD_LEAD_BLOCKS,onError=()=>{}}){
+ if(!ring&&(!Array.isArray(ports)||ports.length!==ranges.length||!ports.length))throw Error('One render worker per chip range is required');
  if(!Number.isInteger(lead)||lead<1||lead>64)throw Error('Invalid render lead');
  const covered=new Set();
  for(const [first,count] of ranges)for(let c=first;c<first+count;c++){
@@ -98,20 +129,11 @@ export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,
  }
  if(covered.size!==THREAD_CHIP_COUNT)throw Error('Chip ranges must cover all six chips');
  let pending=[],next=0,closed=false;
- const results=ports.map(()=>new Map());
- const stats={lead,workers:ports.length,blocks:0,missingBlocks:0,silentBlocks:0,lateResults:0,workerErrors:0};
+ // lateResults is counted for messages only: a late block in the ring is simply never read.
+ const stats={lead,workers:ranges.length,blocks:0,missingBlocks:0,silentBlocks:0,lateResults:0};
  const sums=new Int32Array(BUS_COUNT*THREAD_BLOCK_FRAMES);
- ports.forEach((port,index)=>{
-  port.onmessage=({data})=>{
-   if(closed)return;
-   if(data?.type==='error'){stats.workerErrors++;onError(String(data.message));return}
-   if(!Number.isInteger(data?.b))return;
-   if(data.b<next){stats.lateResults++;return}
-   results[index].set(data.b,data);
-  };
- });
- const send=(b,ops)=>{for(const port of ports)port.postMessage({b,ops})};
- for(let b=0;b<lead;b++)send(b,[]);
+ const link=ring??messageLink(ports,{isPast:b=>b<next,onLate:()=>{stats.lateResults++},onError});
+ for(let b=0;b<lead;b++)link.request(b,[]);
  const op=(...args)=>{pending.push(...args)};
  const view=(Type,ptr,length)=>new Type(local.memory.buffer,ptr,length);
  return {
@@ -135,15 +157,17 @@ export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,
   sid_chip_peaks_ptr:()=>local.sid_chip_peaks_ptr(),
   sid_render(frames){
    if(closed||frames!==THREAD_BLOCK_FRAMES)return 0;
-   const ops=pending;pending=[];
-   send(next+lead,ops);
+   // A worker is a whole ring behind. Wait for it in silence: the ops are kept and `next`
+   // stays, so both sides pause together and the render-ahead is the same afterwards.
+   const waiting=link.full(next+lead);
+   // What did not fit goes first in the next block.
+   if(!waiting)pending=link.request(next+lead,pending);
    sums.fill(0);
    const peaks=view(Float32Array,local.sid_chip_peaks_ptr(),THREAD_CHIP_COUNT);
    let missing=0;
    ranges.forEach(([first,count],index)=>{
-    const result=results[index].get(next);
+    const result=waiting?null:link.result(index,next);
     if(!result){missing++;for(let c=first;c<first+count;c++)peaks[c]*=0.85;return}
-    results[index].delete(next);
     for(let i=0;i<sums.length;i++)sums[i]+=result.acc[i];
     for(let c=0;c<count;c++)peaks[first+c]=result.peaks[c];
    });
@@ -151,11 +175,12 @@ export function createThreadedExports({local,ports,ranges=DEFAULT_THREAD_RANGES,
    if(missing===ranges.length)stats.silentBlocks++;
    mixBusAccumulators(sums,frames,view(Int16Array,local.sid_pcm_ptr(),frames*2),
     view(Float32Array,local.sid_keys_pcm_ptr(),frames*2),view(Float32Array,local.sid_drums_pcm_ptr(),frames*2));
-   next++;stats.blocks++;
+   if(!waiting)next++;
+   stats.blocks++;
    return frames;
   },
-  threadStats:()=>({...stats}),
-  close(){closed=true;for(const port of ports){port.onmessage=null;try{port.close()}catch{}}},
+  threadStats:()=>({...stats,workerErrors:link.failures()}),
+  close(){closed=true;link.close()},
  };
 }
 

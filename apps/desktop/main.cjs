@@ -11,6 +11,9 @@ const ENTRY_URL = APP_ORIGIN + '/index.html';
 // The app's case colour (--case in src/ui2/tokens.css), so the window does not flash white.
 const WINDOW_BACKGROUND = '#c9c0b0';
 const LICENCE_WINDOW = Object.freeze({width: 800, height: 900});
+// These make the page cross-origin isolated, so threaded render can use shared memory (as
+// workers/app/_headers does for app.project6581.com).
+const ISOLATION_HEADERS = Object.freeze({'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp'});
 // The longest the window stays hidden while the page loads.
 const SHOW_WINDOW_AFTER_MS = 3000;
 // Set by the smoke tests: save downloads here without a dialog.
@@ -73,7 +76,8 @@ function start() {
       }
       if (!file.startsWith(APP_ROOT + path.sep)) return new Response(null, {status: 404});
       try {
-        return await net.fetch(pathToFileURL(file).toString());
+        const answer = await net.fetch(pathToFileURL(file).toString());
+        return new Response(answer.body, {status: answer.status, headers: {...Object.fromEntries(answer.headers), ...ISOLATION_HEADERS}});
       } catch {
         return new Response(null, {status: 404});
       }
