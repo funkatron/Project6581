@@ -150,7 +150,18 @@ Chrome on 2 cores, 3 workers, 21 ms, drums playing, blocks missed per 5 s:
 | Quiet | messages | 232 | 0 |
 | Blocked 100 ms twice a second | messages | 238 | 1 |
 
+WebKit 26.0 (Playwright, Linux), the same machine and settings:
+
+| Page | Transport | First 5 s | The next 25 s |
+| --- | --- | --- | --- |
+| Quiet | shared | 545 of 1920 | 28 of 8576 |
+| Blocked 100 ms twice a second | shared | 582 | 66 of 8448, all in one 5 s stretch |
+| Quiet | messages | 753 | 161 of 8704 |
+| Blocked 100 ms twice a second | messages | 1015 | **2573 of 8576 (30%)** |
+
 The first seconds miss blocks on both transports, as before this change; it is not looked into here.
+
+**Found on the way, not fixed:** in WebKit, drum Run pressed in the first moment after a load is sometimes silent until Stop and Run, although the drums show as running. It happens on `main` (0.195.4) with threaded render off too, when the worklet plays the drums (`workletDrumTiming.playing`). The smoke test waits for the sequence to reach the worklet first.
 
 ## Step 3. The app says which way it runs (in step 2's pull request)
 

@@ -398,6 +398,10 @@ for (const engine of engines) {
     await waitReady(6581);
     const threaded = () => page.evaluate(() => globalThis.__project6581Test.threadedRender());
     assert.equal((await threaded()).info?.transport, 'shared', 'the render workers use shared memory');
+    // As above, the drums start once the worklet has the sequence: a Run before that can be silent, with threaded
+    // render off too (seen in WebKit, 2026-12-26).
+    await page.evaluate(() => { document.getElementById('audioTimingDetails').open = true; });
+    await page.waitForFunction('(' + mirrorComplete + ')(globalThis.__project6581Test.audioTiming().sequencerMirror)', null, { timeout: 10000 });
     await page.evaluate(() => document.getElementById('drumSeqRun').click());
     await page.waitForFunction(() => globalThis.__project6581Test.threadedRender().stats?.blocks >= 1000, null, { timeout: 20000 });
     const threadedPeak = await page.evaluate(async () => {
