@@ -1827,6 +1827,8 @@ let renderKeyboard=()=>{};
  getScaleState:()=>transport.scale,
  pitchInScale:note=>isPitchInScale(note,transport.scale),
  traceInput,panic,refreshPresetDirty,getArpKeyVisual:()=>arpKeyVisual,
+ // A Seq preview with no key held plays from the keyboard's octave: it follows without starting again.
+ octaveChanged(){syncGeneratorConfig();for(const note of chordDisplay.notes)keys.get(note)?.classList.add('chord-playing')},
  releaseWorkletRoot:note=>sendGenerators({action:'release-root',note})
 }));
 for(const id of ['scaleKey','scaleId','scaleLock']){

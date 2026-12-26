@@ -106,6 +106,7 @@ Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the pag
 - [ ] Custom graph: tap to add, drag a point, Time/Pitch boxes and Remove; the sound follows.
 - [ ] Close, Esc and a tap on the dark area close the sheet; focus returns to P.Env. Edits mark `*`.
 - [ ] ▲ ▼ preset load with the sheet open: it shows the new preset's envelope.
+- [ ] Octave − + while sound is playing: a held key, latched notes, the arps, a sequence and the drums all play on with no gap. A key held through the change ends its own note when let go, and plays the new octave when pressed again.
 - [ ] Hide keyboard: the drawer shows the monitor (scope + level meter per SID) at full drawer height; octave and Slim are hidden. Show keyboard brings the keys back. No dropout when switching.
 ## SEQ (U4)
 

@@ -48,7 +48,7 @@ test('13-note iPad layout retains the same black-to-white width ratio',()=>{
 
 test('keyboard retains note ordering and one-pointer-per-key ownership',()=>{
  assert.match(app,/const count=compactKeyboard\(\)\?13:25/);
- assert.match(app,/className='key'\+\(names\[note%12\]\.includes\('♯'\)\?' black':''\)/);
+ assert.match(app,/keyClass=note=>'key'\+\(names\[note%12\]\.includes\('♯'\)\?' black':''\)/);
  assert.match(app,/key\.setPointerCapture\(e\.pointerId\)/);
  assert.match(app,/if\(activePointer!==e\.pointerId\)return/);
  assert.match(app,/key\.addEventListener\('pointercancel',end\)/);
