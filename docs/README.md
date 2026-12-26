@@ -18,6 +18,7 @@ Start with the [playable synth](https://funkatron.github.io/Project6581/) or the
 | [live-sid-engine.md](live-sid-engine.md) | WASM + AudioWorklet, routing, layer mode, LFO split |
 | [daw-routing.md](daw-routing.md) | Recording into a DAW, playing from its MIDI tracks, following its clock (Linux, macOS, Windows) |
 | [pitch-envelope.md](pitch-envelope.md) | Per-note pitch sweeps (worklet path, presets) |
+| [cloudflare-app-hosting.md](cloudflare-app-hosting.md) | The studio at app.project6581.com: setup, deploy, what does not carry over |
 | [latency-investigation.md](latency-investigation.md) | Input-to-buffer diagnostics (not speaker latency) |
 | [audio-clock-lfo-investigation.md](audio-clock-lfo-investigation.md) | Future LFO scheduling research |
 | [sid-startup-investigation.md](sid-startup-investigation.md) | Startup lifecycle evidence and limits |

@@ -102,3 +102,32 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ needs.build.outputs.artifact }}
+
+  # The same build at https://app.project6581.com (docs/cloudflare-app-hosting.md).
+  # Skipped until the repository variable CLOUDFLARE_APP_DEPLOY is "on".
+  cloudflare:
+    needs: build
+    if: vars.CLOUDFLARE_APP_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: workers/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/pages
+      - name: Unpack the site and add Cloudflare's headers file
+        run: |
+          set -euo pipefail
+          mkdir _site
+          tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C _site
+          cp workers/app/_headers _site/_headers
+          test -s _site/index.html
+      - run: npx --yes wrangler@4 deploy --config workers/app/wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

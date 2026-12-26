@@ -10,7 +10,7 @@ Receives the studio's **Send to support** request and emails the diagnostic bund
 
 ## Request
 
-`POST /` with JSON `{"message": string, "replyTo"?: string, "bundle": string}` from `https://funkatron.github.io`. `bundle` is the JSON text of the diagnostic bundle.
+`POST /` with JSON `{"message": string, "replyTo"?: string, "bundle": string}` from `https://funkatron.github.io` or `https://app.project6581.com`. `bundle` is the JSON text of the diagnostic bundle.
 
 | Status | `error` | Meaning |
 | --- | --- | --- |

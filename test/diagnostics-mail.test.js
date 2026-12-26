@@ -75,6 +75,11 @@ test('worker rejects other origins, preflights allowed ones and refuses other me
  assert.equal(preflight.status,204);
  assert.equal(preflight.headers.get('access-control-allow-origin'),ORIGIN);
  assert.equal((await worker.fetch(post(null,{method:'OPTIONS',origin:'https://evil.example'}),mailEnv(sent))).status,403);
+ // Both of the studio's addresses are let in (docs/cloudflare-app-hosting.md).
+ for(const origin of ['https://funkatron.github.io','https://app.project6581.com']){
+  const ok=await worker.fetch(post(null,{method:'OPTIONS',origin}),mailEnv(sent));
+  assert.deepEqual([ok.status,ok.headers.get('access-control-allow-origin')],[204,origin]);
+ }
  assert.equal((await worker.fetch(post(null,{method:'GET'}),mailEnv(sent))).status,405);
  assert.equal(sent.length,0);
 });
