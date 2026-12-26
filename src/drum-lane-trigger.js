@@ -1,6 +1,5 @@
 import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {waveStepsMilliseconds} from './drum-wave-steps.js?v=__BUILD_ID__';
-import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
 
 export function drumOwnerKey(laneId) {
   if (!DRUM_LANE_IDS.includes(laneId)) throw new RangeError('Unknown drum lane: ' + laneId);
@@ -17,7 +16,16 @@ export function isDrumOwner(ownerKey) {
  * included, name only the patch, so a lane keeps the voice they were tuned with.
  */
 const LANE_VOICES = Object.freeze({
-  'low-thud-kick': {voice: {wave: 'triangle+noise', pitchEnvelope: pitchEnvelopeTemplates().kick}, filter: {cutoff: 540}},
+  'low-thud-kick': {
+    voice: {
+      wave: 'triangle+noise',
+      pitchEnvelope: {
+        enabled: true, interpolation: 'curve', end: 'hold',
+        points: [{ms: 0, semitones: 0}, {ms: 28, semitones: -22}, {ms: 160, semitones: -8}],
+      },
+    },
+    filter: {cutoff: 540},
+  },
 });
 
 /** Factory preset voice (+ legacy filter snapshot). Lane level shapes loudness via sustain (shared bus filter). */
