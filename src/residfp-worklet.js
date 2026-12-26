@@ -122,9 +122,12 @@ class ReleaseSilencer{
 }
 
 class ReSidFpProcessor extends AudioWorkletProcessor {
-  constructor(){
+  constructor(options){
     super();
     this.exports=null;
+    // Threaded render's shared memory, or null. It comes with the node: sent by message, Safari
+    // gave the worklet a copy (WebKit 237144).
+    this.sharedRing=options?.processorOptions?.ring??null;
     this.diagnosticChipCount=SID_CHIP_COUNT;
     this.traceFirstRender=false;
     this.queue=[];
@@ -191,7 +194,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       else if(data?.type==='threaded-render'){
         // Opt-in, session-only: must arrive before 'load' (create-residfp-audio.js).
-        this.threadedConfig={ports:data.ports,ranges:data.ranges,lead:data.lead};
+        this.threadedConfig={shared:data.shared===true,ports:data.ports,ranges:data.ranges,lead:data.lead};
       }
       else if(data?.type==='load'){
         this.traceFirstRender=data.traceFirstRender===true;
@@ -320,7 +323,13 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       if(this.threadedConfig){
         const api=globalThis.project6581ThreadMix;
         if(!api?.createThreadedExports)throw Error('Threaded render module is unavailable');
-        active=api.createThreadedExports({local:e,...this.threadedConfig,
+        const {shared,...config}=this.threadedConfig;
+        if(shared){
+          const ringApi=globalThis.project6581SharedRing;
+          if(!ringApi||!this.sharedRing)throw Error('Shared memory for threaded render is unavailable');
+          config.ring=ringApi.ringForWorklet(this.sharedRing);
+        }
+        active=api.createThreadedExports({local:e,...config,
           onError:message=>this.port.postMessage({type:'error',message:'Render worker: '+message})});
         progress('Threaded SID render enabled.');
       }

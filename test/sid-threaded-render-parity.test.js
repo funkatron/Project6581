@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createThreadedExports,applyThreadOps,readBusAccumulators,THREAD_LAYOUTS} from '../src/sid-thread-mix.js';
+import {createSharedRing,ringForWorklet,ringForWorker} from '../src/sid-shared-ring.js';
 
 const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
 const imports={wasi_snapshot_preview1:{fd_write:()=>0,fd_close:()=>0,fd_seek:()=>0,proc_exit:()=>0},env:{}};
@@ -13,18 +14,32 @@ async function instance(bytes,model){
  return e;
 }
 
-// In-process stand-in for sid-render-worker.js: same op handling and copies,
-// delivered synchronously.
-function workerPort(e,first,count){
- const port={onmessage:null,postMessage(request){
-  applyThreadOps(e,request.ops);
-  assert.equal(e.sid_render_range(first,count,128),128);
-  const acc=readBusAccumulators(e,128);
-  const peaks=new Float32Array(new Float32Array(e.memory.buffer,e.sid_chip_peaks_ptr(),6).subarray(first,first+count));
-  port.onmessage?.({data:{b:request.b,acc,peaks}});
- },close(){}};
- return port;
+// In-process stand-ins for sid-render-worker.js: same op handling and copies,
+// delivered synchronously, over ports or over the shared ring.
+function renderBlock(e,[first,count],ops){
+ applyThreadOps(e,ops);
+ assert.equal(e.sid_render_range(first,count,128),128);
+ const acc=readBusAccumulators(e,128);
+ const peaks=new Float32Array(new Float32Array(e.memory.buffer,e.sid_chip_peaks_ptr(),6).subarray(first,first+count));
+ return {acc,peaks};
 }
+const links={
+ messages:(engines,ranges)=>({ports:ranges.map((range,index)=>{
+  const port={onmessage:null,postMessage:({b,ops})=>port.onmessage?.({data:{b,...renderBlock(engines[index],range,ops)}}),close(){}};
+  return port;
+ })}),
+ 'shared memory':(engines,ranges)=>{
+  const shared=createSharedRing(ranges),ring=ringForWorklet(shared),workers=ranges.map((_,index)=>ringForWorker(shared,index));
+  return {ring:{...ring,request(b,ops){
+   const rest=ring.request(b,ops);
+   workers.forEach((worker,index)=>{
+    const block=worker.next(),{acc,peaks}=renderBlock(engines[index],ranges[index],block.ops);
+    worker.finish(block.b,acc,peaks);
+   });
+   return rest;
+  }}};
+ },
+};
 
 function snapshot(e){
  return {
@@ -55,8 +70,8 @@ function apply(e,ops){
  }
 }
 
-for(const [model,lead,workers] of [[6581,8,3],[8580,8,3],[6581,4,3],[8580,4,6]]){
- test(`threaded render matches single-thread sid_render in timing and level, differing only by dither (${model}, ${lead}-block lead, ${workers} workers)`,async t=>{
+for(const [linkName,makeLink] of Object.entries(links))for(const [model,lead,workers] of [[6581,8,3],[8580,8,3],[6581,4,3],[8580,4,6]]){
+ test(`threaded render matches single-thread sid_render in timing and level, differing only by dither (${model}, ${lead}-block lead, ${workers} workers, ${linkName})`,async t=>{
   if(!existsSync(wasmPath)){t.skip('dist/residfp.wasm not built (run scripts/build-residfp.sh with Emscripten)');return}
   const bytes=readFileSync(wasmPath);
   const probe=await instance(bytes,model);
@@ -68,10 +83,9 @@ for(const [model,lead,workers] of [[6581,8,3],[8580,8,3],[6581,4,3],[8580,4,6]])
   const expected=[];
   for(let k=0;k<blocks;k++){apply(reference,blockWrites(k));assert.equal(reference.sid_render(128),128);expected.push(snapshot(reference))}
   const local=await instance(bytes,model);
-  const ports=[];
   const ranges=THREAD_LAYOUTS[workers];
-  for(const [first,count] of ranges)ports.push(workerPort(await instance(bytes,model),first,count));
-  const shim=createThreadedExports({local,ports,ranges,lead});
+  const engines=await Promise.all(ranges.map(()=>instance(bytes,model)));
+  const shim=createThreadedExports({local,...makeLink(engines,ranges),ranges,lead});
   // libresidfp shares one dither-noise index per filter model across every chip
   // in an instance, so chips in separate instances draw different dither values.
   // Accepted (no vendor patch): timing and level must match; the difference must

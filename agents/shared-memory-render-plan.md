@@ -1,6 +1,6 @@
 # Threaded render through shared memory
 
-Status: **step 0 done, 2026-12-26: the plan is worth building** (results under Step 0). Step 1 is built (`src/sid-shared-ring.js`); steps 2 to 4 are not. Edward chose "Plan a real fix" over a warning on Safari.
+Status: **step 0 done, 2026-12-26: the plan is worth building** (results under Step 0). Steps 1 to 3 are built. Open: the iPad checks in step 4, and step 5. Edward chose "Plan a real fix" over a warning on Safari.
 
 ## Goal
 
@@ -136,19 +136,46 @@ Start each part on an 8-byte boundary. The slot of block `b` is `b % RING_SLOTS`
 
 **Done when:** tests pass, and in Chrome, served with the two headers (`serve()` in `scripts/level-survey-lib.mjs` sends them), `threadInfo.transport` is `shared` and a page blocked for 100 ms twice a second for 20 s misses no block after the first 5 s. With the headers off, transport is `messages` and sound plays.
 
+**As built, 2026-12-26**
+- `createThreadedExports` takes `ring` or `ports`. The ports are wrapped in the same methods as the ring (`messageLink`), so there is one `sid_render`.
+- After `ready` the page keeps listening to a worker that uses the ring, because its errors come by `self.postMessage`.
+- `scripts/serve-isolated.mjs` serves the repository with the two headers; the smoke workflow uses it.
+
+Chrome on 2 cores, 3 workers, 21 ms, drums playing, blocks missed per 5 s:
+
+| Page | Transport | First 5 s | The next 20 s |
+| --- | --- | --- | --- |
+| Quiet | shared | 207 of 1792 | 0 of 6912 |
+| Blocked 100 ms twice a second | shared | 207 | 0 |
+| Quiet | messages | 232 | 0 |
+| Blocked 100 ms twice a second | messages | 238 | 1 |
+
+WebKit 26.0 (Playwright, Linux), the same machine and settings:
+
+| Page | Transport | First 5 s | The next 25 s |
+| --- | --- | --- | --- |
+| Quiet | shared | 545 of 1920 | 28 of 8576 |
+| Blocked 100 ms twice a second | shared | 582 | 66 of 8448, all in one 5 s stretch |
+| Quiet | messages | 753 | 161 of 8704 |
+| Blocked 100 ms twice a second | messages | 1015 | **2573 of 8576 (30%)** |
+
+The first seconds miss blocks on both transports, as before this change; it is not looked into here.
+
+**Found on the way, not fixed:** in WebKit, drum Run pressed in the first moment after a load is sometimes silent until Stop and Run, although the drums show as running. It happens on `main` (0.195.4) with threaded render off too, when the worklet plays the drums (`workletDrumTiming.playing`). The smoke test waits for the sequence to reach the worklet first.
+
 ## Step 3. The app says which way it runs (in step 2's pull request)
 
 The page is isolated by its address, so there is nothing to load or register.
 
-- **Settings row for threaded render** (`src/ui2/`, where `readThreadedRender` is shown): when it is on and `crossOriginIsolated` is false in Safari, one line of help says the shared way is at app.project6581.com. No reload.
-- `apps/desktop/main.cjs`: add the two headers in `protocol.handle`, so the desktop app is isolated too.
+- **Settings row for threaded render** (`threadedRenderStatus` in `src/threaded-render-pref.js`): when it is on and `crossOriginIsolated` is false in Safari, one line of help says the shared way is at app.project6581.com. No reload.
+- `apps/desktop/main.cjs`: **tried and taken out (2026-12-26).** With the two headers added in `protocol.handle`, the desktop smoke tests passed on Linux and Mac, but on Windows the window's first load hung on and off (`page.waitForURL` timed out, 4 runs of 4). The desktop app is Chromium, where messages do not wait for the page, so it keeps messages.
 - `scripts/browser-smoke.mjs`: its server sends the two headers; with threaded render saved as on, `threadInfo.transport` is `shared` and a note plays.
 
 **Done when:** the smoke test passes in Chromium and WebKit (workflow "Optional browser smoke"), and the iPad shows `transport: shared` in the bundle at app.project6581.com.
 
 ## Step 4. Check on the iPad, and docs (in step 2's pull request)
 
-- [ ] Threaded render on, drums and Game Arp, 5 minutes on FX, dragging EQ dots for the last one: `missedBlocks.share` under 0.001 after the first 10 s, and no pops.
+- [ ] Threaded render on, drums and Game Arp, 5 minutes on FX, dragging EQ dots for the last one: `missedBlocks.share` under 0.001 after the first 10 s, and no pops. The bundle's own `share` includes the start-up misses (about 200 blocks in Chrome here), so over 5 minutes compare two bundles, or read `recent`.
 - [ ] Send to support, exports and WAV recording work.
 - [ ] At the GitHub Pages address: `transport: messages`, and sound plays as before.
 - `docs/live-output-diagnostics.md`: the Safari note and `transport`. `ROADMAP.md`: tick the entry.

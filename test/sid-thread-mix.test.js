@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createThreadedExports,applyThreadOps,mixBusAccumulators,threadLatencyMs,OP,THREAD_LAYOUTS} from '../src/sid-thread-mix.js';
+import {createSharedRing,ringForWorklet,ringForWorker} from '../src/sid-shared-ring.js';
 
 function fakeLocal(){
  const memory={buffer:new ArrayBuffer(4096)};
@@ -48,6 +49,56 @@ test('block n mixes every worker result for n; a missing range is silent and cou
  assert.equal(shim.threadStats().lateResults,1);
  shim.sid_render(128);
  assert.deepEqual([shim.threadStats().missingBlocks,shim.threadStats().silentBlocks],[2,1],'no chip at all: a silent block');
+});
+
+// Shared memory with one stand-in worker for all six chips; its audio is the number of the block it rendered.
+function sharedShim(lead){
+ const shared=createSharedRing([[0,6]]),local=fakeLocal(),worker=ringForWorker(shared,0),applied=[];
+ const shim=createThreadedExports({local,ring:ringForWorklet(shared),ranges:shared.ranges,lead});
+ return {shim,worker,applied,
+  work(blocks=1){
+   for(let i=0;i<blocks;i++){
+    const {b,ops}=worker.next();
+    if(ops.length)applied.push([b,...ops]);
+    // Keys and drums are 3 x b each, so the mix (their sum over 6) is b.
+    worker.finish(b,new Int32Array(512).fill(3*b),new Float32Array(6));
+   }
+  },
+  play(){assert.equal(shim.sid_render(128),128);return new Int16Array(local.memory.buffer,0,1)[0]}};
+}
+
+test('shared memory: a block is mixed when its turn comes, and a late one is silent and counted',()=>{
+ const {shim,work,play}=sharedShim(2);
+ work(2);
+ assert.deepEqual([play(),play()],[0,1]);
+ assert.equal(shim.threadStats().missingBlocks,0);
+ assert.equal(play(),0,'block 2 is not rendered yet');
+ assert.deepEqual([shim.threadStats().missingBlocks,shim.threadStats().silentBlocks],[1,1]);
+ work(3);
+ assert.equal(play(),3,'the late block is dropped, not played later');
+});
+
+test('shared memory: a worker a whole ring behind pauses the engine in silence, keeps the ops, and playback carries on in step',()=>{
+ const lead=4,{shim,applied,work,play}=sharedShim(lead);
+ // The worker stands still until the ring is full: 64 blocks, less the ones asked for ahead.
+ for(let b=0;b<64-lead;b++)assert.equal(play(),0);
+ const before=shim.threadStats();
+ shim.sid_write(0x04,0x21);
+ for(let i=0;i<10;i++)assert.equal(play(),0);
+ const paused=shim.threadStats();
+ assert.deepEqual([paused.blocks-before.blocks,paused.missingBlocks-before.missingBlocks,paused.silentBlocks-before.silentBlocks],[10,10,10]);
+ work(64);
+ assert.equal(play(),60,'the pause did not use up block numbers');
+ work();
+ assert.deepEqual(applied,[[64,OP.write,0x04,0x21]],'the write reaches the first block asked for after the pause');
+ assert.deepEqual([play(),play(),play(),play()],[61,62,63,64]);
+});
+
+test('shared memory: a failed worker shows in the statistics and the engine goes on',()=>{
+ const {shim,worker,play}=sharedShim(2);
+ worker.fail();
+ for(let i=0;i<200;i++)play();
+ assert.deepEqual([shim.threadStats().workerErrors,shim.threadStats().blocks],[1,200]);
 });
 
 test('mixing reproduces native truncation, clamping and float32 stem scale',()=>{
