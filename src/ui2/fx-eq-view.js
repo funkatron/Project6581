@@ -1,8 +1,8 @@
 // The EQ section's own parts on the FX page (agents/fx-eq-plan.md, E6 to E10): the ADV button in
-// the section's header, the pop-up it opens with the bands' Hz and Q faders, the EQ's curve, small
+// the section's header, the pop-up it opens with the bands' Gain, Hz and Q faders, the EQ's curve, small
 // in the section and large in the pop-up, over the spectrum of both chains, and band Listen: the
-// band names are buttons to press and hold. The three gain faders stay on the panel; page-fx.js
-// mounts those. The pop-up's second tab is Fit: it listens to both chains and suggests settings
+// band names are buttons to press and hold. The three gain faders are on the panel, where
+// page-fx.js mounts them, and the pop-up has a second set (Edward, 2026-12-25). The pop-up's second tab is Fit: it listens to both chains and suggests settings
 // for this chain's EQ. Nothing changes until APPLY.
 //
 // The app reads every native input by id from the document, so the four ranges never leave the
@@ -21,7 +21,8 @@ import {FX_CHAINS,FX_EQ_SECTION,compactValue} from './fx-logic.js?v=__BUILD_ID__
 /** Every string a person reads or hears from this file. */
 const TEXT=Object.freeze({
  advanced:'Adv',
- buttonName:chain=>chain+' EQ advanced: frequency and Q',
+ buttonName:chain=>chain+' EQ advanced: gain, frequency and Q',
+ gain:'Gain',
  title:chain=>chain+' EQ · Advanced',
  closeName:chain=>'Close '+chain+' EQ advanced',
  bands:Object.freeze({low:'Low',mid:'Mid',high:'High'}),
@@ -258,6 +259,28 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
  return curve;
 }
 
+/**
+ * A second fader for a range that already has one on the panel. The range itself stays there, so
+ * this one drives a range of its own: every move is written to the real control as the same `input`
+ * and `change` events, and every edit of the real control is shown here.
+ */
+function mountTwinFader(native,options){
+ const {doc}=options,range=el(doc,'input','');
+ range.type='range';
+ for(const name of ['min','max','step','value'])range[name]=native[name];
+ range.setAttribute('aria-label',native.getAttribute('aria-label')??options.label);
+ const fader=mountFader(range,options);
+ const show=()=>{range.value=native.value;fader.refresh()};
+ for(const type of ['input','change']){
+  range.addEventListener(type,()=>{
+   setControlValue(native,range.value,{emitChange:false});
+   native.dispatchEvent(new Event(type,{bubbles:true}));
+  });
+  native.addEventListener(type,show);
+ }
+ return {...fader,refresh:show};
+}
+
 /** The key that holds a Listen from the keyboard. */
 const LISTEN_KEY=' ';
 
@@ -336,7 +359,8 @@ export function createEqListen({$,doc=globalThis.document,win=globalThis.window}
  *   $       id → element
  *   onHelp  (helpKey) → void: with it the FIT tab has a help button
  *   keep    (skin) → skin: page-fx.js refreshes every kept skin after a preset load
- * @returns {{button, holder, body, faders, curves: {mini, large}, listen: {section, popup}, fit, readonly popup}}
+ * @returns {{button, holder, body, faders, twins, curves: {mini, large}, listen: {section, popup}, fit, readonly popup}}
+ *   `faders` are the pop-up's Hz and Q faders by control, `twins` its Gain faders by band.
  *   `popup` is null while closed; `listen.section` and `listen.popup` are {low, mid, high} buttons, or empty.
  *   `fit` is the FIT tab: {panel, status, reasons, again, apply, cancel, undo, readonly busy,
  *   readonly suggestion, readonly canUndo}
@@ -372,7 +396,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  // The controls sit on their chain's colour, as the drum pop-ups' do on their SID's.
  body.style.setProperty('--eq-tint','var(--drum-'+chain.tint+')');
  const bands=el(doc,'div','ss-eq-adv__bands');
- const faders={};
+ const faders={},twins={};
  for(const band of Object.keys(TEXT.bands)){
   const items=FX_EQ_SECTION.advanced.filter(item=>item.band===band);
   const group=el(doc,'div','ss-eq-adv__band');
@@ -382,6 +406,14 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   const row=el(doc,'div','ss-eq-adv__faders');
   if(listen)names.popup[band]=listenButton(band,'ss-eq__band');
   group.append(names.popup[band]??el(doc,'span','ss-eq-adv__name',TEXT.bands[band]),row);
+  // The panel's faders are not in the document yet while page-fx.js builds the page: ask them first.
+  const gain=FX_EQ_SECTION.faders.find(item=>item.band===band),native=gains[band]?.input??$(chain.prefix+gain.id);
+  if(native){
+   const text=MASTER_FX_RANGE_FORMATS['fx'+gain.id];
+   const twin=twins[band]=keep(mountTwinFader(native,{label:TEXT.gain,color:chain.tint,defaultValue:gain.defaultValue,
+    format:value=>compactValue(text(value)),spoken:text,doc}));
+   row.append(twin.element);
+  }
   for(const item of items){
    const range=$(chain.prefix+item.id);
    if(!range)continue;
@@ -498,7 +530,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   setControlChecked(box,eq.enabled,{emitChange:false});
   box.dispatchEvent(new Event('change',{bubbles:true}));
   fit.writing=false;
-  for(const fader of [...Object.values(faders),...Object.values(gains)])fader.refresh?.();
+  for(const fader of [...Object.values(faders),...Object.values(gains),...Object.values(twins)])fader.refresh?.();
  }
  const sameEq=(a,b)=>Boolean(a&&b)&&Object.keys(b).every(key=>a[key]===b[key]);
  /** UNDO lasts until the next edit of this chain's EQ: by hand (an event), or by a load (no event, seen on refresh). */
@@ -574,7 +606,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
     holder.append(body);
    }});
  });
- return {button,holder,body,faders,curves,listen:names,
+ return {button,holder,body,faders,twins,curves,listen:names,
   fit:{panel,status,reasons,again,apply,cancel,undo,get busy(){return Boolean(fit.capture)},get suggestion(){return fit.suggestion},get canUndo(){return Boolean(fit.undone)}},
   get popup(){return popup}};
 }

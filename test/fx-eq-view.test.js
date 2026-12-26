@@ -76,11 +76,11 @@ test('EQ section: ADV is a button for a dialog, before the help button in the he
  }
 });
 
-test('EQ pop-up body: the four Hz and Q faders, grouped by band, with the EQ\'s own ranges',()=>{
+test('EQ pop-up body: Gain, Hz and Q faders, grouped by band, with the EQ\'s own ranges',()=>{
  for(const chain of chains){
   const {doc,eq,kept}=mounted(chain);
   assert.deepEqual(Object.keys(eq.faders),ADVANCED_IDS);
-  assert.equal(kept.length,7,'page-fx.js refreshes the four faders, the two curves and Fit\'s Undo after a preset load');
+  assert.equal(kept.length,10,'page-fx.js refreshes the seven faders, the two curves and Fit\'s Undo after a preset load');
   for(const id of ADVANCED_IDS){
    const {input}=eq.faders[id],range=RANGES[id];
    assert.equal(input.id,chain.prefix+id);
@@ -90,9 +90,33 @@ test('EQ pop-up body: the four Hz and Q faders, grouped by band, with the EQ\'s 
   }
   const groups=eq.body.find(node=>node.classList.contains('ss-eq-adv__bands')).children;
   assert.deepEqual(groups.map(group=>group.dataset.band),['low','mid','high']);
-  assert.deepEqual(groups.map(group=>group.findAll(node=>node.type==='range').length),[1,2,1]);
+  assert.deepEqual(groups.map(group=>group.findAll(node=>node.type==='range').length),[2,3,2]);
   assert.ok(groups.every(group=>group.getAttribute('role')==='group'&&group.getAttribute('aria-label')));
-  assert.ok(!eq.body.contains(doc.getElementById(chain.prefix+'EqLowGain')),'gain stays on the panel');
+  for(const {id,band} of FX_EQ_SECTION.faders){
+   const native=doc.getElementById(chain.prefix+id),twin=eq.twins[band].input;
+   assert.ok(!eq.body.contains(native),'the real gain control stays on the panel');
+   assert.equal(groups.find(group=>group.dataset.band===band).find(node=>node.type==='range'),twin,'Gain comes first');
+   assert.deepEqual([twin.min,twin.max,twin.step,twin.value],[native.min,native.max,native.step,native.value]);
+   assert.ok(!twin.id,'it takes no id from the real control');
+   assert.ok(twin.getAttribute('aria-label'));
+  }
+ }
+});
+
+test('EQ pop-up Gain: a move is an edit of the real control, and the real control\'s edits show in it',()=>{
+ for(const chain of chains){
+  const {doc,eq}=mounted(chain),native=doc.getElementById(chain.prefix+'EqMidGain'),twin=eq.twins.mid.input;
+  const heard=[];
+  for(const type of ['input','change'])native.addEventListener(type,()=>heard.push(type+' '+native.value));
+  twin.value='-4.5';fire(twin,'input');
+  assert.equal(native.value,'-4.5');
+  fire(twin,'change');
+  assert.deepEqual(heard,['input -4.5','change -4.5'],'the app hears each edit once');
+  native.value='3';fire(native,'input');
+  assert.equal(twin.value,'3','the panel\'s fader moves this one');
+  native.value='6';eq.twins.mid.refresh();
+  assert.equal(twin.value,'6','and so does a preset load, which fires no event');
+  assert.equal(doc.getElementById(chain.prefix+'EqLowGain').value,'0','the other bands stay');
  }
 });
 
@@ -201,11 +225,13 @@ test('EQ curves: mounted while the page is still being built outside the documen
  const $=id=>doc.getElementById(id);
  const module=createModule({title:'EQ',doc}),top=doc.createElement('div');
  // page-fx.js moves the gain faders into the page before the page is in the document.
- page.append(module.element,top,...FX_EQ_SECTION.faders.map(item=>$(chain.prefix+item.id)));
+ const gains=Object.fromEntries(FX_EQ_SECTION.faders.map(item=>{const input=$(chain.prefix+item.id);page.append(input);return [item.band,mountFader(input,{label:item.label,doc})]}));
+ page.append(module.element,top);
  let eq;
- assert.doesNotThrow(()=>{eq=mountEqSection({chain,module,top,$,doc,win:{}})});
+ assert.doesNotThrow(()=>{eq=mountEqSection({chain,module,top,gains,$,doc,win:{}})});
  const {mini,large}=eq.curves;
  assert.equal(Object.keys(eq.faders).length,4,'the Hz and Q faders were still found');
+ assert.deepEqual(Object.keys(eq.twins),['low','mid','high'],'and the pop-up has its Gain faders');
  assert.equal(mini.element.paths+large.element.paths,0,'nothing to draw from yet');
  doc.body.append(page);
  mini.refresh();large.refresh();
