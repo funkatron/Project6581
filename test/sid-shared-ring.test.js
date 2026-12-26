@@ -20,14 +20,15 @@ for(const [name,ranges] of Object.entries(THREAD_LAYOUTS)){
   const {worklet,workers}=ringWithWorkers(ranges);
   for(let b=0;b<200;b++){
    const ops=Array.from({length:b%5},(_,i)=>[OP.write,i,b]).flat();
-   assert.equal(worklet.full(b),false);
    assert.equal(worklet.request(b,ops).length,0);
+   assert.equal(worklet.ready(b),false);
    workers.forEach((worker,index)=>{
     assert.equal(worklet.result(index,b),null,'no result before the worker is finished');
     const job=worker.next();
     assert.equal(job.b,b);assert.deepEqual(Array.from(job.ops),ops);
     worker.finish(b,accFor(index,b),peaksFor(index,b,ranges[index][1]));
    });
+   assert.equal(worklet.ready(b),true);
    ranges.forEach(([,count],index)=>{
     const result=worklet.result(index,b);
     assert.deepEqual(result.acc,accFor(index,b));
@@ -84,30 +85,25 @@ test('ops that fill a block exactly all go in it',()=>{
  assert.equal(worker.next().ops.length,OPS_PER_SLOT);
 });
 
-test('the ring is full while a stopped worker still needs the slot, and frees when it catches up',()=>{
- const {worklet,workers:[running,stopped]}=ringWithWorkers([[0,3],[3,3]]);
+test('a block is ready when the slowest worker has finished it',()=>{
+ const {worklet,workers:[quick,slow]}=ringWithWorkers([[0,3],[3,3]]);
  const render=(worker,index)=>{const {b}=worker.next();worker.finish(b,accFor(index,b),peaksFor(index,b,3))};
- for(let b=0;b<RING_SLOTS;b++){
-  assert.equal(worklet.full(b),false);
-  worklet.request(b,[]);render(running,0);
- }
- assert.equal(worklet.full(RING_SLOTS),true);
- render(stopped,1);
- assert.equal(worklet.full(RING_SLOTS),false);
- assert.equal(worklet.full(RING_SLOTS+1),true);
+ worklet.request(0,[]);worklet.request(1,[]);
+ render(quick,0);render(quick,0);
+ assert.equal(worklet.ready(0),false);
+ render(slow,1);
+ assert.deepEqual([worklet.ready(0),worklet.ready(1)],[true,false]);
+ render(slow,1);
+ assert.equal(worklet.ready(1),true);
 });
 
-test('a failed worker gives no results and does not fill the ring for the others',()=>{
+test('a failed worker is counted, and its blocks are never ready',()=>{
  const {worklet,workers:[running,failed]}=ringWithWorkers([[0,3],[3,3]]);
  assert.equal(worklet.failures(),0);
  failed.fail();
  assert.equal(worklet.failures(),1);
- for(let b=0;b<RING_SLOTS*2;b++){
-  assert.equal(worklet.full(b),false);
-  worklet.request(b,[]);running.next();running.finish(b,accFor(0,b),peaksFor(0,b,3));
-  assert.deepEqual(worklet.result(0,b).acc,accFor(0,b));
-  assert.equal(worklet.result(1,b),null);
- }
+ worklet.request(0,[]);running.next();running.finish(0,accFor(0,0),peaksFor(0,0,3));
+ assert.equal(worklet.ready(0),false);
 });
 
 test('a worker index outside the chip ranges is refused',()=>{
