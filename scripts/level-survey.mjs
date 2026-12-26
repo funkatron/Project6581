@@ -94,13 +94,6 @@ async function loadPreset(id) {
   await delay(500);
 }
 
-/**
- * True for a patch that plays noise together with another wave on one voice. As on the real chip, that
- * empties the voice's noise generator, and noise patches played after it are nearly silent: such a
- * patch is measured last.
- */
-const stopsNoise = preset => preset.settings.sound.engines.slice(0, 3).some(({voice}) => voice.wave !== 'noise' && voice.wave.includes('noise'));
-
 const tenth = value => Math.round(value * 10) / 10;
 /** The Synth trim that puts the patch's louder take at the target, or its higher peak at the ceiling. */
 function wantedTrim(row) {
@@ -129,7 +122,7 @@ try {
     await delay(500);
   }
 
-  for (const preset of [...FACTORY_PRESETS].sort((a, b) => stopsNoise(a) - stopsNoise(b))) {
+  for (const preset of FACTORY_PRESETS) {
     if (only && !only.includes(preset.id)) continue;
     const group = factoryGroup(preset.category), base = BASE_NOTE[group] ?? DEFAULT_BASE_NOTE;
     const row = {id: preset.id, group, base};

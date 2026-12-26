@@ -61,6 +61,13 @@ const RELEASE_SILENCE_MARGIN=1.25,RELEASE_SILENCE_PAD_MS=30;
 // note-off itself parked it, mid-decay: a click at the end of every hat and snare. The longer
 // pad covers the up to 33 ms the SID can take to start a release (rate counter wrap).
 const DRUM_PARK_PAD_MS=70,NOISE_ONLY=0x80,PARKED=0x08;
+// Noise mixed with another wave on one voice (Low Thud Kick: triangle and noise) empties the
+// voice's noise generator, on any SID. It stays empty: noise played there later is nearly silent.
+// Only holding the test bit refills it, so such a voice is parked as well, whatever the setting,
+// until the test bit has been held for NOISE_REFILL_MS. The mixed wave itself empties the
+// generator within its first few ms either way, so its own sound does not change.
+const TONAL_WAVES=0x70,NOISE_REFILL_MS=10;
+const mixesNoise=control=>Boolean(control&NOISE_ONLY&&control&TONAL_WAVES);
 // Priming a drum SID's filter registers (primeDrumBus): mute, write after the level has
 // glided to 0, unmute once the DC step has decayed (about 150 ms time constant).
 const DRUM_PRIME_MUTE_MS=20,DRUM_PRIME_SETTLE_MS=650;
@@ -69,11 +76,13 @@ class ReleaseSilencer{
     this.write=write;this.voices=chipCount*3;this.enabled=false;this.silenced=0;
     this.control=new Uint8Array(this.voices);this.sr=new Uint8Array(this.voices);
     this.gateOff=new Float64Array(this.voices);this.deadline=new Float64Array(this.voices);
+    // Voices whose noise generator is empty, and the frame the test bit was set on them (−1: not set).
+    this.noiseEmpty=new Uint8Array(this.voices);this.refillFrom=new Float64Array(this.voices);
     this.reset();
   }
-  reset(){this.control.fill(0);this.sr.fill(0);this.gateOff.fill(-1);this.deadline.fill(Infinity)}
+  reset(){this.control.fill(0);this.sr.fill(0);this.gateOff.fill(-1);this.deadline.fill(Infinity);this.noiseEmpty.fill(0);this.refillFrom.fill(-1)}
   releaseFrames(srValue,voice=0){
-    const pad=voice>=DRUM_CHIP_START*3?DRUM_PARK_PAD_MS:RELEASE_SILENCE_PAD_MS;
+    const pad=voice>=DRUM_CHIP_START*3||this.noiseEmpty[voice]?DRUM_PARK_PAD_MS:RELEASE_SILENCE_PAD_MS;
     return Math.ceil((RELEASE_MS[srValue&15]*RELEASE_SILENCE_MARGIN+pad)*sampleRate/1000);
   }
   /** A drum SID voice playing noise alone: parked after its release whatever the setting. */
@@ -84,7 +93,14 @@ class ReleaseSilencer{
     const voice=chip*3+Math.floor(offset/7),reg=offset%7;
     if(reg===4){
       const previous=this.control[voice];this.control[voice]=value;
-      if(value&1||!(value&0xf0)){this.gateOff[voice]=-1;this.deadline[voice]=Infinity;return}
+      if(this.refillFrom[voice]>=0){
+        if(frame-this.refillFrom[voice]>=NOISE_REFILL_MS*sampleRate/1000)this.noiseEmpty[voice]=0;
+        this.refillFrom[voice]=-1;
+      }
+      if(mixesNoise(value))this.noiseEmpty[voice]=1;
+      if(value&1){this.gateOff[voice]=-1;this.deadline[voice]=Infinity;return}
+      // Cleared by the page (a patch load): nothing sounds, so an empty voice is parked at once.
+      if(!(value&0xf0)){this.gateOff[voice]=-1;this.deadline[voice]=this.noiseEmpty[voice]?frame:Infinity;return}
       // Gate off with a waveform: release starts now unless it already started.
       if(previous&1||this.gateOff[voice]<0){this.gateOff[voice]=frame;this.deadline[voice]=frame+this.releaseFrames(this.sr[voice],voice)}
     }else if(reg===6){
@@ -95,10 +111,11 @@ class ReleaseSilencer{
   due(frame){
     for(let voice=0;voice<this.voices;voice++){
       if(this.deadline[voice]>frame)continue;
-      const park=this.noiseDrum(voice);
+      const park=this.noiseDrum(voice)||this.noiseEmpty[voice]===1;
       if(!this.enabled&&!park)continue;
       const value=park?PARKED:this.control[voice]&0x0e;
       this.control[voice]=value;this.deadline[voice]=Infinity;this.gateOff[voice]=-1;
+      if(this.noiseEmpty[voice])this.refillFrom[voice]=frame;
       this.write((voice/3|0)*0x20+(voice%3)*7+4,value);this.silenced++;
     }
   }
