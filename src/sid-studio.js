@@ -2556,7 +2556,11 @@ async function startSid({gesture=false}={}){
     }});
     timeout=setTimeout(()=>rejectReady(new Error('SID initialization timed out at: '+sidProgress+' (context: '+context.state+')')),12000);
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
-    panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
+    panic();sidAudio=audio;workletMirror.reset();
+    // Now, not with the next modulation update: a drum Run that reached the worklet before the
+    // sequence was dropped, and the drums stayed silent while shown as running.
+    syncWorkletMirror();
+    sidKeys=0;modulation=lfoModule;updateSidLed();
     if(typeof audio.setFxChains==='function')sendFxToAudio(audio);
     setEqEngine({createProbe:options=>audio.createEqProbe(options),setListen:(chain,band)=>audio.setEqListen?.(chain,band)});
     audio.setDcBlock?.(fxDcBlock.enabled);
