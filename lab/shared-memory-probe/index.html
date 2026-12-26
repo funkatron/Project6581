@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared memory probe · Project6581</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:24px;max-width:640px;background:#e8e2d0;color:#2b2a26}
+button{font:inherit;padding:12px 28px;min-height:44px}
+table{border-collapse:collapse;margin-top:16px;width:100%}
+td,th{border:1px solid #8a8472;padding:8px 10px;text-align:left}
+td:last-child{font-variant-numeric:tabular-nums}
+#status{margin-top:12px;min-height:1.5em}
+</style>
+</head>
+<body>
+<h1>Shared memory probe</h1>
+<p>Step 0 of <code>agents/shared-memory-render-plan.md</code>. It measures how long an audio thread waits for a worker's answer while this page is kept busy, by messages and by shared memory. It takes about 25 seconds and makes no sound.</p>
+<button id="run" type="button">Run</button>
+<p id="status" role="status"></p>
+<table>
+<tbody id="results"></tbody>
+</table>
+<script type="module" src="./probe.js"></script>
+</body>
+</html>
