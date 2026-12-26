@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle} from '../src/ui2/fx-logic.js';
+import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle,fxHasMeter} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
 import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
@@ -156,7 +156,6 @@ test('EQ controls: both chains have them in the store, the master stage has none
  assert.equal(controls.some(c=>c.id.startsWith('fxMasterEq')),false);
  for(const item of ranges)assert.equal(typeof MASTER_FX_RANGE_FORMATS['fx'+item.id],'function',item.id);
  assert.equal(FX_SECTIONS.indexOf(FX_EQ_SECTION),3,'between the delay and the compressor');
- assert.equal(FX_EQ_SECTION.meter,false);
  assert.equal(fxSpokenTitle(FX_EQ_SECTION),'EQ');
  assert.equal(fxSpokenTitle(FX_SECTIONS[0]),'distortion');
  const ids=fxControlIds();
@@ -164,11 +163,10 @@ test('EQ controls: both chains have them in the store, the master stage has none
  for(const item of ranges)assert.ok(ids.input.includes('fx'+item.id)&&ids.input.includes('fxDrums'+item.id),item.id);
 });
 
-test('level meters: only the compressor and the limiter show one after the effect; the page sizes each section from its faders',()=>{
- assert.deepEqual(FX_SECTIONS.filter(section=>section.meter!==false).map(section=>section.key),['compressor','limiter']);
- const page=read('src/ui2/page-fx.js');
- assert.match(page,/setProperty\('--fx-faders',String\(spec\.faders\.length\)\)/);
- assert.match(page,/classList\.toggle\('has-meter',spec\.meter!==false\)/);
+test('level meters: the master limiter has the page\'s only one; the page sizes each section from its faders',()=>{
+ const metered=FX_CHAINS.flatMap(chain=>fxChainSections(chain).filter(section=>fxHasMeter(chain,section)).map(section=>chain.key+' '+section.key));
+ assert.deepEqual(metered,['master limiter']);
+ assert.match(read('src/ui2/page-fx.js'),/setProperty\('--fx-faders',String\(spec\.faders\.length\)\)/);
  assert.match(read('src/ui2/pages.css'),/\.ss-fx-sec\{flex:var\(--fx-faders,1\) 1 /);
 });
 

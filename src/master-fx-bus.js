@@ -540,7 +540,6 @@ function createDynamics(context){
 /**
  * The master stage: a compressor and a limiter on the sum of the Synth and Drums chains.
  * `apply({compressor, limiter})`; `setSkipped(true)` makes it a plain wire at gain 1 (split outputs).
- * `meterTaps`: after the compressor, after the limiter.
  */
 export function createMasterStage(context){
  const dynamics=createDynamics(context);
@@ -555,7 +554,7 @@ export function createMasterStage(context){
  run();
  return {
   input:dynamics.compIn,output:dynamics.limitOut,compressor:dynamics.compressor,limiter:dynamics.limiter,
-  meterTaps:[dynamics.limitIn,dynamics.limitOut],
+  limitIn:dynamics.limitIn,
   apply(stage){
    const fx=validateMasterFx({compressor:stage?.compressor,limiter:stage?.limiter});
    last={compressor:fx.compressor,limiter:fx.limiter};
@@ -742,8 +741,6 @@ export function createMasterFxBus(context,source){
    dryDcOn.gain.setValueAtTime(enabled===false?0:1,now);
    dryDcOff.gain.setValueAtTime(enabled===false?1:0,now);
   },dryIn,dryLowCut,dryDcOn,dryDcOff,
-  /** Meter taps after the distortion, phaser, delay, compressor and limiter (E7), whatever the order. Nothing is connected to them here. */
-  meterTaps:[both.sum,both.post,both.delayOut,limitIn,limitOut],
   reduction:()=>dynamics.reduction(),
   distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
   shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,

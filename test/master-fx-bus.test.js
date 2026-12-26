@@ -329,7 +329,7 @@ test('idle effects are not fed: each is connected only while enabled',()=>{
 
 test('master stage: off or skipped is a plain wire; on feeds its compressor and limiter',()=>{
  const stage=createMasterStage(fakeContext());
- const fed=()=>[stage.input.connections.includes(stage.compressor),stage.meterTaps[0].connections.some(feed=>feed.connections?.some(node=>node.connections?.includes(stage.limiter)))];
+ const fed=()=>[stage.input.connections.includes(stage.compressor),stage.limitIn.connections.some(feed=>feed.connections?.some(node=>node.connections?.includes(stage.limiter)))];
  assert.deepEqual(fed(),[false,false]);
  stage.apply({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0},limiter:{enabled:true,input:0,ceiling:-0.3,release:120}});
  assert.deepEqual(fed(),[true,true]);

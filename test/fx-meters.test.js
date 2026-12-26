@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMasterFxBus} from '../src/master-fx-bus.js';
-import {FX_METER_TAPS,fxLevelsFromEvent,fxLevelsEvent,formatReduction,onFxLevels,publishFxLevels} from '../src/fx-levels.js';
+import {REDUCTION_HOLD_MS,createReductionHold,fxLevelsFromEvent,fxLevelsEvent,formatReduction,onFxLevels,publishFxLevels} from '../src/fx-levels.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
@@ -56,38 +56,43 @@ function fakeContext(){
  };
 }
 
-test('bus: five meter taps , one after each effect; reduction from both compressors',()=>{
+test('bus: reduction from the compressor and the limiter',()=>{
  const source={connections:[],connect(t){source.connections.push(t)}};
  const bus=createMasterFxBus(fakeContext(),source);
- assert.equal(bus.meterTaps.length,FX_METER_TAPS.length);
- assert.deepEqual(bus.meterTaps,[bus.sum,bus.post,bus.delayOut,bus.limitIn,bus.limitOut]);
  assert.ok(bus.limitDry.connections.includes(bus.limitOut)&&bus.limitWet.connections.includes(bus.limitOut)&&bus.limitOut.connections.includes(bus.end)&&bus.end.connections.includes(bus.toOutput));
  assert.deepEqual(bus.reduction(),{compressor:0,limiter:0},'off: no reduction is reported');
  bus.apply({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0},limiter:{enabled:true,input:0,ceiling:-0.3,release:120}});
  assert.deepEqual(bus.reduction(),{compressor:-4.5,limiter:-4.5});
 });
 
-test('levels: flat peaks to named stereo pairs for each chain and the master stage',()=>{
- const levels=fxLevelsFromEvent({synth:{peaks:Float32Array.from([0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1]),reduction:{compressor:-3.21,limiter:0.4}},
-  drums:{peaks:Float32Array.from([0.5,0.75]),reduction:{compressor:-1,limiter:-6}},
-  master:{peaks:Float32Array.from([0.25,0.25,0.125,0.125]),reduction:{compressor:-2,limiter:0}}});
- assert.deepEqual(Object.keys(levels.synth.post),FX_METER_TAPS);
- assert.deepEqual(levels.synth.post.delay.map(v=>+v.toFixed(1)),[0.5,0.6]);
- assert.equal(levels.synth.reduction.limiter,0,'never positive');
- assert.deepEqual(levels.drums.post.distortion,[0.5,0.75]);
+test('levels: the output and the drums input in stereo, and each stage\'s gain reduction',()=>{
+ const levels=fxLevelsFromEvent({split:true,output:[0.25,0.125],drumsInput:[0.5,0.75],
+  reduction:{synth:{compressor:-3.21,limiter:0.4},drums:{compressor:-1,limiter:-6},master:{compressor:-2,limiter:0}}});
+ assert.deepEqual([levels.output,levels.drumsInput,levels.split],[[0.25,0.125],[0.5,0.75],true]);
+ assert.deepEqual(levels.synth.reduction,{compressor:-3.21,limiter:0},'never positive');
  assert.deepEqual(levels.drums.reduction,{compressor:-1,limiter:-6});
- assert.deepEqual(levels.master.post,{compressor:[0.25,0.25],limiter:[0.125,0.125]});
  assert.equal(levels.master.reduction.compressor,-2);
- assert.equal(levels.split,false);
- assert.equal(fxLevelsFromEvent({split:true}).split,true);
- assert.deepEqual(fxLevelsFromEvent(undefined).drums.post.limiter,[0,0],'a missing part reads as silence');
+ const missing=fxLevelsFromEvent(undefined);
+ assert.deepEqual([missing.output,missing.drumsInput,missing.split],[[0,0],[0,0],false],'a missing part reads as silence');
+ assert.deepEqual(missing.drums.reduction,{compressor:0,limiter:0});
  assert.notEqual(formatReduction(-3.21),formatReduction(-0.01));
  assert.equal(formatReduction(-0.01),formatReduction(undefined));
  let got=null;
  const off=onFxLevels(l=>{got=l});
- publishFxLevels({synth:{peaks:[0.5,0.5],reduction:{compressor:-1}}});
+ publishFxLevels({output:[0.5,0.5]});
  off();
- assert.deepEqual(got.synth.post.distortion,[0.5,0.5]);
+ assert.deepEqual(got.output,[0.5,0.5]);
+});
+
+test('reduction values: a few updates a second, each the deepest since the last, so a short peak still shows',()=>{
+ const hold=createReductionHold(),at=(ms,compressor)=>hold.push(fxLevelsFromEvent({reduction:{synth:{compressor}}}),ms);
+ assert.equal(at(1000,-1).synth.compressor,-1,'the first one shows at once');
+ assert.equal(at(1033,-9),null);
+ assert.equal(at(1066,-2),null);
+ const next=at(1000+REDUCTION_HOLD_MS,-0.5);
+ assert.equal(next.synth.compressor,-9);
+ assert.deepEqual(next.master,{compressor:0,limiter:0});
+ assert.equal(at(1000+2*REDUCTION_HOLD_MS,-0.5).synth.compressor,-0.5,'the peak is let go');
 });
 
 test('engine wiring: meter node on the taps, levels reach the UI through onStatus',()=>{
@@ -99,23 +104,17 @@ test('engine wiring: meter node on the taps, levels reach the UI through onStatu
  assert.match(read('src/ui2/page-fx.js'),/onFxLevels\(levels=>\{/);
 });
 
-test('engine levels: each chain and the master stage are reported apart, in stereo and split',()=>{
- // Two taps a chain here: [synth t0, synth t1, drums t0, drums t1, master after-comp, master after-limit], stereo pairs.
- const peaks=Float32Array.from([0.2,0.2,0.3,0.3, 0.5,0.5,0.1,0.1, 0.6,0.6,0.4,0.4]);
- const round=list=>[...list].map(v=>+v.toFixed(1));
+test('engine levels: the worklet\'s peaks become the output and the drums input, apart',()=>{
+ const reduction={synth:{compressor:-1,limiter:0},drums:{compressor:0,limiter:-2},master:{compressor:-3,limiter:0}};
  for(const split of [false,true]){
-  const event=fxLevelsEvent(peaks,2,split,{compressor:-1,limiter:0},{compressor:0,limiter:-2},{compressor:-3,limiter:0});
-  assert.equal(event.type,'fx-levels');
-  assert.equal(event.split,split);
-  assert.deepEqual(round(event.synth.peaks),[0.2,0.2,0.3,0.3]);
-  assert.deepEqual(round(event.drums.peaks),[0.5,0.5,0.1,0.1]);
-  assert.deepEqual(round(event.master.peaks),[0.6,0.6,0.4,0.4]);
-  assert.deepEqual(event.drums.reduction,{compressor:0,limiter:-2});
-  assert.deepEqual(event.master.reduction,{compressor:-3,limiter:0});
+  const event=fxLevelsEvent(Float32Array.from([0.5,0.25,0.75,0.125]),split,reduction);
+  assert.deepEqual([event.type,event.split],['fx-levels',split]);
+  assert.deepEqual([[...event.output],[...event.drumsInput]],[[0.5,0.25],[0.75,0.125]]);
+  assert.equal(event.reduction,reduction);
  }
 });
 
-test('pre-FX: the input taps come last, and read in dBFS at the output guard',async()=>{
+test('pre-FX: reads in dBFS at the output guard',async()=>{
  const {preFxDb,preFxCells,formatPreFxDb,PRE_FX_CELLS}=await import('../src/fx-levels.js');
  assert.ok(Math.abs(preFxDb(1)-0.57)<1e-9,'a chain input at 1.0 is the output trim over full scale');
  assert.ok(Math.abs(preFxDb(10**(-6.57/20))+6)<0.001);
@@ -129,11 +128,4 @@ test('pre-FX: the input taps come last, and read in dBFS at the output guard',as
  assert.equal(formatPreFxDb(-Infinity),'−∞ dB');
  assert.equal(formatPreFxDb(-8.44),'−8.4 dB');
  assert.equal(formatPreFxDb(1.2),'+1.2 dB');
- const levels=fxLevelsFromEvent({input:{synth:[0.5,0.25],drums:[0.125,0]}});
- assert.deepEqual(levels.input,{synth:[0.5,0.25],drums:[0.125,0]});
- assert.deepEqual(fxLevelsFromEvent(undefined).input,{synth:[0,0],drums:[0,0]},'missing input reads as silence');
- const peaks=Float32Array.from([0,0,0,0, 0,0,0,0, 0,0,0,0, 0.7,0.6, 0.3,0.2]);
- const event=fxLevelsEvent(peaks,2,true,{},{},{});
- assert.deepEqual([...event.input.synth].map(v=>+v.toFixed(1)),[0.7,0.6],'the Synth input tap follows the master taps');
- assert.deepEqual([...event.input.drums].map(v=>+v.toFixed(1)),[0.3,0.2]);
 });

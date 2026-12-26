@@ -20,7 +20,7 @@ export const FX_CHAINS=Object.freeze([
  * (the others say their title in lower case). `advanced`:
  * the faders that live in its ADVANCED pop-up (E6), not in the section.
  */
-export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:'EQ',enabledId:'EqEnabled',meter:false,top:[],
+export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:'EQ',enabledId:'EqEnabled',top:[],
  faders:[{id:'EqLowGain',label:'Low',band:'low',defaultValue:0},{id:'EqMidGain',label:'Mid',band:'mid',defaultValue:0},{id:'EqHighGain',label:'High',band:'high',defaultValue:0}],
  advanced:[{id:'EqLowFreq',label:'Low Hz',band:'low',curve:'log'},{id:'EqLowQ',label:'Low Q',band:'low',curve:'log'},{id:'EqMidFreq',label:'Mid Hz',band:'mid',curve:'log'},
   {id:'EqMidQ',label:'Mid Q',band:'mid',curve:'log'},{id:'EqHighFreq',label:'High Hz',band:'high',curve:'log'},
@@ -28,19 +28,18 @@ export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:
 
 /**
  * One section per effect. Control ids are what follows the chain's prefix; `format` names the
- * text function in master-fx-format.js. The compressor and the limiter have a stereo meter after
- * the effect and a Reduction value (fx-levels.js). The others have `meter:false` (Edward,
- * 2026-12-24): their room goes to the faders, which are the same width in every section of a band.
+ * text function in master-fx-format.js. The compressor and the limiter have a Reduction value
+ * (fx-levels.js). The faders are the same width in every section of a band.
  */
 export const FX_SECTIONS=Object.freeze([
- {key:'distortion',title:'Distortion',short:'Dist',enabledId:'DistortionEnabled',meter:false,
+ {key:'distortion',title:'Distortion',short:'Dist',enabledId:'DistortionEnabled',
   top:[readout('DistortionVoice','Mode','distortion mode')],
   faders:[{id:'DistortionDrive',label:'Drive'},{id:'DistortionTone',label:'Tone',curve:'log'},{id:'DistortionPresence',label:'Pres'},
    {id:'DistortionMix',label:'Mix'},{id:'DistortionLevel',label:'Level'}]},
- {key:'phaser',title:'Phaser',short:'Phaser',enabledId:'PhaserEnabled',meter:false,
+ {key:'phaser',title:'Phaser',short:'Phaser',enabledId:'PhaserEnabled',
   top:[readout('PhaserMode','Mode','phaser mode'),led('PhaserStereo','Stereo','phaser stereo')],
   faders:[{id:'PhaserRate',label:'Rate',curve:'log'},{id:'PhaserDepth',label:'Depth'},{id:'PhaserFeedback',label:'Fdbk'},{id:'PhaserMix',label:'Mix'}]},
- {key:'delay',title:'Delay',short:'Delay',enabledId:'DelayEnabled',meter:false,
+ {key:'delay',title:'Delay',short:'Delay',enabledId:'DelayEnabled',
   top:[readout('DelayDivision','Rate','delay rate, a note value'),led('DelaySync','Sync','delay sync to master tempo')],
   faders:[{id:'DelayTime',label:'Time',curve:'log'},{id:'DelayFeedback',label:'Fdbk'},{id:'DelayMix',label:'Mix'}]},
  FX_EQ_SECTION,
@@ -51,6 +50,9 @@ export const FX_SECTIONS=Object.freeze([
   top:[{kind:'reduction',label:'Reduction',name:'limiter gain reduction'}],
   faders:[{id:'LimiterInput',label:'Input'},{id:'LimiterCeiling',label:'Ceil'},{id:'LimiterRelease',label:'Rel',curve:'log'}]}
 ]);
+
+/** The page's one level meter: after the master limiter (Edward, 2026-12-26: the others cost too much to draw). */
+export const fxHasMeter=(chain,section)=>chain.key==='master'&&section.key==='limiter';
 
 /** The sections of one chain, in the order given (the chain's effect order). */
 export function fxChainSections(chain,order=chain.effects){

@@ -1,6 +1,6 @@
 // UI v2: a chain's INPUT group, the Trim fader and the PRE-FX meter (agents/fx-input-trim-plan.md).
-// The FX page shows one per chain tab (page-fx.js); the DRUMS page's Drums trim pop-up shows the
-// Drums one (drums-trim-sheet.js).
+// The FX page shows the fader alone for each chain (page-fx.js); the DRUMS page's Drums trim pop-up
+// shows the Drums one with its meter (drums-trim-sheet.js).
 import {formatSignedDb} from '../master-fx-format.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {createMeter} from './meter.js?v=__BUILD_ID__';
@@ -19,9 +19,10 @@ const PRE_FX_HOLD_MS=1500;
 
 /**
  * The INPUT group of a chain tab: the Trim fader and the PRE-FX meter with its 0 to −48 dB
- * scale and held peak. `set(l,r)` takes the chain input's linear peaks (fx-levels `input`).
+ * scale and held peak. `set(l,r)` takes the chain input's linear peaks (fx-levels `drumsInput`).
+ * `meter:false` leaves the meter out: then there is no `set`.
  */
-export function createInputGroup({chain,range,doc,keep}){
+export function createInputGroup({chain,range,doc,keep,meter:withMeter=true}){
  const group=el(doc,'div','ss-fx-input');
  group.setAttribute('role','group');
  group.setAttribute('aria-label',chain.title+' input');
@@ -30,6 +31,9 @@ export function createInputGroup({chain,range,doc,keep}){
  const faders=el(doc,'div','ss-fx-faders ss-fx-input__trim');
  faders.append(range);
  keep(mountFader(range,{label:'Trim',color:chain.tint,defaultValue:Number(range.defaultValue)||0,format:v=>formatSignedDb(Number(v)),spoken:v=>formatSignedDb(Number(v)),doc}));
+ body.append(faders);
+ group.append(body);
+ if(!withMeter)return {element:group};
  const pre=el(doc,'div','ss-fx-input__pre');
  const meter=createMeter({cells:PRE_FX_CELLS,channels:2,label:chain.title+' level before effects, left and right',doc});
  meter.element.classList.add('ss-fx-input__meter');
@@ -45,8 +49,7 @@ export function createInputGroup({chain,range,doc,keep}){
  slot.append(meter.element,scale);
  const peak=el(doc,'span','ss-fx-input__peak',formatPreFxDb(-Infinity));
  pre.append(el(doc,'span','ss-fx-input__lab','Pre-FX'),slot,peak);
- body.append(faders,pre);
- group.append(body);
+ body.append(pre);
  let held=-Infinity,heldAt=0;
  return {element:group,set(left,right,now=performance.now()){
   const l=preFxDb(left),r=preFxDb(right);

@@ -1,6 +1,7 @@
 # FX input trim: a Synth and a Drums trim before the effects
 
 > Since 2026-12-25 the Pre-FX meter reads dBFS at the output, and factory kits and patches carry trims set for it: see `agents/level-retune-plan.md`. Levels below are on the older scale.
+> Since 2026-12-26 the FX page shows the Trim faders without the Pre-FX meter; the meter is only in the Drums trim pop-up on DRUMS.
 
 Status: planned (Edward, 2026-12-21). Design: board B on the art board
 https://claude.ai/artifact/STJ326jA22avvCvuPUvPfh#artboard-B-Tab (picked; spacing and labels
