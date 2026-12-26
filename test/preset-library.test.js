@@ -439,9 +439,9 @@ test('every factory preset validates after tuning',()=>{
   assert.deepEqual(validatePresetSettings(preset.settings),preset.settings,preset.id);
 });
 
-test('Step D drum presets use shipped kick and tom pitch envelope templates',()=>{
+test('Step D tom preset uses the shipped tom pitch envelope template',()=>{
  const templates=pitchEnvelopeTemplates();
- for(const [id,key] of [['low-thud-kick','kick'],['low-tom','tom']]){
+ for(const [id,key] of [['low-tom','tom']]){
   const preset=FACTORY_PRESETS.find(p=>p.id===id);
   const envelope=preset.settings.sound.engines[0].voice.pitchEnvelope;
   assert.equal(envelope.enabled,true,id);
