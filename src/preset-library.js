@@ -17,6 +17,9 @@ function octaveFlipPoints(){
 const DRUM_PITCH=Object.freeze({
  trackerKick:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',
   points:[{ms:0,semitones:24},{ms:18,semitones:2.3},{ms:38,semitones:-1.5},{ms:58,semitones:-6.5},{ms:78,semitones:-13.5}]}),
+ // Low, Mid and High Tom: a dip that rises again. The editor's Tom shape falls instead (Edward, 2026-12-26: the patches keep their sound).
+ tomDip:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',
+  points:[{ms:0,semitones:0},{ms:35,semitones:-14},{ms:220,semitones:-4}]}),
  // The thud under Explosion Boom: a dip that swells back up, not a kick.
  explosionThud:validatePitchEnvelope({enabled:true,interpolation:'curve',end:'hold',
   points:[{ms:0,semitones:0},{ms:28,semitones:-22},{ms:160,semitones:-8}]}),
@@ -1262,14 +1265,14 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('filtered-saw-lead','Filtered Saw Lead','Leads',{voice:{wave:'sawtooth',attack:.003,decay:.2,sustain:.72,release:.19},filter:{cutoff:2750,resonance:44,volume:59},lfos:[{enabled:true,wave:'sine',rate:.75,depth:.25,target:'cutoff'}],performance:{game:{enabled:false}}}),
  // Scoop Lead: each note slides up three semitones onto its pitch in 80 ms, like a bent string.
  factory('scoop-lead','Scoop Lead','Leads',{voice:{wave:'square',attack:.004,decay:.16,sustain:.82,release:.14,pulse:25,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:-3},{ms:80,semitones:0}]}},filter:{cutoff:6200,resonance:12,volume:64},lfos:[{enabled:true,wave:'sine',rate:5,depth:.08,target:'pulse'}],performance:{game:{enabled:false}}}),
- // Drums: kick/tom use pitch templates; hats/clap remain noise-focused.
+ // Drums: the kick uses the editor's pitch template; hats/clap remain noise-focused.
  // Kit lanes built on it keep its older voice (LANE_VOICES in drum-lane-trigger.js).
  factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:3000,resonance:11,volume:92},performance:{game:{enabled:false}}}),
  factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.36,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'lowpass'},performance:{game:{enabled:false}}}),
  // Its volume LFO is off: on a 6581 every volume step clicks, so it buzzed with no note playing.
  factory('noise-clap','Noise Clap','Drums',{voice:{wave:'noise',attack:0,decay:.14,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.clap},filter:{cutoff:3000,resonance:30,volume:68,mode:'bandpass'},lfos:[{enabled:false,wave:'square',rate:18,depth:.52,target:'volume'}],performance:{game:{enabled:false}}}),
- factory('low-tom','Low Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.26,sustain:0,release:.07,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1180,resonance:21,volume:84},performance:{game:{enabled:false}}}),
+ factory('low-tom','Low Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.26,sustain:0,release:.07,pitchEnvelope:DRUM_PITCH.tomDip},filter:{cutoff:1180,resonance:21,volume:84},performance:{game:{enabled:false}}}),
  // Kit sounds (drum kits plan K2). Drafts from agents/drum-reference-notes.md, tuned by ear in K5.
  // Lanes can't switch waveform per frame, so the classic one-frame noise click is a high pitch chirp.
  factory('pulse-kick','Pulse Kick','Drums',{voice:{wave:'square',pulse:50,attack:0,decay:.18,sustain:0,release:.04,pitchEnvelope:DRUM_PITCH.trackerKick},filter:{cutoff:1800,resonance:20,volume:92},performance:{game:{enabled:false}}}),
@@ -1278,8 +1281,8 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('rimshot','Rimshot','Drums',{voice:{wave:'square',pulse:12,attack:0,decay:.03,sustain:0,release:.02,pitchEnvelope:DRUM_PITCH.rimshot},filter:{cutoff:5000,resonance:20,volume:70,mode:'bandpass'},performance:{game:{enabled:false}}}),
  factory('metal-hat-closed','Metal Hat Closed','Drums',{voice:{wave:'square',pulse:8,attack:0,decay:.03,sustain:0,release:.01,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:8000,resonance:10,volume:58,mode:'highpass'},performance:{game:{enabled:false}}}),
  factory('metal-hat-open','Metal Hat Open','Drums',{voice:{wave:'square',pulse:8,attack:0,decay:.28,sustain:0,release:.08,pitchEnvelope:DRUM_PITCH.octaveFlip},filter:{cutoff:8000,resonance:10,volume:56,mode:'highpass'},performance:{game:{enabled:false}}}),
- factory('mid-tom','Mid Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.22,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:1600,resonance:21,volume:84},performance:{game:{enabled:false}}}),
- factory('high-tom','High Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.05,pitchEnvelope:FACTORY_PITCH.tom},filter:{cutoff:2200,resonance:21,volume:84},performance:{game:{enabled:false}}}),
+ factory('mid-tom','Mid Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.22,sustain:0,release:.06,pitchEnvelope:DRUM_PITCH.tomDip},filter:{cutoff:1600,resonance:21,volume:84},performance:{game:{enabled:false}}}),
+ factory('high-tom','High Tom','Drums',{voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.05,pitchEnvelope:DRUM_PITCH.tomDip},filter:{cutoff:2200,resonance:21,volume:84},performance:{game:{enabled:false}}}),
  // Sweep Kick: a long boom. Starts two and a half octaves up, lands in 45 ms, then sags a fifth.
  factory('sweep-kick','Sweep Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.32,sustain:0,release:.08,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:30},{ms:45,semitones:0},{ms:220,semitones:-7}]}},filter:{cutoff:900,resonance:14,volume:92},performance:{game:{enabled:false}}}),
  // ── Wave steps on SID 1–3 (each SID's Step segment on SYNTH). All three SIDs layered; every

@@ -25,6 +25,13 @@ test('the kick template falls from the hit to a body below the note and never ri
  assert.ok(heard.at(-1)<0);
 });
 
+test('the tom template falls onto the note that is played and never rises',()=>{
+ const {tom}=pitchEnvelopeTemplates(),heard=Array.from({length:301},(_,ms)=>pitchOffsetAt(tom,ms));
+ assert.ok(heard[0]>0);
+ for(let ms=1;ms<heard.length;ms++)assert.ok(heard[ms]<=heard[ms-1]+1e-9,'at '+ms+' ms');
+ assert.equal(heard.at(-1),0);
+});
+
 test('custom edits are not mistaken for factory templates',()=>{
  const templates=pitchEnvelopeTemplates();
  const custom=validatePitchEnvelope({
