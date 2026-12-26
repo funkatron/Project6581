@@ -168,7 +168,7 @@ The first seconds miss blocks on both transports, as before this change; it is n
 The page is isolated by its address, so there is nothing to load or register.
 
 - **Settings row for threaded render** (`threadedRenderStatus` in `src/threaded-render-pref.js`): when it is on and `crossOriginIsolated` is false in Safari, one line of help says the shared way is at app.project6581.com. No reload.
-- `apps/desktop/main.cjs`: add the two headers in `protocol.handle`, so the desktop app is isolated too.
+- `apps/desktop/main.cjs`: **tried and taken out (2026-12-26).** With the two headers added in `protocol.handle`, the desktop smoke tests passed on Linux and Mac, but on Windows the window's first load hung on and off (`page.waitForURL` timed out, 4 runs of 4). The desktop app is Chromium, where messages do not wait for the page, so it keeps messages.
 - `scripts/browser-smoke.mjs`: its server sends the two headers; with threaded render saved as on, `threadInfo.transport` is `shared` and a note plays.
 
 **Done when:** the smoke test passes in Chromium and WebKit (workflow "Optional browser smoke"), and the iPad shows `transport: shared` in the bundle at app.project6581.com.

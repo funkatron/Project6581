@@ -155,7 +155,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     }
     // Opt-in threaded render (diagnostics, session-only): required when requested.
     if(threadedRender)await deadline(context.audioWorklet.addModule('./src/sid-thread-mix.js?v='+version),'Threaded render module loading');
-    // Shared memory needs a cross-origin isolated page (app.project6581.com, the desktop app).
+    // Shared memory needs a cross-origin isolated page (app.project6581.com).
     // Elsewhere the workers and the worklet send messages.
     const sharedRender=threadedRender&&globalThis.crossOriginIsolated===true;
     if(sharedRender)await deadline(context.audioWorklet.addModule('./src/sid-shared-ring.js?v='+version),'Shared memory module loading');

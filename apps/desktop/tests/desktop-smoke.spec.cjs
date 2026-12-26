@@ -76,8 +76,6 @@ test('loads the staged app from its own address and starts the sound engine with
   const buildLine = await page.locator('#buildInfo').textContent();
   expect(buildLine.startsWith('Project6581 v' + version + ' ')).toBe(true);
   expect(buildLine.endsWith(' · Desktop')).toBe(true);
-  // Threaded render's shared memory needs an isolated page.
-  expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
   // Installers are named by the shell's version, so a packaged build must carry the same one.
   if (PACKAGED) expect(await session.app.evaluate(({app}) => app.getVersion())).toBe(version);
   expect(await page.evaluate(() => globalThis.__project6581Test.getStartupFailures?.() ?? [])).toEqual([]);
