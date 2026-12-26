@@ -6,7 +6,7 @@ Receives the studio's **Send to support** request and emails the diagnostic bund
 
 1. Email Routing forwards `help@project6581.com` to Edward's inbox (done in Cloudflare → Email → Email Routing).
 2. Turn on Email Sending for `project6581.com` (Cloudflare → Email → Email Sending, or `npx wrangler email sending enable project6581.com`). The sender is `diagnostics@project6581.com`.
-3. From this folder: `npx wrangler deploy`. The `routes` entry serves it at `https://diagnostics.project6581.com`, which is the endpoint in `src/diagnostics-mail.js`.
+3. From this folder: `npx wrangler deploy`. After the first time, the `cloudflare` job in `.github/workflows/pages.yml` does this on every push to `main`. The `routes` entry serves it at `https://diagnostics.project6581.com`, which is the endpoint in `src/diagnostics-mail.js`.
 
 ## Request
 
