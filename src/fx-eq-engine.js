@@ -4,7 +4,7 @@ const listeners=new Set();
 let current=null;
 
 /**
- * `engine` is {createProbe(), setListen(chain, band)} while the audio engine runs, and null while it
+ * `engine` is {createProbe(options), setListen(chain, band)} while the audio engine runs, and null while it
  * does not. createProbe() is createEqProbe() of master-fx-bus.js; setListen is for band Listen (E9).
  */
 export function setEqEngine(engine){

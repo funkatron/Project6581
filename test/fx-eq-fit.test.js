@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FIT_BANDS_HZ,FIT_CAPTURE_MS,FIT_FRAME_MS,FIT_MIN_FRAMES,averageBands,bandLevels,createFitCapture,fitSuggestion,frameLevelDb,
+import {FIT_BANDS_HZ,FIT_CAPTURE_MS,FIT_FRAME_MS,FIT_MIN_FRAMES,FIT_PRESENT_DB,averageBands,bandLevels,createFitCapture,fitSuggestion,frameLevelDb,
  suggestEqFit,withoutEq} from '../src/fx-eq-fit.js';
 import {defaultFxEq,validateFxEq} from '../src/fx-eq.js';
 import {BUS_OUTPUT_GAIN_DB} from '../src/fx-chains.js';
@@ -234,14 +234,26 @@ test('capture: one chain silent, or fewer than 30 frames with both playing, is q
  assert.deepEqual(fitSuggestion({quiet:true},'synth',defaultFxEq(),RATE),{eq:null,reason:'quiet'});
 });
 
-test('capture: a chain under -50 dB of full scale does not count, and frames that are not usable do not either',async()=>{
- const faint=fakeCapture({synth:tone(1000,-20),drums:tone(63,-50+BUS_OUTPUT_GAIN_DB-1)});
+test('capture: a chain under FIT_PRESENT_DB does not count, and frames that are not usable do not either',async()=>{
+ const faint=fakeCapture({synth:tone(1000,-20),drums:tone(63,FIT_PRESENT_DB+BUS_OUTPUT_GAIN_DB-1)});
  faint.run();
  assert.deepEqual(await faint.capture.result,{quiet:true});
  let held=true;
  const during=fakeCapture({synth:tone(1000,-20),drums:tone(63,-10),usable:()=>!held});
  during.run();
  assert.deepEqual(await during.capture.result,{quiet:true},'a band was held for Listen the whole time');
+});
+
+test('capture: factory levels are enough to compare, and what an idle chain reads is not',async()=>{
+ // Measured in Chrome after the level retune, in dB of the engine's full scale: the quietest kit's median, a held Init chord, an idle chain.
+ const KIT=-59,PATCH=-51,IDLE=-111;
+ const heard=(synth,drums)=>{const page=fakeCapture({synth:tone(100,synth+BUS_OUTPUT_GAIN_DB),drums:tone(100,drums+BUS_OUTPUT_GAIN_DB)});page.run();return page.capture.result};
+ const captured=await heard(PATCH,KIT);
+ assert.equal(captured.quiet,undefined);
+ const forDrums=fitSuggestion(captured,'drums',defaultFxEq(),RATE);
+ assert.ok(forDrums.eq.lowGain<0,'the synth leads the drums at 100 Hz: a Low cut on the drums');
+ assert.deepEqual(await heard(PATCH,IDLE),{quiet:true});
+ assert.deepEqual(await heard(IDLE,KIT),{quiet:true});
 });
 
 test('capture: cancel() stops it and resolves as cancelled',async()=>{

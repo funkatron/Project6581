@@ -822,6 +822,12 @@ The original notes for this step:
 
 ### E10. Fit (`feat:`)
 
+**Changed 2026-12-26 (Edward's iPad check).** Where the text below differs, this holds:
+
+- **Levels:** the level retune put the factory sounds under `FIT_PRESENT_DB`, so no factory pair gave the 30 frames Fit needs. Measured in Chrome with 8 patches and 14 kits: at -50 dB, 0 to 4 of 80 frames counted. Now `FIT_PRESENT_DB` is -75, `FIT_AUDIBLE_DB` -78 and `FIT_SILENT_DB` -108. An idle chain reads under -110 dB (Door Slide, which buzzes with no note, -61).
+- **Dots:** on the FIT tab they are frozen only while Fit listens. The dashed line is what APPLY would leave, so it follows an edit of a band with no reason.
+- **Speed:** an edit no longer measures the canvas; edits in one animation frame are drawn once. The spectrum's probe has a smoothing of 0.5 (Fit's own keeps 0.8), and its scale is -30 to -90 dB (it was -12 to -72, set before the retune).
+
 **Built 2026-12-25.** Differences from the text below, each found while building. The last Done-when line (Edward tries three grooves against three patches, and the constants are tuned) is still open.
 
 - **One body, two panels:** the pop-up's body stays one element, so the four ranges never move. The large curve is on both tabs; under it `.ss-eq-adv__bands` (BANDS) or `.ss-eq-fit` (FIT) shows, switched with `hidden` from the pop-up's `onTab`. The pop-up opens on BANDS every time. FIT is as wide as the curve and as tall as BANDS, so the pop-up is 500 tall on both tabs at 1366 x 1024 and the Drums one ends at 1010 of 1024.

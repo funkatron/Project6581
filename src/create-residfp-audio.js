@@ -409,9 +409,9 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         };
       },
       /** The spectrum of each chain's output, for the EQ curves. The caller closes it. */
-      createEqProbe(){
+      createEqProbe(options){
         if(closed||!bus||!drumsBus)throw new Error('EQ probe is unavailable');
-        return createEqProbe(context,bus,drumsBus);
+        return createEqProbe(context,bus,drumsBus,options);
       },
       /**
        * Band Listen (EQ plan E9): plays one band ('low', 'mid' or 'high') of the EQ of one chain
