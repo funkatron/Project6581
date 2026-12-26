@@ -6,7 +6,6 @@ import {
  importPresetFile,presetLoadRequiresSilence,
 } from '../src/preset-library.js';
 import {sequenceEvent} from '../src/game-step-sequencer.js';
-import {pitchEnvelopeTemplates} from '../src/pitch-envelope-editor.js';
 
 const makeStorage=()=>{
  const values=new Map();
@@ -439,13 +438,11 @@ test('every factory preset validates after tuning',()=>{
   assert.deepEqual(validatePresetSettings(preset.settings),preset.settings,preset.id);
 });
 
-test('Step D tom preset uses the shipped tom pitch envelope template',()=>{
- const templates=pitchEnvelopeTemplates();
- for(const [id,key] of [['low-tom','tom']]){
-  const preset=FACTORY_PRESETS.find(p=>p.id===id);
-  const envelope=preset.settings.sound.engines[0].voice.pitchEnvelope;
-  assert.equal(envelope.enabled,true,id);
-  assert.deepEqual(envelope,templates[key],id+' template');
+test('the three toms keep their own pitch dip, whatever shape the pitch editor offers as Tom',()=>{
+ for(const id of ['low-tom','mid-tom','high-tom']){
+  const envelope=FACTORY_PRESETS.find(p=>p.id===id).settings.sound.engines[0].voice.pitchEnvelope;
+  assert.deepEqual(envelope,{enabled:true,interpolation:'linear',end:'hold',
+   points:[{ms:0,semitones:0},{ms:35,semitones:-14},{ms:220,semitones:-4}]},id);
  }
 });
 test('drum SIDs load switched on even when a patch saved one off',async()=>{

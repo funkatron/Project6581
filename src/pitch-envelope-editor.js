@@ -16,7 +16,7 @@ export const PITCH_EDITOR_MAX_POINTS=4;
 const GRAPH_SAMPLES=64;
 const HANDLE_INSET=22;
 
-/** The shapes the editor's Shape menu offers. A kick falls all the way: from well above the note, the knock small speakers can play, to a low body in 80 ms. */
+/** The shapes the editor's Shape menu offers. A kick falls all the way: from well above the note, the knock small speakers can play, to a low body in 80 ms. A tom falls from an octave above onto the note that is played, so toms can be tuned. */
 export function pitchEnvelopeTemplates(){
  return {
   off:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE),
@@ -26,7 +26,7 @@ export function pitchEnvelopeTemplates(){
   }),
   tom:validatePitchEnvelope({
    enabled:true,interpolation:'linear',end:'hold',
-   points:[{ms:0,semitones:0},{ms:35,semitones:-14},{ms:220,semitones:-4}]
+   points:[{ms:0,semitones:12},{ms:45,semitones:4},{ms:220,semitones:0}]
   }),
   laser:validatePitchEnvelope({
    enabled:true,interpolation:'linear',end:'zero',
