@@ -10,6 +10,13 @@ export function isDrumOwner(ownerKey) {
   return typeof ownerKey === 'string' && ownerKey.startsWith('drum:');
 }
 
+/**
+ * Waves a kit lane plays in place of its factory patch's own. Low Thud Kick became a plain triangle
+ * as a patch (Edward, 2026-12-25: with noise mixed in it was nearly silent on its own). Kits built
+ * on it, saved ones included, name only the patch, and keep the wave they were tuned with.
+ */
+const LANE_WAVES = Object.freeze({'low-thud-kick': 'triangle+noise'});
+
 /** Factory preset voice (+ legacy filter snapshot). Lane level shapes loudness via sustain (shared bus filter). */
 export function drumLaneTimbre(factorySettings, lane) {
   if (!factorySettings?.sound?.engines?.[0]) {
@@ -18,6 +25,7 @@ export function drumLaneTimbre(factorySettings, lane) {
   const source = factorySettings.sound.engines[0];
   const level = Math.max(0, Math.min(100, Math.round(Number(lane.level) || 0)));
   const voice = structuredClone(source.voice);
+  if (Object.hasOwn(LANE_WAVES, lane.presetId ?? '')) voice.wave = LANE_WAVES[lane.presetId];
   const filter = structuredClone(source.filter);
   if (lane.voice && typeof lane.voice === 'object') {
     Object.assign(voice, lane.voice);

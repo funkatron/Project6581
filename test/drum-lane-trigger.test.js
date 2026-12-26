@@ -26,6 +26,14 @@ test('drumLaneTimbre merges optional lane voice and filter patches', () => {
   assert.equal(filter.cutoff, 400);
 });
 
+test('a kit lane on Low Thud Kick keeps triangle and noise, though the patch is a plain triangle; its own wave still wins', () => {
+  const kick = FACTORY_PRESETS.find((p) => p.id === 'low-thud-kick');
+  assert.equal(kick.settings.sound.engines[0].voice.wave, 'triangle');
+  const saved = {presetId: 'low-thud-kick', midiNote: 36, level: 100, pitchOffsetSemitones: 0};
+  assert.equal(drumLaneTimbre(kick.settings, saved).voice.wave, 'triangle+noise');
+  assert.equal(drumLaneTimbre(kick.settings, {...saved, voice: {wave: 'square'}}).voice.wave, 'square');
+});
+
 test('drumLaneTimbre applies lane level to legacy filter volume and noise decay', () => {
   const kick = FACTORY_PRESETS.find((p) => p.id === 'low-thud-kick');
   const lane = defaultDrumKit().lanes.kick;

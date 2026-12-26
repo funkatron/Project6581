@@ -1260,7 +1260,8 @@ export const FACTORY_PRESETS=Object.freeze([
  // Scoop Lead: each note slides up three semitones onto its pitch in 80 ms, like a bent string.
  factory('scoop-lead','Scoop Lead','Leads',{voice:{wave:'square',attack:.004,decay:.16,sustain:.82,release:.14,pulse:25,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:-3},{ms:80,semitones:0}]}},filter:{cutoff:6200,resonance:12,volume:64},lfos:[{enabled:true,wave:'sine',rate:5,depth:.08,target:'pulse'}],performance:{game:{enabled:false}}}),
  // Drums: kick/tom use pitch templates; hats/clap remain noise-focused.
- factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle+noise',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:540,resonance:11,volume:92},performance:{game:{enabled:false}}}),
+ // Kit lanes built on it keep triangle and noise (LANE_WAVES in drum-lane-trigger.js).
+ factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:540,resonance:11,volume:92},performance:{game:{enabled:false}}}),
  factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.36,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'lowpass'},performance:{game:{enabled:false}}}),
  // Its volume LFO is off: on a 6581 every volume step clicks, so it buzzed with no note playing.
