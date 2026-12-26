@@ -632,16 +632,18 @@
 .ss-eq-adv-holder[hidden]{display:none}
 /* The pop-up's body: the large curve, then one group per band on the chain's colour. It is outside
    .ss-fx, so the Drums colour of the FX page is set here too. */
-.ss-eq-adv{--drum-snare:var(--fx-drums);display:flex;flex-direction:column;gap:calc(8 * var(--u))}
+.ss-eq-adv{--drum-snare:var(--fx-drums);--eq-adv-width:calc(475 * var(--u));display:flex;flex-direction:column;gap:calc(8 * var(--u))}
 .ss-eq-adv__bands{display:flex;justify-content:space-around;gap:calc(12 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u));border-radius:calc(4 * var(--u));background:color-mix(in srgb,var(--eq-tint,var(--drum-kick)) 18%,var(--panel));color:var(--ink)}
 /* The EQ's curve (E7): light on the dark display, dots in the chain's colour made lighter so they
    show on it. The mini curve fills the section's top row (102 by 30: the 150 by 44 of the art board,
    fitted to the section: Edward, 2026-12-24), so the gain faders stay in line with the other
-   sections'. The large one is 330 by 180. Display only. Behind the curve (E8): this chain's spectrum
+   sections'. The large one is as wide as the nine faders under it (475) by 180, and its dots can be dragged. Behind the curve (E8): this chain's spectrum
    filled (--eq-own) and the other chain's as a line (--eq-other), in the same lighter colours. */
 .ss-eq__curve{color:var(--bar-ink);--eq-grid:var(--tick);--eq-dot:color-mix(in srgb,var(--eq-tint,var(--fx-tint,var(--drum-kick))) 70%,#fff);--eq-own:var(--eq-dot);--eq-other:color-mix(in srgb,var(--eq-other-tint,var(--drum-snare)) 70%,#fff);pointer-events:none}
 .ss-eq__curve--mini{flex:1;min-width:0;width:100%;height:calc(30 * var(--u))}
-.ss-eq__curve--large{flex:none;width:calc(330 * var(--u));height:calc(180 * var(--u));border-radius:calc(4 * var(--u))}
+.ss-eq__curve--large.is-over-dot{cursor:grab}
+.ss-eq__curve--large.is-dragging{cursor:grabbing}
+.ss-eq__curve--large{flex:none;touch-action:none;pointer-events:auto;width:var(--eq-adv-width);height:calc(180 * var(--u));border-radius:calc(4 * var(--u))}
 .ss-eq-adv__band{display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u))}
 .ss-eq-adv__band+.ss-eq-adv__band{padding-left:calc(12 * var(--u));border-left:calc(1 * var(--u)) solid var(--tick)}
 .ss-eq-adv__name{font:700 calc(11 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
@@ -655,7 +657,7 @@
 .ss-fader>button.ss-eq__band--name{min-width:0;width:calc(100% - 2 * var(--u));height:calc(18 * var(--u));margin:calc(4 * var(--u)) 0 0;padding:0;color:var(--ink);letter-spacing:0;font-stretch:condensed}
 .ss-fader>button.ss-eq__band--name::before{inset:calc(-8 * var(--u)) calc(-1 * var(--u)) 0}
 .ss-fader>button.ss-eq__band--name[aria-pressed=true],.ss-eq-adv__band>button.ss-eq__band[aria-pressed=true]{color:var(--block-ink)}
-.ss-eq-adv__faders .ss-fader{width:calc(52 * var(--u))}
+.ss-eq-adv__faders .ss-fader{width:calc(45 * var(--u))}
 .ss-eq-adv__faders .ss-fader__slot{height:calc(150 * var(--u))}
 .ss-eq-adv .ss-fader__val{white-space:nowrap;letter-spacing:-.04em}
 /* Fit (E10), the pop-up's second tab: under the large curve, in place of the band groups. It is as
@@ -664,7 +666,7 @@
    (--eq-suggest). */
 .ss-eq-adv__bands[hidden],.ss-eq-fit[hidden]{display:none}
 .ss-eq__curve{--eq-suggest:var(--led-on)}
-.ss-eq-fit{box-sizing:border-box;display:flex;flex-direction:column;gap:calc(8 * var(--u));width:calc(330 * var(--u));min-height:calc(240 * var(--u));color:var(--bar-ink);font:calc(13 * var(--u))/1.35 var(--font-sans)}
+.ss-eq-fit{box-sizing:border-box;display:flex;flex-direction:column;gap:calc(8 * var(--u));width:var(--eq-adv-width);min-height:calc(240 * var(--u));color:var(--bar-ink);font:calc(13 * var(--u))/1.35 var(--font-sans)}
 .ss-eq-fit__head{display:flex;align-items:center;gap:calc(8 * var(--u));min-height:calc(44 * var(--u))}
 .ss-eq-fit__to{flex:1;min-width:0;margin:0;color:inherit;font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 .ss-eq-fit__status{margin:0;color:inherit}

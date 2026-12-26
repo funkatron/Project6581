@@ -1,6 +1,7 @@
 import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 import {EQ_SMOOTH_SECONDS,defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
+import {shelfQBells} from './fx-eq-curve.js?v=__BUILD_ID__';
 
 function stereoGain(context){
  const gain=context.createGain();
@@ -64,7 +65,8 @@ const EQ_LISTEN_SHELF_Q=0.707;
 
 /**
  * One chain's three-band EQ (agents/fx-eq-plan.md, E3): low shelf → mid bell → high shelf
- * between `input` and `output`.
+ * between `input` and `output`. Each shelf is followed by the two bells that give it its Q
+ * (shelfQBells() in fx-eq-curve.js), flat at the default Q.
  *
  * - Off: `input` reaches `output` through `dry` only, and the filters are not fed, so they
  *   cost nothing.
@@ -80,15 +82,23 @@ export function createEqStage(context){
  const dry=stereoGain(context),wet=stereoGain(context),normal=stereoGain(context),listenGain=stereoGain(context);
  const filter=type=>{const node=stereoProcessor(context.createBiquadFilter());node.type=type;return node};
  const low=filter('lowshelf'),mid=filter('peaking'),high=filter('highshelf'),listenFilter=filter('bandpass');
+ const lowBells=[filter('peaking'),filter('peaking')],highBells=[filter('peaking'),filter('peaking')];
+ const bellsFor=eq=>[[lowBells,shelfQBells('lowshelf',eq.lowFreq,eq.lowGain,eq.lowQ,context.sampleRate||48000)],
+  [highBells,shelfQBells('highshelf',eq.highFreq,eq.highGain,eq.highQ,context.sampleRate||48000)]];
+ /** Calls write(param, value) for every value of the four bells. */
+ const writeBells=(eq,write)=>{for(const [nodes,bells] of bellsFor(eq))nodes.forEach((node,i)=>{
+  write(node.frequency,bells[i].freq);write(node.gain,bells[i].gain);write(node.Q,bells[i].q)})};
  const now0=context.currentTime||0,start=defaultFxEq();
  const set=(param,value)=>param.setValueAtTime(value,now0);
  set(dry.gain,1);set(wet.gain,0);set(normal.gain,1);set(listenGain.gain,0);
  set(low.frequency,start.lowFreq);set(low.gain,start.lowGain);
  set(mid.frequency,start.midFreq);set(mid.gain,start.midGain);set(mid.Q,start.midQ);
  set(high.frequency,start.highFreq);set(high.gain,start.highGain);
+ writeBells(start,set);
  set(listenFilter.frequency,start.midFreq);set(listenFilter.Q,start.midQ);
  input.connect(dry);dry.connect(normal);normal.connect(output);
- low.connect(mid);mid.connect(high);high.connect(wet);wet.connect(normal);
+ const path=[low,...lowBells,mid,high,...highBells,wet,normal];
+ path.slice(1).forEach((node,i)=>path[i].connect(node));
  listenFilter.connect(listenGain);listenGain.connect(output);
  const feedEq=linkOutput(input,low),feedListen=linkOutput(input,listenFilter);
 
@@ -110,6 +120,7 @@ export function createEqStage(context){
   glide(low.frequency,eq.lowFreq,EQ_SMOOTH_SECONDS);glide(low.gain,eq.lowGain,EQ_SMOOTH_SECONDS);
   glide(mid.frequency,eq.midFreq,EQ_SMOOTH_SECONDS);glide(mid.gain,eq.midGain,EQ_SMOOTH_SECONDS);glide(mid.Q,eq.midQ,EQ_SMOOTH_SECONDS);
   glide(high.frequency,eq.highFreq,EQ_SMOOTH_SECONDS);glide(high.gain,eq.highGain,EQ_SMOOTH_SECONDS);
+  writeBells(eq,(param,value)=>glide(param,value,EQ_SMOOTH_SECONDS));
   if(eq.enabled&&!was){
    clearTimeout(offTimer);offTimer=null;
    feedEq(true);
@@ -142,7 +153,7 @@ export function createEqStage(context){
   if(glides(listenGain.gain))listenTimer=setTimeout(()=>{listenTimer=null;feedListen(false)},EQ_UNFEED_MS);
   else feedListen(false);
  }
- return {input,output,low,mid,high,dry,wet,normal,listenFilter,listenGain,apply,listen,listening:()=>band};
+ return {input,output,low,lowBells,mid,high,highBells,dry,wet,normal,listenFilter,listenGain,apply,listen,listening:()=>band};
 }
 
 /** The EQ probe's analysers: bins of about 6 Hz, so the lowest one-third-octave band has one. */

@@ -320,11 +320,13 @@ Every v2 page must adopt each control listed for it (see `agents/ui2-architectur
 | #fxEqMidGain | range | Synth EQ mid gain |  | -12–12 step 0.5 |  | ui2-fx.test.js | fx-chains-dom.js, index.html |
 | #fxEqHighGain | range | Synth EQ high gain |  | -12–12 step 0.5 |  | ui2-fx.test.js | fx-chains-dom.js, index.html |
 | #fxEqLowFreq | range | Synth EQ low frequency (in the ADV pop-up, EQ plan E6) |  | 30–600 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
+| #fxEqLowQ | range | Synth EQ low Q (as above; 2026-12-25) |  | 0.3–2 step 0.1 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
 | #fxEqMidFreq | range | Synth EQ mid frequency (as above) |  | 120–10000 step 10 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
 | #fxEqMidQ | range | Synth EQ mid Q (as above) |  | 0.3–8 step 0.1 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
 | #fxEqHighFreq | range | Synth EQ high frequency (as above) |  | 1500–16000 step 100 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
+| #fxEqHighQ | range | Synth EQ high Q (as above; 2026-12-25) |  | 0.3–2 step 0.1 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
 
-The eight EQ rows were added by hand on 2026-12-24 (EQ plan E4). The ADV button in each EQ header (EQ plan E6) is made by `src/ui2/fx-eq-view.js` and has no id. So are the six Listen buttons of each EQ (EQ plan E9): LOW, MID and HIGH above the gain faders, and the same three in the ADV pop-up (`button.ss-eq__band`, `data-band`, `aria-pressed`). The Drums chain has the same eight as `#fxDrumsEq…`. This file was generated before the two chains existed and needs a full rerun of the script.
+The EQ rows were added by hand on 2026-12-24 (EQ plan E4) and 2026-12-25. The ADV button in each EQ header (EQ plan E6) is made by `src/ui2/fx-eq-view.js` and has no id. So are the six Listen buttons of each EQ (EQ plan E9): LOW, MID and HIGH above the gain faders, and the same three in the ADV pop-up (`button.ss-eq__band`, `data-band`, `aria-pressed`). So are the pop-up's three Gain faders (2026-12-25): twins of `#fxEqLowGain`, `#fxEqMidGain` and `#fxEqHighGain` without an id. The Drums chain has the same ten as `#fxDrumsEq…`. This file was generated before the two chains existed and needs a full rerun of the script.
 
 ## Keyboard drawer (#keyboardPanel)
 

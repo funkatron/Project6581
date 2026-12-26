@@ -61,7 +61,7 @@ const SILENT=-200;
 const levels=(fill,at={})=>FIT_BANDS_HZ.map(hz=>at[hz]??fill);
 /** Band levels by region: under 160 Hz, 160 Hz to 5 kHz, above 5 kHz. */
 const regions=(low,mid,high)=>FIT_BANDS_HZ.map(hz=>hz<160?low:hz>5000?high:mid);
-const FIELDS_OF={low:['lowGain','lowFreq'],mid:['midGain','midFreq','midQ'],high:['highGain','highFreq']};
+const FIELDS_OF={low:['lowGain','lowFreq','lowQ'],mid:['midGain','midFreq','midQ'],high:['highGain','highFreq','highQ']};
 /** What every suggestion must hold, whatever fired. */
 function checkSuggestion(result,current){
  assert.deepEqual(validateFxEq(result.eq),result.eq,'it is a valid EQ');
@@ -163,6 +163,14 @@ test('Fit: a band with no reason keeps the current EQ\'s values, whatever they a
  checkSuggestion(result,current);
  assert.deepEqual(result.reasons.map(reason=>reason.band),['mid']);
  assert.equal(result.eq.midGain,-6,'the same level in the loudest band: the full cut');
+});
+
+test('Fit: a shelf it suggests is a plain one, and the other shelf keeps its Q',()=>{
+ const current={...defaultFxEq(),lowQ:1.8,highQ:1.6};
+ const result=suggestEqFit(levels(SILENT,{100:-30}),levels(SILENT,{100:-12}),current);
+ assert.deepEqual(result.reasons.map(reason=>reason.band),['low']);
+ assert.equal(result.eq.lowQ,defaultFxEq().lowQ);
+ assert.equal(result.eq.highQ,1.6);
 });
 
 test('Fit: every suggestion over many made-up spectra is valid and inside the limits',()=>{

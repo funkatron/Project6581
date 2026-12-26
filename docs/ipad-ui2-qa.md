@@ -178,7 +178,10 @@ Open DRUMS.
 - [ ] Comp and Limiter have a level meter that moves during playback, and Reduction shows them working. Dist, Phaser, Delay and EQ have no meter.
 - [ ] Synth and Drums each show six effects: Dist, Phaser, Delay, EQ, Comp, Limiter. Every fader in the two bands is the same width, and no name or value touches the next one.
 - [ ] EQ: the chip drags to any place like the others, and its box moves with it. With the Synth EQ on, pulling Mid down thins the synth and leaves the drums alone; switching it on and off under a held note makes no click.
-- [ ] EQ, ADV (EQ plan E6): the EQ header reads EQ, ADV, ?. ADV is easy to hit and opens a black pop-up with an arrow pointing at ADV, holding Low Hz, Mid Hz, Mid Q and High Hz. The Drums EQ's pop-up is fully on screen with the keyboard open, Full and Slim.
+- [ ] EQ, ADV (EQ plan E6): the EQ header reads EQ, ADV, ?. ADV is easy to hit and opens a black pop-up with an arrow pointing at ADV, holding Gain, Hz and Q for each band. The Drums EQ's pop-up is fully on screen with the keyboard open, Full and Slim.
+- [ ] EQ, ADV, dots (2026-12-25): in the big curve, drag each of the three dots with a finger: sideways moves Hz, up and down moves Gain, the faders follow, and the page does not scroll. The dot is easy to hit and stays under the finger.
+- [ ] EQ, ADV, Low Q and High Q (2026-12-25): with Low at +6, raising Low Q makes a bump where the shelf ends and a dip next to it, in the curve and in the sound. 0.7 is the plain shelf. A patch saved before this sounds as before.
+- [ ] EQ, ADV, Gain (2026-12-25): each band group in the pop-up starts with a Gain fader. Moving one moves the same fader in the EQ section behind it, the curve and the sound, and the other way round. All nine faders are easy to grab, and the pop-up is fully on screen for both chains. A double-tap on Gain returns it to +0.
 - [ ] EQ, ADV: with the Synth EQ on and Mid pulled down, moving Mid Hz sweeps what is cut, and a higher Mid Q makes the cut narrower. No zipper noise while a fader moves. ×, a tap outside and Esc (hardware keyboard) close it, and focus returns to ADV.
 - [ ] EQ, ADV: change Hz and Q, save the patch, load another, load it again: Hz and Q are back. A double-tap on a Hz or Q fader returns it to its starting value (120 Hz, 1k, 1.0, 6k).
 - [ ] EQ curves (EQ plan E7): each EQ section shows a small curve under its header, drawn as soon as FX opens, and the ADV pop-up shows a large one. With every gain at +0 both are flat. Moving Mid moves both curves and the Mid dot; Mid Hz in the pop-up moves the dot sideways; Mid Q makes the bump narrower. A switched-off EQ's curve is faint. Nothing on a curve reacts to a touch.
@@ -195,6 +198,12 @@ Open DRUMS.
 - [ ] EQ Fit, nothing to compare: stop the drums and tap LISTEN AGAIN: after 4 seconds it asks to play both. CANCEL after a suggestion removes the dashed line. Closing the pop-up and opening it again shows BANDS, with no dashed line.
 - [ ] EQ Fit on Drums: the Drums EQ pop-up on the FIT tab is fully on screen with the keyboard open, and APPLY, CANCEL, LISTEN AGAIN and ? are easy to hit. Its line reads Fit to Synth.
 - [ ] EQ Fit by ear (the last check of E10): three factory grooves against three factory patches. For each pair, is the sound after APPLY an improvement? Note which pairs were not, and what was wrong (too much cut, wrong band, a boost that hurt).
+- [ ] EQ, no clicks (EQ plan E11): on a held note, switch the EQ on and off, start and end a Listen, and drag the EQ chip to a new place. None of them clicks. Also on Raiden (Chrome, threaded render on).
+- [ ] EQ, order: the EQ works in each of the six places, and a saved patch keeps the place.
+- [ ] EQ, saving: a patch keeps the Synth EQ; a kit and a groove keep the Drums EQ.
+- [ ] EQ, bypass: FX off takes both EQs out, and FX on brings them back as they were.
+- [ ] EQ, split outputs: with separate synth and drum outputs, each EQ changes only its own output pair.
+- [ ] EQ, cost: with both EQs on and FX open during a groove, read the load on DIAG (Effects cost, Watch live). The iPad measured 7.7% with every effect on before the EQ. Also on Raiden.
 - [ ] EQ: a double-tap on Low, Mid or High returns it to +0. A patch saved before the EQ loads with the EQ off, between Delay and Comp, and sounds as before.
 - [ ] Phaser: the Mode list shows Phaser or Flanger whole. Delay: the Rate list shows values such as 1/16D whole. Stereo and Sync are the small switches (lamp over name) and are still easy to hit.
 - [ ] Delay: Rate, Sync and all three faders are always in view. With Sync on, Time is dimmed; with Sync off, Rate is dimmed. Nothing moves.

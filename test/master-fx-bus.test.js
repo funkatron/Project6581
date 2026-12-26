@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {shelfQBells} from '../src/fx-eq-curve.js';
 import {createEqProbe,createEqStage,createMasterFxBus,createMasterStage,fxInputRouting} from '../src/master-fx-bus.js';
 import {EQ_SMOOTH_SECONDS} from '../src/fx-eq.js';
 
@@ -411,7 +412,9 @@ test('EQ stage: new, it is off: the sound takes the dry wire and the filters are
  assert.equal(eq.normal.gain.value,1);
  assert.equal(eq.listenGain.gain.value,0);
  assert.deepEqual([eq.low.type,eq.mid.type,eq.high.type],['lowshelf','peaking','highshelf']);
- assert.ok(eq.low.connections.includes(eq.mid)&&eq.mid.connections.includes(eq.high)&&eq.high.connections.includes(eq.wet));
+ const path=[eq.low,...eq.lowBells,eq.mid,eq.high,...eq.highBells,eq.wet];
+ path.slice(1).forEach((node,i)=>assert.ok(path[i].connections.includes(node),'filter '+i+' feeds the next'));
+ for(const bell of [...eq.lowBells,...eq.highBells]){assert.equal(bell.type,'peaking');assert.equal(Math.abs(bell.gain.value),0)}
  assert.ok(eq.dry.connections.includes(eq.normal)&&eq.wet.connections.includes(eq.normal)&&eq.normal.connections.includes(eq.output));
  assert.ok(eq.listenFilter.connections.includes(eq.listenGain)&&eq.listenGain.connections.includes(eq.output));
  assert.equal(eq.listening(),null);
@@ -431,6 +434,16 @@ test('EQ stage: switched on, the filters are fed and hold the settings; switched
  assert.equal(eq.input.connections.includes(eq.low),false);
  assert.deepEqual([eq.wet.gain.value,eq.dry.gain.value],[0,1]);
  assert.equal(eq.mid.gain.value,-6,'the settings stay while it is off');
+});
+
+test('EQ stage: a shelf\'s Q goes to its own two bells, and the default leaves them flat',()=>{
+ const eq=createEqStage(eqContext()),values=bells=>bells.map(({frequency,gain,Q})=>({freq:frequency.value,gain:gain.value,q:Q.value}));
+ eq.apply({enabled:true,lowGain:6,lowFreq:200,lowQ:1.5});
+ assert.deepEqual(values(eq.lowBells),shelfQBells('lowshelf',200,6,1.5,48000));
+ for(const bell of eq.highBells)assert.equal(Math.abs(bell.gain.value),0);
+ eq.apply({enabled:true,highGain:-4,highFreq:5000,highQ:0.4});
+ assert.deepEqual(values(eq.highBells),shelfQBells('highshelf',5000,-4,0.4,48000));
+ for(const bell of eq.lowBells)assert.equal(Math.abs(bell.gain.value),0);
 });
 
 test('EQ stage: a missing EQ leaves it off, and a bad one is refused',()=>{
