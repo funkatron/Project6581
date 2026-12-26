@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {pitchEnvelopeTemplates} from '../src/pitch-envelope-editor.js';
 import {
   drumBpm,
   drumBusVolumeForLane,
@@ -26,11 +27,14 @@ test('drumLaneTimbre merges optional lane voice and filter patches', () => {
   assert.equal(filter.cutoff, 400);
 });
 
-test('a kit lane on Low Thud Kick keeps triangle and noise, though the patch is a plain triangle; its own wave still wins', () => {
+test('a kit lane on Low Thud Kick keeps its older voice, though the patch has a new one; the lane\'s own settings still win', () => {
   const kick = FACTORY_PRESETS.find((p) => p.id === 'low-thud-kick');
   assert.equal(kick.settings.sound.engines[0].voice.wave, 'triangle');
   const saved = {presetId: 'low-thud-kick', midiNote: 36, level: 100, pitchOffsetSemitones: 0};
-  assert.equal(drumLaneTimbre(kick.settings, saved).voice.wave, 'triangle+noise');
+  const kept = drumLaneTimbre(kick.settings, saved);
+  assert.equal(kept.voice.wave, 'triangle+noise');
+  assert.deepEqual(kept.voice.pitchEnvelope, pitchEnvelopeTemplates().kick);
+  assert.equal(kept.filter.cutoff, 540);
   assert.equal(drumLaneTimbre(kick.settings, {...saved, voice: {wave: 'square'}}).voice.wave, 'square');
 });
 

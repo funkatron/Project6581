@@ -95,7 +95,7 @@ export const FACTORY_SYNTH_TRIM_DB=Object.freeze({
  'octave-chase-lead':8.5,
  'filtered-saw-lead':11.8,
  'scoop-lead':6.8,
- 'low-thud-kick':9.8,
+ 'low-thud-kick':9.4,
  'closed-noise-hat':12,
  'open-noise-hat':11.5,
  'noise-clap':12,

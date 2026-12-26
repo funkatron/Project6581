@@ -1,5 +1,6 @@
 import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {waveStepsMilliseconds} from './drum-wave-steps.js?v=__BUILD_ID__';
+import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
 
 export function drumOwnerKey(laneId) {
   if (!DRUM_LANE_IDS.includes(laneId)) throw new RangeError('Unknown drum lane: ' + laneId);
@@ -11,11 +12,13 @@ export function isDrumOwner(ownerKey) {
 }
 
 /**
- * Waves a kit lane plays in place of its factory patch's own. Low Thud Kick became a plain triangle
- * as a patch (Edward, 2026-12-25: with noise mixed in it was nearly silent on its own). Kits built
- * on it, saved ones included, name only the patch, and keep the wave they were tuned with.
+ * Voices a kit lane plays in place of its factory patch's own. Low Thud Kick got a new sound as a
+ * patch (Edward, 2026-12-25: it was nearly silent on its own). Kits built on it, saved ones
+ * included, name only the patch, so a lane keeps the voice they were tuned with.
  */
-const LANE_WAVES = Object.freeze({'low-thud-kick': 'triangle+noise'});
+const LANE_VOICES = Object.freeze({
+  'low-thud-kick': {voice: {wave: 'triangle+noise', pitchEnvelope: pitchEnvelopeTemplates().kick}, filter: {cutoff: 540}},
+});
 
 /** Factory preset voice (+ legacy filter snapshot). Lane level shapes loudness via sustain (shared bus filter). */
 export function drumLaneTimbre(factorySettings, lane) {
@@ -24,9 +27,9 @@ export function drumLaneTimbre(factorySettings, lane) {
   }
   const source = factorySettings.sound.engines[0];
   const level = Math.max(0, Math.min(100, Math.round(Number(lane.level) || 0)));
-  const voice = structuredClone(source.voice);
-  if (Object.hasOwn(LANE_WAVES, lane.presetId ?? '')) voice.wave = LANE_WAVES[lane.presetId];
-  const filter = structuredClone(source.filter);
+  const own = Object.hasOwn(LANE_VOICES, lane.presetId ?? '') ? LANE_VOICES[lane.presetId] : null;
+  const voice = structuredClone({...source.voice, ...own?.voice});
+  const filter = structuredClone({...source.filter, ...own?.filter});
   if (lane.voice && typeof lane.voice === 'object') {
     Object.assign(voice, lane.voice);
     if (lane.voice.pitchEnvelope) {
