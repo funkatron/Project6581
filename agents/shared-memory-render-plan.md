@@ -1,6 +1,6 @@
 # Threaded render through shared memory
 
-Status: **planned, 2026-12-26. Nothing built.** Step 0 decides whether the rest is worth building. Edward chose "Plan a real fix" over a warning on Safari.
+Status: **step 0 done, 2026-12-26: the plan is worth building** (results under Step 0). Steps 1 to 4 are not built. Edward chose "Plan a real fix" over a warning on Safari.
 
 ## Goal
 
@@ -38,7 +38,15 @@ planned:  worklet <==== shared memory ====> worker
 
 ## Step 0. Probe page: is it needed, and does it work? (one pull request, `chore:`)
 
-**Built 2026-12-26** (`lab/shared-memory-probe/`). In headless Chrome, isolated: messages 5 ms, shared memory 4 ms, 6 of 6 workers. Waits are wall-clock time taken when the answer arrives, not counted blocks: blocks come in bursts. Not isolated, the page runs the Messages test only, so that half can be run on the iPad at the GitHub Pages address today. The iPad run is still to do.
+**Built 2026-12-26** (`lab/shared-memory-probe/`). In headless Chrome, isolated: messages 5 ms, shared memory 4 ms, 6 of 6 workers. Waits are wall-clock time taken when the answer arrives, not counted blocks: blocks come in bursts. Not isolated, the page runs the Messages test only, so that half can be run on the iPad at the GitHub Pages address today. 
+**Results at https://app.project6581.com, 2026-12-26 (Edward):**
+
+| Device | Isolated | Messages, longest wait | Shared memory, longest wait | Workers |
+| --- | --- | --- | --- | --- |
+| iPad, Safari 27.0.1 | true | **170 ms** (822 answers) | **6 ms** (2446 answers) | 6 of 6 |
+| Mac (sigint), Chrome 159 | true | 0 ms (1885) | 0 ms (1900) | 6 of 6 |
+
+**Decision by the table below: build steps 1 to 4.** In Safari a message waits for the page (170 ms against a 100 ms block); shared memory does not (6 ms, under the 11 ms render-ahead). The headers arrive, the memory is shared in the worklet (trap 1 is avoided by `processorOptions`), and `Atomics.wait` and `notify` work (assumption 6 holds). Chrome does not have the problem.
 
 **Files, all new:** `lab/shared-memory-probe/index.html`, `probe.js`, `probe-worklet.js`, `probe-worker.js`. No app file changes. `scripts/sid-lab-stage-preview.mjs` already copies `lab/`, so it deploys with the app. **It must be opened at `https://app.project6581.com/lab/shared-memory-probe/`**, so this step waits for that address to be live; a PR preview on GitHub Pages is not isolated. Remove the folder when this plan ends.
 

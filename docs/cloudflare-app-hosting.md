@@ -1,6 +1,6 @@
 # The studio on Cloudflare (app.project6581.com)
 
-Status: **prepared, not live.** Nothing is deployed until the switch in step 3 is on.
+Status: **live since 2026-12-26.**
 
 The studio stays at https://funkatron.github.io/Project6581/. This adds a second copy of the same build at **https://app.project6581.com**, served by a Cloudflare Worker with static assets (`workers/app/`). The marketing site at https://project6581.com/ is a different repository and is not touched.
 
@@ -13,7 +13,7 @@ The studio stays at https://funkatron.github.io/Project6581/. This adds a second
 
 - **Saved sounds do not carry over.** Browsers keep saved sounds, kits and settings per address. A browser that opens app.project6581.com starts empty; the GitHub Pages address keeps what it has. Export from one and import in the other to move them.
 - **The name is long-lived** for the same reason: changing it later empties everyone's saved sounds again.
-- **Send to support** needs the diagnostics Worker to accept the new address. `ALLOWED_ORIGINS` in `workers/diagnostics-mail/src/index.js` lists it; that Worker must be deployed again (`npx wrangler deploy` in `workers/diagnostics-mail`) for the change to take effect.
+- **Send to support** needs the diagnostics Worker to accept the new address. `ALLOWED_ORIGINS` in `workers/diagnostics-mail/src/index.js` lists it. The `cloudflare` job deploys that Worker too, after the app, so a change to the list goes out with the next merge.
 
 ## How a deploy runs
 
