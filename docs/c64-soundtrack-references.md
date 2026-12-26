@@ -51,7 +51,7 @@ Metadata sources: [HVSC STIL via 6581.nl](https://6581.nl/), composer interviews
 | 2 | Alt loop | 1:01 | 0:00–0:30 | Shorter action loop | `pwm-drive-bass`, Game Arp **action** |
 | 3–19 | SFX / jingles | &lt;6 s each | per subtune | Short noise bursts, stab notes | `noise-clap`, `closed-noise-hat`, `open-noise-hat`, `low-tom` |
 
-**Pitch envelope (2026-11-16 tuning):** `low-thud-kick` and `low-tom` use editor **kick** / **tom** templates; iPad listening still required before calling drums validated.
+**Pitch envelope (2026-11-16 tuning):** `low-thud-kick` and `low-tom` use editor **kick** / **tom** templates (the kick template falls from +36 to -9 semitones since 2026-12-25; before, it dipped and rose); iPad listening still required before calling drums validated.
 
 ---
 

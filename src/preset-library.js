@@ -17,9 +17,9 @@ function octaveFlipPoints(){
 const DRUM_PITCH=Object.freeze({
  trackerKick:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',
   points:[{ms:0,semitones:24},{ms:18,semitones:2.3},{ms:38,semitones:-1.5},{ms:58,semitones:-6.5},{ms:78,semitones:-13.5}]}),
- // From well above the note down to a low body in 80 ms: the knock small speakers can play.
- lowThud:validatePitchEnvelope({enabled:true,interpolation:'curve',end:'hold',
-  points:[{ms:0,semitones:36},{ms:24,semitones:7},{ms:80,semitones:-9}]}),
+ // The thud under Explosion Boom: a dip that swells back up, not a kick.
+ explosionThud:validatePitchEnvelope({enabled:true,interpolation:'curve',end:'hold',
+  points:[{ms:0,semitones:0},{ms:28,semitones:-22},{ms:160,semitones:-8}]}),
  cleanKick:validatePitchEnvelope({enabled:true,interpolation:'curve',end:'hold',
   points:[{ms:0,semitones:12},{ms:25,semitones:0},{ms:90,semitones:-12}]}),
  rimshot:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',
@@ -1155,7 +1155,7 @@ export const FACTORY_PRESETS=Object.freeze([
   engines:[
    {voice:{wave:'noise',attack:0,decay:.32,sustain:0,release:.12},filter:{cutoff:680,resonance:22,volume:88,mode:'lowpass'}},
    {voice:{wave:'noise',attack:0,decay:.26,sustain:0,release:.08},filter:{cutoff:2200,resonance:36,volume:76,mode:'bandpass'}},
-   {voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.06,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:420,resonance:18,volume:82}}
+   {voice:{wave:'triangle',attack:0,decay:.18,sustain:0,release:.06,pitchEnvelope:DRUM_PITCH.explosionThud},filter:{cutoff:420,resonance:18,volume:82}}
   ],
   performance:{routing:{keyboard:'layer',arp:'sid1',game:'sid1'},arp:{enabled:false},game:{enabled:false}}
  }),
@@ -1264,7 +1264,7 @@ export const FACTORY_PRESETS=Object.freeze([
  factory('scoop-lead','Scoop Lead','Leads',{voice:{wave:'square',attack:.004,decay:.16,sustain:.82,release:.14,pulse:25,pitchEnvelope:{enabled:true,interpolation:'curve',end:'hold',points:[{ms:0,semitones:-3},{ms:80,semitones:0}]}},filter:{cutoff:6200,resonance:12,volume:64},lfos:[{enabled:true,wave:'sine',rate:5,depth:.08,target:'pulse'}],performance:{game:{enabled:false}}}),
  // Drums: kick/tom use pitch templates; hats/clap remain noise-focused.
  // Kit lanes built on it keep its older voice (LANE_VOICES in drum-lane-trigger.js).
- factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:DRUM_PITCH.lowThud},filter:{cutoff:3000,resonance:11,volume:92},performance:{game:{enabled:false}}}),
+ factory('low-thud-kick','Low Thud Kick','Drums',{voice:{wave:'triangle',attack:0,decay:.21,sustain:.21,release:.02,pitchEnvelope:FACTORY_PITCH.kick},filter:{cutoff:3000,resonance:11,volume:92},performance:{game:{enabled:false}}}),
  factory('closed-noise-hat','Closed Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.022,sustain:0,release:.01},filter:{cutoff:7600,resonance:7,volume:60,mode:'lowpass'},performance:{game:{enabled:false}}}),
  factory('open-noise-hat','Open Noise Hat','Drums',{voice:{wave:'noise',attack:0,decay:.36,sustain:0,release:.1},filter:{cutoff:8000,resonance:9,volume:58,mode:'lowpass'},performance:{game:{enabled:false}}}),
  // Its volume LFO is off: on a 6581 every volume step clicks, so it buzzed with no note playing.

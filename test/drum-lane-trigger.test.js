@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pitchEnvelopeTemplates} from '../src/pitch-envelope-editor.js';
 import {
   drumBpm,
   drumBusVolumeForLane,
@@ -33,7 +32,8 @@ test('a kit lane on Low Thud Kick keeps its older voice, though the patch has a 
   const saved = {presetId: 'low-thud-kick', midiNote: 36, level: 100, pitchOffsetSemitones: 0};
   const kept = drumLaneTimbre(kick.settings, saved);
   assert.equal(kept.voice.wave, 'triangle+noise');
-  assert.deepEqual(kept.voice.pitchEnvelope, pitchEnvelopeTemplates().kick);
+  assert.deepEqual(kept.voice.pitchEnvelope, {enabled: true, interpolation: 'curve', end: 'hold',
+    points: [{ms: 0, semitones: 0}, {ms: 28, semitones: -22}, {ms: 160, semitones: -8}]});
   assert.equal(kept.filter.cutoff, 540);
   assert.equal(drumLaneTimbre(kick.settings, {...saved, voice: {wave: 'square'}}).voice.wave, 'square');
 });
