@@ -1,0 +1,6 @@
+# Copied into _site for the Cloudflare deploy only; not served as a file.
+# These two make the page cross-origin isolated, which SharedArrayBuffer needs
+# (agents/shared-memory-render-plan.md). GitHub Pages cannot send them.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

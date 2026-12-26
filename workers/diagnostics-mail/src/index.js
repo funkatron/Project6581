@@ -8,7 +8,8 @@
 export const SUPPORT_ADDRESS='help@project6581.com';
 export const SENDER_ADDRESS='diagnostics@project6581.com';
 // The studio runs on GitHub Pages; PR previews share its origin.
-export const ALLOWED_ORIGINS=['https://funkatron.github.io'];
+// The studio's two addresses: GitHub Pages, and Cloudflare (docs/cloudflare-app-hosting.md).
+export const ALLOWED_ORIGINS=['https://funkatron.github.io','https://app.project6581.com'];
 export const MAX_MESSAGE_CHARS=4000;
 export const MAX_BUNDLE_CHARS=4*1024*1024;
 // Request body cap: the bundle plus the message plus JSON escaping overhead.

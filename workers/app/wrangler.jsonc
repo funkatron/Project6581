@@ -1,0 +1,10 @@
+{
+  // The studio as static files at https://app.project6581.com (docs/cloudflare-app-hosting.md).
+  // The same files GitHub Pages serves; .github/workflows/pages.yml builds them into _site.
+  "name": "project6581-app",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{"pattern": "app.project6581.com", "custom_domain": true}],
+  "assets": {"directory": "../../_site"}
+}
