@@ -78,17 +78,51 @@ test('a noise drum on SID 4–6 is parked after its release, also with silencing
  writes.length=0;node.releaseSilencer.due(48000);assert.deepEqual(writes,[]);
 });
 
-test('with silencing off, a tonal drum and a melodic noise voice are left alone',()=>{
+test('with silencing off, a tone and a melodic noise voice are left alone',()=>{
  const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
  const e=node.trackReleases(engine);
  const KICK=3*0x20;
- e.sid_write(KICK+6,0x01);e.sid_write(KICK+4,0x91);e.sid_write(KICK+4,0x90);   // triangle + noise
+ e.sid_write(KICK+6,0x01);e.sid_write(KICK+4,0x11);e.sid_write(KICK+4,0x10);   // triangle
  e.sid_write(0x06,0x01);e.sid_write(0x04,0x81);e.sid_write(0x04,0x80);         // SID 1 noise
  writes.length=0;scope.currentFrame=10*48000;node.releaseSilencer.due(scope.currentFrame);
  assert.deepEqual(writes,[]);
  node.port.onmessage({data:{type:'release-silence',enabled:true}});
  node.releaseSilencer.due(scope.currentFrame);
  assert.deepEqual(writes,[[0x04,0x00],[KICK+4,0x00]],'on: both waveforms cleared, as before');
+});
+
+// Noise mixed with another wave empties the voice's noise generator for good: only holding the
+// test bit refills it. Release nibble 1 with the drum pad is 4,800 frames, as above.
+const PARK_FRAMES=4800;
+for(const [name,base] of [['SID 1',0],['SID 4',3*0x20]])for(const enabled of [false,true])
+ test(`${name}: a voice that mixed noise with a tone is parked after its release, silencing ${enabled?'on':'off'}`,()=>{
+  const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
+  node.port.onmessage({data:{type:'release-silence',enabled}});
+  const e=node.trackReleases(engine);
+  e.sid_write(base+6,0x01);e.sid_write(base+4,0x91);
+  scope.currentFrame=2400;e.sid_write(base+4,0x90);writes.length=0;
+  node.releaseSilencer.due(2400+PARK_FRAMES-1);assert.deepEqual(writes,[],'not while the release runs');
+  node.releaseSilencer.due(2400+PARK_FRAMES);assert.deepEqual(writes,[[base+4,0x08]]);
+  node.releaseSilencer.due(10*48000);assert.equal(writes.length,1,'once');
+ });
+
+test('a mixed voice cleared by the page (a patch load) is parked at once',()=>{
+ const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
+ const e=node.trackReleases(engine);
+ e.sid_write(0x04,0x91);scope.currentFrame=2400;e.sid_write(0x04,0x00);writes.length=0;
+ node.releaseSilencer.due(2400);assert.deepEqual(writes,[[0x04,0x08]]);
+});
+
+test('plain noise after a mixed note: parked until the test bit was held long enough, then left alone',()=>{
+ const {node,scope}=loadProcessor();const {writes,engine}=fakeEngine();
+ const e=node.trackReleases(engine);
+ const play=(wave,at)=>{scope.currentFrame=at;e.sid_write(0x04,wave);e.sid_write(0x04,wave|1);scope.currentFrame=at+100;e.sid_write(0x04,wave);writes.length=0};
+ e.sid_write(0x06,0x01);
+ play(0x90,0);
+ play(0x80,1000);                                     // straight after: no time to refill
+ node.releaseSilencer.due(1100+PARK_FRAMES);assert.deepEqual(writes,[[0x04,0x08]],'the plain note is parked too');
+ play(0x80,1100+PARK_FRAMES+48000);                   // held for a second: refilled
+ node.releaseSilencer.due(20*48000);assert.deepEqual(writes,[],'a refilled voice is an ordinary one again');
 });
 
 test('enabling later silences voices that are already droning; reset clears tracking',()=>{
