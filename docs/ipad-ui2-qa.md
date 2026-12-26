@@ -196,6 +196,12 @@ Open DRUMS.
 - [ ] EQ Fit, nothing to compare: stop the drums and tap LISTEN AGAIN: after 4 seconds it asks to play both. CANCEL after a suggestion removes the dashed line. Closing the pop-up and opening it again shows BANDS, with no dashed line.
 - [ ] EQ Fit on Drums: the Drums EQ pop-up on the FIT tab is fully on screen with the keyboard open, and APPLY, CANCEL, LISTEN AGAIN and ? are easy to hit. Its line reads Fit to Synth.
 - [ ] EQ Fit by ear (the last check of E10): three factory grooves against three factory patches. For each pair, is the sound after APPLY an improvement? Note which pairs were not, and what was wrong (too much cut, wrong band, a boost that hurt).
+- [ ] EQ, no clicks (EQ plan E11): on a held note, switch the EQ on and off, start and end a Listen, and drag the EQ chip to a new place. None of them clicks. Also on Raiden (Chrome, threaded render on).
+- [ ] EQ, order: the EQ works in each of the six places, and a saved patch keeps the place.
+- [ ] EQ, saving: a patch keeps the Synth EQ; a kit and a groove keep the Drums EQ.
+- [ ] EQ, bypass: FX off takes both EQs out, and FX on brings them back as they were.
+- [ ] EQ, split outputs: with separate synth and drum outputs, each EQ changes only its own output pair.
+- [ ] EQ, cost: with both EQs on and FX open during a groove, read the load on DIAG (Effects cost, Watch live). The iPad measured 7.7% with every effect on before the EQ. Also on Raiden.
 - [ ] EQ: a double-tap on Low, Mid or High returns it to +0. A patch saved before the EQ loads with the EQ off, between Delay and Comp, and sounds as before.
 - [ ] Phaser: the Mode list shows Phaser or Flanger whole. Delay: the Rate list shows values such as 1/16D whole. Stereo and Sync are the small switches (lamp over name) and are still easy to hit.
 - [ ] Delay: Rate, Sync and all three faders are always in view. With Sync on, Time is dimmed; with Sync off, Rate is dimmed. Nothing moves.

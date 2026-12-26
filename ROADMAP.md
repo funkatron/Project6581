@@ -527,6 +527,7 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [ ] iPad and Mac numbers from Effects cost (owner). iPad done (Safari 27, 48 kHz, 2026-12-18): everything on in both chains and the master stage 7.7% load, 26.6 ms; routing alone 4.6%. Mac still to measure.
 - [x] Phase 1: Synth chain, Drums chain and master stage (#421–#424), the Drums chain saved with kits and grooves and the FX page with taller faders (#429), effects reordered by dragging the lane buttons (#430). Device checks open: [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [x] Align chains (X6): a preference, off by default (Edward, 2026-12-17).
+- [x] Chain EQ: a three-band EQ in the Synth and Drums chains, with curves, a spectrum of both chains, band Listen and Fit (Edward, 2026-12-20; built 2026-12-24 and 2026-12-25): [agents/fx-eq-plan.md](agents/fx-eq-plan.md). Open: tuning Fit by ear, and the device checks in [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).
 - [ ] Pick the effect in a slot (Edward, 2026-12-24). Planned, not scheduled, no plan written yet.
   - Tap and hold an effect button in a lane at the top of the FX page to open a list of effects, and pick a different one for that slot. A short tap still switches the effect on and off, and a drag still reorders.

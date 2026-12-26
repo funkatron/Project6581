@@ -1,6 +1,6 @@
 # Chain EQ: a three-band EQ in the Synth and Drums chains
 
-Status: **planned.** Edward, 2026-12-20; art board choices 2026-12-22; three open choices answered 2026-12-23. Nothing here is built.
+Status: **built**, E1 to E11, 2026-12-24 and 2026-12-25. Open: the device checks, and tuning Fit by ear (the last Done-when line of E10). Edward asked for it on 2026-12-20; art board choices 2026-12-22; three open choices answered 2026-12-23. Each step below starts with a **Built** note where the code differs from its text.
 
 Related plans: [fx-chains-plan.md](fx-chains-plan.md) (the chains this EQ lives in) and [fx-sid-inserts-plan.md](fx-sid-inserts-plan.md) (the per-SID inserts, whose fixed EQ is not changed here).
 
@@ -12,11 +12,11 @@ Each chain (Synth and Drums) gets one EQ with a low shelf, a sweepable mid bell 
 
 |  |  |
 | --- | --- |
-| **Controls** | 7 per chain, plus on/off. On the panel: Low, Mid and High gain. In the ADVANCED pop-up: Low Hz, Mid Hz, Mid Q and High Hz. |
+| **Controls** | 7 per chain, plus on/off. On the panel: Low, Mid and High gain. In the ADV pop-up: the same three gains (since 2026-12-25), Low Hz, Mid Hz, Mid Q and High Hz. |
 | **Fit aids** | A curve display, a spectrum overlay of both chains, band Listen, and Fit (it analyses both chains and suggests settings). |
 | **Cost** | Three biquad filters per chain. 0 ms of added delay. Switched off, it is out of the signal path. |
 | **Saved** | Synth EQ with the preset. Drums EQ with the kit, and so with grooves and presets that carry drums. |
-| **Status** | Nothing is built. The art boards are done (2026-12-22). All three choices are answered. |
+| **Status** | Built. Device checks and the by-ear tuning of Fit are open. |
 
 **Signal chain**
 
@@ -471,6 +471,7 @@ export const FX_EQ_SECTION = Object.freeze({key:'eq', title:'EQ', short:'EQ', en
 
 - **Opening:** the ADVANCED button opens it with the shared pop-up of step E5, `openPopup({anchor, title, tabs, body, onClose})`. It is black, like every pop-up. The title is “Synth EQ · Advanced” or “Drums EQ · Advanced”.
 - **BANDS tab:** a large curve (330 x 180) with the spectra, and four vertical faders: LOW Hz, MID Hz, MID Q and HIGH Hz, each group under its band label. Hold a band label to Listen here too. Gain stays on the panel.
+  - **Changed 2026-12-25 (Edward):** Gain is here as well, first in each band group, because setting a band meant going back and forth to the panel. The real `#fx…Gain` ranges stay on the panel; the pop-up's faders are twins that write to them (`mountTwinFader` in `src/ui2/fx-eq-view.js`). The curve and the pop-up's body are 385 wide for the seven faders.
 - **FIT tab:** the large curve with the suggestion as a dashed red line, LISTEN AGAIN (4 s), the reasons, APPLY and CANCEL. After APPLY, UNDO until the next edit.
 - **Placement (Edward, 2026-12-22):** anchored to the EQ section, opening downward. It must never extend past the bottom or any other edge of the app’s viewport. After layout it is measured against the v2 shell’s scaled viewport, not `window`, and shifted up, then left or right, until it fits. If it cannot fit, it goes to the top of the viewport and its body scrolls, while the tabs and the close button stay visible. It is placed again on resize, on orientation change and when the keyboard drawer goes Slim or Full. The Drums EQ, the lowest one, is the case to test.
 - **Closing:** the shared close button, Escape, or a tap outside. Focus returns to ADVANCED.
@@ -862,6 +863,8 @@ The original notes for this step:
   - Edward tries Fit with three factory grooves against three factory patches and judges the suggestion an improvement in at least two of the three pairs he picks. The constants are tuned until then.
 
 ### E11. Docs and device checks (`docs:`)
+
+**Built 2026-12-25**, together with the Gain faders in the ADV pop-up. The checks below are rows in `docs/ipad-ui2-qa.md`; none has been run on a device yet.
 
 - **Files:** `agents/fx-eq-plan.md` (status and what each step built), `agents/fx-chains-plan.md` (section 9 says EQ is out of scope: point it here), `agents/ui2-architecture.md` (FX section), `agents/ui2-control-inventory.md`, `docs/ipad-ui2-qa.md`, `ROADMAP.md` (a Chain EQ entry under “Planned: separate effect chains and insert effects”), `README.md` (the FX row of the pages table).
 - **Device checks,** on the iPad (Safari) and on Raiden (Chrome, threaded render on):

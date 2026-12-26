@@ -227,6 +227,6 @@ SID 4–6 ─ drums stem ─► Drums chain ─┘
 
 ## 9. Out of scope
 
-- New effect types (reverb, chorus, EQ, bitcrush). The plan makes room for them; it does not add them.
+- New effect types (reverb, chorus, bitcrush). The plan makes room for them; it does not add them. EQ was on this list and has been added since: [fx-eq-plan.md](fx-eq-plan.md).
 - Sends and returns (one shared delay fed by several sources).
 - Per-voice effects inside a SID.
