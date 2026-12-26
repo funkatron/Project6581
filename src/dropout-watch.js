@@ -11,6 +11,9 @@
 //   means the page itself was busy (a large redraw, a preset load), not only the audio.
 // - stalls: page stalls over the same seconds (stalls(fromMs, toMs), from page-stalls.js): the
 //   longest gap between animation frames, and long tasks where the browser reports them.
+// - controlEdits: controls moved over the same seconds (edits(fromMs, toMs), from control-edit-log.js).
+
+import {NOTE_TRACE_TYPES} from './studio-trace-log.js?v=__BUILD_ID__';
 
 const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,keep:20,beforeMs:5000,intervalMs:1000});
 
@@ -19,10 +22,11 @@ const DEFAULTS=Object.freeze({threshold:0.97,minWindowMs:500,maxWindowMs:3000,ke
  *   details() extra fields for each logged dropout (chips, threaded render, visuals);
  *   recent(sinceMs) studio events since that wall time, for `before` (list of {type, ...});
  *   stalls(fromMs, toMs) page stalls over the run's seconds, or null;
+ *   edits(fromMs, toMs) control edits over the run's seconds, or null;
  *   onShort(run) after each short window, with the run so far: {seconds, clockRatio, worstRatio}
  * @returns {{sample(), start(), reset(), stats()}}
  */
-export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),recent:recentEvents=()=>[],stalls=()=>null,onShort=()=>{},...options}={}){
+export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trace=()=>{},details=()=>({}),recent:recentEvents=()=>[],stalls=()=>null,edits=()=>null,onShort=()=>{},...options}={}){
  const {threshold,minWindowMs,maxWindowMs,keep,beforeMs,intervalMs}={...DEFAULTS,...options};
  let last=null,run=null;
  // The newest dropouts with their context, kept apart from the trace (note lines push old entries out of it).
@@ -33,10 +37,11 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
   totals.dropouts++;
   totals.lostMs+=run.lostMs;
   totals.lastAt=run.startedAt;
-  let pageStalls=null;
+  let pageStalls=null,controlEdits=null;
   try{pageStalls=stalls(run.fromMs,run.toMs)??null}catch{pageStalls=null}
+  try{controlEdits=edits(run.fromMs,run.toMs)??null}catch{controlEdits=null}
   const entry={seconds:+(run.wallMs/1000).toFixed(1),lostMs:Math.round(run.lostMs),worstRatio:+run.worst.toFixed(3),
-   pageLateMs:Math.round(run.pageLateMs),stalls:pageStalls,...details(),before:run.before};
+   pageLateMs:Math.round(run.pageLateMs),stalls:pageStalls,controlEdits,...details(),before:run.before};
   trace('audio-dropout',entry);
   recent.push({at:new Date(run.startedAt).toISOString(),...entry});
   if(recent.length>keep)recent.shift();
@@ -81,14 +86,13 @@ export function createDropoutWatch({now=()=>performance.now(),read=()=>null,trac
  return api;
 }
 
-// Note lines are left out of `before`: they are most of the trace and say nothing about the cause.
-const NOTE_EVENTS=new Set(['note-on','note-off','note-skipped']);
 
 /**
- * Studio trace lines since `sinceMs` other than notes, oldest first, each as
+ * Studio trace lines since `sinceMs` other than notes (most of the trace, and no cause), oldest first, each as
  * {type, secondsBefore, ...details}, where secondsBefore counts back from `nowMs`.
+ * An earlier dropout comes without its own `before`: each would hold the one before it.
  */
 export function dropoutRecentEvents(entries,sinceMs,nowMs){
- return (entries??[]).filter(entry=>entry&&!NOTE_EVENTS.has(entry.type)&&Number.isFinite(entry.atMs)&&entry.atMs>=sinceMs)
-  .map(({atMs,type,...details})=>({type,secondsBefore:+((nowMs-atMs)/1000).toFixed(1),...details}));
+ return (entries??[]).filter(entry=>entry&&!NOTE_TRACE_TYPES.has(entry.type)&&Number.isFinite(entry.atMs)&&entry.atMs>=sinceMs)
+  .map(({atMs,type,before,...details})=>({type,secondsBefore:+((nowMs-atMs)/1000).toFixed(1),...details}));
 }

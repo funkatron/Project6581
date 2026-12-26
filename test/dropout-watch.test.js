@@ -40,7 +40,7 @@ test('a run of short windows is logged once, when the audio keeps up again',()=>
  assert.equal(s.logged.length,1);
  const [type,d]=s.logged[0];
  assert.equal(type,'audio-dropout');
- assert.deepEqual(d,{seconds:2,lostMs:300,worstRatio:0.8,pageLateMs:0,stalls:null,chips:6,before:[]});
+ assert.deepEqual(d,{seconds:2,lostMs:300,worstRatio:0.8,pageLateMs:0,stalls:null,controlEdits:null,chips:6,before:[]});
  assert.equal(watch.stats().dropouts,1);
  assert.equal(watch.stats().lostMs,300);
 });
@@ -141,6 +141,21 @@ test('a failing stalls reader leaves stalls null',()=>{
  wall+=1000;audio+=0.5;watch.sample();
  wall+=1000;audio+=1;watch.sample();
  assert.equal(logged[0].stalls,null);
+});
+
+test('a dropout keeps the control edits over the seconds that fell short, and a failing reader leaves null',()=>{
+ for(const [edits,expected] of [[(from,to)=>({count:to-from,controls:{}}),{count:1000,controls:{}}],[()=>{throw new Error('x')},null]]){
+  let wall=0,audio=0;
+  const logged=[],watch=createDropoutWatch({now:()=>wall,read:()=>({audioSeconds:audio,running:true,visible:true}),trace:(type,d)=>logged.push(d),edits});
+  const step=audioMs=>{wall+=1000;audio+=audioMs/1000;watch.sample()};
+  watch.sample();step(1000);step(700);step(1000);
+  assert.deepEqual(logged[0].controlEdits,expected);
+ }
+});
+
+test('an earlier dropout in `before` does not bring its own `before` with it',()=>{
+ const [earlier]=dropoutRecentEvents([{type:'audio-dropout',atMs:1000,lostMs:50,before:[{type:'panic'}]}],0,2000);
+ assert.deepEqual(earlier,{type:'audio-dropout',secondsBefore:1,lostMs:50});
 });
 
 test('the studio gives the dropout watch its page stalls',()=>{
