@@ -16,12 +16,13 @@ export const PITCH_EDITOR_MAX_POINTS=4;
 const GRAPH_SAMPLES=64;
 const HANDLE_INSET=22;
 
+/** The shapes the editor's Shape menu offers. A kick falls all the way: from well above the note, the knock small speakers can play, to a low body in 80 ms. */
 export function pitchEnvelopeTemplates(){
  return {
   off:validatePitchEnvelope(DEFAULT_PITCH_ENVELOPE),
   kick:validatePitchEnvelope({
    enabled:true,interpolation:'curve',end:'hold',
-   points:[{ms:0,semitones:0},{ms:28,semitones:-22},{ms:160,semitones:-8}]
+   points:[{ms:0,semitones:36},{ms:24,semitones:7},{ms:80,semitones:-9}]
   }),
   tom:validatePitchEnvelope({
    enabled:true,interpolation:'linear',end:'hold',

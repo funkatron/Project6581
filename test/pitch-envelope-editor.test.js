@@ -5,7 +5,7 @@ import {
  pitchEnvelopeTemplates,
  pitchEnvelopesEqual
 } from '../src/pitch-envelope-editor.js';
-import {validatePitchEnvelope} from '../src/pitch-envelope.js';
+import {pitchOffsetAt,validatePitchEnvelope} from '../src/pitch-envelope.js';
 
 test('pitch envelope templates validate and kick matches detection',()=>{
  const templates=pitchEnvelopeTemplates();
@@ -16,6 +16,13 @@ test('pitch envelope templates validate and kick matches detection',()=>{
  assert.equal(detectPitchTemplate(templates.kick), 'kick');
  assert.equal(detectPitchTemplate(templates.tom), 'tom');
  assert.equal(detectPitchTemplate(templates.laser), 'laser');
+});
+
+test('the kick template falls from the hit to a body below the note and never rises',()=>{
+ const {kick}=pitchEnvelopeTemplates(),heard=Array.from({length:201},(_,ms)=>pitchOffsetAt(kick,ms));
+ assert.ok(heard[0]>=12,'it starts well above the note');
+ for(let ms=1;ms<heard.length;ms++)assert.ok(heard[ms]<=heard[ms-1]+1e-9,'at '+ms+' ms');
+ assert.ok(heard.at(-1)<0);
 });
 
 test('custom edits are not mistaken for factory templates',()=>{

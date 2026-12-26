@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pitchEnvelopeTemplates} from '../src/pitch-envelope-editor.js';
 import {
  pitchGraphAxes,
  pointToGraph,
@@ -9,18 +8,21 @@ import {
  proposePitchPoint
 } from '../src/pitch-envelope-graph.js';
 
-test('a kick drop fills a short time axis instead of a ten second ruler',()=>{
- const points=pitchEnvelopeTemplates().kick.points;
+/** A drop that comes back up a little. */
+const DROP=[{ms:0,semitones:0},{ms:28,semitones:-22},{ms:160,semitones:-8}];
+
+test('a short drop fills a short time axis instead of a ten second ruler',()=>{
+ const points=DROP;
  const axes=pitchGraphAxes(points);
  assert.equal(axes.timeMax,200);
  assert.equal(axes.semitoneMax,26);
  const last=pointToGraph(points[2],axes,200,160);
  assert.equal(last.x,160);
- assert.ok(last.x>100,'the end of the kick stays in the right half of the graph');
+ assert.ok(last.x>100,'the end of the drop stays in the right half of the graph');
 });
 
 test('the first breakpoint cannot leave note-on',()=>{
- const points=pitchEnvelopeTemplates().kick.points;
+ const points=DROP;
  const locked=clampDraggedPoint(0,80,6,points);
  assert.equal(locked.ms,0);
  assert.equal(locked.semitones,6);
@@ -29,7 +31,7 @@ test('the first breakpoint cannot leave note-on',()=>{
 });
 
 test('a dragged breakpoint stops before it crosses its neighbor',()=>{
- const points=pitchEnvelopeTemplates().kick.points;
+ const points=DROP;
  const blocked=clampDraggedPoint(1,500,-18,points);
  assert.equal(blocked.ms,159);
   assert.equal(blocked.semitones,-18);
@@ -38,7 +40,7 @@ test('a dragged breakpoint stops before it crosses its neighbor',()=>{
 });
 
 test('a tap in empty space proposes a valid breakpoint',()=>{
- const points=pitchEnvelopeTemplates().kick.points;
+ const points=DROP;
  const axes=pitchGraphAxes(points);
  const width=200;
  const height=160;
