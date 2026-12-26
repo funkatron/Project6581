@@ -43,9 +43,11 @@ test('block n mixes every worker result for n; a missing range is silent and cou
  ports[0].onmessage(block(1,600,[0,0]));
  assert.equal(shim.sid_render(128),128);
  assert.equal(pcm[0],200);
- assert.equal(shim.threadStats().missingBlocks,1);
+ assert.deepEqual([shim.threadStats().missingBlocks,shim.threadStats().silentBlocks],[1,0]);
  ports[1].onmessage(block(1,600,[0,0]));
  assert.equal(shim.threadStats().lateResults,1);
+ shim.sid_render(128);
+ assert.deepEqual([shim.threadStats().missingBlocks,shim.threadStats().silentBlocks],[2,1],'no chip at all: a silent block');
 });
 
 test('mixing reproduces native truncation, clamping and float32 stem scale',()=>{

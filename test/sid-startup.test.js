@@ -51,7 +51,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   noteControllers:null,noteControllerOptions:()=>({}),syncNoteControllerReport(){},selectNoteController(){},
   workletGameArpTiming:{refresh(){},enabled:false},syncWorkletGameArpReport(){},receiveGeneratorReport(){},
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
-  flushQueuedKeys(){},refreshEngineStatus(){},setEqEngine,
+  flushQueuedKeys(){},refreshEngineStatus(){},setEqEngine,missedBlocksLog:{report(){},reset(){}},
   forcedSidModel:()=>null,
   createThreadedRenderPref:()=>({state:{enabled:false,workers:3,leadBlocks:8}}),
   stopAndSaveRecording(){},
