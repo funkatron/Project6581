@@ -54,8 +54,12 @@ export function averageBands(frames){
 
 /** A capture: one frame of both chains every FIT_FRAME_MS for FIT_CAPTURE_MS. */
 export const FIT_CAPTURE_MS=4000,FIT_FRAME_MS=50;
-/** A frame counts when both chains are above this, in dB of the engine's full scale. */
-export const FIT_PRESENT_DB=-50;
+/**
+ * A frame counts when both chains are above this, in dB of the engine's full scale. Measured after
+ * the level retune (2026-12-26): the factory kits play at -51 to -59 (median), held factory patches at
+ * -44 to -52, and a chain with nothing playing is under -110.
+ */
+export const FIT_PRESENT_DB=-75;
 /** Fewer counted frames than this (1.5 s with both chains playing) is too little to compare. */
 export const FIT_MIN_FRAMES=30;
 /** A band clashes when the quieter chain there is within the window of the loudest band of either, and the other chain is no more than the margin under the target. */
@@ -67,9 +71,9 @@ export const FIT_MIN_BOOST_DB=1.5,FIT_MAX_BOOST_DB=3;
 /** The Low and High cuts: the other chain's lead over the target in that region, in dB, for the smallest cut and for the full one. */
 export const FIT_SHELF_LEAD_DB=3,FIT_SHELF_FULL_LEAD_DB=12;
 /** A region of the target quieter than this has nothing to cut. */
-export const FIT_AUDIBLE_DB=-60;
+export const FIT_AUDIBLE_DB=-78;
 /** Band levels with no band above this are silence. */
-export const FIT_SILENT_DB=-90;
+export const FIT_SILENT_DB=-108;
 /** The EQ's Low band works under this, its High band above FIT_HIGH_REGION_HZ, its Mid band between. */
 export const FIT_LOW_REGION_HZ=160,FIT_HIGH_REGION_HZ=5000;
 /** Mid Q by how many bands in a row clash: one, two, three, more. */

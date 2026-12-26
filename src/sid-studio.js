@@ -2543,7 +2543,7 @@ async function startSid({gesture=false}={}){
     try{await ready;if(startupError)throw startupError}finally{clearTimeout(timeout)}
     panic();sidAudio=audio;workletMirror.reset();sidKeys=0;modulation=lfoModule;updateSidLed();
     if(typeof audio.setFxChains==='function')sendFxToAudio(audio);
-    setEqEngine({createProbe:()=>audio.createEqProbe(),setListen:(chain,band)=>audio.setEqListen?.(chain,band)});
+    setEqEngine({createProbe:options=>audio.createEqProbe(options),setListen:(chain,band)=>audio.setEqListen?.(chain,band)});
     audio.setDcBlock?.(fxDcBlock.enabled);
     outputLayout.apply();
     audio.setFxAlign?.(fxAlign.enabled);

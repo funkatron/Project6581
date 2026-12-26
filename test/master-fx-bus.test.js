@@ -510,3 +510,18 @@ test('EQ probe: one analyser on what each chain sends to the mix, taken off agai
  assert.deepEqual(synth.toOutput.connections,[speakers],'the sound still reaches the mix');
  assert.deepEqual(drums.toOutput.connections,[]);
 });
+
+test('distortion: its curve is made again for a new Drive or voice, and kept through edits of other effects',()=>{
+ const bus=createMasterFxBus(fakeContext()),fx=(distortion,eq={})=>({distortion:{enabled:true,drive:12,tone:14000,mix:1,level:0,voice:'metal',...distortion},eq});
+ bus.apply(fx({}));
+ const metal=bus.shaper.curve;
+ bus.apply(fx({},{enabled:true,midGain:-6}));
+ assert.equal(bus.shaper.curve,metal);
+ bus.apply(fx({drive:24}));
+ const driven=bus.shaper.curve;
+ assert.notDeepEqual(driven,metal);
+ bus.apply(fx({drive:24,voice:'fuzz'}));
+ assert.notDeepEqual(bus.shaper.curve,driven);
+ bus.apply(fx({}));
+ assert.deepEqual(bus.shaper.curve,metal,'back to the first settings, back to the first curve');
+});

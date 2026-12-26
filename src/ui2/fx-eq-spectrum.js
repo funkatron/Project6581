@@ -15,6 +15,8 @@ const OTHER_CHAIN=Object.freeze({synth:'drums',drums:'synth'});
 const FRAME_MS=1000/30,REDUCED_MOTION_FRAME_MS=250;
 /** Animation frames do not arrive exactly on time: one this much early, in ms, still counts. */
 const FRAME_SLACK_MS=4;
+/** How much of the last drawing's levels each drawing keeps. At 30 a second a sound that stops falls 20 dB in about 0.1 s. */
+const SMOOTHING=0.5;
 
 /**
  * @param {object} options $ (id → element), doc, win
@@ -37,7 +39,7 @@ export function createEqSpectrum({$,doc=globalThis.document,win=globalThis.windo
   return bandLevels(buffer,probe.sampleRate,probe.fftSize).map(db=>db+offset);
  }
  function openProbe(){
-  probe=eqEngine().createProbe();
+  probe=eqEngine().createProbe({smoothing:SMOOTHING});
   buffer=new Float32Array(probe.bins);
   rate=probe.sampleRate;
  }

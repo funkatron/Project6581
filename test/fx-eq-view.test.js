@@ -148,7 +148,7 @@ test('EQ curve: a dot is dragged sideways for Hz and up or down for Gain, as edi
  }
 });
 
-test('EQ curve: a press away from the dots, with another button, or on the FIT tab moves nothing',()=>{
+test('EQ curve: a press away from the dots or with another button moves nothing',()=>{
  const chain=chains[0],{doc,eq}=mounted(chain),canvas=eq.curves.large.element,{width,height}=canvas.rect;
  const gain=doc.getElementById(chain.prefix+'EqMidGain'),drag=(from,button=0)=>{
   const at=db=>({clientX:xAtHz(1000,width),clientY:yAtDb(db,height,15),pointerId:1,button});
@@ -157,11 +157,7 @@ test('EQ curve: a press away from the dots, with another button, or on the FIT t
  };
  assert.equal(drag(14),'0','too far from the dot');
  assert.equal(drag(0,2),'0','the right button');
- fire(eq.button,'click');
- eq.body.find(node=>node.classList.contains('ss-eq-adv__bands')).hidden=true;
- assert.equal(drag(0),'0','the FIT tab');
- eq.body.find(node=>node.classList.contains('ss-eq-adv__bands')).hidden=false;
- assert.equal(drag(0),'-3','and back on BANDS it moves');
+ assert.equal(drag(0),'-3','a press on the dot does');
 });
 
 test('EQ pop-up: the inputs are found by id before it opens, while it is open and after it closes',()=>{
@@ -580,6 +576,49 @@ test('Fit: an edit made to another band after the capture is kept by APPLY',with
  fire(eq.fit.apply,'click');
  assert.equal(eqOf(chain,$).lowGain,-4.5);
 }));
+
+test('Fit: the dots are frozen only while it listens',withEngine(async()=>{
+ const chain=chains[0],page=fitPage(chain),{eq,$}=page,canvas=eq.curves.large.element,{width,height}=canvas.rect;
+ const gain=()=>Number($(chain.prefix+'EqLowGain').value);
+ const at=db=>({clientX:xAtHz(Number($(chain.prefix+'EqLowFreq').value),width),clientY:yAtDb(db,height,15),pointerId:1,button:0});
+ const drag=(from,to)=>{fire(canvas,'pointerdown',at(from));fire(canvas,'pointermove',at(to));fire(canvas,'pointerup',at(to));return gain()};
+ page.openFit();
+ assert.equal(drag(0,-3),0,'listening');
+ await page.finish();
+ const dashed=canvas.dashed;
+ assert.equal(drag(0,-3),-3,'a suggestion is waiting');
+ assert.ok(eq.fit.suggestion,'the drag keeps the suggestion');
+ assert.ok(canvas.dashed>dashed,'and it is still drawn');
+ fire(eq.fit.apply,'click');
+ assert.equal(gain(),-3,'APPLY keeps the dragged band, which had no reason');
+ assert.equal(drag(-3,2),2,'after APPLY');
+ fire(canvas,'pointerdown',at(2));
+ fire(eq.fit.again,'click');
+ fire(canvas,'pointermove',at(6));
+ assert.equal(gain(),2,'a drag that was under way stops when it starts to listen');
+ await page.finish();
+ fire(canvas,'pointermove',at(6));
+ assert.equal(gain(),2,'and does not start again by itself');
+}));
+
+test('EQ curves: many edits in one frame are drawn once, without reading the layout again',()=>{
+ const frames=[],win={innerWidth:1366,innerHeight:1024,requestAnimationFrame:fn=>frames.push(fn)};
+ const chain=chains[0],{doc,eq}=mounted(chain,{win}),canvas=eq.curves.large.element,gain=doc.getElementById(chain.prefix+'EqMidGain');
+ const measure=canvas.getBoundingClientRect;
+ let reads=0;
+ canvas.getBoundingClientRect=(...args)=>{reads++;return measure.apply(canvas,args)};
+ const paths=canvas.paths;
+ for(const value of ['1','2','6']){gain.value=value;fire(gain,'input')}
+ assert.equal(canvas.paths,paths,'nothing is drawn before the frame');
+ while(frames.length)frames.shift()();
+ const once=canvas.paths-paths;
+ assert.ok(once>0);
+ assert.equal(canvas.lastDot.y,yAtDb(0,canvas.rect.height,15),'High is the last dot, still at 0 dB');
+ gain.value='-6';fire(gain,'input');
+ while(frames.length)frames.shift()();
+ assert.equal(canvas.paths-paths,2*once,'three edits cost one drawing, as one edit does');
+ assert.equal(reads,0);
+});
 
 test('Fit: UNDO is there until the next edit of the chain\'s EQ, by hand or by a load',withEngine(async()=>{
  const chain=chains[0];

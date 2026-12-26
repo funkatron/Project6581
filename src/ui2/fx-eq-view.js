@@ -72,9 +72,10 @@ const CURVE_POINTS=128;
 const MINI_MAX_HEIGHT=60;
 /**
  * The spectrum has a scale of its own, in dB of the engine's full scale, over the curve's whole
- * height. A full-scale sine reads -11 dB in its band (the analyser's window), so -12 is the top.
+ * height. After the level retune the factory patches and kits peak near -45 dB in their loudest band:
+ * the top leaves room for louder ones.
  */
-const SPECTRUM_TOP_DB=-12,SPECTRUM_BOTTOM_DB=-72;
+const SPECTRUM_TOP_DB=-30,SPECTRUM_BOTTOM_DB=-90;
 /** This chain's fill is see-through, so the grid and the other chain's line show through it. The line is dimmed: it is the background. */
 const SPECTRUM_OWN_ALPHA=0.6,SPECTRUM_OTHER_ALPHA=0.7;
 /** How far under the bottom edge a silent band is put, in CSS px, so its line does not show there. */
@@ -112,7 +113,9 @@ export function readEq(chain,$){
  * other chain's as a line.
  *
  * It redraws when one of the chain's EQ controls changes, when the canvas changes size, and
- * on refresh() (page-fx.js calls that after a preset load). paint() draws again with the size,
+ * on refresh() (page-fx.js calls that after a preset load). An edit keeps the size and colours of the
+ * last refresh and is drawn on the next animation frame, once for however many edits came before it:
+ * measuring the canvas on every edit made a drag slow. paint() draws again with the size,
  * colours and curve of the last refresh, for the spectrum's loop: it reads no layout and no style.
  * Colours come from the canvas's CSS: `color` for the curve, --eq-dot for the dots, --eq-grid for
  * the grid, --eq-own and --eq-other for the spectra, --eq-suggest for Fit's suggestion.
@@ -135,11 +138,13 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   const {eq}=drawing;
   response={rate,curve:eqResponseDb(eq,frequencies,rate),dots:drawing.mini?eqResponseDb(eq,drawing.dotsHz,rate):[eq.lowGain,eq.midGain,eq.highGain]};
  }
+ const nameOf=eq=>(eq.enabled?TEXT.curveName:TEXT.curveOff)(chain.title);
+ const dotsHzOf=eq=>[eq.lowFreq,eq.midFreq,eq.highFreq];
  function draw(){
   drawing=null;
   const eq=readEq(chain,$);
   if(!eq)return;
-  canvas.setAttribute('aria-label',(eq.enabled?TEXT.curveName:TEXT.curveOff)(chain.title));
+  canvas.setAttribute('aria-label',nameOf(eq));
   const box=canvas.getBoundingClientRect?.(),width=box?.width??0,height=box?.height??0;
   const context=canvas.getContext?.('2d');
   if(!context||!width||!height)return;
@@ -149,7 +154,7 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
   if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
   const line=css?.color||'#f3ebe2';
-  drawing={context,width,height,ratio,eq,dotsHz:[eq.lowFreq,eq.midFreq,eq.highFreq],mini:height<MINI_MAX_HEIGHT,
+  drawing={context,width,height,ratio,eq,dotsHz:dotsHzOf(eq),mini:height<MINI_MAX_HEIGHT,
    colours:{line,grid:colour('--eq-grid','#57504a'),dot:colour('--eq-dot',line),own:colour('--eq-own',line),other:colour('--eq-other',line),
     suggest:colour('--eq-suggest','#ff4b2b')}};
   response.rate=0;
@@ -245,6 +250,24 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   if(overlay)paintSuggestion();
   context.globalAlpha=1;
  }
+ const observed=typeof win?.ResizeObserver==='function';
+ let queued=false;
+ /** One of the EQ's controls changed. A curve that is not on screen is drawn when it gets its size. */
+ function edited(){
+  if(!drawing){if(!observed)draw();return}
+  if(queued)return;
+  if(typeof win?.requestAnimationFrame!=='function'){redraw();return}
+  queued=true;
+  win.requestAnimationFrame(()=>{queued=false;redraw()});
+ }
+ function redraw(){
+  const eq=drawing&&readEq(chain,$);
+  if(!eq)return;
+  canvas.setAttribute('aria-label',nameOf(eq));
+  Object.assign(drawing,{eq,dotsHz:dotsHzOf(eq)});
+  response.rate=0;
+  paint();
+ }
  // The controls are looked up when the first drawing succeeds: before that the page may not be
  // in the document yet.
  let listening=false;
@@ -253,12 +276,12 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   listening=true;
   for(const id of [EQ_ENABLED_ID,...Object.values(EQ_FIELDS)]){
    const input=$(chain.prefix+id);
-   input?.addEventListener('input',draw);
-   input?.addEventListener('change',draw);
+   input?.addEventListener('input',edited);
+   input?.addEventListener('change',edited);
   }
  }
  const refresh=()=>{listen();draw()};
- if(typeof win?.ResizeObserver==='function')new win.ResizeObserver(refresh).observe(canvas);
+ if(observed)new win.ResizeObserver(refresh).observe(canvas);
  const curve={element:canvas,refresh,paint,suggest(eq){if(!eq&&!overlay)return;overlay=eq?{eq,rate:0,curve:[]}:null;paint()}};
  spectrum?.add(curve);
  refresh();
@@ -269,12 +292,13 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
  * Makes the large curve's dots handles: a drag moves the band's Hz sideways and its Gain up and
  * down, as the same `input` and `change` events its faders send. A press takes the nearest dot
  * within DOT_REACH and keeps the distance to it, so the dot does not jump under the finger. The
- * faders do the same from the keyboard. `enabled()` false (the FIT tab) leaves the curve alone.
+ * faders do the same from the keyboard. `enabled()` false (Fit is listening) leaves the curve alone and
+ * ends a drag.
  */
 function mountEqDots(canvas,{chain,$,enabled}){
  let drag=null;
  const range=(band,part)=>$(chain.prefix+EQ_FIELDS[band+part]);
- const place=event=>{const box=canvas.getBoundingClientRect();return {x:event.clientX-box.left,y:event.clientY-box.top,width:box.width,height:box.height}};
+ const place=(event,box=canvas.getBoundingClientRect())=>({x:event.clientX-box.left,y:event.clientY-box.top,width:box.width,height:box.height});
  function dotAt({x,y,width,height}){
   let best=null;
   for(const band of Object.keys(HZ_RANGE)){
@@ -292,17 +316,19 @@ function mountEqDots(canvas,{chain,$,enabled}){
  }
  canvas.addEventListener('pointerdown',event=>{
   if(drag||event.button>0||!enabled())return;
-  const dot=dotAt(place(event));
+  // The only layout read of the drag: the curve does not move under it.
+  const box=canvas.getBoundingClientRect(),dot=dotAt(place(event,box));
   if(!dot)return;
   event.preventDefault?.();
   canvas.setPointerCapture?.(event.pointerId);
-  drag={...dot,id:event.pointerId,moved:new Set()};
+  drag={...dot,box,id:event.pointerId,moved:new Set()};
   canvas.classList.add('is-dragging');
  });
  canvas.addEventListener('pointermove',event=>{
-  const at=place(event);
+  const at=place(event,drag?.box);
   if(!drag){canvas.classList.toggle('is-over-dot',enabled()&&Boolean(dotAt(at)));return}
   if(event.pointerId!==drag.id)return;
+  if(!enabled()){end(event);return}
   write(range(drag.band,'Freq'),hzAtX(at.x+drag.dx,at.width),HZ_RANGE[drag.band]);
   write(range(drag.band,'Gain'),dbAtY(at.y+drag.dy,at.height,CURVE_RANGE_DB),EQ_GAIN_DB);
  });
@@ -496,7 +522,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   return keep(mountEqCurve(canvas,{chain,$,spectrum,win}));
  };
  const curves={mini:mini?curve(mini):null,large:curve(large)};
- mountEqDots(large,{chain,$,enabled:()=>!bands.hidden});
+ mountEqDots(large,{chain,$,enabled:()=>!fit.capture});
  let popup=null;
 
  // ── The FIT tab (E10) ──
@@ -538,6 +564,15 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  const fit={capture:null,suggestion:null,undone:null,writing:false,watching:false};
  const spoken=id=>MASTER_FX_RANGE_FORMATS['fx'+id];
  const reasonText=({band,hz,db})=>TEXT.fit.reason(TEXT.bands[band],spoken(EQ_FIELDS[band+'Gain'])(db),spoken(EQ_FIELDS[band+'Freq'])(hz));
+ /** The EQ that APPLY would leave: only the bands with a reason, so an edit made to another band since the capture is kept. */
+ function suggested(){
+  const now=fit.suggestion&&readEq(chain,$);
+  if(!now)return null;
+  const next={...now,enabled:true};
+  for(const {band} of fit.suggestion.reasons)for(const field of BAND_FIELDS[band])next[field]=fit.suggestion.eq[field];
+  return next;
+ }
+ const showSuggestion=()=>curves.large.suggest(popup?.tab()==='fit'?suggested():null);
  /** Shows the FIT tab as `fit` has it. `text`, when given, replaces the status line. */
  function showFit(text){
   if(text!==undefined)status.textContent=text;
@@ -546,7 +581,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   undo.hidden=!fit.undone;
   for(const item of [...reasons.children])item.remove();
   for(const reason of fit.suggestion?.reasons??[])reasons.append(el(doc,'li','ss-eq-fit__reason',reasonText(reason)));
-  curves.large.suggest(fit.suggestion&&popup?.tab()==='fit'?fit.suggestion.eq:null);
+  showSuggestion();
   popup?.place();
  }
  function stopCapture(){
@@ -597,24 +632,25 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   fit.undone=null;
   showFit('');
  }
+ function onEdit(){
+  dropUndo();
+  if(fit.suggestion)showSuggestion();
+ }
  function watchEdits(){
   if(fit.watching)return;
   const inputs=[EQ_ENABLED_ID,...Object.values(EQ_FIELDS)].map(id=>$(chain.prefix+id));
   if(inputs.some(input=>!input))return;
   fit.watching=true;
   for(const input of inputs){
-   input.addEventListener('input',dropUndo);
-   input.addEventListener('change',dropUndo);
+   input.addEventListener('input',onEdit);
+   input.addEventListener('change',onEdit);
   }
  }
  keep({refresh(){if(fit.undone&&!sameEq(readEq(chain,$),fit.undone.applied))dropUndo()}});
  again.addEventListener('click',capture);
  apply.addEventListener('click',()=>{
-  const {suggestion}=fit,before=readEq(chain,$);
-  if(!suggestion||!before)return;
-  // Only the bands with a reason: an edit made to another band since the capture is kept.
-  const next={...before,enabled:true};
-  for(const {band} of suggestion.reasons)for(const field of BAND_FIELDS[band])next[field]=suggestion.eq[field];
+  const before=readEq(chain,$),next=suggested();
+  if(!next)return;
   fit.suggestion=null;
   fit.undone=null;
   writeEq(next);

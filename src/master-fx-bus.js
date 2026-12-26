@@ -163,13 +163,13 @@ const EQ_PROBE_FFT_SIZE=8192,EQ_PROBE_SMOOTHING=0.8;
  * Reads the spectrum of what each chain sends to the mix (agents/fx-eq-plan.md, E8): an analyser on
  * each bus's `toOutput`, before the chain's Level. The analysers lead nowhere, so the sound does not
  * change. `read(name, floatArray)` fills in `bins` levels in dB for 'synth' or 'drums'; `close()`
- * takes both analysers off again.
+ * takes both analysers off again. `smoothing` (0 to 1) is how much of the last read each read keeps.
  */
-export function createEqProbe(context,synthBus,drumsBus){
+export function createEqProbe(context,synthBus,drumsBus,{smoothing=EQ_PROBE_SMOOTHING}={}){
  const tap=bus=>{
   const analyser=context.createAnalyser();
   analyser.fftSize=EQ_PROBE_FFT_SIZE;
-  analyser.smoothingTimeConstant=EQ_PROBE_SMOOTHING;
+  analyser.smoothingTimeConstant=smoothing;
   bus.toOutput.connect(analyser);
   return {bus,analyser};
  };
@@ -388,7 +388,7 @@ function createInsert(context){
  const feedDistortion=linkOutput(drive,pre);
  const feedSweepAudio=linkOutput(modIn,splitter),feedSweepEnvelope=linkOutput(modIn,envTap);
  const feedDelay=linkOutput(delayIn,delaySend);
- let distortionOn=false;
+ let distortionOn=false,shapedFor={driveDb:null,voice:null};
  function apply(block,bpm){
   const shaped=distortionAudioParams(block.distortion);
   const swept=phaserAudioParams(block.phaser);
@@ -408,7 +408,12 @@ function createInsert(context){
   pre.gain.setValueAtTime(shaped.edge,now);
   scoop.gain.setValueAtTime(shaped.scoop,now);
   presence.gain.setValueAtTime(shaped.presence,now);
-  shaper.curve=distortionCurve(block.distortion.drive,8193,block.distortion.voice);
+  // Every edit of any effect comes through here, and the curve is 8193 points: it is made again only when it changes.
+  const {drive:driveDb,voice}=block.distortion;
+  if(driveDb!==shapedFor.driveDb||voice!==shapedFor.voice){
+   shaper.curve=distortionCurve(driveDb,8193,voice);
+   shapedFor={driveDb,voice};
+  }
   level.gain.setValueAtTime(shaped.level,now);
   tone.frequency.setValueAtTime(shaped.tone,now);
   modDry.gain.setValueAtTime(swept.dry,now);
