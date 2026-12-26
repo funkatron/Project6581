@@ -22,7 +22,7 @@ planned:  worklet <==== shared memory ====> worker
 
 - **The GitHub Pages address.** It cannot send the headers, and this plan no longer adds a service worker to fake them (decided 2026-12-26, with the choice to host the studio at https://app.project6581.com as well: [docs/cloudflare-app-hosting.md](../docs/cloudflare-app-hosting.md)). There, threaded render keeps using messages, as now.
 - Moving saved sounds from one address to the other. Export and import do it by hand today.
-- The iPad app (Capacitor). Its pages come from `capacitor://localhost`, where these headers are not set. It gets the WebKit change with iPadOS.
+- The iPad app (Capacitor) **until step 5 says how**. Its pages come from `capacitor://localhost`, where these headers are not set, so it keeps messages for now.
 - Any change to the sound, the WASM, or single-thread render.
 
 ## Facts and assumptions
@@ -151,6 +151,36 @@ The page is isolated by its address, so there is nothing to load or register.
 - [ ] At the GitHub Pages address: `transport: messages`, and sound plays as before.
 - `docs/live-output-diagnostics.md`: the Safari note and `transport`. `ROADMAP.md`: tick the entry.
 
+## Step 5. The iPad app: can its page be isolated? (added 2026-12-26; a test first, then one pull request)
+
+The iPad app uses WebKit, so with threaded render on it very likely pops as Safari did. It was not measured. Steps 1 and 2 are the same code for it; only the headers are missing.
+
+**5a. Measure, with no code change.** The probe page is already in the app's files (`scripts/stage-app.mjs` copies `lab/`).
+
+1. On the Mac: `cd apps/ipad && npm run sync`, open `ios/App/App.xcworkspace` in Xcode, run on the iPad.
+2. In Safari on the Mac: Develop → the iPad → the app's page. In the console: `location.href='./lab/shared-memory-probe/index.html'`.
+3. Tap Run. Write the rows into this file.
+
+| Result in the app | Then |
+| --- | --- |
+| Messages under 20 ms | The app does not have the problem. Stop |
+| Messages near 100 ms, `crossOriginIsolated` false (expected) | Go to 5b |
+
+**5b. Try the headers inside the app.** Not verified: whether WKWebView treats a `capacitor://` page as isolated when the two headers are on its answers. This step finds out.
+
+- Where: Capacitor 8.7.1 answers the app's file requests in its `WebViewAssetHandler` (a `WKURLSchemeHandler`). Read `node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift` first and note here how it builds its response headers. Edward prefers not to patch vendor libraries, so look for a supported way first: a config key in `capacitor.config.json` (`server` section), or a subclass set from `apps/ipad/ios/App/App/MainViewController.swift` (`CAPBridgeViewController` lets a subclass supply the web view configuration). Only if neither exists, write the option up and ask before patching.
+- Headers to add on every answer: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: same-origin`.
+- Run the probe again as in 5a.
+
+| Result | Then |
+| --- | --- |
+| `crossOriginIsolated` true and shared memory under 10 ms | Keep the change; the app uses the shared route from step 2. Add the iPad app rows to step 4's checks |
+| Still false | Revert. The app keeps messages; in the app, threaded render stays off by default (`readThreadedRender` with `Capacitor.isNativePlatform()`), with one line of help. Wait for iPadOS |
+
+**Not chosen:** loading the app's pages from https://app.project6581.com. It gives the headers for certain, but the app would need a connection to start and its saved sounds would change address.
+
+**Done when:** this file holds the probe's rows from inside the app, before and after, and one of the two outcomes above is in `main`.
+
 ## Risks
 
 | Risk | First check | Way out |
@@ -162,4 +192,4 @@ The page is isolated by its address, so there is nothing to load or register.
 
 ## Size
 
-Three pull requests, after app.project6581.com is live. Step 0 is small and decides the rest. Steps 1 and 2 are the main work; steps 3 and 4 ride with step 2.
+Three pull requests for the web (app.project6581.com is live), and one more for step 5 if 5b works. Step 0 is small and decides the rest. Steps 1 and 2 are the main work; steps 3 and 4 ride with step 2.
