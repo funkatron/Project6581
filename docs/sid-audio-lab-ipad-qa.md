@@ -2,7 +2,7 @@
 
 The audition build accepts single-chip PAL PSID files. It renders the first 20 seconds of the chosen subtune and keeps the WAV available after stopping.
 
-1. Open [Project6581](https://funkatron.github.io/Project6581/) in Safari in landscape. Tap **Lab** after **FX**, then tap **Open demo** or choose a local SID file.
+1. Open [Project6581](https://app.project6581.com/) in Safari in landscape. Tap **Lab** after **FX**, then tap **Open demo** or choose a local SID file.
 2. Tap **Play tune**. Confirm sound starts and the elapsed timer advances. Switch **Playback voice** to **Voice 2** and check that the melody continues from approximately the same position and the controls stay in place.
 3. Open **Export…** and save a WAV. Try **Stop** during playback and during capture on a fresh file. Try another file or subtune and confirm the previous audio stays stopped.
 

@@ -2,13 +2,13 @@
 
 Play the sound of the **Commodore 64** in your browser. Project6581 emulates both models of its SID sound chip, the **6581** and **8580**, and puts a keyboard, two sequencers, and effects under your fingertips.
 
-**[▶ Play Project6581](https://funkatron.github.io/Project6581/)** · [Quick start](#quick-start) · [Workspace](#workspace) · [Docs](docs/README.md)
+**[▶ Play Project6581](https://app.project6581.com/)** · [Quick start](#quick-start) · [Workspace](#workspace) · [Docs](docs/README.md)
 
-[![Project6581 Synth page with three SID channels, waveform displays, and the on-screen keyboard](docs/images/synth-page.webp)](https://funkatron.github.io/Project6581/)
+[![Project6581 Synth page with three SID channels, waveform displays, and the on-screen keyboard](docs/images/synth-page.webp)](https://app.project6581.com/)
 
 ## Quick start
 
-1. [Open the synth](https://funkatron.github.io/Project6581/) and tap a key to start audio. On iPad, use landscape for the full workspace.
+1. [Open the synth](https://app.project6581.com/) and tap a key to start audio. On iPad, use landscape for the full workspace.
 2. **Tap the preset name** in the top bar and pick a factory sound, from bass and leads to drum hits and sound effects.
 3. **Hold a key** to play. If you hear a repeating phrase, turn off **Game** and **Root** above the keyboard to play individual notes.
 
