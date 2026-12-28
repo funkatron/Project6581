@@ -290,6 +290,19 @@ test('after a lost op (model switch clears the queue), later notes still match t
  assert.deepEqual(log,[[4,0x20]],'the page token releases the worklet note');
 });
 
+test('the patch Velocity amount applies from the first note after the switch to the worklet',()=>{
+ const levelsFor=velocityAmount=>{
+  const options={voiceCount:1,unisonCount:1,mode:'mono',detune:0,velocityAmount},page=[],worklet=[];
+  const settings=makeVoices()[0];
+  new UnisonSidController(()=>{},{...options,onChipLevel:(chip,level)=>page.push([chip,level])}).noteOn(60,settings,{velocity:40});
+  const engine=createWorkletNoteController({write(){},setChipLevel:(chip,level)=>worklet.push([chip,level])});
+  createNoteControllerProxy(op=>engine.apply(structuredClone(op)),options).noteOn(60,settings,{velocity:40});
+  assert.deepEqual(worklet,page);
+  return worklet;
+ };
+ assert.notDeepEqual(levelsFor(0),levelsFor(1),'the amount changes the level');
+});
+
 test('velocity reaches the worklet controller with each note, clamped as on the page',()=>{
  // Same writes on both paths (velocity changes no register in V1).
  const {worklet}=assertParity({voiceCount:3,unisonCount:1,mode:'poly'},[

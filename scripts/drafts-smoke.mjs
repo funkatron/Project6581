@@ -543,6 +543,8 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
   args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
  const context=await browser.newContext({viewport:{width:1366,height:1024}});
+ // The page timer first; section 2's second run turns the audio-thread clock (the default) on.
+ await context.addInitScript(key=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,'off')},WORKLET_GAME_ARP_KEY);
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
@@ -601,7 +603,7 @@ async function main(){
   check('nothing running: a load starts nothing',!idle.drumRunning&&!idle.seqPreview&&!idle.phrase);
   check('nothing running: the preset brings its own sequence',JSON.stringify(idle.sequence)!==JSON.stringify(keptSequence));
 
-  // 2 again with Prefs → Worklet Game Arp timing on: the worklet plays the phrase, and a
+  // 2 again with Preferences → Audio-thread Game Arp clock on: the worklet plays the phrase, and a
   // restart passes it the step to carry on from.
   await page.evaluate(key=>localStorage.setItem(key,'on'),WORKLET_GAME_ARP_KEY);
   await page.reload({waitUntil:'domcontentloaded'});

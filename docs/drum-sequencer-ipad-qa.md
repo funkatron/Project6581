@@ -58,9 +58,9 @@ Open **Prefs** (⚙) → **Timing (advanced)**: **Audio-thread drum clock** is t
 - [ ] Reload: the setting is remembered.
 - [ ] **Audio timing** shows `Drum timing: worklet plays the drums` and the drum shadow line `worklet played N hits` with no `worklet skipped`. Export diagnostics and attach: `trace.entries` include `drum:*` note-on/off lines with `player: worklet`.
 
-## Worklet note controller (G2, off by default)
+## Worklet note controller (G2, on with the Audio-thread Game Arp clock)
 
-Open the studio with `?workletNotes=1` once (the choice is kept in this browser; `?workletNotes=0` turns it off). Nothing should sound different: the worklet now makes the same SID writes the page made, at the start of the next audio block.
+On by default, because the **Audio-thread Game Arp clock** is. To compare, turn that setting off; `?workletNotes=1` then keeps the note controller on by itself (kept in this browser; `?workletNotes=0` ends that). Nothing should sound different: the worklet now makes the same SID writes the page made, at the start of the next audio block.
 
 - [ ] **Audio timing** shows `Note writes: worklet note controller (N ops, M writes)` with no `errors` or `dropped`.
 - [ ] Keyboard in mono, legato, duo and poly, with unison + detune: notes start, release and fall back to held keys as before.
@@ -70,9 +70,9 @@ Open the studio with `?workletNotes=1` once (the choice is kept in this browser;
 - [ ] **Stop all**, then play again: no stuck note.
 - [ ] Export diagnostics and attach (`environment.timing.noteController`).
 
-## Worklet Game Arp timing (G3, Prefs, off by default)
+## Audio-thread Game Arp clock (G3, Preferences, on by default since G5a)
 
-Open **Prefs** (⚙) → **Game Arp timing** → tick **Worklet Game Arp timing**. The status should read *On: the audio engine plays the Game Arp and writes all notes* (turning it on also turns on the worklet note controller, so held notes are released once).
+Preferences → **Timing (advanced)** → **Audio-thread Game Arp clock**. It is on unless this browser turned it off. The status under it starts with *On* once the engine runs (changing it releases held notes once).
 
 - [ ] Hold a note with **Game Arp** on: the phrase sounds the same as with the setting off (notes, rests, lengths, scale lock).
 - [ ] **Root Arp** on as well: the Root Arp stays silent and transposes the phrase at the phrase start, as before.
@@ -86,18 +86,18 @@ Open **Prefs** (⚙) → **Game Arp timing** → tick **Worklet Game Arp timing*
 
 ## Arps and drums in sync (0.30)
 
-Drums on **Sync** (master BPM), arp **Sync** on. Try with Worklet Game Arp timing off, then on.
+Drums on **Sync** (master BPM), arp **Sync** on. Try with the Audio-thread Game Arp clock off, then on.
 
 - [ ] Start the drum preview, then press a key with Game Arp on: the first Game step lands on a drum step (no flam), and stays there for ~60 s.
 - [ ] Same with Root Arp on (with and without Game Arp).
 - [ ] Hold a key with Game Arp running, then start the drum preview: the first drum hit lands on an arp step.
 - [ ] Move master BPM while both run: they stay together after the slider stops.
 - [ ] Untick drum **Sync** (local BPM): arps start at once again, no lock (expected).
-- [ ] Export diagnostics (Game Arp timing on): Game note-ons sit on the drum grid (the G3 export showed a constant +34.7 ms; expect about 0 ms, within a few ms).
+- [ ] Export diagnostics (Audio-thread Game Arp clock on): Game note-ons sit on the drum grid (the G3 export showed a constant +34.7 ms; expect about 0 ms, within a few ms).
 
 ## Game trigger (G4, 0.31)
 
-Root Arp **and** Game Arp on, Root **1/2**, Game **1/16**, an 8- or 16-step phrase, hold a chord (e.g. C E G). Try each with Worklet Game Arp timing off, then on.
+Root Arp **and** Game Arp on, Root **1/2**, Game **1/16**, an 8- or 16-step phrase, hold a chord (e.g. C E G). Try each with the Audio-thread Game Arp clock off, then on.
 
 - [ ] **Every root step** (default): each half note restarts the phrase at step 1 on the next root (the step highlight jumps back to 1).
 - [ ] **New root only**: same while the root changes; hold one key and the whole phrase runs through without restarting.

@@ -1447,8 +1447,9 @@ function receiveGeneratorReport(event){
  if($('audioTimingDetails').open)updateAudioTimingReport();
 }
 const CLOCK_NAMES=['root','game'];
-// Step G2: who turns note calls into SID 1–6 writes. Off by default (`?workletNotes=1`);
-// the worklet's controller makes the same writes, applied at block start.
+// Step G2: who turns note calls into SID 1–6 writes. The worklet, while the Game Arp runs on
+// the audio clock (on by default) or with `?workletNotes=1`; it makes the same writes as the
+// page's controller, applied at block start.
 let noteControllers=null;
 function noteControllerOptions(){
  const inst=performanceInstrument.getState();
