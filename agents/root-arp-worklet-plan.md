@@ -1,6 +1,6 @@
 # Root Arp on the audio clock (G5b)
 
-Status: **approved by Edward, 2026-12-27.** Read against 0.199.0.
+Status: **steps 1 to 4 built in 0.200.0; step 5, Edward's iPad check, is open.** Approved by Edward, 2026-12-27. Read against 0.199.0.
 
 ## Goal
 
@@ -224,7 +224,8 @@ Nothing asks for it yet, so apart from the two fixes nothing changes for the pla
 **Done when**
 - `npm test` and `npm run lint` pass.
 - `browser-smoke.mjs` passes in Chrome and WebKit; `drafts-smoke.mjs` and `midi-clock-smoke.mjs` pass in Chrome.
-- **Busy page**, in Chrome: Root Arp alone at 1/16 and 120 BPM for 10 s, while a script blocks the page for 200 ms every 700 ms. Every gap between `arp` note-on frames is within 3 ms of 125 ms. Run it on `main` too and put both results in the pull request.
+- **Busy page**, in Chrome: Root Arp alone at 1/16 for 10 s, while a script blocks the page for 200 ms every 700 ms. Every gap between `arp` note-on frames is within 3 ms of the step. Run it on `main` too.
+  Measured at 128 BPM (117.19 ms): 0.199.0, 31 of 74 gaps off, 0.04 to 860 ms. Built: 0 of 85 off, 117.17 to 117.19 ms.
 
 ## Step 5. Edward's iPad check
 

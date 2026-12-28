@@ -7,6 +7,56 @@ const engines = process.env.BROWSER === 'both' || !process.env.BROWSER
 // Test hooks give the engine state as data, so nothing here depends on label or status wording.
 const url = 'http://127.0.0.1:8765/?testHooks=1';
 let failures = 0;
+/** Holds the first on-screen key with only Root Arp on until 8 of its notes have sounded; returns its trace lines. */
+async function playRootArpAlone(page) {
+  const setRootArp = on => page.evaluate(value => {
+    const input = document.getElementById('arpOn');
+    input.checked = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, on);
+  const notes = type => page.evaluate(([kind, since]) => globalThis.__project6581Test.exportStudioTrace().entries
+    .filter(entry => entry.type === kind && entry.atMs >= since && /^arp(@|$)/.test(entry.source)), [type, from]);
+  const from = await page.evaluate(() => performance.now());
+  await setRootArp(true);
+  const key = await page.locator('#keyboard .key').first().boundingBox();
+  await page.mouse.move(key.x + key.width / 4, key.y + key.height - 6);
+  await page.mouse.down();
+  await page.waitForFunction(since => globalThis.__project6581Test.exportStudioTrace().entries
+    .filter(entry => entry.type === 'note-on' && entry.atMs >= since && /^arp(@|$)/.test(entry.source)).length >= 8, from, { timeout: 15000 });
+  await page.mouse.up();
+  await setRootArp(false);
+  // The worklet's last note-off arrives with its next report.
+  await page.waitForFunction(since => {
+    const entries = globalThis.__project6581Test.exportStudioTrace().entries.filter(entry => entry.atMs >= since && /^arp(@|$)/.test(entry.source));
+    return entries.filter(entry => entry.type === 'note-off').length >= entries.filter(entry => entry.type === 'note-on').length;
+  }, from, { timeout: 5000 });
+  return { ons: await notes('note-on'), offs: await notes('note-off') };
+}
+/** The sequencer modules do not load in the worklet: the page's own timers play the drums and both arps. */
+async function checkPageClockFallback(browser, engine) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript({ path: 'test/fixtures/block-sequencer-modules.js' });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.getElementById('loadingSheet').open, null, { timeout: 30000 });
+  await page.locator('#keyboard .key').first().click();
+  await page.waitForFunction(() => globalThis.__project6581Test.audioTiming().sequencerModules, null, { timeout: 10000 });
+  const timing = await page.evaluate(() => globalThis.__project6581Test.audioTiming());
+  assert.equal(timing.sequencerModules.available, false, 'the sequencer modules are blocked');
+  assert.deepEqual([timing.workletDrumTiming.reason, timing.workletGameArp.reason], ['not-loaded', 'not-loaded'], 'diagnostics say why the page plays');
+  await page.evaluate(() => { document.getElementById('drumSeqRun').click(); document.getElementById('seqRun').click(); });
+  await page.waitForFunction(() => {
+    const sources = globalThis.__project6581Test.exportStudioTrace().entries.filter(entry => entry.type === 'note-on').map(entry => entry.source);
+    return sources.filter(source => source.startsWith('drum:')).length >= 4 && sources.filter(source => /^game(@|$)/.test(source)).length >= 4;
+  }, null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => globalThis.__project6581Test.playback().worklet), false, 'the page plays the Game Arp');
+  await page.evaluate(() => { document.getElementById('drumSeqStop').click(); document.getElementById('seqStop').click(); });
+  const rootArp = await playRootArpAlone(page);
+  assert.ok(rootArp.ons.every(note => note.player === undefined), 'the page plays the Root Arp');
+  assert.equal(rootArp.offs.length, rootArp.ons.length, 'every Root Arp note is released by the page');
+  console.log(engine + ' page clock fallback: drums, Game Arp and Root Arp play');
+  await context.close();
+}
 for (const engine of engines) {
   if (!({ chromium, webkit })[engine]) throw new Error('Unsupported browser: ' + engine);
   const browser = await ({ chromium, webkit })[engine].launch({ headless: true });
@@ -266,35 +316,19 @@ for (const engine of engines) {
       && m.summary.drumLanes === 4 && m.summary.drumBuses === 3 && m.summary.instrument === true;
     await page.waitForFunction('(' + mirrorComplete + ')(globalThis.__project6581Test.audioTiming().sequencerMirror)', null, { timeout: 10000 });
     console.log(engine + ' worklet sequencer mirror: ' + JSON.stringify((await timing()).sequencerMirror?.summary));
-    // Step 3c-3: worklet drum timing is on by default; first run the page timer path (setting off).
-    const setWorkletDrums = on => page.evaluate(value => {
-      const input = document.getElementById('workletDrumTiming');
-      input.checked = value;
-      input.dispatchEvent(new Event('change'));
-    }, on);
-    assert.equal(await page.locator('#workletDrumTiming').isChecked(), true, 'worklet drum timing is on by default');
-    await setWorkletDrums(false);
-    // Step 3b: run the drum preview and let the worklet shadow clock compare at least 16 steps.
-    await page.evaluate(() => document.getElementById('drumSeqRun').click());
-    await page.waitForFunction(() => globalThis.__project6581Test.audioTiming().drumShadow?.compared >= 16, null, { timeout: 15000 });
-    await page.evaluate(() => document.getElementById('drumSeqStop').click());
-    const shadow = (await timing()).drumShadow;
-    console.log(engine + ' drum shadow clock: ' + JSON.stringify(shadow));
-    assert.equal(shadow.hitsMatch, shadow.compared, 'worklet shadow hits differ from the page');
-    // Step 3c-2: Prefs → Worklet drum timing on; the worklet plays the preview.
-    await setWorkletDrums(true);
-    assert.equal((await timing()).workletDrumTiming?.active, true, 'worklet drum timing is active');
+    // The audio clock runs the drums and both arps, with no setting for it (agents/root-arp-worklet-plan.md).
+    assert.equal((await timing()).workletDrumTiming?.active, true, 'the audio clock can play the drums');
     await page.evaluate(() => document.getElementById('drumSeqRun').click());
     await page.waitForFunction(() => {
       const t = globalThis.__project6581Test.audioTiming();
-      return t.workletDrumTiming?.playing === true && t.drumShadow?.workletHits >= 16;
+      return t.workletDrumTiming?.playing === true && t.drumShadow?.workletHits >= 16 && t.drumShadow.compared >= 16;
     }, null, { timeout: 15000 });
     await page.evaluate(() => document.getElementById('drumSeqStop').click());
     const workletShadow = (await timing()).drumShadow;
     console.log(engine + ' worklet drums: ' + JSON.stringify(workletShadow));
     assert.deepEqual(Object.keys(workletShadow.workletSkipped ?? {}), [], 'the worklet skipped no drum hits');
-    // Step G5a: the audio-thread Game Arp clock is on by default; the worklet steps the sequence and writes its notes.
-    assert.equal(await page.locator('#workletGameArpTiming').isChecked(), true, 'the audio-thread Game Arp clock is on by default');
+    assert.equal(workletShadow.hitsMatch, workletShadow.compared, 'worklet drum hits differ from the page');
+    // Step G5a: the worklet steps the Game Arp's sequence and writes its notes.
     await page.evaluate(() => document.getElementById('seqRun').click());
     await page.waitForFunction(() => {
       const arp = globalThis.__project6581Test.audioTiming().workletGameArp;
@@ -306,6 +340,12 @@ for (const engine of engines) {
     assert.equal(workletGameArp.error, null, 'the worklet Game Arp reported an error');
     assert.equal(noteController.active, true, 'the worklet writes the notes');
     assert.equal(noteController.errors ?? 0, 0, 'the worklet note controller reported errors');
+    // Step G5b: Root Arp alone plays on the audio clock, and nothing is left sounding.
+    const rootArp = await playRootArpAlone(page);
+    console.log(engine + ' Root Arp alone: ' + rootArp.ons.length + ' note-ons');
+    assert.ok(rootArp.ons.every(note => note.player === 'worklet'), 'the audio clock plays the Root Arp alone');
+    assert.equal(rootArp.offs.length, rootArp.ons.length, 'every Root Arp note is released');
+    assert.equal((await timing()).workletGameArp.error, null, 'the Root Arp run reported an error');
     // FX, chain EQ (agents/fx-eq-plan.md, E8): with the engine running, the EQ curves show the spectrum of what
     // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it. The
     // module is imported at the address the app loaded it from (a stamped build has its build id in it), so it
@@ -478,8 +518,9 @@ for (const engine of engines) {
     ]));
     console.log('SID_TIMING_SUMMARY ' + JSON.stringify({ browser: engine, ...summary }));
     assert.equal(errors.length, 0, 'Unexpected JavaScript errors: ' + errors.join('; '));
-    console.log('PASS ' + engine + ': tabs, visibility, keyboard toggle');
     await context.close();
+    await checkPageClockFallback(browser, engine);
+    console.log('PASS ' + engine + ': tabs, visibility, keyboard toggle');
   } catch (error) {
     failures++;
     console.error('FAIL ' + engine, error);

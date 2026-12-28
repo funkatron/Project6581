@@ -1,0 +1,10 @@
+// For Playwright's addInitScript({path}): the sequencer modules do not load in the AudioWorklet, so
+// the page's own timers play. Playwright's route().abort() is not enough: Chrome does not
+// pass worklet modules through it.
+{
+ const addModule=AudioWorklet.prototype.addModule;
+ AudioWorklet.prototype.addModule=function(url,options){
+  if(String(url).includes('sequencer-worklet-modules'))return Promise.reject(new Error('blocked by the test'));
+  return addModule.call(this,url,options);
+ };
+}
