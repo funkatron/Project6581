@@ -23,7 +23,7 @@ for (const engine of engines) {
     // Loading sheet (agents/loading-sheet-plan.md): it covers the window until the engine is ready and the interface
     // is mounted, then goes, and a key plays.
     const sheetAtLoad = await page.evaluate(() => {
-      const right = innerWidth - 2, bottom = innerHeight - 2;
+      const right = window.innerWidth - 2, bottom = window.innerHeight - 2;
       return { open: document.getElementById('loadingSheet').open, covers: [[2, 2], [right, 2], [2, bottom], [right, bottom],
         [right / 2, bottom / 2]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('#loadingSheet')) };
     });
