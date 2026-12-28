@@ -20,6 +20,17 @@ for (const engine of engines) {
     page.on('console', message => { if (message.type() === 'error') console.log(engine + ' console error: ' + message.text()); });
     console.log(engine + ' browser launched');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
+    // Loading sheet (agents/loading-sheet-plan.md): it covers the window until the engine is ready and the interface
+    // is mounted, then goes, and a key plays.
+    const sheetAtLoad = await page.evaluate(() => {
+      const right = innerWidth - 2, bottom = innerHeight - 2;
+      return { open: document.getElementById('loadingSheet').open, covers: [[2, 2], [right, 2], [2, bottom], [right, bottom],
+        [right / 2, bottom / 2]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('#loadingSheet')) };
+    });
+    assert.deepEqual(sheetAtLoad, { open: true, covers: true }, 'the loading sheet covers the page at load');
+    await page.waitForFunction(() => !document.getElementById('loadingSheet').open, null, { timeout: 30000 });
+    const atClose = await page.evaluate(() => ({ ready: globalThis.__project6581Test.ready(), mounted: Boolean(document.querySelector('.ss-fx')) }));
+    assert.deepEqual(atClose, { ready: true, mounted: true }, 'the loading sheet goes when the app can be used');
     // One close button everywhere (agents/fx-eq-plan.md, E5): each dialog's is at least 44 by 44 CSS px at scale 1.
     const closeBoxes = await page.evaluate(() => [...document.querySelectorAll('dialog button.ss-close')].map(button => {
       const dialog = button.closest('dialog'), wasOpen = dialog.open;

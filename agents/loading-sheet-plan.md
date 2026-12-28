@@ -1,6 +1,6 @@
 # Loading sheet: the 6581 warming up
 
-Status: **approved by Edward 2026-12-27. No code yet.** Next: steps 1 and 2.
+Status: **approved by Edward 2026-12-27. Steps 1 and 2 are built.** Next: step 3, then Edward's iPad check.
 
 Drawing: **A, "Heat goes round the pins"**, chosen by Edward 2026-12-27, on the canvas [SID Studio loading sheet](https://claude.ai/artifact/Uh2Fr93VTtmGu4JLSdJySS).
 
@@ -40,7 +40,7 @@ The chip shows the engine's real startup stages. When the audio-out pin lights, 
 | 2 | It is a `<dialog>`. At page load it is in the markup with `open`; for a restart it is opened with `showModal()` | The threaded render switch is inside the Preferences dialog. Only another modal dialog opens above that. Checked in Chrome and WebKit: it covers Preferences, Esc does not close it when `cancel` is prevented, and closing it puts the focus back |
 | 3 | A restart shows it after 250 ms | A shorter wait does not flash, and Safari can close the select a change came from |
 | 4 | When the engine is ready, the chip finishes in 300 ms, then the sheet goes | The last pins and the audio-out lead must be seen lighting |
-| 5 | It gives up after 6 s without a new stage | It must never trap anyone. Enable audio, Retry and the status bar are under it |
+| 5 | It gives up after 6 s without a new stage or a newly ready worker | It must never trap anyone. Enable audio, Retry and the status bar are under it |
 | 6 | Pins count finished work only. The next pin blinks | No made-up percentage |
 
 ## How it works
@@ -67,7 +67,7 @@ startSid() ──begin──> loading sheet <──stage('workers', 1/3)── c
 ### New file `src/loading-sheet.js`
 
 ```js
-export const LOADING_SHEET_TIMING=Object.freeze({showAfterMs:250,pinMs:80,finishMs:300,giveUpMs:6000});
+export const LOADING_SHEET_TIMING=Object.freeze({showAfterMs:250,pinMs:80,blinkMs:500,finishMs:300,giveUpMs:6000});
 /** Pure: the last pin each stage finishes, e.g. {loading:9,workers:21,chip:28}. */
 export function stagePins(threaded);
 /** Pure: {lit, limit} for a stage and its finished part (0..1, or null when it has none). */
@@ -83,7 +83,7 @@ export function createLoadingSheet({dialog,trace=()=>{},now,setTimer,clearTimer,
 - `finish({ok:false})` closes at once: the error is in the status bar and Retry is in the top bar.
 - `interfaceReady()` is for page load: the sheet closes when both it and `finish` have come. A restart does not wait for it.
 - Opening for a restart: `if(!dialog.open)dialog.showModal()`, and `dialog.addEventListener('cancel',e=>e.preventDefault())`. The page-load dialog is open without being modal: `showModal()` on it throws `InvalidStateError`, so call `close()` first if that is ever needed.
-- It writes only: `data-lit`, `data-heat` and `data-ready` on the dialog, `data-state` (`done`, `working` or none) on each pin and label. The stylesheet does the rest.
+- It writes only: `data-lit`, `data-heat`, `data-ready` and `data-dim` (the blink) on the dialog, `data-state` (`done`, `working` or none) on each pin and label. The stylesheet does the rest.
 - Every ending calls `trace('loading-sheet',{reason,shownMs,end})` with `end` one of `ready`, `failed`, `gave-up`, `short` (over before 250 ms).
 
 **Saved keys:** none.
@@ -119,7 +119,7 @@ export function createLoadingSheet({dialog,trace=()=>{},now,setTimer,clearTimer,
    | Pin, cold / lit | `--ink-muted` / `--accent` |
    | Number, cold to hot | `--control-edge`, `--rule`, `--accent`, `--control-ink`, `--panel` |
 
-   - Blinking: opacity in `steps(1)`, once a second. Under `prefers-reduced-motion: reduce` nothing blinks, and `reducedMotion()` lights pins without the sweep.
+   - Blinking: opacity, once a second, from a 500 ms timer in the module (`data-dim`). Not a CSS animation: that redraws on every frame and held up the engine's start by about 200 ms in WebKit (measured 2026-12-27). For the same reason the number changes colour without a fade. Under `prefers-reduced-motion: reduce` nothing blinks, and `reducedMotion()` lights pins without the sweep.
    - `.is-boot` fills the window with `position:fixed`, above everything.
    - **If the scripts never run:** `.is-boot{animation:ss-loading-give-up 0s 20s forwards}` hides it with `visibility:hidden`. `begin()` removes the class.
 3. **`src/studio-bootstrap.js`**: make the sheet first in `bootSidStudio()`, before `installIpadBackup()`, which may take a moment in the iPad app. Call `begin({reason:'page-load',threaded:readThreadedRender().enabled})`. Pass the sheet to `startSidStudio({studioTrace,guard,$,loadingSheet})`. In its `catch`: `finish({ok:false})`. After `mountInOrder(...)`: `interfaceReady()`, whether or not a part failed.

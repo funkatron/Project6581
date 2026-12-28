@@ -15,7 +15,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve()};
 
 function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=false,closedBeforeSettled=false,earlyError=false}={}){
- const elements=new Map(),contexts=[],attempts=[],timers=new Map();let timerId=0;
+ const elements=new Map(),contexts=[],attempts=[],timers=new Map(),sheetCalls=[];let timerId=0;
  const $=id=>{
   if(!elements.has(id))elements.set(id,{hidden:false,disabled:false,textContent:'',value:id==='chip'?'6581':'1',dataset:{},setAttribute(){},querySelector(){return {disabled:false}}});
   return elements.get(id);
@@ -53,6 +53,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
   flushQueuedKeys(){},refreshEngineStatus(){},setEqEngine,missedBlocksLog:{report(){},reset(){}},
   forcedSidModel:()=>null,
+  loadingSheet:{begin(){},stage:(...args)=>sheetCalls.push(args),finish:({ok})=>sheetCalls.push(ok?'ready':'failed')},
   createThreadedRenderPref:()=>({state:{enabled:false,workers:3,leadBlocks:8}}),
   stopAndSaveRecording(){},
   loadModule:async path=>moduleHang?new Promise(()=>{}):path.includes('create-residfp')?{createReSidFpAudio:async options=>{
@@ -65,7 +66,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
  });
  vm.runInContext(statusUi+'\n'+lifecycle+'\n'+startup+'\n'+unlock,scope);
  const fire=ms=>{for(const [id,timer] of [...timers])if(timer.ms===ms){timers.delete(id);timer.fn()}};
- return {scope,$,contexts,attempts,timers,fire};
+ return {scope,$,contexts,attempts,timers,fire,sheetCalls};
 }
 
 test('startup creates one suspended context without an ungestured resume, and deduplicates calls',async()=>{
@@ -227,6 +228,34 @@ test('error after ready but before factory return prevents assigning a failed en
  assert.equal(a.scope.sidAudio,null);assert.equal(a.contexts[0].state,'closed');
  assert.match(a.$('sidEngineStatus').textContent,/failed after ready/);
  assert.equal(a.$('sidSpinner').hidden,true);
+});
+
+test('every start ends the loading sheet once, saying whether there is an engine',async()=>{
+ const works=app(),pending=works.scope.startSid();await settle();
+ works.attempts[0].options.onStatus({type:'ready',renderer:true});await pending;
+ assert.deepEqual(works.sheetCalls,['ready']);
+
+ const fails=app({engineError:true});await fails.scope.startSid();
+ assert.deepEqual(fails.sheetCalls,['failed']);
+
+ const stalls=app(),stalled=stalls.scope.startSid();await settle();
+ stalls.fire(12000);await stalled;
+ assert.deepEqual(stalls.sheetCalls,['failed']);
+});
+
+test('the loading sheet follows the running start only, and a part alone changes no status',async()=>{
+ const a=app(),first=a.scope.startSid();await settle();
+ const old=a.attempts[0].options;
+ old.onProgress('Starting','workers',0);
+ const status=a.$('sidEngineStatus').textContent;
+ old.onProgress(null,'workers',0.5);
+ assert.equal(a.$('sidEngineStatus').textContent,status);
+ assert.deepEqual(a.sheetCalls,[['workers',0],['workers',0.5]]);
+ a.fire(12000);await first;
+ a.sheetCalls.length=0;
+ void a.scope.startSid();await settle();
+ old.onProgress('obsolete','chip');
+ assert.deepEqual(a.sheetCalls,[]);
 });
 
 test('a new engine has the sequence before anything can start the drums on it',async()=>{

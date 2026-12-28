@@ -1,5 +1,7 @@
 import {deviceInfo} from './device-info.js?v=__BUILD_ID__';
 import {startSidStudio} from './sid-studio.js?v=__BUILD_ID__';
+import {createLoadingSheet} from './loading-sheet.js?v=__BUILD_ID__';
+import {readThreadedRender} from './threaded-render-pref.js?v=__BUILD_ID__';
 import {resetControlsToMarkup} from './form-defaults.js?v=__BUILD_ID__';
 import {ui2GalleryRequested} from './ui-version.js?v=__BUILD_ID__';
 import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
@@ -11,6 +13,16 @@ import {installIpadMidi} from './platform/ipad-midi.js?v=__BUILD_ID__';
 import {installIpadBackup} from './platform/ipad-backup.js?v=__BUILD_ID__';
 
 export function bootSidStudio(){
+ // The trace exists before anything starts, so a failure anywhere (startup, a page module,
+ // a later uncaught error) shows in Prefs → Diagnostics.
+ const studioTrace=createStudioTraceLog();
+ // First of all: the sheet covers the page until the interface and the sound engine are ready.
+ const loadingSheet=createLoadingSheet({
+  dialog:document.getElementById('loadingSheet'),
+  trace:(type,details)=>studioTrace.add(type,details),
+  reducedMotion:()=>matchMedia('(prefers-reduced-motion: reduce)').matches,
+ });
+ loadingSheet.begin({reason:'page-load',threaded:readThreadedRender().enabled});
  // iPad app only: download links save through the share sheet. Installed before any UI mounts.
  installIpadSaving();
  // iPad app only: Web MIDI on the native Core MIDI plugin. Installed before the MIDI panel and
@@ -19,14 +31,11 @@ export function bootSidStudio(){
  // iPad app only: saved sounds are put back from the backup file if iPadOS cleared storage. The
  // studio reads storage as it starts, so it waits for that. Elsewhere it starts at once.
  const restoring=installIpadBackup();
- if(restoring)return restoring.then(startStudio);
- return startStudio();
+ if(restoring)return restoring.then(()=>startStudio({studioTrace,loadingSheet}));
+ return startStudio({studioTrace,loadingSheet});
 }
 
-function startStudio(){
- // The trace exists before anything starts, so a failure anywhere (startup, a page module,
- // a later uncaught error) shows in Prefs → Diagnostics.
- const studioTrace=createStudioTraceLog();
+function startStudio({studioTrace,loadingSheet}){
  const trace=(type,details)=>studioTrace.add(type,details);
  watchUncaughtErrors(window,trace);
  // Tests only: ?testHooks=1&failStartupPart=help makes that part fail on purpose.
@@ -35,9 +44,10 @@ function startStudio(){
  const $=createElementLookup(document);
  try{
   resetControlsToMarkup(document);
-  startSidStudio({studioTrace,guard,$});
+  startSidStudio({studioTrace,guard,$,loadingSheet});
  }
  catch(error){
+  loadingSheet.finish({ok:false});
   document.getElementById('sidSpinner').hidden=true;
   const detail=describeStartupError(error,$.lastMissing());
   trace('startup-failed',{message:detail,stack:error?.stack});
@@ -67,5 +77,6 @@ function startStudio(){
  if(ui2GalleryRequested())
   parts.push(['UI v2 gallery',()=>import('./ui2/gallery.js?v=__BUILD_ID__').then(module=>module.mountUi2Gallery(document))]);
  mountInOrder(guard,parts)
-  .then(()=>reportStartupFailures(document.getElementById('startupPartsStatus'),guard.failed()));
+  .then(()=>reportStartupFailures(document.getElementById('startupPartsStatus'),guard.failed()))
+  .finally(()=>loadingSheet.interfaceReady());
 }
