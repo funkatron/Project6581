@@ -45,6 +45,62 @@ function copyBusStem(output,exports,ptr,frames){
     if(output[1])output[1][i]=pcm[i*2+1]*BUS_OUTPUT_GAIN;
   }
 }
+// Noise with effects on when nothing plays (Edward, 2026-12-28). A silent SID rests at a steady
+// level, but flickers by its last digits, and an LFO on volume or resonance moves that level in
+// steps: a buzz with no note. Distortion adds 50 dB and more to a signal that small, and compressors
+// add to it. So once every voice of a stem has ended its release, the stem follows its resting level
+// slowly instead. The level is kept, not zeroed, so nothing clicks, and it stays close to the real
+// one, so the next note does not start with a jump.
+const REST_AFTER_MS=200,REST_FADE_IN_MS=50,REST_LET_GO_SAMPLES=32,REST_FOLLOW_MS=1500;
+// With "Silence voices after release" off, a voice that leaks on is meant to be heard: then only a
+// stem that moves less than this rests.
+const REST_FLICKER=0.002;
+class StemRest{
+  constructor(){
+    // Left and right: the level followed, and the level the flicker is measured from.
+    this.level=new Float64Array(2);this.anchor=new Float64Array(2);
+    this.quietFrames=0;this.mix=0;
+  }
+  /** `output` is a stem's two channels, already filled. `released`: none of its voices sounds.
+   *  `leaks`: a released voice may still be heard, so only flicker counts as rest. */
+  apply(output,frames,released,leaks){
+    const quiet=released&&(!leaks||this.onlyFlickers(output,frames));
+    this.quietFrames=quiet?this.quietFrames+frames:0;
+    const resting=this.quietFrames>=REST_AFTER_MS*sampleRate/1000;
+    if(!resting&&this.mix===0)return;
+    const starts=this.mix===0,from=this.mix;
+    const step=resting?1/(REST_FADE_IN_MS*sampleRate/1000):-1/REST_LET_GO_SAMPLES;
+    const follow=1-Math.exp(-frames/(REST_FOLLOW_MS*sampleRate/1000));
+    for(let channel=0;channel<2;channel++){
+      const samples=output?.[channel];
+      if(!samples)continue;
+      let mean=0;
+      for(let i=0;i<frames;i++)mean+=samples[i];
+      mean/=frames;
+      if(starts)this.level[channel]=mean;
+      // While a note takes over, its samples are not the resting level.
+      const level=this.level[channel],change=resting?(mean-level)*follow:0;
+      for(let i=0;i<frames;i++){
+        const mix=Math.max(0,Math.min(1,from+step*(i+1)));
+        samples[i]+=(level+change*(i+1)/frames-samples[i])*mix;
+      }
+      this.level[channel]=level+change;
+    }
+    this.mix=Math.max(0,Math.min(1,from+step*frames));
+  }
+  onlyFlickers(output,frames){
+    for(let channel=0;channel<2;channel++){
+      const samples=output?.[channel];
+      if(!samples)continue;
+      for(let i=0;i<frames;i++){
+        if(Math.abs(samples[i]-this.anchor[channel])<=REST_FLICKER)continue;
+        this.anchor[channel]=samples[frames-1];
+        return false;
+      }
+    }
+    return true;
+  }
+}
 // Prefs: silence voices after release. A SID voice keeps leaking a faint tone
 // after its release ends (switched-off DAC transistors still pass current; the
 // envelope amplifier never fully closes), which effects can make audible.
@@ -107,6 +163,14 @@ class ReleaseSilencer{
       this.sr[voice]=value;
       if(this.gateOff[voice]>=0)this.deadline[voice]=Math.max(this.deadline[voice],this.gateOff[voice]+this.releaseFrames(value,voice));
     }
+  }
+  /** True when no voice of these SIDs is gated or still in its release. */
+  released(firstChip,chipCount,frame){
+    for(let voice=firstChip*3;voice<(firstChip+chipCount)*3;voice++){
+      if(this.control[voice]&1)return false;
+      if(this.gateOff[voice]>=0&&this.deadline[voice]>frame)return false;
+    }
+    return true;
   }
   due(frame){
     for(let voice=0;voice<this.voices;voice++){
@@ -179,6 +243,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.chipGains=new Array(SID_CHIP_COUNT).fill(0);
     this.settleMute=0;this.settleFade=0;this.settleFadeTotal=1;
     this.releaseSilenceEnabled=false;this.releaseSilencer=null;
+    this.keysRest=new StemRest();this.drumsRest=new StemRest();
     // Gate bits of SID 1–3 voices, for the Active voices lights. Hold keeps short notes visible for one meter update.
     this.voiceGates=[0,0,0];this.voiceGateHold=[0,0,0];
     this.port.onmessage=({data})=>{
@@ -1197,6 +1262,14 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     }
     copyBusStem(outputs[1],e,e.sid_keys_pcm_ptr?.(),frames);
     copyBusStem(outputs[2],e,e.sid_drums_pcm_ptr?.(),frames);
+    const releases=this.releaseSilencer;
+    if(releases){
+      const leaks=!releases.enabled,drumChips=SID_CHIP_COUNT-DRUM_CHIP_START;
+      // A chip that just started still slides to its resting level (applySettle mutes that).
+      const settled=this.settleMute<=0&&this.settleFade<=0;
+      this.keysRest.apply(outputs[1],frames,settled&&releases.released(0,DRUM_CHIP_START,currentFrame),leaks);
+      this.drumsRest.apply(outputs[2],frames,settled&&releases.released(DRUM_CHIP_START,drumChips,currentFrame),leaks);
+    }
     this.applySettle(outputs,frames);
     if(this.traceFirstRender){
       this.traceFirstRender=false;
