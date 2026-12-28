@@ -226,8 +226,8 @@ SID playback + highlighted keyboard keys
 
 **Where the time goes now:** every audio engine start goes through `startSid()` in `src/sid-studio.js`. On Edward's iPad (0.196.3, 3 workers) turning threaded render on took 5.3 s, and only a small spinner in the status bar shows it.
 
-- [ ] Plan, with a drawing of the chip for Edward to approve before any code. Start from the app icon's chip (`design/app-icon`): beige technical drawing, orange audio-out pin.
-- [ ] Page load: the sheet is part of `index.html` with its own few styles inline, so it is there before the stylesheets and scripts. It goes when the interface is drawn.
+- [x] Drawing chosen (owner, 2026-12-27): heat goes round the pins and ends at audio out. Plan: [agents/loading-sheet-plan.md](agents/loading-sheet-plan.md), waiting for his OK.
+- [ ] Page load: the sheet is part of `index.html` so it is there before the scripts. It goes when the interface is drawn and the engine is ready.
 - [ ] Engine starts again: threaded render on or off, workers, render-ahead, audio buffer, sample rate, Restart.
 - [ ] The warming follows the real startup stages (modules, worklet, workers, chip), not a made-up percentage.
 - [ ] Short waits show no sheet, so nothing flashes. Look for other waits over about half a second, and list them in the plan.
