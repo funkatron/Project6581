@@ -136,7 +136,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     // reported in diagnostics and never blocks the SID engine.
     let sequencerLoadError=null;
     try{
-      await deadline(context.audioWorklet.addModule('./src/sequencer-worklet-modules.js?v='+version),'Sequencer module loading',5);
+      await deadline(context.audioWorklet.addModule('./src/sequencer-worklet-modules.js?v='+version),'Sequencer module loading');
     }catch(error){
       sequencerLoadError=String(error?.message??error);
       eventLog?.add('sequencer-modules-failed',{contextId,error:sequencerLoadError});

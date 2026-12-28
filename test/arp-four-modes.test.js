@@ -7,7 +7,7 @@ function makeHarness({gameOn=false,arpOn=false,latch=false,seqPreview=false}={})
  const arp={step:0,root:null,timer:null,last:null};
  const transport=createTransportState();
  transport.set({arp:{latch}});
- const game={step:0,timer:null,last:null,gateTimer:null};
+ const generators={running:false};
  const directOwned=new Map();
  const calls={play:[],stop:[],restart:0,stopGen:0,gameRestart:0,arpStop:0};
  const dom={};
@@ -17,7 +17,7 @@ function makeHarness({gameOn=false,arpOn=false,latch=false,seqPreview=false}={})
   getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
   armSidResume:()=>{},hasController:()=>true,countKeyPress:()=>{},
   activeNotes:()=>transport.activeNotes(),
-  arp,game,
+  arp,generatorsRunning:()=>generators.running,
   gameEnabled:()=>gameOn,arpEnabled:()=>arpOn,directOwned,
   play:(n,src)=>calls.play.push([n,src??'keyboard']),stop:n=>calls.stop.push(n),
   restartGenerators:()=>{calls.restart++},
@@ -29,7 +29,7 @@ function makeHarness({gameOn=false,arpOn=false,latch=false,seqPreview=false}={})
   performanceNote:note=>note,
   $,transport
  });
- return {gesture,arp,game,calls,transport};
+ return {gesture,arp,generators,calls,transport};
 }
 
 test('mode: both off plays and releases directly',()=>{
@@ -66,19 +66,19 @@ test('mode: both on defers sound to generator clocks',()=>{
 });
 
 test('mode: Game Arp only does not restart clocks on every additional key',()=>{
- const {gesture,game,calls}=makeHarness({gameOn:true});
+ const {gesture,generators,calls}=makeHarness({gameOn:true});
  gesture.keyDown(60);
  assert.equal(calls.restart,1);
- game.timer={};
+ generators.running=true;
  gesture.keyDown(64);
  assert.equal(calls.restart,1);
 });
 
 test('mode: Game Arp only does not restart clocks when releasing one key of a chord',()=>{
- const {gesture,game,calls}=makeHarness({gameOn:true});
+ const {gesture,generators,calls}=makeHarness({gameOn:true});
  gesture.keyDown(60);
  gesture.keyDown(64);
- game.timer={};
+ generators.running=true;
  calls.restart=0;
  gesture.keyUp(64);
  assert.equal(calls.restart,0);

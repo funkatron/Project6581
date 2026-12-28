@@ -1,6 +1,6 @@
 # Remove the page's arp timers (G5c)
 
-Status: **approved by Edward, 2026-12-28.** Nothing is built yet. Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
+Status: **approved by Edward, 2026-12-28. Steps 1 and 2 are built; steps 3 to 5 are open.** Step 3 waits for his iPad check of the first two. Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
 
 ## Goal
 
@@ -116,6 +116,15 @@ The first idea is what one would build first. **Do not simplify decision 2 back 
 **Drums started 4 s after the arp**, same distance as above: `main` 13.9 and 0.3 ms, this plan 0.3 and 5.9 ms. Two runs each are too few to rank them. Step 4 measures again.
 
 Not measured: WebKit, and the iPad.
+
+**Built (steps 1 and 2)**, with `scripts/arp-drum-lock-smoke.mjs` on the same kind of computer, three rounds each, alternating with `main`:
+
+| | `main` | Built |
+| --- | --- | --- |
+| Arp to drums, both started together, 12 runs | 10 within 0.2 ms; 2.6 and 9.7 ms | 11 within 0.2 ms; 3.8 ms |
+| Arp to drums, drums 4 s later | 24.7, 31.9, 0.2 ms | 0.3, 0.3, 0.2 ms |
+| Arp alone, off the beat, out of 39 | 18, 10, 9 | 0, 0, 0 |
+| Arp alone, busy page, out of 39 | 14, 7, 9 | 0, 0, 0 |
 
 ## Step 1. The loader waits as long as for the SID engine
 

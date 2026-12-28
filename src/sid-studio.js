@@ -879,7 +879,7 @@ let setSeqTransportLabel=()=>{};
 let renderSequenceSteps=()=>{};let loadSequenceSteps=()=>{};
 let loadBuiltInPhrase=()=>false;
 let applyWorkletReport=()=>{};
-let workletRunning=()=>false;
+let workletRunning=()=>false,generatorsRunning=()=>false,syncToDrums=()=>{};
 let flushQueuedKeys=()=>{},clearQueuedKeys=()=>{};
 let keyDown=()=>{},keyUp=()=>{};
 // Prefs → Sound → On-screen keyboard velocity (pointer and computer keys); 127 plays as before.
@@ -1020,6 +1020,8 @@ const workletGenerators={
  sync({clock,n,delayMs,stepMs}){
   if(sidAudio)sendGenerators({action:'sync',run:generatorRun,clock,n,at:sidAudio.context.currentTime+delayMs/1000,...(stepMs>0?{stepMs}:{})});
  },
+ /** When an audio frame was, or is, due on the performance.now() clock; null without the engine. */
+ pageTimeOf:frame=>sidAudio?performance.now()-(sidAudio.context.currentTime-frame/sidAudio.context.sampleRate)*1000:null,
  stop(){sendGenerators({action:'stop'});syncWorkletGameArpReport()}
 };
 /** Routes, voices on/off, preview root, chord: sent when they change while the worklet plays the arps. */
@@ -1030,7 +1032,7 @@ function syncGeneratorConfig(){
  generatorConfigStamp=stamp;
  sendGenerators({action:'config',...config});
 }
-({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid,workletRunning}=mountPerformance({
+({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid,generatorsRunning,syncToDrums,workletRunning}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
  getArpKeyVisual:()=>arpKeyVisual,performanceNote,chordNotes,syncChord,clearChord:blockChord.clear,
  gameEnabled,arpEnabled,activeNotes,arpNotes,
@@ -1472,6 +1474,7 @@ syncWorkletDrumTimingReport();
  refreshPresetDirty,
  onStep:index=>{drumPanelUi.setActiveStep(index);midiPadSequencer?.setPlayhead(index)},
  shadow:drumShadow,
+ onGridSync:()=>syncToDrums(),
  tempoClock:clockFollow,
  workletDrums:()=>Boolean(sidAudio)&&drumsOnAudioClock(),
  arpGrid:()=>phaseLocked(transport.getState())?generatorGrid():null,
@@ -1804,7 +1807,7 @@ let renderKeyboard=()=>{},showScale=()=>{};
   sidKeys++;
   $('sidPlaybackStatus').textContent='SID key presses: '+sidKeys+' · waiting for audio samples…';
  },
- activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
+ activeNotes,arp,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
  gameRestart,arpStopVoice,arpNotes,performanceNote,syncChord,chordNotes,
  transport,
  keyboardVelocity:()=>onScreenVelocity,
@@ -1814,7 +1817,7 @@ let renderKeyboard=()=>{},showScale=()=>{};
  traceInput,panic,refreshPresetDirty,getArpKeyVisual:()=>arpKeyVisual,
  // A Seq preview with no key held plays from the keyboard's octave: it follows without starting again.
  octaveChanged(){syncGeneratorConfig();for(const note of chordDisplay.notes)keys.get(note)?.classList.add('chord-playing')},
- workletRunning:()=>workletRunning(),
+ generatorsRunning:()=>generatorsRunning(),workletRunning:()=>workletRunning(),
  releaseWorkletRoot:note=>sendGenerators({action:'release-root',note})
 }));
 for(const id of ['scaleKey','scaleId','scaleLock']){

@@ -20,7 +20,7 @@ function keyboard({latch=false,game=false,inScale=()=>true}={}){
  const keys=new Map(),keyboardState={octave:3};
  const api=mountKeyboard({$,keys,names:NAMES,keyboardState,transport,doc,win,
   audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>null,sidMusicalInputBlocked:()=>false,armSidResume(){},
-  hasController:()=>true,countKeyPress(){},activeNotes:()=>transport.activeNotes(),arp:{timer:null,root:null},game:{timer:game?1:null},
+  hasController:()=>true,countKeyPress(){},activeNotes:()=>transport.activeNotes(),arp:{root:null},generatorsRunning:()=>game,
   gameEnabled:()=>game,arpEnabled:()=>false,latchOn:()=>latch,directOwned:new Map(),
   play:note=>s.plays.push(note),stop:note=>s.stops.push(note),
   restartGenerators(){s.restarts++},stopGenerators(){s.generatorStops++},gameRestart(){},arpStopVoice(){},arpNotes:()=>[],

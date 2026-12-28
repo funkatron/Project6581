@@ -24,7 +24,6 @@ function harness({state}){
   activeNotes:()=>[],
   arp:{},
   transport:createTransportState(),
-  game:{timer:null},
   gameEnabled:()=>false,
   arpEnabled:()=>false,
   directOwned:new Map(),

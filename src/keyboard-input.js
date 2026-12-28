@@ -10,10 +10,11 @@ import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 // them. The pitch is kept because the scale can change while a key is down.
 export function createKeyGesture({
   audioTiming,sidEventLog,getSidContext,sidMusicalInputBlocked,armSidResume,hasController,countKeyPress,
-  activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
+  activeNotes,arp,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
   gameRestart,arpStopVoice,arpNotes,isSeqPreview,performanceNote,$,transport,
   // While the audio clock plays the arps, the worklet holds the Root Arp root and re-picks it there.
-  workletRunning=()=>false,releaseWorkletRoot=null,syncChord=()=>false,chordNotes=()=>null
+  // generatorsRunning: an arp clock runs, so a new key joins it instead of restarting it.
+  generatorsRunning=()=>false,workletRunning=()=>false,releaseWorkletRoot=null,syncChord=()=>false,chordNotes=()=>null
 }){
  if(!transport)throw new TypeError('createKeyGesture requires transport');
  if(!latchOn)latchOn=()=>transport.arp.latch;
@@ -60,7 +61,7 @@ export function createKeyGesture({
    if(!shared)play(resolved,undefined,{velocity,resolved:true});
    return;
   }
-  const restart=!hadNotes||(!game.timer&&!arp.timer);
+  const restart=!hadNotes||!generatorsRunning();
   if(restart)restartGenerators();
  }
  /** Ends a direct key's note, unless another key still holds the same pitch. */

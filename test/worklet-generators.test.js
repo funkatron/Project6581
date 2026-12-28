@@ -15,6 +15,7 @@ import {createKeyGesture} from '../src/keyboard-input.js';
 import {formatWorkletGameArp} from '../src/audio-timing-panel.js';
 import {createNoteControllerProxy} from '../src/worklet-note-controller.js';
 import {createSidWriteBatcher} from '../src/sid-write-batcher.js';
+import {createDrumShadow} from '../src/sequencer-shadow.js';
 import {createMirrorSender} from '../src/sequencer-mirror.js';
 
 // Steps G3 and G5b: the worklet's Game Arp and Root Arp must ask the note
@@ -371,6 +372,7 @@ function mountWorkletMode({root=false,gameOn=true,active=true,drumGrid=()=>null}
  const workletGenerators={leadMs:50,active:()=>active,
   run:options=>{posted.push({action:'run',...options,at:clock.now()});return ++run},
   sync:message=>posted.push({action:'sync',...message,at:clock.now()}),
+  pageTimeOf:frame=>frame*1000/RATE,
   stop:()=>posted.push({action:'stop',at:clock.now()})};
  const api=mountPerformance({
   $,names:NAMES,keyboardState:{octave:3},
@@ -384,41 +386,98 @@ function mountWorkletMode({root=false,gameOn=true,active=true,drumGrid=()=>null}
   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
   performanceArp:{set:()=>{}},transport,workletGenerators,...clock
  });
- return {api,$,clock,posted,played,keys,game,enabled,restoreDocument,getStep:()=>activeSeqStep};
+ /** The worklet's report of step n, which it played at `at` ms. */
+ const report=(kind,n,at=clock.now())=>api.applyWorkletReport({steps:[{run,clock:kind,n,frame:at*RATE/1000,stepIndex:0,highlight:{},
+  status:{type:kind,index:0,note:60,root:60,count:1}}]});
+ return {api,$,clock,posted,played,keys,enabled,report,syncs:()=>posted.filter(message=>message.action==='sync'),
+  restoreDocument,getStep:()=>activeSeqStep};
 }
 
-test('worklet mode: the page sends one run that starts at once, then only page-clock syncs; it plays nothing itself',()=>{
+test('worklet mode: the page sends one run that starts at once, then nothing; the worklet leads',()=>{
  const page=mountWorkletMode({root:true});
  try{
   page.api.restartGenerators();
   assert.deepEqual(page.posted.at(-1),{action:'run',rootOn:true,gameOn:true,seqPreview:false,delayMs:0,at:0});
-  assert.equal(page.api.workletRunning(),true);assert.ok(page.game.timer,'a key press does not restart a running worklet arp');
-  page.clock.advance(125*3+1);
-  const syncs=page.posted.filter(message=>message.action==='sync');
-  const game=syncs.filter(message=>message.clock==='game');
-  assert.deepEqual(game.map(message=>[message.n,message.at,message.delayMs]),[[1,0,125],[2,125,125],[3,250,125],[4,375,125]]);
-  assert.deepEqual(syncs.filter(message=>message.clock==='root').map(message=>[message.n,message.at]),[[1,0]]);
-  assert.deepEqual(page.played,[],'no play()/stop() from the page');
-  page.api.gameStop();
-  assert.equal(page.posted.at(-1).action,'stop');assert.equal(page.api.workletRunning(),false);
+  assert.equal(page.api.workletRunning(),true);
+  assert.equal(page.api.generatorsRunning(),true,'a key press does not restart a running worklet arp');
   const count=page.posted.length;
-  page.clock.advance(1000);
-  assert.equal(page.posted.length,count,'no syncs after stop');
+  for(let n=0;n<6;n++){page.report('game',n);page.clock.advance(125)}
+  assert.deepEqual([page.posted.length,page.played,page.clock.pending],[count,[],0],'no messages, no notes and no timers from the page');
+  page.api.gameStop();page.api.stopArpClock();
+  assert.equal(page.posted.at(-1).action,'stop');
+  assert.deepEqual([page.api.workletRunning(),page.api.generatorsRunning()],[false,false]);
  }finally{page.restoreDocument()}
 });
 
-test('worklet mode, Root Arp alone: one run without the Game Arp, only Root syncs, nothing played by the page',()=>{
- const page=mountWorkletMode({root:true,gameOn:false});
+test('worklet mode: the page\'s grid follows the worklet after an audio dropout, for drums started later',()=>{
+ const page=mountWorkletMode();
+ try{
+  page.api.restartGenerators();
+  page.clock.advance(600);
+  // Step 2 was due at 250 ms and sounded at 540 ms.
+  page.report('game',2,540);
+  assert.equal(page.api.generatorGrid().delayToGrid(),65,'step 3 is due at 665 ms');
+  assert.equal(page.api.generatorGrid().delayToGrid(100),190);
+ }finally{page.restoreDocument()}
+});
+
+test('worklet mode with drums in step: the drums lead; their steps sync each arp that is on, its reports do not',()=>{
+ let drums={delayToGrid:()=>0};
+ const page=mountWorkletMode({root:true,drumGrid:()=>drums});
+ try{
+  page.api.restartGenerators();
+  page.clock.advance(130);
+  page.report('game',1,500);
+  assert.deepEqual(page.syncs(),[]);
+  page.api.syncToDrums();
+  assert.deepEqual(page.syncs(),[{action:'sync',clock:'root',n:1,delayMs:370,at:130},{action:'sync',clock:'game',n:2,delayMs:120,at:130}],
+   'the grid stayed where it started');
+  drums=null;
+  page.api.syncToDrums();
+  assert.equal(page.syncs().length,2,'without drums nothing is sent');
+  drums={delayToGrid:()=>0};
+  page.api.stopGenerators();page.api.syncToDrums();
+  assert.equal(page.syncs().length,2,'nor after the arps stop');
+ }finally{page.restoreDocument()}
+});
+
+test('worklet mode, Root Arp alone: one run without the Game Arp, nothing played by the page',()=>{
+ const page=mountWorkletMode({root:true,gameOn:false,drumGrid:()=>({delayToGrid:()=>0})});
  try{
   page.api.restartGenerators();
   assert.deepEqual(page.posted.at(-1),{action:'run',rootOn:true,gameOn:false,seqPreview:false,delayMs:0,at:0});
-  page.clock.advance(1001);
-  const syncs=page.posted.filter(message=>message.action==='sync');
-  assert.deepEqual(syncs.map(message=>[message.clock,message.n,message.at]),[['root',1,0],['root',2,500],['root',3,1000]]);
+  page.api.syncToDrums();
+  assert.deepEqual(page.syncs().map(message=>message.clock),['root']);
   assert.deepEqual(page.played,[]);
   page.api.applyWorkletReport({steps:[{run:1,clock:'root',highlight:{root:60},status:{type:'root',note:60,count:1},position:4},{run:1,clock:'root-off'}]});
   assert.deepEqual(page.keys.slice(-2),[['show',60,'root'],['clear','root']]);
  }finally{page.restoreDocument()}
+});
+
+test('after a dropout, syncs from drum steps move the drums and the arps in the same block, by the same amount',()=>{
+ const transport=createTransportState();
+ transport.set({masterBpm:120,game:{rate:4},drum:{rate:4},notes:{held:[60]}});
+ const state=transport.getState();
+ const shadow=createDrumShadow(RATE),generators=createWorkletGenerators({sampleRate:RATE,notes:{ready:true,play:()=>({token:1}),release(){}}});
+ shadow.control({action:'run',run:1,step:0,firstAt:0},state,0);
+ generators.control({action:'run',run:1,firstAt:0,gameOn:true,route:'sid1'},state,0);
+ // The audio lost 300 ms at the start: page time runs that far ahead. One sync per drum step.
+ const lost=0.3,stepSec=0.125;
+ const drumFrames=[],arpFrames=[];
+ let n=0;
+ for(let frame=0;frame<2*RATE;frame+=BLOCK){
+  if(frame/RATE+lost>=n*stepSec){
+   n++;
+   const sync={action:'sync',run:1,n,at:n*stepSec-lost};
+   shadow.control(sync,state,frame);
+   generators.control({...sync,clock:'game'},state,frame);
+  }
+  shadow.advance(frame+BLOCK,state);generators.block(frame+BLOCK,state);
+  drumFrames.push(...shadow.takeReport().steps.map(step=>step[2]));
+  arpFrames.push(...generators.takeReport().steps.filter(step=>step.clock==='game').map(step=>step.frame));
+ }
+ assert.ok(drumFrames.some((frame,i)=>i>0&&frame-drumFrames[i-1]!==6000),'the dropout was corrected');
+ assert.deepEqual(arpFrames,drumFrames);
 });
 
 test('worklet mode, Root Arp alone: each way of stopping ends the run once',()=>{
@@ -445,8 +504,8 @@ test('worklet mode: turning the Game Arp on and off mid-run starts a new run eac
    page.api.restartGenerators();
    assert.deepEqual(page.posted.slice(before).map(message=>[message.action,message.gameOn]),[['stop',undefined],['run',on]]);
   }
-  page.clock.advance(600);
-  assert.ok(page.posted.filter(message=>message.action==='sync').every(message=>message.clock==='root'),'the Game clock is off again');
+  page.api.applyWorkletReport({steps:[{run:page.posted.filter(message=>message.action==='run').length,clock:'root',highlight:{},status:{type:'idle'}}]});
+  assert.equal(page.api.generatorGrid().ms,500,'only the Root Arp\'s grid is left');
  }finally{page.restoreDocument()}
 });
 
@@ -466,7 +525,7 @@ test('worklet reports drive the step highlight, key highlight and status; stale 
   assert.equal(page.getStep(),2,'another run');
   page.api.applyWorkletReport({steps:[{run:1,clock:'game',stop:true}]});
   assert.equal(page.getStep(),-1);assert.equal(page.$('arpStatus').textContent,'No notes held');
-  assert.equal(page.game.timer,null,'the next key press restarts the generators');
+  assert.equal(page.api.generatorGrid().ms,500,'the Root Arp plays on');
  }finally{page.restoreDocument()}
 });
 
@@ -488,7 +547,7 @@ test('releasing the root key in worklet mode asks the worklet to re-pick the roo
  const arp={root:60,step:1};
  const gesture=createKeyGesture({audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),
   sidMusicalInputBlocked:()=>false,armSidResume(){},hasController:()=>true,countKeyPress(){},
-  activeNotes:()=>transport.activeNotes(),arp,game:{timer:1},workletRunning:()=>true,gameEnabled:()=>true,arpEnabled:()=>true,
+  activeNotes:()=>transport.activeNotes(),arp,generatorsRunning:()=>true,workletRunning:()=>true,gameEnabled:()=>true,arpEnabled:()=>true,
   latchOn:()=>false,directOwned:new Map(),play(){},stop(){},restartGenerators(){},stopGenerators(){},
   gameRestart(){},arpStopVoice(){},arpNotes:()=>transport.arpNotes(),isSeqPreview:()=>false,performanceNote:note=>note,
   $:()=>({textContent:''}),transport,releaseWorkletRoot:note=>released.push(note)});

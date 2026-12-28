@@ -227,7 +227,10 @@ SID playback + highlighted keyboard keys
 - [x] Plan approved (owner, 2026-12-27): without drums, the first note sounds at once for both arps.
 - [x] Root Arp alone plays on the audio clock, chords included; the two clock settings are gone (0.200.0).
 - [x] Checked on the iPad (owner, 2026-12-28).
-- [ ] Later (G5c): remove the page's arp timers.
+- [ ] G5c: remove the page's arp timers. Plan: [agents/arp-page-timers-removal-plan.md](agents/arp-page-timers-removal-plan.md), approved (owner, 2026-12-28).
+  - [x] Nothing ticks on the page for the arps; alone they keep their own time, with drums they move together.
+  - [ ] Checked on the iPad.
+  - [ ] The page's second arp player goes; if the audio thread cannot play the arps, the app says so.
 
 ## Done: a loading sheet, the 6581 warming up (0.199.0)
 

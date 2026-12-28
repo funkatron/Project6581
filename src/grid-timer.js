@@ -11,6 +11,12 @@
 //
 // now() is in milliseconds. now/setTimer/clearTimer are injectable for tests.
 
+/** The first step of a grid ({anchor, ms, first: its first step}) due at `time` or later: {n, at}. */
+export function nextStepAt({anchor,ms,first=0},time){
+ const n=Math.max(first,Math.ceil((time-anchor)/ms-1e-9));
+ return {n,at:anchor+n*ms};
+}
+
 export function createGridTimer({
  now=()=>performance.now(),
  setTimer=(fn,ms)=>setTimeout(fn,ms),
@@ -84,9 +90,7 @@ export function createGridTimer({
    */
   delayToGrid(minDelayMs=0){
    if(!grid)return null;
-   const at=now()+minDelayMs;
-   const k=Math.max(grid.first,Math.ceil((at-grid.anchor)/grid.ms-1e-9));
-   return Math.max(0,grid.anchor+k*grid.ms-now());
+   return Math.max(0,nextStepAt(grid,now()+minDelayMs).at-now());
   },
   /**
    * The next step: {n, at}. n is the number onStep will report for it; at is when
