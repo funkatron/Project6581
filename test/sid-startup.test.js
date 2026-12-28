@@ -11,6 +11,8 @@ const html=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
 const startup='const useAudioClockLfo=true;\n'+html.slice(html.indexOf('function updateSidLed(){'),html.indexOf('async function stopAndSaveRecording(){'))
  .replaceAll('import(', 'loadModule(');
 const unlock=html.slice(html.indexOf('function armSidResume(){'),html.indexOf("document.addEventListener('pointerdown',unlockSidAudio"));
+const restartListener="outputDiagnosticRestart.addEventListener('click',";
+const restart=html.slice(html.indexOf(restartListener),html.indexOf("const outputDiagnosticThreaded=$('outputDiagnosticThreaded')"));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}};
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve()};
 
@@ -53,7 +55,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
   flushQueuedKeys(){},refreshEngineStatus(){},setEqEngine,missedBlocksLog:{report(){},reset(){}},
   forcedSidModel:()=>null,
-  loadingSheet:{begin(){},stage:(...args)=>sheetCalls.push(args),finish:({ok})=>sheetCalls.push(ok?'ready':'failed')},
+  loadingSheet:{begin:({reason})=>{if(reason==='restart')sheetCalls.push('restart')},stage:(...args)=>sheetCalls.push(args),finish:({ok})=>sheetCalls.push(ok?'ready':'failed')},
   createThreadedRenderPref:()=>({state:{enabled:false,workers:3,leadBlocks:8}}),
   stopAndSaveRecording(){},
   loadModule:async path=>moduleHang?new Promise(()=>{}):path.includes('create-residfp')?{createReSidFpAudio:async options=>{
@@ -241,6 +243,38 @@ test('every start ends the loading sheet once, saying whether there is an engine
  const stalls=app(),stalled=stalls.scope.startSid();await settle();
  stalls.fire(12000);await stalled;
  assert.deepEqual(stalls.sheetCalls,['failed']);
+});
+
+/** The app with a running engine, and the listener that restarts it. */
+async function restartable(config){
+ const a=app(config);
+ const button=()=>({disabled:false,addEventListener(_type,run){a.restart=run}});
+ Object.assign(a.scope,{outputDiagnosticRestart:button(),outputDiagnosticMeasure:{},outputDiagnosticChips:{},outputDiagnosticStatus:{},
+  outputDiagnosticVisuals:{},recordBusy:false,diagnosticChipUncertain:false,sidEngineBusy:()=>false,setVisualPause(){},
+  syncModulationUiLoop(){},rememberOutputDiagnostic(){},syncOutputDiagnosticChips(){}});
+ vm.runInContext(restart,a.scope);
+ const pending=a.scope.startSid();await settle();
+ a.attempts[0].options.onStatus({type:'ready',renderer:true});await pending;
+ a.sheetCalls.length=0;
+ return a;
+}
+
+test('a restart shows the loading sheet from before the old engine closes until the new one is ready',async()=>{
+ const a=await restartable(),pending=a.restart();
+ assert.deepEqual(a.sheetCalls,['restart']);
+ await settle();
+ a.attempts[1].options.onStatus({type:'ready',renderer:true});await pending;
+ assert.deepEqual(a.sheetCalls,['restart','ready']);
+});
+
+test('a restart whose old engine does not close ends the loading sheet',async()=>{
+ const rejects=await restartable({closeRejects:true});
+ await rejects.restart();
+ assert.deepEqual(rejects.sheetCalls,['restart','failed']);
+
+ const hangs=await restartable({closeHangs:true}),pending=hangs.restart();
+ await settle();hangs.fire(2000);await pending;
+ assert.deepEqual(hangs.sheetCalls,['restart','failed']);
 });
 
 test('the loading sheet follows the running start only, and a part alone changes no status',async()=>{

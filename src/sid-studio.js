@@ -2893,6 +2893,7 @@ outputDiagnosticRestart.addEventListener('click',async()=>{
   outputDiagnosticStatus.textContent='Stop recording and wait for the engine to be ready.';return;
  }
  outputDiagnosticRestart.disabled=true;outputDiagnosticMeasure.disabled=true;outputDiagnosticChips.disabled=true;
+ loadingSheet.begin({threaded:threadedRenderRequested,reason:'restart'});
  try{
   $('recordToggle').disabled=true;
   await retireSidAudio();
@@ -2903,6 +2904,8 @@ outputDiagnosticRestart.addEventListener('click',async()=>{
   outputDiagnosticStatus.textContent=sidAudio?'Engine restarted. Tap a key to enable audio.':'Restart failed; see engine status.';
  }catch(error){outputDiagnosticStatus.textContent='Restart failed: '+String(error.message||error)+'. Reload the page.'}
  finally{
+  // The old engine may fail to close, or startSid() may refuse to start: neither ends the sheet.
+  if(!sidAudio)loadingSheet.finish({ok:false});
   outputDiagnosticRestart.disabled=false;outputDiagnosticMeasure.disabled=false;outputDiagnosticChips.disabled=false;
   syncOutputDiagnosticChips();
  }

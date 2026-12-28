@@ -433,6 +433,40 @@ for (const engine of engines) {
     console.log(engine + ' threaded render: ' + JSON.stringify(await threaded()) + '; peak ' + threadedPeak);
     assert.ok(threadedPeak > 1000, 'the drums are heard through the render workers');
     await page.evaluate(() => document.getElementById('drumSeqStop').click());
+    // Loading sheet on a restart (agents/loading-sheet-plan.md, step 3): it covers Preferences, Esc closes neither,
+    // and afterwards Preferences is as it was.
+    await page.evaluate(() => document.getElementById('preferencesOpen').click());
+    const threadedSwitch = page.locator('#threadedRenderPref');
+    const sheetOpen = open => page.waitForFunction(expected => document.getElementById('loadingSheet').open === expected, open, { timeout: 30000 });
+    for (const on of [false, true]) {
+      await threadedSwitch.focus();
+      await page.keyboard.press('Space');
+      await sheetOpen(true);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      const during = await page.evaluate(() => {
+        const box = document.getElementById('threadedRenderPref').getBoundingClientRect();
+        return { sheet: document.getElementById('loadingSheet').open, preferences: document.getElementById('preferencesDialog').open,
+          covered: Boolean(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('#loadingSheet')) };
+      });
+      assert.deepEqual(during, { sheet: true, preferences: true, covered: true }, 'the loading sheet covers Preferences');
+      await sheetOpen(false);
+      const after = await page.evaluate(() => ({ preferences: document.getElementById('preferencesDialog').open,
+        checked: document.getElementById('threadedRenderPref').checked, focus: document.activeElement?.id,
+        ready: globalThis.__project6581Test.ready(), threaded: Boolean(globalThis.__project6581Test.threadedRender().info) }));
+      assert.deepEqual(after, { preferences: true, checked: on, focus: 'threadedRenderPref', ready: true, threaded: on });
+    }
+    const sheetLines = await page.evaluate(() => globalThis.__project6581Test.exportStudioTrace().entries.filter(entry => entry.type === 'loading-sheet'));
+    assert.deepEqual(sheetLines.map(line => [line.reason, line.end]), [['page-load', 'ready'], ['restart', 'ready'], ['restart', 'ready']]);
+    console.log(engine + ' loading sheet: ' + JSON.stringify(sheetLines.map(line => [line.reason, line.shownMs])));
+    await page.evaluate(() => { document.getElementById('preferencesDialog').close(); document.getElementById('drumSeqRun').click(); });
+    const restartedPeak = await page.evaluate(async () => {
+      const { bytes } = await globalThis.__project6581Test.capturePcmWav(1500);
+      const wavHeaderBytes = 44;
+      return new Int16Array(bytes.slice(wavHeaderBytes).buffer).reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    });
+    assert.ok(restartedPeak > 1000, 'the drums are heard after the restart');
+    await page.evaluate(() => document.getElementById('drumSeqStop').click());
     const summary = Object.fromEntries(Object.entries(timings).map(([operation, values]) => [
       operation, {
         count: values.length,

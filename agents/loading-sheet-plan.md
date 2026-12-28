@@ -1,6 +1,6 @@
 # Loading sheet: the 6581 warming up
 
-Status: **approved by Edward 2026-12-27. Steps 1 and 2 are built.** Next: step 3, then Edward's iPad check.
+Status: **approved by Edward 2026-12-27. Steps 1 to 3 are built.** Next: step 4, Edward's iPad check.
 
 Drawing: **A, "Heat goes round the pins"**, chosen by Edward 2026-12-27, on the canvas [SID Studio loading sheet](https://claude.ai/artifact/Uh2Fr93VTtmGu4JLSdJySS).
 
@@ -147,7 +147,7 @@ export function createLoadingSheet({dialog,trace=()=>{},now,setTimer,clearTimer,
 
 ## Step 3. Engine restarts (one pull request, `feat:`)
 
-1. **`src/sid-studio.js`**, the `outputDiagnosticRestart` click handler: after its busy check and before `retireSidAudio()`, `loadingSheet.begin({threaded:threadedRenderRequested,reason:'restart'})`. In its `catch`: `finish({ok:false})`, because `retireSidAudio()` can fail before `startSid()` runs.
+1. **`src/sid-studio.js`**, the `outputDiagnosticRestart` click handler: after its busy check and before `retireSidAudio()`, `loadingSheet.begin({threaded:threadedRenderRequested,reason:'restart'})`. In its `catch`: `finish({ok:false})`, because `retireSidAudio()` can fail before `startSid()` runs. (Built in its `finally`, when there is no engine: `startSid()` can also refuse to start.)
 2. Nothing else calls the sheet. Threaded render, its workers and render-ahead, Buffer size and Sample rate all restart through that handler. Retry goes through `startSid()`.
 3. **`docs/live-output-diagnostics.md`**: the `loading-sheet` line in the trace.
 
