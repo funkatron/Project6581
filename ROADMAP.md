@@ -220,13 +220,13 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** A documented iPad setup plays the synth from both a physical controller and another app on the same iPad. Supported desktop browsers pass the same note-lifecycle checks.
 
-## Next: Root Arp on the audio clock (G5b)
+## Done: Root Arp on the audio clock (G5b, 0.200.0)
 
-**Goal (owner, 2026-12-27):** The audio clock runs the drums, the Game Arp and the Root Arp, with no settings to choose. Today the Root Arp's own notes still come from a page timer. Plan: [agents/root-arp-worklet-plan.md](agents/root-arp-worklet-plan.md).
+**Goal (owner, 2026-12-27):** The audio clock runs the drums, the Game Arp and the Root Arp, with no settings to choose. Plan: [agents/root-arp-worklet-plan.md](agents/root-arp-worklet-plan.md).
 
 - [x] Plan approved (owner, 2026-12-27): without drums, the first note sounds at once for both arps.
 - [x] Root Arp alone plays on the audio clock, chords included; the two clock settings are gone (0.200.0).
-- [ ] Checked on the iPad.
+- [x] Checked on the iPad (owner, 2026-12-28).
 - [ ] Later (G5c): remove the page's arp timers.
 
 ## Done: a loading sheet, the 6581 warming up (0.199.0)

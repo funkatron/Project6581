@@ -104,6 +104,7 @@ async function seedUserPresets(page){
   patch.engines.forEach((engine,i)=>Object.assign(withDrums.sound.engines[3+i],engine,{filter:{...engine.filter}}));
   withDrums.sound.drumBuses=patch.engines.map(engine=>({filter:{...engine.filter}}));
   withDrums.sound.drumLfos=patch.drumLfos;
+  withDrums.sound.fx.drums.trim=patch.trim; // part of the kit: at another trim it counts as edited
   withDrums.performance.drumSequence.grid[lane][step]=!withDrums.performance.drumSequence.grid[lane][step];
   delete withDrums.parts; // as saved before K6
   const base=JSON.parse(localStorage.getItem(key)).presets.find(preset=>preset.name===saved).settings;
