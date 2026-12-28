@@ -163,10 +163,10 @@ The first seconds missed blocks on both transports; see "Start-up misses" below.
 
 **Found on the way, fixed in 0.196.1:** drum Run pressed in the first moment after a load was sometimes silent until Stop and Run, with threaded render off too. The page sent a new engine the sequence only with its next modulation update; a Run before that was dropped.
 
-### Start-up misses (looked into 2026-12-26, changed in 0.196.2)
+### Start-up misses (looked into 2026-12-26, changed in 0.196.2 and 0.196.3)
 
 - **Main cause: late blocks were skipped.** After one stall the workers still had to render every skipped block, so they stayed late. The worklet now waits: it plays silence and mixes the late block on its next call. `full()` is gone from the ring, which can no longer fill.
-- **Second cause, not changed: WebKit starts WebAssembly slowly.** A worker's first 10 blocks took 7 to 23 ms each, against about 0.5 ms after 50 to 200 blocks. A second engine of the same module is fast from its first block, so a warm-up on a throwaway engine works. It adds about 1.1 s (WebKit) or 0.4 s (Chrome) to the load on 2 cores, so it waits for a check on the iPad. Branch `fix/warm-up-render-workers`.
+- **Second cause: WebKit starts WebAssembly slowly.** A worker's first 10 blocks took 7 to 23 ms each, against about 0.5 ms after 50 to 200 blocks. A second engine of the same module is fast from its first block, so each worker first runs a throwaway one (`src/sid-engine-warmup.js`: 200 blocks, or 1 s on a slow computer). On 2 cores with 6 workers this adds about 1.1 s (WebKit) or 0.4 s (Chrome) to the load, with threaded render on only. Edward chose it over waiting for the iPad check (2026-12-27).
 - When audio starts without a tap, the browser asks for the first 200 to 300 blocks two to three times faster than real time. On a tap it does not.
 
 Audio started by a tap, WebKit 26.0, 2 cores, blocks missed in the first 2 s or so (mean):
