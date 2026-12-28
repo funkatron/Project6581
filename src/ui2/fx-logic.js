@@ -1,5 +1,6 @@
 // UI v2 FX page (plan X4b, option D): the chains, and the sections of an effect chain. No DOM.
 import {FX_EFFECT_LATENCY_MS} from '../fx-chains.js?v=__BUILD_ID__';
+import {DISTORTION_GATE_OFF_DB} from '../master-fx.js?v=__BUILD_ID__';
 
 const led=(id,label,name)=>({kind:'led',id,label,name});
 const readout=(id,label,name)=>({kind:'readout',id,label,name});
@@ -34,7 +35,7 @@ export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:
 export const FX_SECTIONS=Object.freeze([
  {key:'distortion',title:'Distortion',short:'Dist',enabledId:'DistortionEnabled',
   top:[readout('DistortionVoice','Mode','distortion mode')],
-  faders:[{id:'DistortionDrive',label:'Drive'},{id:'DistortionTone',label:'Tone',curve:'log'},{id:'DistortionPresence',label:'Pres'},
+  faders:[{id:'DistortionGate',label:'Gate',defaultValue:DISTORTION_GATE_OFF_DB},{id:'DistortionDrive',label:'Drive'},{id:'DistortionTone',label:'Tone',curve:'log'},{id:'DistortionPresence',label:'Pres'},
    {id:'DistortionMix',label:'Mix'},{id:'DistortionLevel',label:'Level'}]},
  {key:'phaser',title:'Phaser',short:'Phaser',enabledId:'PhaserEnabled',
   top:[readout('PhaserMode','Mode','phaser mode'),led('PhaserStereo','Stereo','phaser stereo')],

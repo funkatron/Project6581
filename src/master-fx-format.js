@@ -1,3 +1,4 @@
+import {DISTORTION_GATE_OFF_DB} from './master-fx.js?v=__BUILD_ID__';
 // Readout text for the master FX controls. Used by the v1 FX panel outputs
 // (sid-studio.js formatMasterFxReadout) and by the UI v2 FX page faders, so
 // both show the same text.
@@ -36,6 +37,7 @@ export const MASTER_FX_RANGE_FORMATS=Object.freeze({
  fxDistortionPresence:value=>formatSignedDb(Number(value)),
  fxDistortionMix:percent,
  fxDistortionLevel:value=>formatSignedDb(Number(value)),
+ fxDistortionGate:value=>Number(value)<=DISTORTION_GATE_OFF_DB?'Off':Number(value)+' dB',
  fxCompressorThreshold:value=>Number(value)+' dB',
  fxCompressorRatio:value=>Number(value)+':1',
  fxCompressorMakeup:value=>'+'+Number(value)+' dB',

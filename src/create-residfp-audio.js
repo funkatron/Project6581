@@ -155,6 +155,14 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       meterLoadError=String(error?.message??error);
       eventLog?.add('fx-meter-failed',{contextId,error:meterLoadError});
     }
+    let gateLoaded=false;
+    try{
+      await deadline(context.audioWorklet.addModule('./src/fx-gate-worklet.js?v='+version),'FX gate loading',5);
+      gateLoaded=true;
+    }catch(error){
+      eventLog?.add('fx-gate-failed',{contextId,error:String(error?.message??error)});
+    }
+    const createGate=gateLoaded?()=>new AudioWorkletNode(context,'fx-gate-processor',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'}):null;
     // Opt-in threaded render (diagnostics, session-only): required when requested.
     if(threadedRender)await deadline(context.audioWorklet.addModule('./src/sid-thread-mix.js?v='+version),'Threaded render module loading');
     // Shared memory needs a cross-origin isolated page (app.project6581.com).
@@ -180,8 +188,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       // Two chains (agents/fx-chains-plan.md): the Synth chain on the keys stem, the Drums chain
       // on the drums stem, then the master stage on their sum. Until the SID engine reports
       // stems, the Synth chain carries the mix and the Drums chain has no input.
-      bus=createMasterFxBus(context,node);
-      drumsBus=createMasterFxBus(context,null);
+      bus=createMasterFxBus(context,node,{createGate});
+      drumsBus=createMasterFxBus(context,null,{createGate});
       drumsBus.setStemsAvailable(true);drumsBus.setOnly('drums');
       master=createMasterStage(context);
       bus.output.connect(master.input);

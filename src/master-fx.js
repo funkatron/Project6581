@@ -12,6 +12,10 @@ export const SWEEP_FLANGER_BASE=0.004;
 export const SWEEP_FLANGER_DEPTH=0.0025;
 export const SWEEP_FEEDBACK_GAIN=1.5;
 
+/** The Gate's fader at the bottom: no gate. Above it, the level in dB full scale where the gate opens. */
+export const DISTORTION_GATE_OFF_DB=-80;
+export const DISTORTION_GATE_MAX_DB=-20;
+
 const DISTORTION_VOICE={
  metal:{clip:8,tilt:0.45,edge:20,scoop:-22,presence:14},
  crunch:{clip:3,tilt:0.2,edge:8,scoop:-8,presence:6},
@@ -21,7 +25,7 @@ const DISTORTION_VOICE={
 export function defaultMasterFx(){
  return {
   input:{keys:true,drums:true},
-  distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0},
+  distortion:{enabled:false,voice:'metal',drive:12,tone:14000,presence:14,mix:1,level:0,gate:DISTORTION_GATE_OFF_DB},
   compressor:{enabled:false,threshold:-18,ratio:4,makeup:0},
   delay:{enabled:false,sync:true,division:0.75,timeMs:375,feedback:0.35,mix:0.35},
   phaser:{enabled:false,mode:'phaser',stereo:false,rate:0.4,depth:0.65,feedback:0.35,mix:0.5},
@@ -120,7 +124,8 @@ function validateDistortion(distortion){
   tone:optionalNumber(distortion,'tone',defaults.tone,'distortion tone',400,14000),
   presence:optionalNumber(distortion,'presence',distortionPresenceDefault(voice),'distortion presence',0,24),
   mix:optionalNumber(distortion,'mix',defaults.mix,'distortion mix',0,1),
-  level:optionalNumber(distortion,'level',defaults.level,'distortion level',-12,12)
+  level:optionalNumber(distortion,'level',defaults.level,'distortion level',-12,12),
+  gate:optionalNumber(distortion,'gate',defaults.gate,'distortion gate',DISTORTION_GATE_OFF_DB,DISTORTION_GATE_MAX_DB)
  };
 }
 
@@ -445,6 +450,12 @@ export function distortionAudioParams(distortion){
   tone:settings.tone,
   level:makeupGain(settings.level)*distortionCompensation(settings.drive,settings.presence,settings.voice)
  };
+}
+
+/** The Gate's opening level, linear, or null when the gate is out of the path. */
+export function distortionGateThreshold(distortion){
+ const {enabled,gate}=validateMasterFx({distortion}).distortion;
+ return enabled&&gate>DISTORTION_GATE_OFF_DB?10**(gate/20):null;
 }
 
 /** Echo time in seconds. Synced delay follows the master tempo. */
