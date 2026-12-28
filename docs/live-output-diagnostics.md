@@ -85,6 +85,12 @@ On Raiden with drums and an arp: at 11 ms, a lot more popping than at 21 ms with
 
 The bundle's `studioTrace.trace.entries` holds the newest 1024 events and the newest 512 note lines (note on, off and skipped, and each drum hit), in the order they happened. They are kept apart, so playing does not push events out. `overwritten` counts every line dropped and `overwrittenEvents` those that were events. The Activity view shows the newest 256 lines.
 
+A `loading-sheet` line is written each time the sheet with the 6581 chip had a reason to show:
+
+- `reason`: `page-load`, `restart` (threaded render, its workers and render-ahead, Buffer size, Sample rate, Restart) or `engine-start` (Retry).
+- `shownMs`: how long it was on screen. 0 means it never showed.
+- `end`: `ready`; `short` (over in under 250 ms, so not shown); `failed` (the engine did not start); `gave-up` (6 seconds without progress, so the sheet went while the engine was still starting).
+
 ## Missed blocks (threaded render)
 
 With threaded render on, a 2.7 ms block whose chips do not arrive in time is played without them. One is a pop; many in a row are a gap. The dropout watch does not see them, because the audio clock keeps running. The bundle has them under `missedBlocks`:
