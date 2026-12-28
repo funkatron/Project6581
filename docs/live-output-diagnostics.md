@@ -91,7 +91,7 @@ With threaded render on, a 2.7 ms block whose chips do not arrive in time is pla
 
 - `share`: missed blocks as a part of all blocks (0.06 = 6%). `missed` counts blocks played as silence while a worker was late (`silent` is the same number since 0.196.2; before, a block could lack only some chips), `lostMs` the time in missed blocks.
 - `byPage`: the same for each page (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
-- `recent`: the newest 20 runs, each with its time, length, pages, page stalls, moved controls, and whether visuals were paused. A run ends after about a second without a miss, or after about 10 seconds. The activity log has a `missed-blocks` line for each. Since 0.196.4 each run also says what was late:
+- `recent`: the newest 20 runs, each with its time, length, pages, page stalls, moved controls, and whether visuals were paused. A run ends after about a second without a miss, or after about 10 seconds. The activity log has a `missed-blocks` line for each. Since 0.197.1 each run also says what was late:
 
 | Field | What it is |
 | --- | --- |
