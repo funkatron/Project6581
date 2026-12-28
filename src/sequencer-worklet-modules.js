@@ -108,6 +108,11 @@ export function sequencerSelfTest(){
   generators.control({action:'run',run:1,firstAt:0,gameOn:true,route:'sid1'},held.getState(),0);
   generators.block(128,held.getState());
   expect('generators step 0',generators.takeReport().events,[['on',60,'game',0]]);
+  // Root Arp alone (G5b): its own notes, on its own route.
+  generators.control({action:'run',run:2,firstAt:0,rootOn:true,gameOn:false,arpRoute:'sid1'},held.getState(),0);
+  generators.takeReport();
+  generators.block(128,held.getState());
+  expect('root arp step 0',generators.takeReport().events,[['on',60,'arp',0]]);
   return {ok:true};
  }catch(error){
   return {ok:false,error:String(error?.message??error)};
@@ -115,7 +120,7 @@ export function sequencerSelfTest(){
 }
 
 const api=Object.freeze({
- version:10,
+ version:11,
  arpStep,gameStep,drumStep,
  createTransportState,applyTransportPatch,defaultTransport,
  activeNotes,arpNotes,resolveNote,drumSequence,arpStepMs,gameStepMs,
