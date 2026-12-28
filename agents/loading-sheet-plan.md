@@ -1,6 +1,6 @@
 # Loading sheet: the 6581 warming up
 
-Status: **approved by Edward 2026-12-27. Steps 1 to 3 are built.** Next: step 4, Edward's iPad check.
+Status: **done, 0.199.0 (2026-12-27).** Built in pull requests 521 and 522, and checked by Edward on the iPad.
 
 Drawing: **A, "Heat goes round the pins"**, chosen by Edward 2026-12-27, on the canvas [SID Studio loading sheet](https://claude.ai/artifact/Uh2Fr93VTtmGu4JLSdJySS).
 
@@ -159,12 +159,12 @@ export function createLoadingSheet({dialog,trace=()=>{},now,setTimer,clearTimer,
 
 ## Step 4. Check on the iPad (Edward), then docs
 
-- [ ] Load app.project6581.com three times: the chip, then the finished interface. Nothing raw in between.
-- [ ] Preferences → Audio engine → Multithreaded SID rendering, on and off: pins move while the workers start, then audio out lights, and Preferences is still there.
-- [ ] The first tap after a load turns the audio on.
-- [ ] Copy bundle: `loading-sheet` lines with `end: ready`, and none with `gave-up`.
-- [ ] iPad Settings → Accessibility → Motion → Reduce Motion on: no blinking.
-- `ROADMAP.md`: tick the task. The design system SID Studio v2: add the sheet as a component.
+- [x] Load app.project6581.com three times: the chip, then the finished interface. Nothing raw in between.
+- [x] Preferences → Audio engine → Multithreaded SID rendering, on and off: pins move while the workers start, then audio out lights, and Preferences is still there.
+- [x] The first tap after a load turns the audio on.
+- [x] Copy bundle: `loading-sheet` lines with `end: ready`, and none with `gave-up`.
+- [x] iPad Settings → Accessibility → Motion → Reduce Motion on: no blinking.
+- [x] `ROADMAP.md` ticked. The sheet is a component in the design system SID Studio v2.
 
 ## Risks
 
