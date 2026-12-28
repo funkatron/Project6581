@@ -25,9 +25,12 @@ self.onmessage=async({data})=>{
   start(throwaway);
   warmUpEngine(throwaway,first,count);
   start(e);
+  /** Renders one block and returns how long it took, in ms. */
   const renderBlock=ops=>{
+   const startedAt=performance.now();
    applyThreadOps(e,ops);
    if(e.sid_render_range(first,count,THREAD_BLOCK_FRAMES)!==THREAD_BLOCK_FRAMES)throw Error('Render worker block failed');
+   return performance.now()-startedAt;
   };
   const chipPeaks=()=>new Float32Array(e.memory.buffer,e.sid_chip_peaks_ptr(),THREAD_CHIP_COUNT).subarray(first,first+count);
   if(ring){
@@ -37,18 +40,18 @@ self.onmessage=async({data})=>{
    try{
     const acc=new Int32Array(BUS_COUNT*THREAD_BLOCK_FRAMES);
     for(let block=blocks.next();block;block=blocks.next()){
-     renderBlock(block.ops);
-     blocks.finish(block.b,readBusAccumulators(e,THREAD_BLOCK_FRAMES,acc),chipPeaks());
+     const tookMs=renderBlock(block.ops);
+     blocks.finish(block.b,readBusAccumulators(e,THREAD_BLOCK_FRAMES,acc),chipPeaks(),tookMs);
     }
    }catch(error){blocks.fail();throw error}
    return;
   }
   port.onmessage=({data:request})=>{
    try{
-    renderBlock(request.ops??[]);
+    const tookMs=renderBlock(request.ops??[]);
     const acc=readBusAccumulators(e,THREAD_BLOCK_FRAMES);
     const peaks=new Float32Array(chipPeaks());
-    port.postMessage({b:request.b,acc,peaks},[acc.buffer,peaks.buffer]);
+    port.postMessage({b:request.b,acc,peaks,tookMs},[acc.buffer,peaks.buffer]);
    }catch(error){port.postMessage({type:'error',message:String(error?.message??error)})}
   };
   self.postMessage({type:'ready'});

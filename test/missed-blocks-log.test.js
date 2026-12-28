@@ -30,6 +30,24 @@ test('misses close together are one run, logged when it is quiet again, with wha
  assert.equal(s.lines.length,1,'quiet: nothing more');
 });
 
+test('a run says which workers were late, and the longest block and audio-thread wait, the quiet end included',()=>{
+ const lines=[];
+ let at=0,stats={blocks:0,missingBlocks:0,silentBlocks:0,lateBlocks:[0,0,0]};
+ const log=createMissedBlocksLog({now:()=>at,trace:(_type,line)=>lines.push(line)});
+ const report=(late,slowestMs,callGapMaxMs)=>{
+  at+=BLOCKS*BLOCK_MS;
+  const missed=Math.max(...late);
+  stats={blocks:stats.blocks+BLOCKS,missingBlocks:stats.missingBlocks+missed,silentBlocks:stats.silentBlocks+missed,
+   lateBlocks:stats.lateBlocks.map((count,worker)=>count+late[worker]),slowestMs,callGapMaxMs};
+  log.report(stats,BLOCK_MS);
+ };
+ // What came before the run is not in it.
+ report([9,9,9],[90,90,90],90);report([0,0,0],[80,80,80],80);
+ report([0,4,1],[1,2,1],9);report([0,0,0],[1,33.333,1],10);report([0,0,0],[1,1,1],8);report([0,0,0],[1,1,1],8);
+ assert.equal(lines.length,1);
+ assert.deepEqual([lines[0].lateBlocks,lines[0].slowestMs,lines[0].callGapMaxMs],[[0,4,1],[1,33.3,1],10]);
+});
+
 test('each page has its own share, so one that pops stands out',()=>{
  const {s,log,report}=harness();
  report();

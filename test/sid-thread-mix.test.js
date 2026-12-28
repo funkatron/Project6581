@@ -99,6 +99,24 @@ test('shared memory: a wait never adds latency: a write still sounds one render-
  assert.ok(applied.at(-1).join().startsWith([applied.at(-1)[0],OP.write,0x05,0x09].join()),'the write made during the wait goes out first');
 });
 
+test('the statistics say which worker was late, its slowest block, and the longest wait between calls',()=>{
+ const ports=recordingPorts(3);
+ let at=1000;
+ const shim=createThreadedExports({local:fakeLocal(),ports,lead:2,now:()=>at});
+ const done=(worker,b,tookMs)=>{const message=block(b,0,[0,0]);message.data.tookMs=tookMs;ports[worker].onmessage(message)};
+ const render=(waited=3)=>{at+=waited;shim.sid_render(128)};
+ for(const worker of [0,1,2])done(worker,0,0.5);
+ render();
+ done(0,1,0.5);
+ render();render(40);
+ done(1,1,30);
+ render();
+ const {lateBlocks,slowestMs,callGapMaxMs,missingBlocks}=shim.threadStats();
+ assert.deepEqual({lateBlocks,slowestMs,callGapMaxMs,missingBlocks},{lateBlocks:[0,2,3],slowestMs:[0.5,30,0.5],callGapMaxMs:40,missingBlocks:3});
+ const later=shim.threadStats();
+ assert.deepEqual([later.lateBlocks,later.slowestMs,later.callGapMaxMs],[[0,2,3],[0,0,0],0],'late blocks are totals, the others start again');
+});
+
 test('shared memory: a failed worker shows in the statistics',()=>{
  const {shim,worker,play}=sharedShim(2);
  worker.fail();

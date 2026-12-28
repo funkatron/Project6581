@@ -21,14 +21,14 @@ for(const [name,ranges] of Object.entries(THREAD_LAYOUTS)){
   for(let b=0;b<200;b++){
    const ops=Array.from({length:b%5},(_,i)=>[OP.write,i,b]).flat();
    assert.equal(worklet.request(b,ops).length,0);
-   assert.equal(worklet.ready(b),false);
+   assert.ok(workers.every((_,index)=>!worklet.has(index,b)));
    workers.forEach((worker,index)=>{
     assert.equal(worklet.result(index,b),null,'no result before the worker is finished');
     const job=worker.next();
     assert.equal(job.b,b);assert.deepEqual(Array.from(job.ops),ops);
     worker.finish(b,accFor(index,b),peaksFor(index,b,ranges[index][1]));
    });
-   assert.equal(worklet.ready(b),true);
+   assert.ok(workers.every((_,index)=>worklet.has(index,b)));
    ranges.forEach(([,count],index)=>{
     const result=worklet.result(index,b);
     assert.deepEqual(result.acc,accFor(index,b));
@@ -47,6 +47,16 @@ test('several blocks wait in the ring and are rendered in order',()=>{
   worker.finish(b,accFor(0,b),peaksFor(0,b,6));
  }
  for(let b=0;b<8;b++)assert.deepEqual(worklet.result(0,b).acc,accFor(0,b));
+});
+
+test('each worker\'s longest block is kept until it is read',()=>{
+ const {worklet,workers}=ringWithWorkers([[0,3],[3,3]]);
+ [1.5,7.25,2].forEach((tookMs,b)=>{
+  worklet.request(b,[]);
+  workers[1].finish(workers[1].next().b,accFor(1,b),peaksFor(1,b,3),tookMs);
+ });
+ assert.deepEqual([worklet.takeSlowestMs(0),worklet.takeSlowestMs(1)],[0,7.25]);
+ assert.equal(worklet.takeSlowestMs(1),0,'reading starts it again');
 });
 
 test('an op value with a fraction survives',()=>{
@@ -85,25 +95,24 @@ test('ops that fill a block exactly all go in it',()=>{
  assert.equal(worker.next().ops.length,OPS_PER_SLOT);
 });
 
-test('a block is ready when the slowest worker has finished it',()=>{
+test('each worker\'s blocks are finished on their own',()=>{
  const {worklet,workers:[quick,slow]}=ringWithWorkers([[0,3],[3,3]]);
  const render=(worker,index)=>{const {b}=worker.next();worker.finish(b,accFor(index,b),peaksFor(index,b,3))};
  worklet.request(0,[]);worklet.request(1,[]);
  render(quick,0);render(quick,0);
- assert.equal(worklet.ready(0),false);
+ const finished=()=>[0,1].map(worker=>[worklet.has(worker,0),worklet.has(worker,1)]);
+ assert.deepEqual(finished(),[[true,true],[false,false]]);
  render(slow,1);
- assert.deepEqual([worklet.ready(0),worklet.ready(1)],[true,false]);
- render(slow,1);
- assert.equal(worklet.ready(1),true);
+ assert.deepEqual(finished(),[[true,true],[true,false]]);
 });
 
-test('a failed worker is counted, and its blocks are never ready',()=>{
+test('a failed worker is counted, and its blocks are never finished',()=>{
  const {worklet,workers:[running,failed]}=ringWithWorkers([[0,3],[3,3]]);
  assert.equal(worklet.failures(),0);
  failed.fail();
  assert.equal(worklet.failures(),1);
  worklet.request(0,[]);running.next();running.finish(0,accFor(0,0),peaksFor(0,0,3));
- assert.equal(worklet.ready(0),false);
+ assert.deepEqual([worklet.has(0,0),worklet.has(1,0)],[true,false]);
 });
 
 test('a worker index outside the chip ranges is refused',()=>{
