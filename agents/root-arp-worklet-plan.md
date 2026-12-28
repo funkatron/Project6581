@@ -176,18 +176,15 @@ Nothing asks for it yet, so apart from the two fixes nothing changes for the pla
 1. **`index.html`**: remove the whole section `timingPrefsTitle`, "Timing (advanced)". It holds only the two switches.
 2. **New `src/worklet-clock.js`**:
    ```js
-   /** Bundle v6+, self-test passed. Moved from studio-preferences-ui.js. */
-   export function workletDrumsSupported(support);
-   /** Bundle v11+, self-test passed. */
-   export function workletGeneratorsSupported(support);
    /** null when the audio clock can play; else 'starting' | 'not-loaded' | 'self-test' | 'old-version'. */
-   export function pageClockReason(support,minimumVersion);
+   export const drumsPageClockReason=support=>…; // bundle v6+
+   export const arpsPageClockReason=support=>…;  // bundle v11+
    ```
 3. **`src/studio-preferences-ui.js`**: remove `WORKLET_NOTES_KEY`, `workletNotesRequested`, `WORKLET_DRUM_TIMING_KEY`, `workletDrumTimingStatus`, `mountWorkletDrumTimingPref`, `WORKLET_GAME_ARP_TIMING_KEY`, `workletGameArpTimingStatus`, `mountWorkletGameArpTimingPref` and the two `…Supported` functions.
 4. **`src/sid-studio.js`**:
    - Remove both mounts and their `refresh()` calls.
-   - Drums: `workletDrumsSupported(audioTiming.sequencerModules)` where `workletDrumTiming.active()` stood (`auditionDrumLane`, `workletDrums`).
-   - Arps: `active()` tests `workletGeneratorsSupported(audioTiming.sequencerModules)`.
+   - Drums: `drumsPageClockReason(audioTiming.sequencerModules)===null` where `workletDrumTiming.active()` stood (`auditionDrumLane`, `workletDrums`).
+   - Arps: `active()` tests `arpsPageClockReason(audioTiming.sequencerModules)===null`.
    - `selectNoteController()`: the worklet writes the notes whenever `noteControllers.supported(…)`.
    - `audioTiming.workletDrumTiming` and `.workletGameArp`: replace `enabled` with `reason`. Keep both names, which the test hooks give out. Drop `requested` from `audioTiming.noteController`.
    - On `sequencer-support` with a reason: `traceStudio('page-clock-fallback',{reason})`.

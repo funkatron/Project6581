@@ -51,7 +51,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   sidAudio:null,sidContext:null,sidController:null,sidRecorder:null,activeSidModel:null,sidStarting:false,
   sidEventLog:{enabled:false,add(){}},sidKeys:0,lfoTimer:1,modulation:null,sidStartupLog:[],audioTiming:{},
   noteControllers:null,noteControllerOptions:()=>({}),syncNoteControllerReport(){},selectNoteController(){},
-  workletGameArpTiming:{refresh(){},enabled:false},syncWorkletGameArpReport(){},receiveGeneratorReport(){},
+  syncWorkletGameArpReport(){},receiveGeneratorReport(){},
   panic(){},updateModulation(){},updateAudioTimingReport(){},createSidRecorder:()=>({supportsM4a:false}),
   flushQueuedKeys(){},refreshEngineStatus(){},setEqEngine,missedBlocksLog:{report(){},reset(){}},
   forcedSidModel:()=>null,

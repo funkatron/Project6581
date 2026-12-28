@@ -14,8 +14,6 @@ function run({worklet,supported=true,playing}){
  const context={
   sidController:{worklet},
   noteControllers:{supported:()=>supported,worklet:()=>({worklet:true}),direct:()=>({worklet:false})},
-  workletNotesRequested:()=>false,
-  workletGameArpTiming:{enabled:true},
   audioTiming:{sequencerModules:{}},
   noteControllerOptions:()=>({}),
   capturePlayback:()=>{calls.push('capture');return playing},
@@ -33,6 +31,11 @@ test('switching note controllers carries on what was playing',()=>{
  assert.equal(controller.worklet,true);
  assert.deepEqual(calls,['capture','panic:note-controller-switch',['resume',playing]],
   'captured before the Panic and resumed after the new controller is in');
+});
+
+test('worklet without note ops: the page keeps writing the notes',()=>{
+ const {calls,controller}=run({worklet:false,supported:false,playing:{}});
+ assert.equal(controller.worklet,false);assert.deepEqual(calls,[]);
 });
 
 test('no switch: no Panic and nothing restarted',()=>{

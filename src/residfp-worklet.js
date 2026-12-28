@@ -409,7 +409,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.workletDrums??=api.createWorkletDrums({sampleRate});
     return this.workletDrums;
   }
-  // Grid-cell taps and stop while "Worklet drum timing" is on: {type:'sequencer-drums', action:'audition'|'stop', lane}.
+  // Grid-cell taps and stop while the worklet plays the drums: {type:'sequencer-drums', action:'audition'|'stop', lane}.
   applySequencerDrums(message){
     const drums=this.drumsApi();
     if(!drums)return;

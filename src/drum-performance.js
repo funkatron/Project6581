@@ -7,7 +7,7 @@ import {drumSequence} from './transport-state.js?v=__BUILD_ID__';
 import {formatBpm} from './midi-clock-follow.js?v=__BUILD_ID__';
 
 /**
- * "Worklet drum timing": the page asks the worklet to play steps from this far
+ * Drums on the audio clock: the page asks the worklet to play steps from this far
  * ahead, because its start message can arrive late (iPad −5 to −11 ms, CI WebKit
  * down to −64 ms). The page's own step clock starts with the same delay so the
  * grid highlight and the shadow comparison stay on the same steps.
@@ -34,8 +34,7 @@ export function mountDrumPerformance({
   onStep,
   onDrumStart,
   shadow,
-  // True when the worklet should play the drums (Prefs → Worklet drum timing,
-  // and the worklet modules loaded). Read at each start/restart.
+  // True when the worklet can play the drums (worklet-clock.js). Read at each start/restart.
   workletDrums = () => false,
   leadMs = WORKLET_DRUM_LEAD_MS,
   // The running arp grid timer when the drums should share its phase (arps running, both on

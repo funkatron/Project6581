@@ -12,7 +12,6 @@ import {routeMask,routingKeyForSource,dispatchUsesLayer,DEFAULT_ROUTING} from '.
 import {canDispatchNote,shouldBlockMusicalInput,needsAudioResume} from '../src/sid-note-gate.js';
 import {fakeDom,installFakeDocument,fakeClock} from './fixtures/fake-dom.mjs';
 import {createKeyGesture} from '../src/keyboard-input.js';
-import {workletGameArpTimingStatus,workletGeneratorsSupported,mountWorkletGameArpTimingPref,WORKLET_GAME_ARP_TIMING_KEY} from '../src/studio-preferences-ui.js';
 import {formatWorkletGameArp} from '../src/audio-timing-panel.js';
 import {createNoteControllerProxy} from '../src/worklet-note-controller.js';
 import {createSidWriteBatcher} from '../src/sid-write-batcher.js';
@@ -498,37 +497,13 @@ test('releasing the root key in worklet mode asks the worklet to re-pick the roo
  assert.equal(arp.root,60,'the page root is not touched');
 });
 
-test('Prefs: on by default, a choice is remembered, and the status says who plays the Game Arp',()=>{
- const store=new Map();
- const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
- const elements={workletGameArpTiming:{checked:false,listeners:{},addEventListener(type,fn){this.listeners[type]=fn}},workletGameArpTimingStatus:{textContent:''}};
- const input=elements.workletGameArpTiming,choose=on=>{input.checked=on;input.listeners.change()};
- const ok={available:true,version:9,selfTest:{ok:true}};
- let support=null;const changes=[];
- const pref=mountWorkletGameArpTimingPref(id=>elements[id],{storage,getSupport:()=>support,onChange:on=>changes.push(on)});
- assert.equal(pref.enabled,true);assert.equal(input.checked,true);
- assert.equal(store.size,0,'the default is not saved as a choice');
- assert.match(elements.workletGameArpTimingStatus.textContent,/^On/);
- assert.equal(pref.supported(),false,'not before the engine reports');
- support=ok;pref.refresh();
- assert.equal(pref.supported(),true);
- assert.equal(workletGeneratorsSupported({...ok,version:8}),false);
- assert.match(workletGameArpTimingStatus(true,{...ok,version:8}),/^Unavailable .*v8/);
- choose(false);
- assert.deepEqual(changes,[false]);assert.equal(store.get(WORKLET_GAME_ARP_TIMING_KEY),'off');
- assert.equal(pref.supported(),false);
- assert.match(elements.workletGameArpTimingStatus.textContent,/^Off/);
- const reopen=()=>mountWorkletGameArpTimingPref(()=>null,{storage}).enabled;
- assert.equal(reopen(),false,'off is remembered');
- choose(true);
- assert.equal(reopen(),true,'on is remembered');
-});
-test('Audio timing line for the worklet Game Arp',()=>{
- assert.equal(formatWorkletGameArp(null),'Game Arp timing: page timer');
- assert.match(formatWorkletGameArp({enabled:true,active:false}),/on but unavailable/);
- assert.equal(formatWorkletGameArp({enabled:true,active:true,playing:true,steps:12,notes:9,leadMs:44.5,skipped:{'voice-disabled':2},
-  syncs:3,shiftMaxMs:12.25,syncSkipped:1,error:null}),
-  'Game Arp timing: worklet (playing) · 12 steps, 9 notes · start lead +44.5 ms · skipped voice-disabled 2 · re-synced to the page clock 3× (largest 12.3 ms, 1 steps skipped)');
+test('Audio timing line for the arps: who plays them, with the run\'s figures',()=>{
+ assert.match(formatWorkletGameArp(null),/page timer/);
+ assert.match(formatWorkletGameArp({active:false,reason:'not-loaded'}),/page timer \(.+\)/);
+ const line=formatWorkletGameArp({active:true,playing:true,steps:12,notes:9,leadMs:-4.5,skipped:{'voice-disabled':2},
+  syncs:3,shiftMaxMs:12.25,syncSkipped:1,error:null});
+ assert.match(line,/audio clock/);
+ for(const figure of ['12 steps','9 notes','-4.5 ms','voice-disabled 2','3×','12.3 ms'])assert.ok(line.includes(figure),figure);
 });
 
 test('the worklet processor plays the Game Arp from a queued run, in order with note ops, and reports steps',async()=>{

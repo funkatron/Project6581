@@ -5,12 +5,17 @@ import {formatSequencerMirror} from './sequencer-mirror.js?v=__BUILD_ID__';
 import {formatDrumShadow} from './sequencer-shadow.js?v=__BUILD_ID__';
 import {formatMidiClock} from './midi-clock-follow.js?v=__BUILD_ID__';
 
-/** One diagnostics line for the worklet sequencer probe (step 3). */
-/** Step G3: who plays the Game Arp, and how the worklet's run went. */
+const PAGE_CLOCK_REASONS={starting:'the audio engine has not started','not-loaded':'the sequencer modules did not load',
+ 'self-test':'the sequencer self-test failed','old-version':'the sequencer modules are too old'};
+const pageTimer=reason=>'page timer'+(reason?' ('+(PAGE_CLOCK_REASONS[reason]??reason)+')':'');
+/** Who plays the drums. */
+export function formatDrumClock(report){
+ return 'Drum timing: '+(report?.active?'audio clock':pageTimer(report?.reason));
+}
+/** Steps G3 and G5b: who plays the arps, and how the worklet's runs went. */
 export function formatWorkletGameArp(report){
- if(!report?.enabled)return 'Game Arp timing: page timer';
- if(!report.active&&!report.steps)return 'Game Arp timing: page timer (worklet Game Arp timing is on but unavailable)';
- let line='Game Arp timing: worklet'+(report.playing?' (playing)':'')+' · '+(report.steps??0)+' steps, '+(report.notes??0)+' notes';
+ if(!report?.active)return 'Arp timing: '+pageTimer(report?.reason);
+ let line='Arp timing: audio clock'+(report.playing?' (playing)':'')+' · '+(report.steps??0)+' steps, '+(report.notes??0)+' notes';
  if(Number.isFinite(report.leadMs))line+=' · start lead '+(report.leadMs>=0?'+':'')+report.leadMs.toFixed(1)+' ms';
  const skipped=Object.entries(report.skipped??{});
  if(skipped.length)line+=' · skipped '+skipped.map(([reason,count])=>reason+' '+count).join(', ');
@@ -28,8 +33,9 @@ export function formatNoteController(report){
    +(report.missing?', '+report.missing+' ops dropped (no worklet controller)':'');
   return 'Note writes: worklet note controller ('+counts+problems+')';
  }
- return 'Note writes: page'+(report?.requested?' (worklet note controller requested; waiting for or missing sequencer modules v8)':'');
+ return 'Note writes: page';
 }
+/** One diagnostics line for the worklet sequencer probe (step 3). */
 export function formatSequencerSupport(support){
  if(!support)return 'Worklet sequencer modules: not reported yet';
  if(support.loadError)return 'Worklet sequencer modules: failed to load ('+support.loadError+')';
@@ -70,8 +76,7 @@ export function mountAudioTimingPanel({
    formatSequencerSupport(audioTiming.sequencerModules),
    formatSequencerMirror(audioTiming.sequencerMirror),
    formatDrumShadow(audioTiming.drumShadow),
-   'Drum timing: '+(audioTiming.workletDrumTiming?.active?'worklet plays the drums':
-    audioTiming.workletDrumTiming?.enabled?'page timer (worklet drum timing is on but unavailable)':'page timer'),
+   formatDrumClock(audioTiming.workletDrumTiming),
    formatMidiClock(audioTiming.midiClock),
    formatNoteController(audioTiming.noteController),
    formatWorkletGameArp(audioTiming.workletGameArp),
