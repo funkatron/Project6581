@@ -142,7 +142,7 @@ export function createShadowComparator({now,post}){
  return {
   /**
    * The page's drum timer (re)starts; its first tick is delayMs from now.
-   * play: the worklet plays the steps too ("Worklet drum timing").
+   * play: the worklet plays the steps too.
    */
   run({step,delayMs=0,play=false,stepMs=null}){
    run=++runId;n=0;
@@ -228,7 +228,7 @@ export function formatDrumShadow(summary){
 }
 
 /**
- * Studio trace lines for drum notes the worklet played (Worklet drum timing).
+ * Studio trace lines for drum notes the worklet played.
  * Events are [kind 'on'|'off', lane, note, frame, step]; atMs puts each one on
  * the page clock: now minus how long ago its frame was on the audio clock.
  */

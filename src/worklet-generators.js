@@ -1,24 +1,27 @@
 import {createWorkletGameArp} from './worklet-game-arp.js?v=__BUILD_ID__';
 import {arpNotes,activeNotes,resolveNote,arpStepMs,gameStepMs} from './transport-state.js?v=__BUILD_ID__';
 import {routeMask,dispatchUsesLayer} from './sid-engines.js?v=__BUILD_ID__';
+import {keyboardChord} from './keyboard-chords.js?v=__BUILD_ID__';
 import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=__BUILD_ID__';
 
-// Step G3 (Game Arp in the worklet): "Worklet Game Arp timing".
+// Steps G3 and G5b: the Game Arp and the Root Arp on the audio clock.
 //
-// With the Game Arp on, the worklet runs the Game Arp clock and the Root Arp's
-// root-picking clock on one frame clock (createWorkletGameArp, G1) and plays
-// the Game Arp's notes through its note controller (G2), the way the page's
-// play(note, 'game') / stop(note, 'game') do: scale resolve, Game Arp routing
-// (one note across the chip mask, or one layer per chip), voice-enabled check,
-// one owner per source. The Root Arp stays silent while the Game Arp is on.
+// The worklet runs both arps on one frame clock (createWorkletGameArp, G1) and plays
+// their notes through its note controller (G2), the way the page's play(note, source) /
+// stop(note, source) do: that arp's routing (one note across the chip mask, or one layer
+// per chip), voice-enabled check, one owner per source. While the Game Arp is on, the
+// Root Arp sounds nothing: it picks the root. Alone, it plays the held notes, or the
+// chord's while Chord is on.
 //
 // The page still decides when the generators run: restartGenerators() sends
 //   {type:'sequencer-generators', action:'run', run, firstAt, rootOn, gameOn,
-//    seqPreview, previewRootMidi, route, voiceEnabled:[3 booleans]}
-// with firstAt 50 ms ahead (as Worklet drum timing). Optional rootStep and gameStep start
+//    seqPreview, previewRootMidi, route, arpRoute, chord, voiceEnabled:[3 booleans]}
+// (route is the Game Arp's; chord is the keyboard's {enabled, shape, inversion}). A run whose
+// first step is already due plays it at once and carries on on the grid. Optional rootStep and gameStep start
 // the clocks mid-phrase; each step report carries `position`, the clock's next step. 'config' updates the same
 // fields (no restart), 'stop' ends the run with the page's gameStop() note-off,
-// 'release-root' {note} is the page's keyUp() re-pick of the Root Arp root.
+// 'release-root' {note} is the page's keyUp() re-pick of the Root Arp root; without the
+// Game Arp it also stops the sounding note, reported as clock 'root-off'.
 // Rates, phrase, pattern, held/latched notes and the scale come from the
 // mirrored transport.
 //
@@ -49,6 +52,12 @@ function createStepClock(sampleRate){
  const threshold=SYNC_THRESHOLD_MS*sampleRate/1000;
  const stats={syncs:0,shiftMax:0,skipped:0};
  const frameOf=n=>clock.anchor+Math.round(n*clock.stepFrames);
+ /** Moves past steps more than one step behind; returns how many. */
+ function skipPassed(currentFrame){
+  let skipped=0;
+  while(frameOf(clock.n)<currentFrame-clock.stepFrames){clock.n++;skipped++}
+  return skipped;
+ }
  return {
   get running(){return clock!==null},
   start(anchor,stepFrames){clock={anchor,stepFrames,n:0};pending=[]},
@@ -75,11 +84,11 @@ function createStepClock(sampleRate){
    pending=[];
    clock.anchor+=move;
    stats.syncs++;stats.shiftMax=Math.max(stats.shiftMax,Math.abs(move));
-   let skipped=0;
-   while(frameOf(clock.n)<currentFrame-clock.stepFrames){clock.n++;skipped++}
+   const skipped=skipPassed(currentFrame);
    stats.skipped+=skipped;
    return skipped;
   },
+  skipPassed,
   /** Steps due before untilFrame, as [{n, frame}]. */
   due(untilFrame){
    const out=[];
@@ -111,34 +120,30 @@ export function createWorkletGenerators({sampleRate,notes}){
  const skip=reason=>{counts.skipped[reason]=(counts.skipped[reason]??0)+1};
  const report=(list,entry)=>{list.push(entry);if(list.length>MAX_REPORTED){list.shift();dropped++}};
 
- // The page's playOne()/stop() for source 'game', on the worklet's controller.
- function playOne(note,key,chipMask,layer,frame){
+ // The page's playOne()/play()/stop(), on the worklet's controller. Notes arrive resolved to the scale.
+ function playOne(note,{key,source,route,chipMask,layer,frame}){
   if(!chipMask.some(chip=>run.voiceEnabled[chip])){skip('voice-disabled');return}
   const prior=owners.get(key);
   if(prior){notes.release(prior.note,prior.token);report(events,['off',prior.note,key,frame])}
   const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
-  const layerGroup=layerChip!==null&&run.route==='layer'?routeMask('layer'):null;
+  const layerGroup=layerChip!==null&&route==='layer'?routeMask('layer'):null;
   const {token}=notes.play(note,{chipMask,layerChip,layerGroup});
-  owners.set(key,{note,token});
+  owners.set(key,{note,token,source});
   counts.notes++;
   report(events,['on',note,key,frame]);
  }
- function play(note,frame){
-  note=resolveNote(transport,note);
-  const chips=routeMask(run.route);
-  if(dispatchUsesLayer(run.route,'game',chips)){
-   for(const chip of chips)playOne(note,'game@'+chip,[chip],true,frame);
+ function play(source,note,frame){
+  const route=source==='arp'?run.arpRoute:run.route,chips=routeMask(route);
+  if(dispatchUsesLayer(route,source,chips)){
+   for(const chip of chips)playOne(note,{key:source+'@'+chip,source,route,chipMask:[chip],layer:true,frame});
    return;
   }
-  playOne(note,'game',chips,false,frame);
+  playOne(note,{key:source,source,route,chipMask:chips,layer:false,frame});
  }
- function stop(note,frame){
-  note=resolveNote(transport,note);
-  const chips=routeMask(run.route);
-  const keys=dispatchUsesLayer(run.route,'game',chips)?chips.map(chip=>'game@'+chip):['game'];
-  for(const key of keys){
-   const owner=owners.get(key);
-   if(!owner||owner.note!==note)continue;
+ // By owner, not by the route now: the route may have changed since the note-on.
+ function stop(source,note,frame){
+  for(const [key,owner] of owners){
+   if(owner.source!==source||owner.note!==note)continue;
    owners.delete(key);
    notes.release(note,owner.token);
    report(events,['off',note,key,frame]);
@@ -146,19 +151,21 @@ export function createWorkletGenerators({sampleRate,notes}){
  }
  function apply(list){
   for(const event of list){
-   if(event.type==='off')stop(event.note,event.frame);
-   else play(event.note,event.frame);
+   if(event.type==='off')stop(event.source,event.note,event.frame);
+   else play(event.source,event.note,event.frame);
   }
  }
  const resolver=()=>note=>resolveNote(transport,note);
- function stopGame(frame){
-  clocks.game.stop();
-  apply(arp.stop(frame));
+ /** The chord's tones while Chord feeds the Root Arp (the page's chordNotes()), else null. */
+ function chordNotes(){
+  if(run.gameOn||!run.chord?.enabled)return null;
+  const root=activeNotes(transport).at(-1);
+  return root===undefined?[]:keyboardChord(root,run.chord,transport.scale).notes;
  }
  function stopAll(frame){
-  if(run)stopGame(frame);
-  clocks.root.stop();
-  // Anything still owned (a route change between note-on and note-off) is released too.
+  for(const clock of CLOCKS)clocks[clock].stop();
+  if(run)apply(arp.stop(frame));
+  // Anything still owned (a step that played one note over another) is released too.
   for(const [key,owner] of owners){notes.release(owner.note,owner.token);report(events,['off',owner.note,key,frame])}
   owners.clear();
   arp.reset();
@@ -173,6 +180,8 @@ export function createWorkletGenerators({sampleRate,notes}){
   for(const key of ['rootOn','gameOn','seqPreview'])if(typeof message[key]==='boolean')run[key]=message[key];
   if(Number.isInteger(message.previewRootMidi))run.previewRootMidi=message.previewRootMidi;
   if(typeof message.route==='string')run.route=message.route;
+  if(typeof message.arpRoute==='string')run.arpRoute=message.arpRoute;
+  if(message.chord&&typeof message.chord==='object')run.chord=message.chord;
   if(Array.isArray(message.voiceEnabled))run.voiceEnabled=[0,1,2].map(chip=>message.voiceEnabled[chip]===true);
  };
 
@@ -186,7 +195,11 @@ export function createWorkletGenerators({sampleRate,notes}){
    if(action==='stop'){if(run)stopAll(frame);run=null;return}
    if(action==='config'){if(run)configure(message);return}
    if(action==='release-root'){
-    if(run?.rootOn&&transport)arp.releaseRoot(message.note,{notes:arpNotes(transport),pattern:transport.arp.pattern});
+    if(!run?.rootOn||!transport||chordNotes()!==null)return;
+    const offs=arp.releaseRoot(message.note,{notes:arpNotes(transport),pattern:transport.arp.pattern,gameOn:run.gameOn,frame});
+    if(!offs.length)return;
+    apply(offs);
+    report(steps,{run:run.id,clock:'root-off',frame});
     return;
    }
    if(action==='sync'){
@@ -200,16 +213,21 @@ export function createWorkletGenerators({sampleRate,notes}){
    run=null;
    if(!transport){error='no transport mirrored';return}
    if(!notes?.ready){error='note controller not ready';return}
-   run={id:message.run,rootOn:false,gameOn:false,seqPreview:false,previewRootMidi:48,route:'all',voiceEnabled:[true,true,true]};
+   run={id:message.run,rootOn:false,gameOn:false,seqPreview:false,previewRootMidi:48,route:'all',arpRoute:'all',chord:null,voiceEnabled:[true,true,true]};
    configure(message);
    // A load while the phrase plays carries on from the page's steps (drafts plan D1); else step 0.
    arp.skip({root:startStep(message.rootStep),game:startStep(message.gameStep)});
    const anchor=Math.round(message.firstAt*sampleRate);
    lead=anchor-frame;error=null;
    // rootStepMs/gameStepMs: step lengths at an outside tempo (MIDI clock); else the mirrored transport's.
-   run.clockTempo=message.rootStepMs>0&&message.gameStepMs>0;
-   if(run.rootOn)clocks.root.start(anchor,(run.clockTempo?message.rootStepMs:arpStepMs(transport))*sampleRate/1000);
-   if(run.gameOn)clocks.game.start(anchor,(run.clockTempo?message.gameStepMs:gameStepMs(transport))*sampleRate/1000);
+   run.clockTempo=message.gameStepMs>0;
+   const stepMs={root:message.rootStepMs>0?message.rootStepMs:arpStepMs(transport),
+    game:run.clockTempo?message.gameStepMs:gameStepMs(transport)};
+   for(const clock of CLOCKS){
+    if(!run[clock+'On'])continue;
+    clocks[clock].start(anchor,stepMs[clock]*sampleRate/1000);
+    arp.skip({[clock]:clocks[clock].skipPassed(frame)});
+   }
   },
   /** Plays everything due before blockEnd. */
   block(blockEnd,mirroredTransport){
@@ -225,9 +243,12 @@ export function createWorkletGenerators({sampleRate,notes}){
     if(!run)break;
     if(step.clock==='root'){
      if(!clocks.root.running)continue;
-     const result=arp.rootStep({notes:arpNotes(transport),pattern:transport.arp.pattern,
-      phraseLength:transport.game.sequence.length,gameTrigger:transport.arp.gameTrigger,resolve});
+     // The chord's tones are played as they are, also outside a locked scale.
+     const chord=chordNotes();
+     const result=arp.rootStep({frame:step.frame,notes:chord??arpNotes(transport),pattern:transport.arp.pattern,gameOn:run.gameOn,
+      phraseLength:transport.game.sequence.length,gameTrigger:transport.arp.gameTrigger,resolve:chord?note=>note:resolve});
      counts.steps++;
+     apply(result.events);
      report(steps,{run:run.id,clock:'root',n:step.n,frame:step.frame,position:arp.rootClock.step,highlight:result.highlight,status:result.status});
      continue;
     }

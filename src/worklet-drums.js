@@ -6,7 +6,7 @@ import {drumBusIndexForLane} from './drum-bus-engines.js?v=__BUILD_ID__';
 import {drumChipForBus} from './sid-engines.js?v=__BUILD_ID__';
 import {DRUM_LANE_IDS} from './drum-step-sequencer.js?v=__BUILD_ID__';
 
-// Step 3c-2 (worklet plays the drums): the worklet side of "Worklet drum timing".
+// Step 3c-2 (worklet plays the drums): the worklet side of the drums on the audio clock.
 //
 // The drum shadow clock (sequencer-shadow.js) already counts drum steps on the
 // audio clock. When the page's 'run' message carries play:true, the worklet

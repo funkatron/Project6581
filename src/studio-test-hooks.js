@@ -91,7 +91,7 @@ export function mountStudioTestHooks({
   },
   /** The MIDI clock follower's snapshot: source, bpm, transport, re-anchors, following. */
   midiClock:()=>getMidiClock?.()??null,
-  /** Worklet sequencer reports as data (support, mirror, drum shadow, worklet drum and Game Arp timing, who writes the notes). */
+  /** Worklet sequencer reports as data (support, mirror, drum shadow, who plays the drums and the arps, who writes the notes). */
   audioTiming:()=>{
    const t=getAudioTiming?.()??{};
    return JSON.parse(JSON.stringify({sequencerModules:t.sequencerModules??null,sequencerMirror:t.sequencerMirror??null,

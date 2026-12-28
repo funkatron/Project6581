@@ -35,7 +35,7 @@ test('phaseLocked only when the drums and the arps both follow the master BPM',(
 });
 
 /** Both real modules on one fake clock, wired as in sid-studio.js. */
-function rig({patch={},held=[],root=false,worklet=null}={}){
+function rig({patch={},held=[],root=false,gameOn=true,worklet=null}={}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
  const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
@@ -53,7 +53,7 @@ function rig({patch={},held=[],root=false,worklet=null}={}){
   directOwned:new Set(),
   play:(note,source)=>notes.push([source,note,clock.now()]),stop:()=>{},
   silenceSidOutput(){},refreshPresetDirty(){},getArpKeyVisual:()=>({show(){},clear(){}}),
-  gameEnabled:()=>true,arpEnabled:()=>root,
+  gameEnabled:()=>gameOn,arpEnabled:()=>root,
   activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.arpNotes(),
   latchOn:()=>false,isSeqPreview:()=>false,setSeqPreview(){},
   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
@@ -135,4 +135,25 @@ test('worklet Game Arp: the run starts on the first drum step at least the lead 
   r.perf.restartGenerators();
   assert.deepEqual(runs,[65,160],'310 → 375 ms (65 ≥ lead); 340 → 375 is under the lead, so 500');
  }finally{r.done()}
+});
+
+test('Root Arp alone on the audio clock: drums started later land on its grid, and it waits for running drums',()=>{
+ const runs=[];
+ const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){}};
+ const first=rig({held:[60],root:true,gameOn:false,worklet,patch:{arp:{rate:4}}});
+ try{
+  first.perf.restartGenerators();
+  assert.equal(runs.at(-1),0,'no drums: at once');
+  first.clock.advance(190);
+  first.drumApi.drumStart();
+  first.clock.advance(500);
+  assert.equal(first.drumSteps[0],250);
+ }finally{first.done()}
+ const second=rig({held:[60],root:true,gameOn:false,worklet,patch:{arp:{rate:4}}});
+ try{
+  second.drumApi.drumStart();
+  second.clock.advance(340);
+  second.perf.restartGenerators();
+  assert.equal(runs.at(-1),160,'the drum step at 375 ms is under 50 ms away, so the one at 500 ms');
+ }finally{second.done()}
 });
