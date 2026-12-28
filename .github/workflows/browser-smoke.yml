@@ -43,7 +43,7 @@ jobs:
       - run: node scripts/stamp-build.mjs
       - name: Install browser harness (not part of normal npm test)
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock playwright@1.66.1
           npx playwright install --with-deps ${{ (inputs.browser == 'both' || inputs.browser == '') && 'chromium webkit' || inputs.browser }}
       - name: Serve application
         run: |

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {closeSidContext} from '../src/sid-audio-lifecycle.js';
+import {closeSidContext,RENDER_SETTLE_MS} from '../src/sid-audio-lifecycle.js';
 import {createSidWriteBatcher} from '../src/sid-write-batcher.js';
 import {needsAudioResume} from '../src/sid-note-gate.js';
 import {eqEngine,setEqEngine} from '../src/fx-eq-engine.js';
@@ -28,7 +28,7 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   resume(){this.resumeCalls++;return this.resumeResult.promise}
   close(){this.closeCalls++;if(closeRejects)return Promise.reject(Error('close rejected'));if(closeHangs){if(closedBeforeSettled)this.state='closed';return new Promise(()=>{})};this.state='closed';return Promise.resolve()}
  }
- const lifecycle=readFileSync(new URL('../src/sid-audio-lifecycle.js',import.meta.url),'utf8').replace('export function','function');
+ const lifecycle=readFileSync(new URL('../src/sid-audio-lifecycle.js',import.meta.url),'utf8').replace(/export /g,'');
  const statusUi=readFileSync(new URL('../src/sid-engine-status-ui.js',import.meta.url),'utf8').replace(/export function/g,'function');
  const scope=vm.createContext({$,AudioContext:Context,performance:{now:()=>0},needsAudioResume,
   visualPaused:()=>false,timeVisualWork:(_name,run)=>run(),
@@ -47,7 +47,8 @@ function app({closeHangs=false,closeRejects=false,moduleHang=false,engineError=f
   workletMirror:{reset(){},revision:0,digestAt:()=>null},syncWorkletMirror(){},
   syncSynthSidMutes(){},
   performanceInstrument:{getState:()=>({voiceCount:1,unisonCount:1,mode:'mono',detune:12}),detune:12,unisonCount:1,syncDetuneDisplay(){}},
-  setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id),
+  // The wait before a context closes passes by itself; the other timers are fired by the tests.
+  setTimeout(fn,ms){if(ms===RENDER_SETTLE_MS){queueMicrotask(fn);return 0}const id=++timerId;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id),
   sidAudio:null,sidContext:null,sidController:null,sidRecorder:null,activeSidModel:null,sidStarting:false,
   sidEventLog:{enabled:false,add(){}},sidKeys:0,lfoTimer:1,modulation:null,sidStartupLog:[],audioTiming:{},
   noteControllers:null,noteControllerOptions:()=>({}),syncNoteControllerReport(){},selectNoteController(){},
@@ -151,10 +152,15 @@ test('module timeout and early engine failure both close their contexts and expo
  }
 });
 
-test('context close is idempotent',async()=>{
- let calls=0;const gate=deferred();const context={state:'suspended',close(){calls++;return gate.promise}};
+test('context close is idempotent, and waits for the last render block',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let calls=0;const gate=deferred();const context={state:'running',close(){calls++;return gate.promise}};
  const first=closeSidContext(context),second=closeSidContext(context);
- assert.equal(first,second);assert.equal(calls,1);context.state='closed';gate.resolve();await first;
+ assert.equal(first,second);
+ t.mock.timers.tick(RENDER_SETTLE_MS-1);await settle();
+ assert.equal(calls,0,'the audio thread may still be inside a block');
+ t.mock.timers.tick(1);await settle();
+ assert.equal(calls,1);context.state='closed';gate.resolve();await first;
  await closeSidContext(context);assert.equal(calls,1);
 });
 
