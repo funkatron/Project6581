@@ -1,6 +1,6 @@
 # Root Arp on the audio clock (G5b)
 
-Status: **approved by Edward, 2026-12-27.** Read against 0.199.0.
+Status: **steps 1 to 4 built in 0.200.0; step 5, Edward's iPad check, is open.** Approved by Edward, 2026-12-27. Read against 0.199.0.
 
 ## Goal
 
@@ -176,18 +176,15 @@ Nothing asks for it yet, so apart from the two fixes nothing changes for the pla
 1. **`index.html`**: remove the whole section `timingPrefsTitle`, "Timing (advanced)". It holds only the two switches.
 2. **New `src/worklet-clock.js`**:
    ```js
-   /** Bundle v6+, self-test passed. Moved from studio-preferences-ui.js. */
-   export function workletDrumsSupported(support);
-   /** Bundle v11+, self-test passed. */
-   export function workletGeneratorsSupported(support);
    /** null when the audio clock can play; else 'starting' | 'not-loaded' | 'self-test' | 'old-version'. */
-   export function pageClockReason(support,minimumVersion);
+   export const drumsPageClockReason=support=>…; // bundle v6+
+   export const arpsPageClockReason=support=>…;  // bundle v11+
    ```
 3. **`src/studio-preferences-ui.js`**: remove `WORKLET_NOTES_KEY`, `workletNotesRequested`, `WORKLET_DRUM_TIMING_KEY`, `workletDrumTimingStatus`, `mountWorkletDrumTimingPref`, `WORKLET_GAME_ARP_TIMING_KEY`, `workletGameArpTimingStatus`, `mountWorkletGameArpTimingPref` and the two `…Supported` functions.
 4. **`src/sid-studio.js`**:
    - Remove both mounts and their `refresh()` calls.
-   - Drums: `workletDrumsSupported(audioTiming.sequencerModules)` where `workletDrumTiming.active()` stood (`auditionDrumLane`, `workletDrums`).
-   - Arps: `active()` tests `workletGeneratorsSupported(audioTiming.sequencerModules)`.
+   - Drums: `drumsPageClockReason(audioTiming.sequencerModules)===null` where `workletDrumTiming.active()` stood (`auditionDrumLane`, `workletDrums`).
+   - Arps: `active()` tests `arpsPageClockReason(audioTiming.sequencerModules)===null`.
    - `selectNoteController()`: the worklet writes the notes whenever `noteControllers.supported(…)`.
    - `audioTiming.workletDrumTiming` and `.workletGameArp`: replace `enabled` with `reason`. Keep both names, which the test hooks give out. Drop `requested` from `audioTiming.noteController`.
    - On `sequencer-support` with a reason: `traceStudio('page-clock-fallback',{reason})`.
@@ -206,14 +203,7 @@ Nothing asks for it yet, so apart from the two fixes nothing changes for the pla
 
 ## Step 4. Browser tests and documents
 
-- **New `test/fixtures/block-sequencer-modules.js`**, for `addInitScript({path})`:
-  ```js
-  const addModule=AudioWorklet.prototype.addModule;
-  AudioWorklet.prototype.addModule=function(url,options){
-   if(String(url).includes('sequencer-worklet-modules'))return Promise.reject(new Error('blocked by the test'));
-   return addModule.call(this,url,options);
-  };
-  ```
+- **New `test/fixtures/block-sequencer-modules.js`**, for `addInitScript({path})`: `AudioWorklet.prototype.addModule` rejects for `sequencer-worklet-modules`.
 - **`scripts/browser-smoke.mjs`**
   - Remove `setWorkletDrums` and both `isChecked` checks.
   - `drumShadow.compared>=16` and `hitsMatch===compared` move onto the run the worklet plays. Checked: 28 of 28 there, in both browsers.
@@ -227,7 +217,8 @@ Nothing asks for it yet, so apart from the two fixes nothing changes for the pla
 **Done when**
 - `npm test` and `npm run lint` pass.
 - `browser-smoke.mjs` passes in Chrome and WebKit; `drafts-smoke.mjs` and `midi-clock-smoke.mjs` pass in Chrome.
-- **Busy page**, in Chrome: Root Arp alone at 1/16 and 120 BPM for 10 s, while a script blocks the page for 200 ms every 700 ms. Every gap between `arp` note-on frames is within 3 ms of 125 ms. Run it on `main` too and put both results in the pull request.
+- **Busy page**, in Chrome: Root Arp alone at 1/16 for 10 s, while a script blocks the page for 200 ms every 700 ms. Every gap between `arp` note-on frames is within 3 ms of the step. Run it on `main` too.
+  Measured at 128 BPM (117.19 ms): 0.199.0, 31 of 74 gaps off, 0.04 to 860 ms. Built: 0 of 85 off, 117.17 to 117.19 ms.
 
 ## Step 5. Edward's iPad check
 
@@ -254,4 +245,4 @@ If it goes wrong: undo the pull request as a whole. The settings come back with 
 
 ## Delivery
 
-One pull request, `feat:`, one commit per step, then the `chore: version` commit. Merge on Edward's word.
+One pull request with one `feat:` commit (each `feat:` commit would raise the version), then the `chore: version` commit. Merge on Edward's word.

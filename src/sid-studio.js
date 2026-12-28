@@ -96,10 +96,11 @@ import {stepLibraryId} from "./library-step.js?v=__BUILD_ID__";
 import {FACTORY_GROOVES} from "./drum-grooves-factory.js?v=__BUILD_ID__";
 import {applyMapping} from "./midi-map-targets.js?v=__BUILD_ID__";
 import {ccName,KNOB_PARAMS} from "./midi-controller-profiles.js?v=__BUILD_ID__";
-import {mountPreferencesDialog,mountWorkletDrumTimingPref,mountFxDcBlockPref,mountFxAlignPref,mountForce8580Pref,mountReleaseSilencePref,mountWorkletGameArpTimingPref,workletNotesRequested} from "./studio-preferences-ui.js?v=__BUILD_ID__";
+import {mountPreferencesDialog,mountFxDcBlockPref,mountFxAlignPref,mountForce8580Pref,mountReleaseSilencePref} from "./studio-preferences-ui.js?v=__BUILD_ID__";
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
+import {arpsPageClockReason,drumsPageClockReason} from "./worklet-clock.js?v=__BUILD_ID__";
 import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
 export function startSidStudio({loadingSheet,studioTrace=createStudioTraceLog(),
@@ -645,16 +646,16 @@ function triggerDrumStep(rawHits){
  // Mute/solo first, so a muted open hat cannot choke the closed hat.
  const hits=resolveDrumHitsOnStep(rawHits.filter(hit=>transport.drumLaneAudible(hit.lane)));
  if(!hits.length)return;
- // Worklet drum timing: the worklet plays this step on the audio clock; the page only shows it.
+ // The worklet plays this step on the audio clock; the page only shows it.
  if(drum.worklet){for(const hit of hits)bumpDrumBusMeter(hit.lane);return}
  for(const hit of hits)triggerDrumLane(hit.lane,{drumSlot:hit.slot,skipFilter:true});
 }
 /**
  * Grid-cell tap: whoever plays the drums plays the tap, so SID 4–6 have one writer.
- * While the transport runs that is its player; when stopped, the setting decides.
+ * While the transport runs that is its player; when stopped, whoever would play it.
  */
 function auditionDrumLane(laneId,{velocity=FULL_VELOCITY}={}){
- const worklet=drum.running?drum.worklet:workletDrumTiming.active();
+ const worklet=drum.running?drum.worklet:drumsOnAudioClock();
  if(sidAudio&&worklet){
   // velocity: MIDI drum pads as struck; scales the hit level (velocity plan V2).
   sidAudio.sendSequencerMirror?.({type:'sequencer-drums',action:'audition',lane:laneId,velocity});
@@ -878,6 +879,7 @@ let setSeqTransportLabel=()=>{};
 let renderSequenceSteps=()=>{};let loadSequenceSteps=()=>{};
 let loadBuiltInPhrase=()=>false;
 let applyWorkletReport=()=>{};
+let workletRunning=()=>false;
 let flushQueuedKeys=()=>{},clearQueuedKeys=()=>{};
 let keyDown=()=>{},keyUp=()=>{};
 // Prefs → Sound → On-screen keyboard velocity (pointer and computer keys); 127 plays as before.
@@ -990,28 +992,28 @@ transport.subscribe(()=>{
  if(chordSettings.enabled&&arpEnabled()&&!gameEnabled())renderChord();
 });
 
-// Step G3, "Worklet Game Arp timing": the worklet plays the Game Arp and picks the
-// Root Arp root on the audio clock. Control messages go after queued note ops.
+// Steps G3 and G5b: the worklet plays the Game Arp and the Root Arp on the audio clock.
+// Control messages go after queued note ops.
 let generatorRun=0,generatorConfigStamp=null;
 function sendGenerators(message){if(labAuditionActive&&message.action!=='stop')return;sidAudio?.sendGenerators?.({type:'sequencer-generators',...message})}
 function generatorConfig(){
- return {seqPreview,previewRootMidi:(keyboardState.octave+1)*12,route:performanceRouting.getState().game,
+ return {seqPreview,previewRootMidi:(keyboardState.octave+1)*12,route:performanceRouting.getState().game,arpRoute:performanceRouting.getState().arp,chord:{...chordSettings},
   voiceEnabled:[0,1,2].map(chip=>Boolean(engines[chip].voice.enabled))};
 }
 const workletGenerators={
  leadMs:WORKLET_DRUM_LEAD_MS,
- active:()=>Boolean(sidAudio)&&Boolean(sidController?.worklet)&&workletGameArpTiming.supported(),
- run({rootOn,seqPreview:preview,delayMs,rootStepMs,gameStepMs:gameStepLength}){
+ active:()=>Boolean(sidAudio)&&Boolean(sidController?.worklet)&&arpsPageClockReason(audioTiming.sequencerModules)===null,
+ run({rootOn,gameOn,seqPreview:preview,delayMs,rootStepMs,gameStepMs:gameStepLength}){
   if(!sidAudio)return null;
   restoreSidOutput();
   sidController?.syncLive?.();
   const config=generatorConfig();
   generatorConfigStamp=JSON.stringify(config);
   sendGenerators({action:'run',run:++generatorRun,firstAt:sidAudio.context.currentTime+delayMs/1000,
-   rootOn,gameOn:true,...config,seqPreview:preview,rootStep:arp.step,gameStep:game.step,
+   rootOn,gameOn,...config,seqPreview:preview,rootStep:arp.step,gameStep:game.step,
    // Step lengths at the MIDI clock's tempo; left out at the internal tempo.
-   ...(rootStepMs>0&&gameStepLength>0?{rootStepMs,gameStepMs:gameStepLength}:{})});
-  traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn});
+   ...(rootStepMs>0?{rootStepMs}:{}),...(gameStepLength>0?{gameStepMs:gameStepLength}:{})});
+  traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn,gameOn});
   syncWorkletGameArpReport();
   return generatorRun;
  },
@@ -1020,15 +1022,15 @@ const workletGenerators={
  },
  stop(){sendGenerators({action:'stop'});syncWorkletGameArpReport()}
 };
-/** Route, voices on/off, preview root: sent when they change while the worklet plays the Game Arp. */
+/** Routes, voices on/off, preview root, chord: sent when they change while the worklet plays the arps. */
 function syncGeneratorConfig(){
- if(!game.worklet)return;
+ if(!workletRunning())return;
  const config=generatorConfig(),stamp=JSON.stringify(config);
  if(stamp===generatorConfigStamp)return;
  generatorConfigStamp=stamp;
  sendGenerators({action:'config',...config});
 }
-({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid}=mountPerformance({
+({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid,workletRunning}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
  getArpKeyVisual:()=>arpKeyVisual,performanceNote,chordNotes,syncChord,clearChord:blockChord.clear,
  gameEnabled,arpEnabled,activeNotes,arpNotes,
@@ -1400,28 +1402,9 @@ const audioSampleRate=mountAudioSampleRatePref($,{
  onChange:snapshot=>traceStudio('audio-sample-rate',snapshot)
 });
 const releaseSilence=mountReleaseSilencePref($,{onChange:enabled=>sidAudio?.setReleaseSilence?.(enabled)});
-const workletDrumTiming=mountWorkletDrumTimingPref($,{
- getSupport:()=>audioTiming.sequencerModules,
- onChange:enabled=>{
-  traceStudio('worklet-drum-timing',{enabled,active:workletDrumTiming.active()});
-  // Switch who plays the drums at the next step: stop the old player's drums, keep the step.
-  if(drum.running)drumRestartIfRunning();
-  syncWorkletDrumTimingReport();
- }
-});
-const workletGameArpTiming=mountWorkletGameArpTimingPref($,{
- getSupport:()=>audioTiming.sequencerModules,
- onChange:enabled=>{
-  traceStudio('worklet-game-arp-timing',{enabled});
-  // The setting also hands note writing to the worklet; switching releases every note.
-  selectNoteController();
-  if(gameEnabled())restartGenerators();
-  syncWorkletGameArpReport();
- }
-});
 function syncWorkletGameArpReport(){
  const prior=audioTiming.workletGameArp??{};
- audioTiming.workletGameArp={...prior,enabled:workletGameArpTiming.enabled,active:workletGenerators.active(),playing:Boolean(game.worklet)};
+ audioTiming.workletGameArp={...prior,reason:arpsPageClockReason(audioTiming.sequencerModules),active:workletGenerators.active(),playing:workletRunning()};
 }
 function receiveGeneratorReport(event){
  applyWorkletReport(event);
@@ -1436,7 +1419,7 @@ function receiveGeneratorReport(event){
  audioTiming.workletGameArp={...prior,steps:(prior.steps??0)+(event.counts?.steps??0),notes:(prior.notes??0)+(event.counts?.notes??0),
   skipped,syncs:sync.syncs,shiftMaxMs:sync.shiftMaxMs,syncSkipped:sync.skipped,dropped:(prior.dropped??0)+(event.dropped??0),
   leadMs:event.lead!==null&&event.lead!==undefined?event.lead/event.sampleRate*1000:prior.leadMs??null,
-  error:event.error??prior.error??null,playing:Boolean(game.worklet)};
+  error:event.error??prior.error??null,playing:workletRunning()};
  if(event.error)traceStudio('worklet-game-arp-error',{error:event.error});
  if(event.events?.length&&sidAudio){
   const audioNowSec=sidAudio.context.currentTime,pageNowMs=performance.now();
@@ -1447,9 +1430,8 @@ function receiveGeneratorReport(event){
  if($('audioTimingDetails').open)updateAudioTimingReport();
 }
 const CLOCK_NAMES=['root','game'];
-// Step G2: who turns note calls into SID 1–6 writes. The worklet, while the Game Arp runs on
-// the audio clock (on by default) or with `?workletNotes=1`; it makes the same writes as the
-// page's controller, applied at block start.
+// Step G2: who turns note calls into SID 1–6 writes. The worklet, once it reports that it can;
+// it makes the same writes as the page's controller, applied at block start.
 let noteControllers=null;
 function noteControllerOptions(){
  const inst=performanceInstrument.getState();
@@ -1458,11 +1440,11 @@ function noteControllerOptions(){
 }
 function syncNoteControllerReport(){
  const prior=audioTiming.noteController??{};
- audioTiming.noteController={...prior,requested:workletNotesRequested(),active:Boolean(sidController?.worklet)};
+ audioTiming.noteController={...prior,active:Boolean(sidController?.worklet)};
 }
 function selectNoteController(){
  if(!sidController||!noteControllers)return;
- const worklet=(workletNotesRequested()||workletGameArpTiming.enabled)&&noteControllers.supported(audioTiming.sequencerModules);
+ const worklet=noteControllers.supported(audioTiming.sequencerModules);
  if(Boolean(sidController.worklet)!==worklet){
   // Release every note through the old controller first: one writer at a time. What was
   // playing carries on through the new one (the switch can land just after Seq or Preview
@@ -1476,8 +1458,10 @@ function selectNoteController(){
  }
  syncNoteControllerReport();
 }
+/** The worklet can play the drums; else the page's timer does (worklet-clock.js). */
+function drumsOnAudioClock(){return drumsPageClockReason(audioTiming.sequencerModules)===null}
 function syncWorkletDrumTimingReport(){
- audioTiming.workletDrumTiming={enabled:workletDrumTiming.enabled,active:workletDrumTiming.active(),playing:drum.running&&drum.worklet};
+ audioTiming.workletDrumTiming={reason:drumsPageClockReason(audioTiming.sequencerModules),active:drumsOnAudioClock(),playing:drum.running&&drum.worklet};
 }
 syncWorkletDrumTimingReport();
 ({drumStart,drumStop,drumRestartIfRunning,drumGrid}=mountDrumPerformance({
@@ -1489,7 +1473,7 @@ syncWorkletDrumTimingReport();
  onStep:index=>{drumPanelUi.setActiveStep(index);midiPadSequencer?.setPlayhead(index)},
  shadow:drumShadow,
  tempoClock:clockFollow,
- workletDrums:()=>Boolean(sidAudio)&&workletDrumTiming.active(),
+ workletDrums:()=>Boolean(sidAudio)&&drumsOnAudioClock(),
  arpGrid:()=>phaseLocked(transport.getState())?generatorGrid():null,
  onTransportChange:running=>{performanceDrum.setRunning(running);syncWorkletDrumTimingReport()},
  onDrumStart:()=>{
@@ -1830,6 +1814,7 @@ let renderKeyboard=()=>{};
  traceInput,panic,refreshPresetDirty,getArpKeyVisual:()=>arpKeyVisual,
  // A Seq preview with no key held plays from the keyboard's octave: it follows without starting again.
  octaveChanged(){syncGeneratorConfig();for(const note of chordDisplay.notes)keys.get(note)?.classList.add('chord-playing')},
+ workletRunning:()=>workletRunning(),
  releaseWorkletRoot:note=>sendGenerators({action:'release-root',note})
 }));
 for(const id of ['scaleKey','scaleId','scaleLock']){
@@ -2475,8 +2460,9 @@ async function startSid({gesture=false}={}){
       if(event.type==='sequencer-support'){
         const {type:_type,...support}=event;
         audioTiming.sequencerModules=support;
-        workletDrumTiming.refresh();syncWorkletDrumTimingReport();
-        workletGameArpTiming.refresh();
+        const reason=arpsPageClockReason(support);
+        if(reason)traceStudio('page-clock-fallback',{reason});
+        syncWorkletDrumTimingReport();
         selectNoteController();
         syncWorkletGameArpReport();
         updateAudioTimingReport();
@@ -3378,7 +3364,7 @@ if(testHooksEnabled()){
   measureFx:()=>fxProbeUi?.measure()??null,
   getStartupFailures:()=>guard.failed(),
   getPlayback:()=>({drumRunning:drum.running,drumStep:drum.step,seqPreview,phrase:synthPhrasePlaying(),
-   gameStep:game.step,gameOn:performanceArp.gameOn,worklet:Boolean(game.worklet),sequence:structuredClone(transport.sequence)}),
+   gameStep:game.step,gameOn:performanceArp.gameOn,worklet:workletRunning(),sequence:structuredClone(transport.sequence)}),
  });
 }
 reportStartupFailures($('startupPartsStatus'),guard.failed());

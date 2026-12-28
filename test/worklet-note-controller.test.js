@@ -7,7 +7,6 @@ import {createNoteControllerProxy,createWorkletNoteController,workletNotesSuppor
 import {createSidWriteBatcher} from '../src/sid-write-batcher.js';
 import {createDefaultEngines} from '../src/sid-engines.js';
 import {simplePitchEnvelope} from '../src/pitch-envelope.js';
-import {workletNotesRequested,WORKLET_NOTES_KEY} from '../src/studio-preferences-ui.js';
 import {formatNoteController} from '../src/audio-timing-panel.js';
 
 // Step G2: with the worklet note controller on, the page's controller calls
@@ -197,7 +196,7 @@ test('the batcher keeps ops in order with the register writes around them',()=>{
 test('the worklet processor applies ops at block start, in order with page writes, and reports stats',async()=>{
  const source=readFileSync(new URL('../src/residfp-worklet.js',import.meta.url),'utf8');
  const {default:sequencer}=await import('../src/sequencer-worklet-modules.js');
- assert.equal(sequencer.version,10);
+ assert.equal(sequencer.version,11);
  const messages=[];let Processor;
  const scope=vm.createContext({AudioWorkletProcessor:class{port={postMessage:m=>messages.push(m)}},sampleRate:48000,currentFrame:0,
   registerProcessor(_name,type){Processor=type}});
@@ -251,27 +250,12 @@ test('without the worklet API, ops are counted as dropped',()=>{
  assert.equal(messages.find(m=>m.type==='note-controller-status').missing,1);
 });
 
-test('off by default; ?workletNotes=1|0 turns it on or off and is remembered',()=>{
- const store=new Map();
- const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
- assert.equal(workletNotesRequested({search:'',storage}),false);
- assert.equal(workletNotesRequested({search:'?workletNotes=1',storage}),true);
- assert.equal(store.get(WORKLET_NOTES_KEY),'on');
- assert.equal(workletNotesRequested({search:'',storage}),true);
- assert.equal(workletNotesRequested({search:'?workletNotes=0',storage}),false);
- assert.equal(workletNotesRequested({search:'',storage}),false);
- const broken={getItem(){throw Error('denied')},setItem(){throw Error('denied')},removeItem(){}};
- assert.equal(workletNotesRequested({search:'?workletNotes=1',storage:broken}),true);
- assert.equal(workletNotesRequested({search:'',storage:broken}),false);
-});
-
 test('only bundle API v8 with a passing self-test runs note ops; the panel says who writes notes',()=>{
  assert.equal(workletNotesSupported({available:true,version:8,selfTest:{ok:true}}),true);
  assert.equal(workletNotesSupported({available:true,version:7,selfTest:{ok:true}}),false);
  assert.equal(workletNotesSupported({available:true,version:8,selfTest:{ok:false}}),false);
  assert.equal(workletNotesSupported(null),false);
  assert.equal(formatNoteController(null),'Note writes: page');
- assert.match(formatNoteController({requested:true,active:false}),/requested; waiting for or missing/);
  assert.equal(formatNoteController({active:true,ops:12,writes:80}),'Note writes: worklet note controller (12 ops, 80 writes)');
  assert.match(formatNoteController({active:true,ops:1,writes:0,errors:2,lastError:'x',missing:1}),/2 errors \(last: x\), 1 ops dropped/);
 });

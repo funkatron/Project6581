@@ -101,10 +101,8 @@ async function scenario(browser,{label,tempoSource,workletDrums,clockPort=false}
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript({path:path.join(root,'test/fixtures/launchkey-mock.js')});
- await page.addInitScript(({tempoSource,workletDrums})=>{
-  localStorage.setItem('project6581.tempo-source',tempoSource);
-  localStorage.setItem('project6581.worklet-drum-timing',workletDrums?'on':'off');
- },{tempoSource,workletDrums});
+ await page.addInitScript(source=>localStorage.setItem('project6581.tempo-source',source),tempoSource);
+ if(!workletDrums)await page.addInitScript({path:path.join(root,'test/fixtures/block-sequencer-modules.js')});
  await page.goto(`http://127.0.0.1:${port}/index.html?testHooks=1`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelectorAll('#keyboard .key').length>=12,null,{timeout:60000});
  await page.click('#keyboard .key');

@@ -413,8 +413,6 @@ The EQ rows were added by hand on 2026-12-24 (EQ plan E4) and 2026-12-25. The AD
 | #midiLcd | checkbox | Parameter readout on the Launchkey displayShows the name and value of the parame |  |  |  | launchkey-lcd.test.js | midi-input.js, index.html |
 | #midiMapClearAll | button | Clear all mappings |  |  | click | midi-map-mode.test.js | sid-studio.js, index.html |
 | #recordFormat | select | Recording format |  | 2 options: wav, m4a |  | recording-integration.test.js | sid-studio.js, index.html |
-| #workletDrumTiming | checkbox | Audio-thread drum clockTriggers drum steps from the audio engine’s clock, within |  |  |  | studio-preferences-ui.test.js | studio-preferences-ui.js, index.html |
-| #workletGameArpTiming | checkbox | Audio-thread Game Arp clockSteps the Game Arp (and picks the Root Arp root) from |  |  |  |  | studio-preferences-ui.js, index.html |
 | #diagnosticsOpen | button | Diagnostics |  |  | click | diagnostics-panel.test.js | diagnostics-panel.js, sid-studio.js, index.html |
 | #sidEventLogging | checkbox | Log note events |  |  | change |  | audio-timing-panel.js, diagnostics-panel.js, index.html |
 | #sidCopyReport | button | Copy diagnostic report |  |  | click | sid-event-log.test.js | audio-timing-panel.js, index.html |

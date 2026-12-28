@@ -49,7 +49,6 @@ const WITH_DRUMS_ID='drafts-with-drums';
 // From Init: this load needs silence (more voices), this one doesn't (as preset-drums-smoke.mjs).
 const FACTORY_SILENCING='deep-bass';
 const FACTORY_QUIET='showcase-follin-ghouls';
-const WORKLET_GAME_ARP_KEY='project6581.worklet-game-arp-timing';
 const DRAFTS_KEY='project6581.drafts.v1';
 const MAX_DRAFTS=20;
 const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -543,8 +542,6 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
   args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
  const context=await browser.newContext({viewport:{width:1366,height:1024}});
- // The page timer first; section 2's second run turns the audio-thread clock (the default) on.
- await context.addInitScript(key=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,'off')},WORKLET_GAME_ARP_KEY);
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
@@ -573,6 +570,7 @@ async function main(){
   await loadPreset(page,'factory','init');
   await press(page,'seqRun');
   await waitForSteps(page,'gameStep',3);
+  check('the audio clock plays the phrase',(await playback(page)).worklet===true);
   await phraseCarriesOn(page,'factory preset',()=>loadPreset(page,'factory',FACTORY_QUIET));
   await phraseCarriesOn(page,'factory preset that needs silence',()=>loadPreset(page,'factory',FACTORY_SILENCING));
   // The kept phrase isn't part of the loaded preset: no unsaved marker for it, and Save keeps
@@ -603,18 +601,19 @@ async function main(){
   check('nothing running: a load starts nothing',!idle.drumRunning&&!idle.seqPreview&&!idle.phrase);
   check('nothing running: the preset brings its own sequence',JSON.stringify(idle.sequence)!==JSON.stringify(keptSequence));
 
-  // 2 again with Preferences → Audio-thread Game Arp clock on: the worklet plays the phrase, and a
-  // restart passes it the step to carry on from.
-  await page.evaluate(key=>localStorage.setItem(key,'on'),WORKLET_GAME_ARP_KEY);
-  await page.reload({waitUntil:'domcontentloaded'});
-  await ready(page);
-  await press(page,'seqRun');
-  await waitForSteps(page,'gameStep',3);
-  const worklet=await page.evaluate(()=>globalThis.__project6581Test.playback().worklet);
-  check('worklet timing: the worklet plays the phrase',worklet===true);
-  await phraseCarriesOn(page,'worklet timing, factory preset',()=>loadPreset(page,'factory',FACTORY_QUIET));
-  await phraseCarriesOn(page,'worklet timing, preset that needs silence',()=>loadPreset(page,'factory',FACTORY_SILENCING));
-  await press(page,'seqStop');
+  // 2 again where the sequencer modules do not load: the page's own timers play the phrase.
+  const fallbackContext=await browser.newContext({viewport:{width:1366,height:1024}});
+  const fallback=await fallbackContext.newPage();
+  fallback.on('pageerror',error=>errors.push(error.message));
+  await fallback.addInitScript({path:path.join(root,'test/fixtures/block-sequencer-modules.js')});
+  await fallback.goto(`http://localhost:${port}/?testHooks=1&ui=2`,{waitUntil:'domcontentloaded'});
+  await ready(fallback);
+  await press(fallback,'seqRun');
+  await waitForSteps(fallback,'gameStep',3);
+  check('page timers: the page plays the phrase',(await playback(fallback)).worklet===false);
+  await phraseCarriesOn(fallback,'page timers, factory preset',()=>loadPreset(fallback,'factory',FACTORY_QUIET));
+  await phraseCarriesOn(fallback,'page timers, preset that needs silence',()=>loadPreset(fallback,'factory',FACTORY_SILENCING));
+  await fallbackContext.close();
 
   // 5. Preset drafts (D3).
   await presetDrafts(page);

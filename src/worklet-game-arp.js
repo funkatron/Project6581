@@ -1,14 +1,15 @@
 import {resolveGameRoot,selectRoot} from './arp-composition.js?v=__BUILD_ID__';
 import {arpStep,gameStep} from './sequencer-steps.js?v=__BUILD_ID__';
 
-// Step G1 (Game Arp in the worklet): the Game Arp, and the Root Arp's root
-// picking while the Game Arp is on, as frame-clocked state for the AudioWorklet.
+// The Game Arp and the Root Arp as frame-clocked state for the AudioWorklet (steps G1
+// and G5b). With the Game Arp on, the Root Arp only picks the root; alone, it plays.
 //
 // It makes the same decisions, in the same order, as the page's
 // performance-play.js gameTick() / arpTick() / gameStop():
-//   - Root step (Game Arp on): arpStep() picks the root silently; transport
+//   - Root step, Game Arp on: arpStep() picks the root silently; transport
 //     arp.gameTrigger decides whether the phrase restarts on it (G4) or the Game
 //     Arp takes it on a phrase boundary.
+//   - Root step, Game Arp off: note-off for the last note, note-on for the next.
 //   - Game step: resolveGameRoot() (Root Arp root, else the last held note, else
 //     the preview root); no root stops the Game Arp. Otherwise gameStep(): note-off
 //     for the last note, note-on (or a rest), and a gate-off after
@@ -16,9 +17,8 @@ import {arpStep,gameStep} from './sequencer-steps.js?v=__BUILD_ID__';
 // When a Root step and a Game step fall on the same frame, the Root step goes
 // first (the page's fake-clock order today, and the order Step G4 relies on).
 //
-// Output events are {type:'on'|'off', note, source:'game', frame}: what the page
-// passes to play()/stop(). Routing to chips stays with the note controller (G2).
-// Nothing calls this from the worklet yet; playback is unchanged.
+// Output events are {type:'on'|'off', note, source:'arp'|'game', frame}: what the page
+// passes to play()/stop(). worklet-generators.js routes them to chips.
 
 export function createWorkletGameArp({sampleRate}){
  if(!(sampleRate>0))throw new RangeError('sample rate');
@@ -26,12 +26,18 @@ export function createWorkletGameArp({sampleRate}){
  let root={step:0,root:null,last:null};
  let gate=null;// {note, at, step}
 
- const offAt=(note,frame)=>({type:'off',note,source:'game',frame});
+ const offAt=(note,frame,source='game')=>({type:'off',note,source,frame});
  function stopGame(frame){
   gate=null;
   if(game.last===null)return [];
   const events=[offAt(game.last,frame)];
   game={...game,last:null};
+  return events;
+ }
+ function stopRoot(frame){
+  if(root.last===null)return [];
+  const events=[offAt(root.last,frame,'arp')];
+  root={...root,last:null};
   return events;
  }
 
@@ -41,24 +47,26 @@ export function createWorkletGameArp({sampleRate}){
   get gameClock(){return {...game}},
   get rootClock(){return {...root}},
   /**
-   * One Root Arp step while the Game Arp is on: picks the root, sounds nothing.
+   * One Root Arp step at `frame`. With the Game Arp on it picks the root and sounds nothing.
    * notes: the Root Arp's sorted notes (scale-resolved); pattern: transport.arp.pattern.
-   * Returns {note|null, status} for the key highlight and status line.
+   * Returns {note|null, events, highlight, status}.
    */
-  rootStep({notes,pattern,phraseLength,gameTrigger,resolve}){
-   const result=arpStep(root,{notes,pattern,gameOn:true,gameStep:game.step,phraseLength,gameTrigger,resolve});
+  rootStep({frame,notes,pattern,phraseLength,gameTrigger,resolve,gameOn=true}){
+   const result=arpStep(root,{notes,pattern,gameOn,gameStep:game.step,phraseLength,gameTrigger,resolve});
    root=result.clock;
    // G4: the phrase restarts on this root (the Game step on this frame comes after).
    if(result.retrigger)game={...game,step:0};
-   return {note:result.highlight.root??null,highlight:result.highlight,status:result.status};
+   return {note:result.highlight.root??null,events:result.events.map(event=>({...event,frame})),highlight:result.highlight,status:result.status};
   },
   /**
    * The page's keyUp() while the Root Arp runs unlatched: releasing the key that
-   * is the current root picks the root again from the notes still held (no note).
+   * is the current root picks the root again from the notes still held, with no
+   * off-grid note. Without the Game Arp, the sounding note stops: returns its note-off.
    */
-  releaseRoot(note,{notes,pattern}){
-   if(root.root!==note)return;
+  releaseRoot(note,{notes,pattern,gameOn=true,frame}){
+   if(root.root!==note)return [];
    root={...root,root:notes.length?selectRoot(notes,pattern,root.step):null};
+   return gameOn?[]:stopRoot(frame);
   },
   /**
    * One Game Arp step at `frame`. stepFrames: one Game step in frames (for the gate).
@@ -99,7 +107,7 @@ export function createWorkletGameArp({sampleRate}){
   },
   /** The frame of the pending gate-off, or null. */
   nextGateAt(){return gate?.at??null},
-  /** Note-off for the sounding Game Arp note (the page's gameStop). */
-  stop(frame){return stopGame(frame)}
+  /** Note-offs for what either arp still sounds (the page's gameStop and arpStopVoice). */
+  stop(frame){return [...stopGame(frame),...stopRoot(frame)]}
  };
 }
