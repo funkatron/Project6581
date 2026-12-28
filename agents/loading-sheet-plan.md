@@ -1,6 +1,6 @@
 # Loading sheet: the 6581 warming up
 
-Status: **plan, waiting for Edward's OK. No code yet.**
+Status: **approved by Edward 2026-12-27. No code yet.** Next: steps 1 and 2.
 
 Drawing: **A, "Heat goes round the pins"**, chosen by Edward 2026-12-27, on the canvas [SID Studio loading sheet](https://claude.ai/artifact/Uh2Fr93VTtmGu4JLSdJySS).
 
@@ -36,7 +36,7 @@ The chip shows the engine's real startup stages. When the audio-out pin lights, 
 
 | # | Decision | Why |
 | --- | --- | --- |
-| 1 | At page load the sheet stays until the interface is mounted **and** the engine is ready | Keys pressed before that are ignored (`sidEngineBusy()`), so an earlier view would look usable and not be |
+| 1 | At page load the sheet stays until the interface is mounted **and** the engine is ready (Edward, 2026-12-27) | Keys pressed before that are ignored (`sidEngineBusy()`), so an earlier view would look usable and not be |
 | 2 | It is a `<dialog>`. At page load it is in the markup with `open`; for a restart it is opened with `showModal()` | The threaded render switch is inside the Preferences dialog. Only another modal dialog opens above that. Checked in Chrome and WebKit: it covers Preferences, Esc does not close it when `cancel` is prevented, and closing it puts the focus back |
 | 3 | A restart shows it after 250 ms | A shorter wait does not flash, and Safari can close the select a change came from |
 | 4 | When the engine is ready, the chip finishes in 300 ms, then the sheet goes | The last pins and the audio-out lead must be seen lighting |
