@@ -40,8 +40,8 @@ export function workletNotesSupported(support){
  * Same methods and read-only allocation fields as UnisonSidController.
  */
 export const LIVE_CHIPS=3;
-export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode='mono',detune=0,onDrumNoteEvicted=()=>{},liveGetter=null}={}){
- const shadow=new UnisonSidController(()=>{},{voiceCount,unisonCount,mode,detune,onDrumNoteEvicted});
+export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode='mono',detune=0,velocityAmount=1,onDrumNoteEvicted=()=>{},liveGetter=null}={}){
+ const shadow=new UnisonSidController(()=>{},{voiceCount,unisonCount,mode,detune,velocityAmount,onDrumNoteEvicted});
  const liveStamps=Array.from({length:LIVE_CHIPS},()=>null);
  const post=op=>send({type:NOTE_OP,...op});
  /** Sends each melodic chip's live settings that changed since the last send. */
@@ -61,7 +61,7 @@ export function createNoteControllerProxy(send,{voiceCount=1,unisonCount=1,mode=
   post(op);
   return result;
  };
- post({op:'init',options:{voiceCount:shadow.voiceCount,unisonCount:shadow.unisonCount,mode:shadow.mode,detune:shadow.detune}});
+ post({op:'init',options:{voiceCount:shadow.voiceCount,unisonCount:shadow.unisonCount,mode:shadow.mode,detune:shadow.detune,velocityAmount:shadow.velocityAmount}});
  return {
   worklet:true,
   shadow,

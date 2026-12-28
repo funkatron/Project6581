@@ -91,11 +91,12 @@ export function mountStudioTestHooks({
   },
   /** The MIDI clock follower's snapshot: source, bpm, transport, re-anchors, following. */
   midiClock:()=>getMidiClock?.()??null,
-  /** Worklet sequencer reports as data (support, mirror, drum shadow, worklet drum timing). */
+  /** Worklet sequencer reports as data (support, mirror, drum shadow, worklet drum and Game Arp timing, who writes the notes). */
   audioTiming:()=>{
    const t=getAudioTiming?.()??{};
    return JSON.parse(JSON.stringify({sequencerModules:t.sequencerModules??null,sequencerMirror:t.sequencerMirror??null,
-    drumShadow:t.drumShadow??null,workletDrumTiming:t.workletDrumTiming??null}));
+    drumShadow:t.drumShadow??null,workletDrumTiming:t.workletDrumTiming??null,
+    workletGameArp:t.workletGameArp??null,noteController:t.noteController??null}));
   },
   /** The SID model the running engine was built for (6581 or 8580), or null. */
   sidModel:()=>getSidModel?.()??null,

@@ -326,28 +326,31 @@ test('releasing the root key in worklet mode asks the worklet to re-pick the roo
  assert.equal(arp.root,60,'the page root is not touched');
 });
 
-test('Prefs: off by default, remembered, and the status says who plays the Game Arp',()=>{
+test('Prefs: on by default, a choice is remembered, and the status says who plays the Game Arp',()=>{
  const store=new Map();
  const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
  const elements={workletGameArpTiming:{checked:false,listeners:{},addEventListener(type,fn){this.listeners[type]=fn}},workletGameArpTimingStatus:{textContent:''}};
+ const input=elements.workletGameArpTiming,choose=on=>{input.checked=on;input.listeners.change()};
  const ok={available:true,version:9,selfTest:{ok:true}};
  let support=null;const changes=[];
  const pref=mountWorkletGameArpTimingPref(id=>elements[id],{storage,getSupport:()=>support,onChange:on=>changes.push(on)});
- assert.equal(pref.enabled,false);assert.equal(elements.workletGameArpTiming.checked,false);
- assert.match(elements.workletGameArpTimingStatus.textContent,/^Off/);
- elements.workletGameArpTiming.checked=true;elements.workletGameArpTiming.listeners.change();
- assert.deepEqual(changes,[true]);assert.equal(store.get(WORKLET_GAME_ARP_TIMING_KEY),'on');
- assert.match(elements.workletGameArpTimingStatus.textContent,/waiting for the audio engine/);
- assert.equal(pref.supported(),false);
+ assert.equal(pref.enabled,true);assert.equal(input.checked,true);
+ assert.equal(store.size,0,'the default is not saved as a choice');
+ assert.match(elements.workletGameArpTimingStatus.textContent,/^On/);
+ assert.equal(pref.supported(),false,'not before the engine reports');
  support=ok;pref.refresh();
  assert.equal(pref.supported(),true);
- assert.match(elements.workletGameArpTimingStatus.textContent,/audio engine steps the Game Arp/);
  assert.equal(workletGeneratorsSupported({...ok,version:8}),false);
- assert.match(workletGameArpTimingStatus(true,{...ok,version:8}),/modules too old \(v8\)/);
- const again=mountWorkletGameArpTimingPref(id=>({...elements[id]}),{storage});
- assert.equal(again.enabled,true,'remembered');
+ assert.match(workletGameArpTimingStatus(true,{...ok,version:8}),/^Unavailable .*v8/);
+ choose(false);
+ assert.deepEqual(changes,[false]);assert.equal(store.get(WORKLET_GAME_ARP_TIMING_KEY),'off');
+ assert.equal(pref.supported(),false);
+ assert.match(elements.workletGameArpTimingStatus.textContent,/^Off/);
+ const reopen=()=>mountWorkletGameArpTimingPref(()=>null,{storage}).enabled;
+ assert.equal(reopen(),false,'off is remembered');
+ choose(true);
+ assert.equal(reopen(),true,'on is remembered');
 });
-
 test('Audio timing line for the worklet Game Arp',()=>{
  assert.equal(formatWorkletGameArp(null),'Game Arp timing: page timer');
  assert.match(formatWorkletGameArp({enabled:true,active:false}),/on but unavailable/);
