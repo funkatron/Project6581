@@ -92,13 +92,14 @@ export function workletGameArpTimingStatus(enabled,support){
 }
 
 /**
- * Prefs → "Worklet Game Arp timing" (Step G3; off by default, saved in this browser).
- * Turning it on also hands note writing to the worklet (G2 note controller).
+ * Prefs → "Audio-thread Game Arp clock" (on by default since G5a; an explicit choice is
+ * saved in this browser, so a browser that turned it off stays off).
+ * While it is on, the worklet also writes the notes (G2 note controller).
  */
 export function mountWorkletGameArpTimingPref($,{storage=globalThis.localStorage,getSupport=()=>null,onChange=()=>{}}={}){
  const input=$('workletGameArpTiming');
- let enabled=false;
- try{enabled=storage?.getItem(WORKLET_GAME_ARP_TIMING_KEY)==='on'}catch{enabled=false}
+ let enabled=true;
+ try{enabled=storage?.getItem(WORKLET_GAME_ARP_TIMING_KEY)!=='off'}catch{enabled=true}
  const refresh=()=>{
   const status=$('workletGameArpTimingStatus');
   if(status)status.textContent=workletGameArpTimingStatus(enabled,getSupport());

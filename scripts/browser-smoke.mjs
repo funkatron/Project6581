@@ -282,6 +282,19 @@ for (const engine of engines) {
     const workletShadow = (await timing()).drumShadow;
     console.log(engine + ' worklet drums: ' + JSON.stringify(workletShadow));
     assert.deepEqual(Object.keys(workletShadow.workletSkipped ?? {}), [], 'the worklet skipped no drum hits');
+    // Step G5a: the audio-thread Game Arp clock is on by default; the worklet steps the sequence and writes its notes.
+    assert.equal(await page.locator('#workletGameArpTiming').isChecked(), true, 'the audio-thread Game Arp clock is on by default');
+    await page.evaluate(() => document.getElementById('seqRun').click());
+    await page.waitForFunction(() => {
+      const arp = globalThis.__project6581Test.audioTiming().workletGameArp;
+      return arp?.playing === true && arp.steps >= 16 && arp.notes >= 16;
+    }, null, { timeout: 15000 });
+    await page.evaluate(() => document.getElementById('seqStop').click());
+    const { workletGameArp, noteController } = await timing();
+    console.log(engine + ' worklet Game Arp: ' + JSON.stringify(workletGameArp));
+    assert.equal(workletGameArp.error, null, 'the worklet Game Arp reported an error');
+    assert.equal(noteController.active, true, 'the worklet writes the notes');
+    assert.equal(noteController.errors ?? 0, 0, 'the worklet note controller reported errors');
     // FX, chain EQ (agents/fx-eq-plan.md, E8): with the engine running, the EQ curves show the spectrum of what
     // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it. The
     // module is imported at the address the app loaded it from (a stamped build has its build id in it), so it

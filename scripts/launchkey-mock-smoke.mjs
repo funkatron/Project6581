@@ -48,7 +48,8 @@ function serve(){
  });
 }
 
-// Records what the page sends the audio worklet: aftertouch, and chip-level items in write batches.
+// Records what the page sends the audio worklet: aftertouch, and each key's level. The level is a
+// chip-level item when the page writes the notes, and the note's velocity when the worklet does.
 const workletSpy=()=>{
  const seen=globalThis.__workletMessages=[];
  // Runs in the page (addInitScript), where MessagePort exists.
@@ -57,7 +58,11 @@ const workletSpy=()=>{
  Port.prototype.postMessage=function(message,...rest){
   if(message?.type==='aftertouch')seen.push({type:'aftertouch',pressure:message.pressure,chips:message.chips});
   if(message?.type==='writes'&&Array.isArray(message.writes))
-   for(const item of message.writes)if(item?.type==='chip-level')seen.push({...item});
+   for(const item of message.writes){
+    if(item?.type==='chip-level')seen.push({type:'key-level',chip:item.chip,level:item.level});
+    else if(item?.type==='note-op'&&item.op==='noteOn'&&Number.isFinite(item.options?.velocity))
+     for(const chip of item.options.chipMask??[0])seen.push({type:'key-level',chip,level:item.options.velocity/127});
+   }
   return original.call(this,message,...rest);
  };
 };
@@ -121,9 +126,9 @@ async function main(){
    await lk('keyDown',60,127);await delay(450);await lk('keyUp',60);await delay(250);
    await lk('keyDown',60,25);await delay(450);await lk('keyUp',60);
   });
-  const levels=(await workletMessages()).filter(m=>m.type==='chip-level'&&m.chip===0).map(m=>Math.round(m.level*100)/100);
+  const levels=(await workletMessages()).filter(m=>m.type==='key-level'&&m.chip===0).map(m=>Math.round(m.level*100)/100);
   const loud=rms(vel.samples,vel.sampleRate,150,450),soft=rms(vel.samples,vel.sampleRate,850,1150);
-  check('key velocity → SID 1 level (chip-level messages)',levels.includes(1)&&levels.some(l=>Math.abs(l-25/127)<0.01),'levels '+levels.join(', '));
+  check('key velocity → SID 1 level',levels.includes(1)&&levels.some(l=>Math.abs(l-25/127)<0.01),'levels '+levels.join(', '));
   check('soft key is quieter in the recording',soft>0&&soft<loud*0.6,'RMS hard '+loud.toFixed(4)+', soft '+soft.toFixed(4));
 
   // 2b. Chord mode: every chord note plays at the key's velocity.
@@ -133,7 +138,7 @@ async function main(){
    await page.evaluate(()=>{const el=document.getElementById('voiceAssign');el.value='poly';el.dispatchEvent(new Event('change',{bubbles:true}))});
    await delay(200);await workletMessages();
    await lk('keyDown',60,40);await delay(200);await lk('keyUp',60);await delay(200);
-   const chordLevels=(await workletMessages()).filter(m=>m.type==='chip-level').map(m=>Math.round(m.level*100)/100);
+   const chordLevels=(await workletMessages()).filter(m=>m.type==='key-level').map(m=>Math.round(m.level*100)/100);
    check('chord mode: the chord plays at the key\'s velocity',chordLevels.some(l=>Math.abs(l-40/127)<0.01),'levels '+chordLevels.join(', '));
    await page.evaluate(()=>{
     const button=document.getElementById('chordToggle');
