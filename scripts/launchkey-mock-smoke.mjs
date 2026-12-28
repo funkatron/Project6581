@@ -78,6 +78,17 @@ const rms=(samples,sampleRate,fromMs,toMs)=>{
  return Math.sqrt(sum/Math.max(1,b-a));
 };
 
+/**
+ * The loudest stretch of a recording. A slow machine records less audio than the time that passed
+ * and starts the note late, so no fixed place in the recording is sure to hold it.
+ */
+function loudestRms({samples,sampleRate},windowMs=100){
+ let loudest=0;
+ const lastMs=samples.length*1000/sampleRate-windowMs;
+ for(let from=0;from<=lastMs;from+=windowMs/4)loudest=Math.max(loudest,rms(samples,sampleRate,from,from+windowMs));
+ return loudest;
+}
+
 async function main(){
  if(!existsSync(path.join(root,'dist/residfp.wasm')))throw new Error('Missing dist/residfp.wasm — npm run build:wasm');
  const server=await serve();
@@ -118,16 +129,21 @@ async function main(){
    return {...decoded,bytes};
   };
   const lk=(method,...a)=>page.evaluate(({method,a})=>globalThis.__launchkey[method](...a),{method,a});
+  // One note held for its whole recording, from silence.
+  const captureHeld=async(down,up)=>{
+   await page.evaluate(()=>globalThis.__project6581Test.panic());
+   const recording=await capture(900,down);
+   await up();
+   return recording;
+  };
   const workletMessages=()=>page.evaluate(()=>globalThis.__workletMessages.splice(0));
   await workletMessages();
 
-  // 2. Key velocity: a hard note, then a soft one.
-  const vel=await capture(1400,async()=>{
-   await lk('keyDown',60,127);await delay(450);await lk('keyUp',60);await delay(250);
-   await lk('keyDown',60,25);await delay(450);await lk('keyUp',60);
-  });
+  // 2. Key velocity: a soft note, then a hard one (so no tail of the hard one is under the soft one).
+  const softKey=await captureHeld(()=>lk('keyDown',60,25),()=>lk('keyUp',60));
+  const hardKey=await captureHeld(()=>lk('keyDown',60,127),()=>lk('keyUp',60));
   const levels=(await workletMessages()).filter(m=>m.type==='key-level'&&m.chip===0).map(m=>Math.round(m.level*100)/100);
-  const loud=rms(vel.samples,vel.sampleRate,150,450),soft=rms(vel.samples,vel.sampleRate,850,1150);
+  const loud=loudestRms(hardKey),soft=loudestRms(softKey);
   check('key velocity → SID 1 level',levels.includes(1)&&levels.some(l=>Math.abs(l-25/127)<0.01),'levels '+levels.join(', '));
   check('soft key is quieter in the recording',soft>0&&soft<loud*0.6,'RMS hard '+loud.toFixed(4)+', soft '+soft.toFixed(4));
 
@@ -149,11 +165,9 @@ async function main(){
   }else check('chord mode turns on (#chordToggle)',false);
 
   // 3. Drum pad velocity (Standalone): pad 1 = Kick on channel 10.
-  const pads=await capture(1400,async()=>{
-   await lk('padDown',1,127);await delay(100);await lk('padUp',1);await delay(600);
-   await lk('padDown',1,25);await delay(100);await lk('padUp',1);
-  });
-  const hardHit=rms(pads.samples,pads.sampleRate,0,600),softHit=rms(pads.samples,pads.sampleRate,700,1300);
+  const softPad=await captureHeld(()=>lk('padDown',1,25),()=>lk('padUp',1));
+  const hardPad=await captureHeld(()=>lk('padDown',1,127),()=>lk('padUp',1));
+  const hardHit=loudestRms(hardPad),softHit=loudestRms(softPad);
   check('soft pad hit is quieter than a hard one',softHit>0&&softHit<hardHit*0.8,'RMS hard '+hardHit.toFixed(4)+', soft '+softHit.toFixed(4));
 
   // 4. Pad pressure → aftertouch in the worklet, 0 on release.
@@ -202,19 +216,27 @@ async function main(){
    const lcdOn=await toggle('midiLcd',true);await delay(400);
    const pickupWas=await page.evaluate(()=>document.getElementById('midiKnobPickup')?.checked);
    await toggle('midiKnobPickup',false);
-   const knobName=async(value)=>{
-    await lk('clearSent');await lk('knob',1,value);await delay(200);
-    const name=await page.evaluate(()=>globalThis.__launchkey.state&&globalThis.__launchkey.sent.daw
-     .filter(m=>m[0]===0xf0&&m[6]===0x07&&m[7]===0x38).at(-1));
-    return name?String.fromCharCode(...name.slice(8,-1)):'';
+   // Turns knob 1 and returns the name on the screen (the last one sent), once it matches or after
+   // 5 s. The sent messages are not cleared first: a glide still running when the focus changes can
+   // send the new name before the knob turns, and the app does not send the same text twice.
+   const knobName=async(value,expected)=>{
+    await lk('knob',1,value);
+    const lastName=()=>page.evaluate(()=>{
+     const row=globalThis.__launchkey.sent.daw.filter(m=>m[0]===0xf0&&m[6]===0x07&&m[7]===0x38).at(-1);
+     return row?String.fromCharCode(...row.slice(8,-1)):'';
+    });
+    let name=await lastName();
+    for(const end=Date.now()+5000;!expected.test(name)&&Date.now()<end;name=await lastName())await delay(50);
+    return name;
    };
+   const SID2_NAME=/^SID2\b/,ALL_NAME=/^SID1-3\b/;
    for(let i=0;i<3;i++){await lk('button','trackPrev');await delay(50)}
    await lk('button','trackNext');await delay(100);// SID 2
-   const one=await knobName(30);
+   const one=await knobName(30,SID2_NAME);
    for(let i=0;i<2;i++){await lk('button','trackNext');await delay(50)}// All
-   const all=await knobName(90);
+   const all=await knobName(90,ALL_NAME);
    await toggle('midiKnobPickup',Boolean(pickupWas));
-   check('screen: knob 1 names SID 2, then SID 1-3 with focus All',lcdOn&&/^SID2\b/.test(one)&&/^SID1-3\b/.test(all),
+   check('screen: knob 1 names SID 2, then SID 1-3 with focus All',lcdOn&&SID2_NAME.test(one)&&ALL_NAME.test(all),
     'SID 2 focus "'+one+'", All "'+all+'"');
   }else check('DAW mode switch available for the Launchkey',false);
 
@@ -238,15 +260,15 @@ async function main(){
   await lk('padDown',5,100);await delay(50);await lk('padUp',5);await delay(100);
   // Leave map mode with the banner's Done (the toggle sits in the closed Studio menu).
   await page.click('.ss-map-banner__btn:last-child');await delay(200);
-  const learned=await capture(700,async()=>{await lk('padDown',5,127);await delay(100);await lk('padUp',5)});
-  check('a Launchkey pad learned onto KICK plays the kick',rms(learned.samples,learned.sampleRate,0,600)>0.005,
-   'RMS '+rms(learned.samples,learned.sampleRate,0,600).toFixed(4));
+  const learned=await captureHeld(()=>lk('padDown',5,127),()=>lk('padUp',5));
+  check('a Launchkey pad learned onto KICK plays the kick',loudestRms(learned)>0.005,
+   'RMS '+loudestRms(learned).toFixed(4));
 
   check('no page errors',errors.length===0,errors.slice(0,3).join(' | '));
   if(keepWav){
    await mkdir(keepWav,{recursive:true});
-   await writeFile(path.join(keepWav,'velocity.wav'),vel.bytes);
-   await writeFile(path.join(keepWav,'pads.wav'),pads.bytes);
+   for(const [name,{bytes}] of Object.entries({'key-soft':softKey,'key-hard':hardKey,'pad-soft':softPad,'pad-hard':hardPad}))
+    await writeFile(path.join(keepWav,name+'.wav'),bytes);
   }
  }finally{
   await browser.close();

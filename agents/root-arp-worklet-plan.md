@@ -1,6 +1,6 @@
 # Root Arp on the audio clock (G5b)
 
-Status: **steps 1 to 4 built in 0.200.0; step 5, Edward's iPad check, is open.** Approved by Edward, 2026-12-27. Read against 0.199.0.
+Status: **done, 0.200.0.** Approved by Edward, 2026-12-27, and checked by him on the iPad, 2026-12-28. Read against 0.199.0.
 
 ## Goal
 
