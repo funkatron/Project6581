@@ -58,6 +58,13 @@ jobs:
           node scripts/stamp-build.mjs _site
           test -s _site/dist/sid-lab-capture.wasm
           grep -q 'id="tabLab"' _site/index.html
+      # GitHub Pages sends browsers on to app.project6581.com (docs/cloudflare-app-hosting.md, "The old address").
+      # The studio stays beside that page, as studio.html; the cloudflare job makes it index.html again.
+      - name: Put the page for the old address in front
+        run: |
+          set -euo pipefail
+          mv _site/index.html _site/studio.html
+          cp pages/moved.html _site/index.html
       - name: Include published PR previews
         run: |
           set -euo pipefail
@@ -127,8 +134,9 @@ jobs:
           set -euo pipefail
           mkdir _site
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C _site
+          mv _site/studio.html _site/index.html
           cp workers/app/_headers _site/_headers
-          test -s _site/index.html
+          grep -q 'id="tabLab"' _site/index.html
       - run: npx --yes wrangler@4 deploy --config workers/app/wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

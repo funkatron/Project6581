@@ -1,6 +1,6 @@
 # Project6581 documentation
 
-Start with the [playable synth](https://funkatron.github.io/Project6581/) or the [three-step quick start](../README.md#quick-start).
+Start with the [playable synth](https://app.project6581.com/) or the [three-step quick start](../README.md#quick-start).
 
 ## Product and releases
 
