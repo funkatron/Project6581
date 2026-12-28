@@ -122,7 +122,7 @@ test('drums end to end: a 127.5 BPM clock retimes the drum grid through the foll
  times.forEach((at,n)=>assert.ok(Math.abs(at-n*STEP_127_5)<0.05,'step '+n+' at '+at+', wanted '+n*STEP_127_5));
 });
 
-function mountArps({transportPatch={},tempoClock,workletGenerators=null}={}){
+function mountArps({transportPatch={},tempoClock,workletGenerators=null,gameOn=true}={}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
  const {$}=fakeDom({gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}});
@@ -135,7 +135,7 @@ function mountArps({transportPatch={},tempoClock,workletGenerators=null}={}){
    $,names:['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],keyboardState:{octave:3},
    arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},directOwned:new Set(),
    play:(note,source)=>plays.push([source,clock.now()]),stop:()=>{},silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
-   getArpKeyVisual:()=>({show(){},clear(){}}),gameEnabled:()=>true,arpEnabled:()=>true,
+   getArpKeyVisual:()=>({show(){},clear(){}}),gameEnabled:()=>gameOn,arpEnabled:()=>true,
    activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.activeNotes().sort((a,b)=>a-b),latchOn:()=>false,
    isSeqPreview:()=>false,setSeqPreview(){},getActiveSeqStep:()=>-1,setActiveSeqStep(){},
    performanceArp:{set(){}},transport,tempoClock,workletGenerators,...clock
@@ -186,10 +186,21 @@ test('arps in worklet mode: run and sync carry the step lengths only with a cloc
    assert.equal(run.rootStepMs,250);assert.equal(run.gameStepMs,125);
    for(const message of syncs)assert.equal(message.stepMs,message.clock==='root'?250:125,label);
   }else{
-   assert.deepEqual(Object.keys(run),['rootOn','seqPreview','delayMs'],label);
+   assert.deepEqual(Object.keys(run),['rootOn','gameOn','seqPreview','delayMs'],label);
    for(const message of syncs)assert.deepEqual(Object.keys(message),['clock','n','delayMs'],label);
   }
  }
+});
+
+test('Root Arp alone in worklet mode takes the clock tempo',()=>{
+ const sent=[];
+ const workletGenerators={leadMs:50,active:()=>true,run:message=>{sent.push(['run',message]);return 1},
+  sync:message=>sent.push(['sync',message]),stop(){}};
+ const {api,clock}=mountArps({gameOn:false,transportPatch:{arp:{rate:2,sync:true}},tempoClock:fakeTempoClock(rate=>500/rate),workletGenerators});
+ api.restartGenerators();clock.advance(600);
+ assert.equal(sent[0][1].rootStepMs,250);
+ const syncs=sent.slice(1).map(([,message])=>message);
+ assert.ok(syncs.length>=2&&syncs.every(message=>message.clock==='root'&&message.stepMs===250));
 });
 
 test('worklet drum shadow: stepMs sets the step length; a new one keeps the next step and changes the spacing',()=>{

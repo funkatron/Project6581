@@ -878,6 +878,7 @@ let setSeqTransportLabel=()=>{};
 let renderSequenceSteps=()=>{};let loadSequenceSteps=()=>{};
 let loadBuiltInPhrase=()=>false;
 let applyWorkletReport=()=>{};
+let workletRunning=()=>false;
 let flushQueuedKeys=()=>{},clearQueuedKeys=()=>{};
 let keyDown=()=>{},keyUp=()=>{};
 // Prefs → Sound → On-screen keyboard velocity (pointer and computer keys); 127 plays as before.
@@ -990,28 +991,28 @@ transport.subscribe(()=>{
  if(chordSettings.enabled&&arpEnabled()&&!gameEnabled())renderChord();
 });
 
-// Step G3, "Worklet Game Arp timing": the worklet plays the Game Arp and picks the
-// Root Arp root on the audio clock. Control messages go after queued note ops.
+// Steps G3 and G5b: the worklet plays the Game Arp and the Root Arp on the audio clock.
+// Control messages go after queued note ops.
 let generatorRun=0,generatorConfigStamp=null;
 function sendGenerators(message){if(labAuditionActive&&message.action!=='stop')return;sidAudio?.sendGenerators?.({type:'sequencer-generators',...message})}
 function generatorConfig(){
- return {seqPreview,previewRootMidi:(keyboardState.octave+1)*12,route:performanceRouting.getState().game,
+ return {seqPreview,previewRootMidi:(keyboardState.octave+1)*12,route:performanceRouting.getState().game,arpRoute:performanceRouting.getState().arp,chord:{...chordSettings},
   voiceEnabled:[0,1,2].map(chip=>Boolean(engines[chip].voice.enabled))};
 }
 const workletGenerators={
  leadMs:WORKLET_DRUM_LEAD_MS,
  active:()=>Boolean(sidAudio)&&Boolean(sidController?.worklet)&&workletGameArpTiming.supported(),
- run({rootOn,seqPreview:preview,delayMs,rootStepMs,gameStepMs:gameStepLength}){
+ run({rootOn,gameOn,seqPreview:preview,delayMs,rootStepMs,gameStepMs:gameStepLength}){
   if(!sidAudio)return null;
   restoreSidOutput();
   sidController?.syncLive?.();
   const config=generatorConfig();
   generatorConfigStamp=JSON.stringify(config);
   sendGenerators({action:'run',run:++generatorRun,firstAt:sidAudio.context.currentTime+delayMs/1000,
-   rootOn,gameOn:true,...config,seqPreview:preview,rootStep:arp.step,gameStep:game.step,
+   rootOn,gameOn,...config,seqPreview:preview,rootStep:arp.step,gameStep:game.step,
    // Step lengths at the MIDI clock's tempo; left out at the internal tempo.
-   ...(rootStepMs>0&&gameStepLength>0?{rootStepMs,gameStepMs:gameStepLength}:{})});
-  traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn});
+   ...(rootStepMs>0?{rootStepMs}:{}),...(gameStepLength>0?{gameStepMs:gameStepLength}:{})});
+  traceStudio('worklet-game-arp-run',{run:generatorRun,rootOn,gameOn});
   syncWorkletGameArpReport();
   return generatorRun;
  },
@@ -1020,15 +1021,15 @@ const workletGenerators={
  },
  stop(){sendGenerators({action:'stop'});syncWorkletGameArpReport()}
 };
-/** Route, voices on/off, preview root: sent when they change while the worklet plays the Game Arp. */
+/** Routes, voices on/off, preview root, chord: sent when they change while the worklet plays the arps. */
 function syncGeneratorConfig(){
- if(!game.worklet)return;
+ if(!workletRunning())return;
  const config=generatorConfig(),stamp=JSON.stringify(config);
  if(stamp===generatorConfigStamp)return;
  generatorConfigStamp=stamp;
  sendGenerators({action:'config',...config});
 }
-({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid}=mountPerformance({
+({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid,workletRunning}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
  getArpKeyVisual:()=>arpKeyVisual,performanceNote,chordNotes,syncChord,clearChord:blockChord.clear,
  gameEnabled,arpEnabled,activeNotes,arpNotes,
@@ -1421,7 +1422,7 @@ const workletGameArpTiming=mountWorkletGameArpTimingPref($,{
 });
 function syncWorkletGameArpReport(){
  const prior=audioTiming.workletGameArp??{};
- audioTiming.workletGameArp={...prior,enabled:workletGameArpTiming.enabled,active:workletGenerators.active(),playing:Boolean(game.worklet)};
+ audioTiming.workletGameArp={...prior,enabled:workletGameArpTiming.enabled,active:workletGenerators.active(),playing:workletRunning()};
 }
 function receiveGeneratorReport(event){
  applyWorkletReport(event);
@@ -1436,7 +1437,7 @@ function receiveGeneratorReport(event){
  audioTiming.workletGameArp={...prior,steps:(prior.steps??0)+(event.counts?.steps??0),notes:(prior.notes??0)+(event.counts?.notes??0),
   skipped,syncs:sync.syncs,shiftMaxMs:sync.shiftMaxMs,syncSkipped:sync.skipped,dropped:(prior.dropped??0)+(event.dropped??0),
   leadMs:event.lead!==null&&event.lead!==undefined?event.lead/event.sampleRate*1000:prior.leadMs??null,
-  error:event.error??prior.error??null,playing:Boolean(game.worklet)};
+  error:event.error??prior.error??null,playing:workletRunning()};
  if(event.error)traceStudio('worklet-game-arp-error',{error:event.error});
  if(event.events?.length&&sidAudio){
   const audioNowSec=sidAudio.context.currentTime,pageNowMs=performance.now();
@@ -1830,6 +1831,7 @@ let renderKeyboard=()=>{};
  traceInput,panic,refreshPresetDirty,getArpKeyVisual:()=>arpKeyVisual,
  // A Seq preview with no key held plays from the keyboard's octave: it follows without starting again.
  octaveChanged(){syncGeneratorConfig();for(const note of chordDisplay.notes)keys.get(note)?.classList.add('chord-playing')},
+ workletRunning:()=>workletRunning(),
  releaseWorkletRoot:note=>sendGenerators({action:'release-root',note})
 }));
 for(const id of ['scaleKey','scaleId','scaleLock']){
@@ -3378,7 +3380,7 @@ if(testHooksEnabled()){
   measureFx:()=>fxProbeUi?.measure()??null,
   getStartupFailures:()=>guard.failed(),
   getPlayback:()=>({drumRunning:drum.running,drumStep:drum.step,seqPreview,phrase:synthPhrasePlaying(),
-   gameStep:game.step,gameOn:performanceArp.gameOn,worklet:Boolean(game.worklet),sequence:structuredClone(transport.sequence)}),
+   gameStep:game.step,gameOn:performanceArp.gameOn,worklet:workletRunning(),sequence:structuredClone(transport.sequence)}),
  });
 }
 reportStartupFailures($('startupPartsStatus'),guard.failed());
