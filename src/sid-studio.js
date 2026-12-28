@@ -102,7 +102,7 @@ import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
 import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
-export function startSidStudio({studioTrace=createStudioTraceLog(),
+export function startSidStudio({loadingSheet,studioTrace=createStudioTraceLog(),
  guard=createStartupGuard({trace:(type,details)=>studioTrace.add(type,details)}),
  $=createElementLookup(document)}={}){
 const sidStartupLog=[];
@@ -2404,7 +2404,12 @@ async function startSid({gesture=false}={}){
     if(sidStartupLog.length>24)sidStartupLog.shift();
     updateAudioTimingReport();
   };
-  const progress=message=>{if(current()){trace(message);showSidProgress(message)}};
+  const progress=(message,stage,part)=>{
+    if(!current())return;
+    if(message!==null){trace(message);showSidProgress(message)}
+    if(stage)loadingSheet.stage(stage,part);
+  };
+  loadingSheet.begin({threaded:threadedRenderRequested,reason:'engine-start'});
   sidStartupLog.length=0;
   sidStarting=true;button.disabled=true;$('sidSpinner').hidden=false;updateSidLed();
   status.textContent='Loading SID…';
@@ -2613,7 +2618,7 @@ async function startSid({gesture=false}={}){
     sidStartupLog.push('Failed: '+message);updateAudioTimingReport();
     button.disabled=sidCleanupBlocked||Boolean(sidContext);button.hidden=false;
     if(sidCleanupBlocked||sidContext)status.textContent+=' Reload the page before retrying.';
-  }finally{sidStarting=false;$('sidSpinner').hidden=true;updateSidActivation();if(!sidAudio)$('sidUnlock').hidden=true}
+  }finally{sidStarting=false;$('sidSpinner').hidden=true;updateSidActivation();if(!sidAudio)$('sidUnlock').hidden=true;loadingSheet.finish({ok:Boolean(sidAudio)})}
   };
   pendingSidStartup=load();
   try{return await pendingSidStartup}
@@ -2730,6 +2735,8 @@ function unlockSidAudio(){
 }
 document.addEventListener('pointerdown',unlockSidAudio,{capture:true});
 document.addEventListener('keydown',unlockSidAudio,{capture:true});
+// Safari may not count a touch's pointerdown as a gesture, and nothing else on the sheet takes the tap.
+$('loadingSheet').addEventListener('click',unlockSidAudio);
 let referenceToneCount=0;
 let lastReferenceTone=null;
 $('sidReferenceTone').addEventListener('click',()=>{

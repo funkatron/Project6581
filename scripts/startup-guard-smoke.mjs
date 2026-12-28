@@ -8,7 +8,7 @@
  *  2. For each optional part broken on purpose: the engine still gets ready, a drum audition
  *     still plays, only that part is listed as failed, the status line in Prefs names it and
  *     the Prefs button is lit (except with the UI v2 shell broken, since the shell lights it).
- *  3. With the studio itself broken (S3): the status says it failed, Prefs is lit, and Copy
+ *  3. With the studio itself broken (S3): the loading sheet is gone, the status says it failed, Prefs is lit, and Copy
  *     diagnostics in Prefs copies a studio trace report that holds the failure.
  *
  * Needs dist/residfp.wasm and Chrome (CHROME_PATH), with playwright-core in node_modules.
@@ -97,6 +97,8 @@ async function coreBrokenChecks(context){
  const status=await page.textContent('#sidEngineStatus');
  const lit=await page.evaluate(()=>document.getElementById('preferencesOpen')?.classList.contains('is-alert'));
  check('studio broken: status names the failure and Prefs is lit',status.includes('core broken on purpose')&&lit,status);
+ // It must not cover Preferences, where the failure is named.
+ check('studio broken: the loading sheet is gone',await page.evaluate(()=>!document.getElementById('loadingSheet').open));
  // Under UI v2 Preferences is in the Studio menu (☰).
  if(await page.isVisible('#ui2StudioMenu'))await page.click('#ui2StudioMenu');
  await page.click('#preferencesOpen');

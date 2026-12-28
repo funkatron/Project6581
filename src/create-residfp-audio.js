@@ -12,6 +12,8 @@ const PATCH_TRIM_HOLD_SECONDS=0.15;
 const PATCH_TRIM_MUTE_SECONDS=0.001;
 
 // Preload on page load; unlock audio separately during a trusted user gesture.
+// onProgress(message,stage,part): `stage` and the finished `part` of it (0 to 1) are for the
+// loading sheet; the message is null when only the part changed.
 export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=()=>{},onProgress=()=>{},eventLog=null,contextId=null,context=new AudioContext({latencyHint:'interactive'}),threadedRender=false,threadLeadBlocks=null,threadWorkers=3,forceModel=null}={}){
   // Prefs: run every chip as this model (8580) without changing requested models.
   forceModel=forceModel===8580?8580:null;
@@ -267,7 +269,7 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
         }
         return;
       }
-      if(data?.type==='init-progress'){onProgress(data.message);return;}
+      if(data?.type==='init-progress'){onProgress(data.message,'chip');return;}
       if(data?.type==='fx-stems'){setStems(data.available===true);if(layout)onStatus({type:'output-layout',state:layout.setStems(data.available===true)});return;}
       if(data?.type==='sequencer-support'){
         const support={...data,loadError:sequencerLoadError};
@@ -331,10 +333,11 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
     };
     let threadInfo=null;
     if(threadedRender){
-      onProgress('Starting SID render workers…');
+      onProgress('Starting SID render workers…','workers',0);
       const {DEFAULT_THREAD_LEAD_BLOCKS,THREAD_LEAD_CHOICES,threadLatencyMs}=threadMix;
       const ranges=threadRanges;
       const lead=THREAD_LEAD_CHOICES.includes(threadLeadBlocks)?threadLeadBlocks:DEFAULT_THREAD_LEAD_BLOCKS;
+      let workersReady=0;
       const ports=await deadline(Promise.all(ranges.map(([first,count],index)=>new Promise((resolve,reject)=>{
         const worker=new Worker('./src/sid-render-worker.js?v='+version,{type:'module'});
         renderWorkers.push(worker);
@@ -346,6 +349,8 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
             worker.onmessage=ring?({data:late})=>{
               if(!closed&&late?.type==='error')onStatus({type:'error',message:'Render worker: '+late.message});
             }:null;
+            workersReady+=1;
+            onProgress(null,'workers',workersReady/ranges.length);
             resolve(channel?.port2);
           }
           else if(data?.type==='error')reject(new Error('SID render worker: '+data.message));
