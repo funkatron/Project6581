@@ -28,7 +28,7 @@ function runPage({transport,sequence,game=true,root=false,preview=false,octave=3
   const api=mountPerformance({
    $,names:NAMES,keyboardState:{octave},
    arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},
-   directOwned:new Set(),performanceNote:resolve,
+   directOwned:new Map(),performanceNote:resolve,
    play:(note,source)=>calls.push(['on',note,source,clock.now()]),
    stop:(note,source)=>calls.push(['off',note,source,clock.now()]),
    silenceSidOutput:()=>{},refreshPresetDirty:()=>{},

@@ -59,7 +59,7 @@ function gesture({state='running'}={}){
  const g=createKeyGesture({
   audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>context,sidMusicalInputBlocked:()=>false,
   armSidResume(){},hasController:()=>true,countKeyPress(){},activeNotes:()=>[],arp:{},transport:createTransportState(),
-  game:{timer:null},gameEnabled:()=>false,arpEnabled:()=>false,directOwned:new Set(),
+  game:{timer:null},gameEnabled:()=>false,arpEnabled:()=>false,directOwned:new Map(),
   play:(note,_source,options)=>played.push([note,options?.velocity]),stop(){},restartGenerators(){},stopGenerators(){},
   gameRestart(){},arpStopVoice(){},arpNotes:()=>[],isSeqPreview:()=>false,performanceNote:note=>note,$:()=>({})
  });
@@ -114,7 +114,7 @@ test('chord mode gets the key\'s velocity (the chord plays at it)',()=>{
  const g=createKeyGesture({
   audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
   armSidResume(){},hasController:()=>true,countKeyPress(){},activeNotes:()=>[],arp:{},transport:createTransportState(),
-  game:{timer:null},gameEnabled:()=>false,arpEnabled:()=>false,directOwned:new Set(),
+  game:{timer:null},gameEnabled:()=>false,arpEnabled:()=>false,directOwned:new Map(),
   play:(note,_s,o)=>played.push([note,o?.velocity]),stop(){},restartGenerators(){},stopGenerators(){},
   gameRestart(){},arpStopVoice(){},arpNotes:()=>[],isSeqPreview:()=>false,performanceNote:note=>note,$:()=>({}),
   syncChord:(_release,options)=>{chords.push(options?.velocity);return true}

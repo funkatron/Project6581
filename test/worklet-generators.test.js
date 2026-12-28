@@ -59,7 +59,7 @@ function runPage({transport,sequence=defaultSequence(),route='all',arpRoute='all
   const api=mountPerformance({
    $,names:NAMES,keyboardState:{octave},
    arp,game:{step:gameStep,timer:null,last:null,gateTimer:null},
-   directOwned:new Set(),performanceNote:note=>transport.resolveNote(note),
+   directOwned:new Map(),performanceNote:note=>transport.resolveNote(note),
    play:(note,source,options)=>scope.play(note,source,options),stop:(note,source,options)=>scope.stop(note,source,options),
    chordNotes:()=>chord&&!game?keyboardChord(transport.activeNotes().at(-1),chord,transport.scale).notes:null,
    silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
@@ -374,7 +374,7 @@ function mountWorkletMode({root=false,gameOn=true,active=true,drumGrid=()=>null}
   stop:()=>posted.push({action:'stop',at:clock.now()})};
  const api=mountPerformance({
   $,names:NAMES,keyboardState:{octave:3},
-  arp:{step:0,root:null,timer:null,last:null},game,directOwned:new Set(),performanceNote:note=>note,
+  arp:{step:0,root:null,timer:null,last:null},game,directOwned:new Map(),performanceNote:note=>note,
   play:(note,source)=>played.push(['on',note,source]),stop:(note,source)=>played.push(['off',note,source]),
   silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
   getArpKeyVisual:()=>({show:(note,kind)=>keys.push(['show',note,kind]),clear:kind=>keys.push(['clear',kind])}),
@@ -489,7 +489,7 @@ test('releasing the root key in worklet mode asks the worklet to re-pick the roo
  const gesture=createKeyGesture({audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),
   sidMusicalInputBlocked:()=>false,armSidResume(){},hasController:()=>true,countKeyPress(){},
   activeNotes:()=>transport.activeNotes(),arp,game:{timer:1},workletRunning:()=>true,gameEnabled:()=>true,arpEnabled:()=>true,
-  latchOn:()=>false,directOwned:new Set(),play(){},stop(){},restartGenerators(){},stopGenerators(){},
+  latchOn:()=>false,directOwned:new Map(),play(){},stop(){},restartGenerators(){},stopGenerators(){},
   gameRestart(){},arpStopVoice(){},arpNotes:()=>transport.arpNotes(),isSeqPreview:()=>false,performanceNote:note=>note,
   $:()=>({textContent:''}),transport,releaseWorkletRoot:note=>released.push(note)});
  gesture.keyUp(64);
@@ -619,7 +619,7 @@ test('G4 page timers: a Game step that fires before the Root step of the same in
   const api=mountPerformance({
    $,names:NAMES,keyboardState:{octave:3},
    arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},
-   directOwned:new Set(),performanceNote:note=>note,
+   directOwned:new Map(),performanceNote:note=>note,
    play:note=>played.push(note),stop:()=>{},silenceSidOutput(){},refreshPresetDirty(){},
    getArpKeyVisual:()=>({show(){},clear(){}}),
    gameEnabled:()=>true,arpEnabled:()=>true,

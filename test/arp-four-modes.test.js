@@ -8,7 +8,7 @@ function makeHarness({gameOn=false,arpOn=false,latch=false,seqPreview=false}={})
  const transport=createTransportState();
  transport.set({arp:{latch}});
  const game={step:0,timer:null,last:null,gateTimer:null};
- const directOwned=new Set();
+ const directOwned=new Map();
  const calls={play:[],stop:[],restart:0,stopGen:0,gameRestart:0,arpStop:0};
  const dom={};
  const $=id=>dom[id]??{checked:false,value:'4'};

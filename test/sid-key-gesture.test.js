@@ -27,7 +27,7 @@ function harness({state}){
   game:{timer:null},
   gameEnabled:()=>false,
   arpEnabled:()=>false,
-  directOwned:new Set(),
+  directOwned:new Map(),
   play(note){played.push(note)},
   stop(){},
   restartGenerators(){},

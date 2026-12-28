@@ -1,10 +1,13 @@
 import {needsAudioResume} from './sid-note-gate.js?v=__BUILD_ID__';
 import {selectRoot} from './arp-composition.js?v=__BUILD_ID__';
-import {countHeldResolvingTo} from './western-scales.js?v=__BUILD_ID__';
 import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 
 // Physical keys and the on-screen keyboard. The studio still owns play(), stop(),
 // and the arp clock; this module asks those to run.
+//
+// directOwned: the keys that sound by themselves, each with the pitch it started (physical key →
+// pitch). Keys that a locked scale moves to one pitch share one note, which ends with the last of
+// them. The pitch is kept because the scale can change while a key is down.
 export function createKeyGesture({
   audioTiming,sidEventLog,getSidContext,sidMusicalInputBlocked,armSidResume,hasController,countKeyPress,
   activeNotes,arp,game,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
@@ -52,13 +55,20 @@ export function createKeyGesture({
   if(!gameEnabled()&&!arpEnabled()){
    if(syncChord(undefined,{velocity}))return;
    const resolved=performanceNote(note);
-   const playNow=countHeldResolvingTo(transport.held,performanceNote,resolved)===1;
-   if(playNow)play(note,undefined,{velocity});
-   directOwned.add(note);
+   const shared=[...directOwned.values()].includes(resolved);
+   directOwned.set(note,resolved);
+   if(!shared)play(resolved,undefined,{velocity,resolved:true});
    return;
   }
   const restart=!hadNotes||(!game.timer&&!arp.timer);
   if(restart)restartGenerators();
+ }
+ /** Ends a direct key's note, unless another key still holds the same pitch. */
+ function releaseDirect(note){
+  if(!directOwned.has(note))return;
+  const pitch=directOwned.get(note);
+  directOwned.delete(note);
+  if(![...directOwned.values()].includes(pitch))stop(pitch,undefined,{resolved:true});
  }
  /** A key goes down. velocity 1–127 (MIDI after its curve; on-screen keys use Prefs); default 127. */
  function keyDown(note,{velocity}={}){beginKey(note,false,{velocity})}
@@ -68,12 +78,10 @@ export function createKeyGesture({
   transport.releaseNote(note);
   if(!gameEnabled()&&!arpEnabled()){
    if(syncChord())return;
-   const resolved=performanceNote(note);
-   directOwned.delete(note);
-   if(countHeldResolvingTo(transport.held,performanceNote,resolved)===0)stop(note);
+   releaseDirect(note);
    return;
   }
-  if(directOwned.delete(note))stop(note);
+  releaseDirect(note);
   if(!transport.held.length&&(!latchOn()||!transport.latched.length)&&!isSeqPreview()){
    stopGenerators();$('arpStatus').textContent='No notes held';return;
   }
@@ -102,7 +110,8 @@ export function mountKeyboard(deps){
  const compactKeyboard=()=>win.matchMedia('(max-width:900px), (max-height:620px)').matches;
  /** Keys under a finger, and computer keys held down, each with the note it started: a release ends that note, whatever the key is named by then. */
  const underFinger=new Map(),typed=new Map();
- const keyClass=note=>'key'+(names[note%12].includes('♯')?' black':'')+(pitchInScale(note)?' scale-in':' scale-out');
+ const scaleClass=note=>pitchInScale(note)?'scale-in':'scale-out';
+ const keyClass=note=>'key'+(names[note%12].includes('♯')?' black':'')+' '+scaleClass(note);
  function nameKey(key,note){
   key.dataset.note=String(note);
   key.textContent=names[note%12]+(Math.floor(note/12)-1);
@@ -177,6 +186,13 @@ export function mountKeyboard(deps){
   getArpKeyVisual?.().refresh();
   octaveChanged();
  }
+ /**
+  * Another scale: only the keys' marks change, and nothing stops. The arps take the new scale at
+  * their next step; a held key's note rings on at its pitch until the key is let go.
+  */
+ function showScale(){
+  for(const [note,key] of keys){key.classList.remove('scale-in','scale-out');key.classList.add(scaleClass(note))}
+ }
  $('octaveDown').addEventListener('click',()=>shiftOctave(-1));
  $('octaveUp').addEventListener('click',()=>shiftOctave(1));
  let wasCompact=compactKeyboard();
@@ -220,5 +236,5 @@ export function mountKeyboard(deps){
   keys.get(note)?.classList.remove('down');
   if(transport.isHeld(note))traceInput(note,'keyboard','up',()=>keyUp(note));else keyUp(note);
  });
- return {flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard};
+ return {flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard,showScale};
 }
