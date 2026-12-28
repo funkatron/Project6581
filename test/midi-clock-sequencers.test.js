@@ -171,36 +171,50 @@ test('arps: restartGenerators({delayMs}) puts the first steps that far away',()=
  assert.ok(plays.length>=1&&plays.every(([,at])=>at===40));
 });
 
-test('arps in worklet mode: run and sync carry the step lengths only with a clock tempo',()=>{
- for(const [label,stepMs,expectClock] of [['clock',rate=>500/rate,true],['internal',()=>null,false]]){
-  const sent=[];
-  const workletGenerators={leadMs:50,active:()=>true,run:message=>{sent.push(['run',message]);return 1},
-   sync:message=>sent.push(['sync',message]),stop(){}};
-  const {api,clock}=mountArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock(stepMs),workletGenerators});
-  sent.length=0;
-  api.restartGenerators();
-  clock.advance(400);
-  const run=sent.find(([kind])=>kind==='run')[1],syncs=sent.filter(([kind])=>kind==='sync').map(([,message])=>message);
-  assert.ok(syncs.length>=3,label);
-  if(expectClock){
-   assert.equal(run.rootStepMs,250);assert.equal(run.gameStepMs,125);
-   for(const message of syncs)assert.equal(message.stepMs,message.clock==='root'?250:125,label);
-  }else{
-   assert.deepEqual(Object.keys(run),['rootOn','gameOn','seqPreview','delayMs'],label);
-   for(const message of syncs)assert.deepEqual(Object.keys(message),['clock','n','delayMs'],label);
-  }
- }
+/** mountArps() in worklet mode; report(clock, n) is the worklet's report of a step it just played. */
+function mountWorkletArps(options){
+ const sent=[];
+ const workletGenerators={leadMs:50,active:()=>true,run:message=>{sent.push(['run',message]);return 1},
+  sync:message=>sent.push(['sync',message]),stop(){},pageTimeOf:frame=>frame};
+ const arps=mountArps({...options,workletGenerators});
+ sent.length=0;
+ arps.api.restartGenerators();
+ const report=(clock,n)=>arps.api.applyWorkletReport({steps:[{run:1,clock,n,frame:arps.clock.now(),highlight:{},
+  status:{type:clock,index:0,note:60,root:60,count:1},stepIndex:0}]});
+ return {...arps,report,run:sent[0][1],syncs:()=>sent.filter(([kind])=>kind==='sync').map(([,message])=>message)};
+}
+
+test('arps in worklet mode: at the clock tempo each reported step sends one sync with the step length',()=>{
+ const {clock,report,run,syncs}=mountWorkletArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock(rate=>500/rate)});
+ assert.deepEqual([run.rootStepMs,run.gameStepMs],[250,125]);
+ clock.advance(5);report('root',0);report('game',0);
+ clock.advance(125);report('game',1);
+ assert.deepEqual(syncs(),[{clock:'root',n:1,delayMs:245,stepMs:250},{clock:'game',n:1,delayMs:120,stepMs:125},{clock:'game',n:2,delayMs:120,stepMs:125}]);
+});
+
+test('arps in worklet mode: at the internal tempo the worklet leads, and nothing is sent',()=>{
+ const {clock,report,run,syncs}=mountWorkletArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock()});
+ assert.deepEqual(Object.keys(run),['rootOn','gameOn','seqPreview','delayMs']);
+ for(let n=0;n<8;n++){report('game',n);clock.advance(140)}
+ assert.deepEqual(syncs(),[]);
+});
+
+test('arps in worklet mode: a retimed MIDI clock reaches the worklet with the next reported step',()=>{
+ const tempoClock=fakeTempoClock(rate=>500/rate);
+ let grid=null;
+ tempoClock.follow=(key,followed)=>{if(key==='game')grid=followed};
+ const {clock,report,syncs}=mountWorkletArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock});
+ clock.advance(125);
+ grid.retime({ms:100,firstAt:40});
+ report('game',1);
+ assert.deepEqual(syncs(),[{clock:'game',n:1,delayMs:15,stepMs:100}]);
 });
 
 test('Root Arp alone in worklet mode takes the clock tempo',()=>{
- const sent=[];
- const workletGenerators={leadMs:50,active:()=>true,run:message=>{sent.push(['run',message]);return 1},
-  sync:message=>sent.push(['sync',message]),stop(){}};
- const {api,clock}=mountArps({gameOn:false,transportPatch:{arp:{rate:2,sync:true}},tempoClock:fakeTempoClock(rate=>500/rate),workletGenerators});
- api.restartGenerators();clock.advance(600);
- assert.equal(sent[0][1].rootStepMs,250);
- const syncs=sent.slice(1).map(([,message])=>message);
- assert.ok(syncs.length>=2&&syncs.every(message=>message.clock==='root'&&message.stepMs===250));
+ const {report,run,syncs}=mountWorkletArps({gameOn:false,transportPatch:{arp:{rate:2,sync:true}},tempoClock:fakeTempoClock(rate=>500/rate)});
+ assert.equal(run.rootStepMs,250);
+ report('root',0);
+ assert.deepEqual(syncs().map(message=>[message.clock,message.stepMs]),[['root',250]]);
 });
 
 test('worklet drum shadow: stepMs sets the step length; a new one keeps the next step and changes the spacing',()=>{

@@ -12,7 +12,7 @@ function directKeys(scale){
  const sounding=[];
  const gesture=createKeyGesture({audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),
   sidMusicalInputBlocked:()=>false,armSidResume(){},hasController:()=>true,countKeyPress(){},
-  activeNotes:()=>transport.activeNotes(),arp:{timer:null},game:{timer:null},gameEnabled:()=>false,arpEnabled:()=>false,
+  activeNotes:()=>transport.activeNotes(),arp:{},gameEnabled:()=>false,arpEnabled:()=>false,
   latchOn:()=>false,directOwned:new Map(),
   play:pitch=>sounding.push(pitch),
   stop:pitch=>{const i=sounding.indexOf(pitch);if(i>=0)sounding.splice(i,1)},

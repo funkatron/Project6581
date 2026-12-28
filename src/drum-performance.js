@@ -34,6 +34,8 @@ export function mountDrumPerformance({
   onStep,
   onDrumStart,
   shadow,
+  // Called right after each drum step has corrected the worklet's drum clock.
+  onGridSync = () => {},
   // True when the worklet can play the drums (worklet-clock.js). Read at each start/restart.
   workletDrums = () => false,
   leadMs = WORKLET_DRUM_LEAD_MS,
@@ -101,6 +103,7 @@ export function mountDrumPerformance({
     if (drum.worklet && drum.running && Number.isFinite(nextAt)) {
       const external = clockStepMs(liveSequence()) !== null;
       shadow?.sync?.(withStepMs({n: n + 1, delayMs: nextAt - now()}, external ? gridTimer.ms : null));
+      onGridSync();
     }
   }
 

@@ -35,7 +35,7 @@ test('phaseLocked only when the drums and the arps both follow the master BPM',(
 });
 
 /** Both real modules on one fake clock, wired as in sid-studio.js. */
-function rig({patch={},held=[],root=false,gameOn=true,worklet=null}={}){
+function rig({patch={},held=[],root=false,gameOn=true,worklet=null,shadow=undefined}={}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
  const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
@@ -65,6 +65,7 @@ function rig({patch={},held=[],root=false,gameOn=true,worklet=null}={}){
  drumApi=mountDrumPerformance({
   $,drum,transport,triggerDrumStep:()=>drumSteps.push(clock.now()),stopDrumVoices(){},
   arpGrid:()=>phaseLocked(transport.getState())?perf.generatorGrid():null,
+  shadow,workletDrums:()=>Boolean(shadow),onGridSync:()=>perf.syncToDrums(),
   ...clock
  });
  const done=()=>{Object.assign(globalThis,saved);restoreDocument()};
@@ -125,7 +126,7 @@ test('page timers: a drum tempo restart follows the running arp grid',()=>{
 
 test('worklet Game Arp: the run starts on the first drum step at least the lead away',()=>{
  const runs=[];
- const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){}};
+ const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){},pageTimeOf:()=>null};
  const r=rig({worklet});
  try{
   r.drumApi.drumStart();
@@ -139,7 +140,7 @@ test('worklet Game Arp: the run starts on the first drum step at least the lead 
 
 test('Root Arp alone on the audio clock: drums started later land on its grid, and it waits for running drums',()=>{
  const runs=[];
- const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){}};
+ const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){},pageTimeOf:()=>null};
  const first=rig({held:[60],root:true,gameOn:false,worklet,patch:{arp:{rate:4}}});
  try{
   first.perf.restartGenerators();
@@ -156,4 +157,20 @@ test('Root Arp alone on the audio clock: drums started later land on its grid, a
   second.perf.restartGenerators();
   assert.equal(runs.at(-1),160,'the drum step at 375 ms is under 50 ms away, so the one at 500 ms');
  }finally{second.done()}
+});
+
+test('each drum step syncs the drums, then the arps, at the same moment; not when the drums keep their own tempo',()=>{
+ const posted=[];
+ const worklet={leadMs:50,active:()=>true,run:()=>1,sync:({clock})=>posted.push([clock,r.clock.now()]),stop(){},pageTimeOf:()=>null};
+ const shadow={run(){},tick(){},stop(){},sync:()=>posted.push(['drums',r.clock.now()])};
+ const r=rig({worklet,shadow,held:[60],root:true});
+ try{
+  r.perf.restartGenerators();r.drumApi.drumStart();
+  r.clock.advance(250);
+  assert.deepEqual(posted,[125,250].flatMap(at=>[['drums',at],['root',at],['game',at]]));
+  posted.length=0;
+  r.transport.set({drum:{sync:false}});
+  r.clock.advance(125);
+  assert.deepEqual(posted,[['drums',375]]);
+ }finally{r.done()}
 });
