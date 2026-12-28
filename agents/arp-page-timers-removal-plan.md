@@ -1,6 +1,6 @@
 # Remove the page's arp timers (G5c)
 
-Status: **plan, waiting for Edward's OK.** No app code is written. Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
+Status: **approved by Edward, 2026-12-28.** Nothing is built yet. Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
 
 ## Goal
 
@@ -22,7 +22,7 @@ What the player gets:
 
 | # | Decision | Why |
 | --- | --- | --- |
-| 1 | **For Edward.** When the sequencer modules do not load, the arps do not play, and the app says so and how to fix it. Keys with both arps off, and the drums, still play | See "When the modules do not load" |
+| 1 | When the sequencer modules do not load, the arps do not play, and the app says so and how to fix it. Keys with both arps off, and the drums, still play (Edward, 2026-12-28) | See "When the modules do not load" |
 | 2 | While the drums run in step with the arps, each drum step corrects the drums **and** the arps, in the same task | Corrected at separate moments they drift apart. Measured |
 | 3 | At the MIDI clock's tempo without drums, each step report from the worklet triggers one correction | The outside clock leads, and the reports already arrive once per step |
 | 4 | Otherwise the audio thread runs free, and the page's grid follows its reports | Nothing else has to be matched. The page only needs to know where the arps are, for drums started later |
@@ -38,11 +38,11 @@ What the player gets:
 
 ### When the modules do not load
 
-Three ways to handle it:
+Three ways to handle it. Edward chose A, 2026-12-28.
 
 | Choice | Arps on such a device | Cost |
 | --- | --- | --- |
-| **A. Say so (recommended)** | Silent, with a message and the way to fix it | Small. The second player goes |
+| **A. Say so (chosen)** | Silent, with a message and the way to fix it | Small. The second player goes |
 | B. Keep the page's player as fallback | As today | All its code and tests stay. G5c then removes only the two silent timers |
 | C. Play held keys directly, as if the arps were off | A held chord sounds, no arpeggio | The arp buttons say on while nothing arpeggiates |
 
