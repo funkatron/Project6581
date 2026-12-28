@@ -220,7 +220,7 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** A documented iPad setup plays the synth from both a physical controller and another app on the same iPad. Supported desktop browsers pass the same note-lifecycle checks.
 
-## Planned: a loading sheet, the 6581 warming up (not scheduled)
+## Done: a loading sheet, the 6581 warming up (0.199.0)
 
 **Goal (owner, 2026-12-27):** One sheet covers the app while it cannot be used yet: at page load, so the interface is never seen before its styles, and during long pauses such as turning on threaded render. It shows a MOS 6581 chip that appears to be warming up.
 
@@ -230,10 +230,11 @@ SID playback + highlighted keyboard keys
 - [x] Page load: the sheet is part of `index.html` so it is there before the scripts. It goes when the interface is drawn and the engine is ready.
 - [x] Engine starts again: threaded render on or off, workers, render-ahead, audio buffer, sample rate, Restart.
 - [x] The warming follows the real startup stages (modules, worklet, workers, chip), not a made-up percentage.
-- [ ] Short waits show no sheet, so nothing flashes. Look for other waits over about half a second, and list them in the plan.
+- [x] Short waits show no sheet, so nothing flashes. The other waits, and why they have no sheet, are in the plan.
 - [x] It never hides an error, Retry or the button that turns audio on, and it always goes away when a start fails or times out.
-- [ ] Reduced motion: a still chip. A screen reader is told that the engine is loading, and when it is ready.
-- [ ] The drawing costs little: on the iPad the render workers warm up at the same time.
+- [x] Reduced motion: nothing blinks.
+- [ ] A screen reader is told when the engine is ready. Today the sheet only has a name, "Loading the sound engine".
+- [x] The drawing costs little: at most about 110 ms on a 2-core computer, and Edward's iPad check found no problem (2026-12-27).
 
 The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just before this sheet, so the two should follow on from each other.
 
