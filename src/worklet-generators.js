@@ -19,17 +19,18 @@ import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=__BUILD_ID
 // (route is the Game Arp's; chord is the keyboard's {enabled, shape, inversion}). A run whose
 // first step is already due plays it at once and carries on on the grid. Optional rootStep and gameStep start
 // the clocks mid-phrase; each step report carries `position`, the clock's next step. 'config' updates the same
-// fields (no restart), 'stop' ends the run with the page's gameStop() note-off,
-// 'release-root' {note} is the page's keyUp() re-pick of the Root Arp root; without the
+// fields (no restart), 'stop' ends the run and releases its notes,
+// 'release-root' {note} re-picks the Root Arp root when its key is let go; without the
 // Game Arp it also stops the sounding note, reported as clock 'root-off'.
 // Rates, phrase, pattern, held/latched notes and the scale come from the
 // mirrored transport.
 //
-// Like the drums, the worklet follows the page clock: the page's grid timers
-// keep running (silent) and send {action:'sync', run, clock:'root'|'game', n, at};
+// Alone at the internal tempo the arps keep the audio clock's time. The page corrects them, as it
+// does the drums, while the drums run in step with them or the MIDI clock sets the tempo
+// (performance-play.js): {action:'sync', run, clock:'root'|'game', n, at};
 // the same rule as the drum shadow re-anchors a clock after SYNC_CONFIRM syncs
 // in a row SYNC_THRESHOLD_MS or more off, and skips steps more than one step
-// behind (the step counters move past them, as the page's do).
+// behind (the step counters move past them).
 //
 // On one frame, the Root step goes before the Game step; a gate-off due before
 // a Game step goes before it. Everything due inside a block is applied at the
@@ -156,7 +157,7 @@ export function createWorkletGenerators({sampleRate,notes}){
   }
  }
  const resolver=()=>note=>resolveNote(transport,note);
- /** The chord's tones while Chord feeds the Root Arp (the page's chordNotes()), else null. */
+ /** The chord's tones while Chord feeds the Root Arp, else null. */
  function chordNotes(){
   if(run.gameOn||!run.chord?.enabled)return null;
   const root=activeNotes(transport).at(-1);
@@ -259,7 +260,7 @@ export function createWorkletGenerators({sampleRate,notes}){
      sequence:transport.game.sequence,resolve});
     counts.steps++;
     if(result.stop){
-     // The page's gameTick() with no root: gameStop(), and the Game clock stops.
+     // No root: the Game clock stops.
      apply(result.events);clocks.game.stop();
      report(steps,{run:run.id,clock:'game',n:step.n,frame:step.frame,stop:true});
      continue;

@@ -22,7 +22,6 @@ function harness({state}){
   hasController:()=>true,
   countKeyPress(){},
   activeNotes:()=>[],
-  arp:{},
   transport:createTransportState(),
   gameEnabled:()=>false,
   arpEnabled:()=>false,
@@ -31,9 +30,6 @@ function harness({state}){
   stop(){},
   restartGenerators(){},
   stopGenerators(){},
-  gameRestart(){},
-  arpStopVoice(){},
-  arpNotes:()=>[],
   isSeqPreview:()=>false,
   performanceNote:note=>note,
   $

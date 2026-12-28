@@ -100,7 +100,7 @@ import {mountPreferencesDialog,mountFxDcBlockPref,mountFxAlignPref,mountForce858
 import {bindHelpGesture} from "./ui-help-gesture.js?v=__BUILD_ID__";
 import {testHooksEnabled,mountStudioTestHooks} from "./studio-test-hooks.js?v=__BUILD_ID__";
 import {createMirrorSender,compareMirrorStatus,MIRROR_DRUM_LANES,MIRROR_DRUM_BUSES,MIRROR_MELODIC_CHIPS} from "./sequencer-mirror.js?v=__BUILD_ID__";
-import {arpsPageClockReason,drumsPageClockReason} from "./worklet-clock.js?v=__BUILD_ID__";
+import {arpsUnavailableReason,drumsPageClockReason} from "./worklet-clock.js?v=__BUILD_ID__";
 import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow.js?v=__BUILD_ID__";
 
 export function startSidStudio({loadingSheet,studioTrace=createStudioTraceLog(),
@@ -841,7 +841,7 @@ function panic(reason=''){
  blockChord.clear();
  if(chordSettings.enabled)transport.clearHeld();
  releaseMidiNotes();
- gameStop();drumStop();stopArpClock();arpStopVoice();arp.root=null;directOwned.clear();activeOwners.clear();arpKeyVisual.clear();sidController?.panic()}
+ gameStop();drumStop();stopArpClock();clearRootHighlight();directOwned.clear();activeOwners.clear();arpKeyVisual.clear();sidController?.panic()}
 $('panic').addEventListener('click',()=>{
  sidEventLog.add('stop-all',{contextId:sidAudio?sidAttempt:null,model:activeSidModel});
  if(chordSettings.enabled)transport.clearHeld();
@@ -856,10 +856,9 @@ $('panic').addEventListener('click',()=>{
  clearQueuedKeys();panic('window-blur');transport.clearHeld();seqPreview=false;setSeqTransportLabel();
 });
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-// Clock runtime only. Held and latched notes live in the transport.
-const arp={timer:null,step:0,root:null,last:null};
+// Each arp's next step, from the worklet's reports: a load while it plays carries on from it.
+const arp={step:0},game={step:0};
 const directOwned=new Map(); // Physical keys sounding independently of either generator, each with its pitch.
-const game={timer:null,last:null,step:0,gateTimer:null};
 const drum={timer:null,step:0,running:false,worklet:false};
 const drumReleaseTimers=new Map();
 let drumStop=()=>{};
@@ -870,7 +869,7 @@ let drumGrid=()=>null,generatorGrid=()=>null;
 let drumPanelUi={setActiveStep:()=>{},render:()=>{}};
 let seqPreview=false,activeSeqStep=-1;
 let gameStop=()=>{};
-let arpStopVoice=()=>{};
+let clearRootHighlight=()=>{};
 let restartGenerators=()=>{};
 let stopGenerators=()=>{};
 let stopArpClock=()=>{};
@@ -901,7 +900,6 @@ const gameEnabled=()=>performanceArp.gameOn;
 const arpEnabled=()=>performanceArp.rootOn;
 const latchOn=()=>performanceArp.latchOn;
 const activeNotes=()=>transportActiveNotes(transport.getState());
-const arpNotes=()=>transport.arpNotes();
 const keyboardState={octave:3};
 const keys=new Map();
 const arpKeyVisual=createArpKeyVisual({getKey:note=>keys.get(note)});
@@ -913,7 +911,6 @@ const arpChord=()=>{
  const root=activeNotes().at(-1);
  return root===undefined?{notes:[],name:''}:keyboardChord(root,chordSettings,transport.scale);
 };
-const chordNotes=()=>arpChord()?.notes??null;
 function chordRoute(){
  const route=performanceRouting.keyboard;
  const chips=routeMask(route).filter(chip=>engines[chip].voice.enabled);
@@ -1002,7 +999,10 @@ function generatorConfig(){
 }
 const workletGenerators={
  leadMs:WORKLET_DRUM_LEAD_MS,
- active:()=>Boolean(sidAudio)&&Boolean(sidController?.worklet)&&arpsPageClockReason(audioTiming.sequencerModules)===null,
+ unavailable(){
+  const reason=sidAudio?arpsUnavailableReason(audioTiming.sequencerModules):'starting';
+  return reason??(sidController?.worklet?null:'starting');
+ },
  run({rootOn,gameOn,seqPreview:preview,delayMs,rootStepMs,gameStepMs:gameStepLength}){
   if(!sidAudio)return null;
   restoreSidOutput();
@@ -1024,6 +1024,15 @@ const workletGenerators={
  pageTimeOf:frame=>sidAudio?performance.now()-(sidAudio.context.currentTime-frame/sidAudio.context.sampleRate)*1000:null,
  stop(){sendGenerators({action:'stop'});syncWorkletGameArpReport()}
 };
+const ARPS_UNAVAILABLE_TEXT="Arps can't play: part of the audio engine did not load. Studio menu (☰) → Diagnostics → Restart engine.";
+const ARPS_UNAVAILABLE_MS=10000;
+let arpsUnavailableSaidAt=-Infinity;
+/** Says that the arps cannot play; not again for each key while it shows. While the engine starts, they only wait. */
+function announceArpsUnavailable(reason){
+ if(reason==='starting'||performance.now()-arpsUnavailableSaidAt<ARPS_UNAVAILABLE_MS)return;
+ arpsUnavailableSaidAt=performance.now();
+ announceStatus(ARPS_UNAVAILABLE_TEXT,{ms:ARPS_UNAVAILABLE_MS});
+}
 /** Routes, voices on/off, preview root, chord: sent when they change while the worklet plays the arps. */
 function syncGeneratorConfig(){
  if(!workletRunning())return;
@@ -1032,10 +1041,10 @@ function syncGeneratorConfig(){
  generatorConfigStamp=stamp;
  sendGenerators({action:'config',...config});
 }
-({gameStop,arpStopVoice,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid,generatorsRunning,syncToDrums,workletRunning}=mountPerformance({
+({gameStop,clearRootHighlight,stopArpClock,restartGenerators,stopGenerators,gameRestart,setSeqTransportLabel,renderSequenceSteps,loadBuiltInPhrase,loadSequence:loadSequenceSteps,applyWorkletReport,generatorGrid,generatorsRunning,syncToDrums,workletRunning}=mountPerformance({
  $,names,keyboardState,arp,game,directOwned,play,stop,silenceSidOutput,refreshPresetDirty,
- getArpKeyVisual:()=>arpKeyVisual,performanceNote,chordNotes,syncChord,clearChord:blockChord.clear,
- gameEnabled,arpEnabled,activeNotes,arpNotes,
+ getArpKeyVisual:()=>arpKeyVisual,performanceNote,syncChord,clearChord:blockChord.clear,
+ gameEnabled,arpEnabled,activeNotes,
  transport,
  latchOn,
  isSeqPreview:()=>seqPreview,
@@ -1044,6 +1053,7 @@ function syncGeneratorConfig(){
  setActiveSeqStep:value=>{activeSeqStep=value},
  performanceArp,
  workletGenerators,
+ onUnavailable:announceArpsUnavailable,
  tempoClock:clockFollow,
  drumGrid:()=>phaseLocked(transport.getState())?drumGrid():null,
  alignDrumTransport:()=>{
@@ -1406,7 +1416,7 @@ const audioSampleRate=mountAudioSampleRatePref($,{
 const releaseSilence=mountReleaseSilencePref($,{onChange:enabled=>sidAudio?.setReleaseSilence?.(enabled)});
 function syncWorkletGameArpReport(){
  const prior=audioTiming.workletGameArp??{};
- audioTiming.workletGameArp={...prior,reason:arpsPageClockReason(audioTiming.sequencerModules),active:workletGenerators.active(),playing:workletRunning()};
+ audioTiming.workletGameArp={...prior,reason:arpsUnavailableReason(audioTiming.sequencerModules),active:workletGenerators.unavailable()===null,playing:workletRunning()};
 }
 function receiveGeneratorReport(event){
  applyWorkletReport(event);
@@ -1459,6 +1469,10 @@ function selectNoteController(){
   resumePlayback(playback);
  }
  syncNoteControllerReport();
+}
+/** A key held, or Preview pressed, before the audio thread could play the arps: they start now. */
+function playWaitingArps(){
+ if(arpsPlaying()&&!workletRunning())restartGenerators({keepStep:true});
 }
 /** The worklet can play the drums; else the page's timer does (worklet-clock.js). */
 function drumsOnAudioClock(){return drumsPageClockReason(audioTiming.sequencerModules)===null}
@@ -1807,8 +1821,8 @@ let renderKeyboard=()=>{},showScale=()=>{};
   sidKeys++;
   $('sidPlaybackStatus').textContent='SID key presses: '+sidKeys+' · waiting for audio samples…';
  },
- activeNotes,arp,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
- gameRestart,arpStopVoice,arpNotes,performanceNote,syncChord,chordNotes,
+ activeNotes,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
+ performanceNote,syncChord,
  transport,
  keyboardVelocity:()=>onScreenVelocity,
  isSeqPreview:()=>seqPreview,
@@ -2462,10 +2476,11 @@ async function startSid({gesture=false}={}){
       if(event.type==='sequencer-support'){
         const {type:_type,...support}=event;
         audioTiming.sequencerModules=support;
-        const reason=arpsPageClockReason(support);
-        if(reason)traceStudio('page-clock-fallback',{reason});
+        const reason=arpsUnavailableReason(support);
+        if(reason)traceStudio('sequencer-modules-unavailable',{reason});
         syncWorkletDrumTimingReport();
         selectNoteController();
+        playWaitingArps();
         syncWorkletGameArpReport();
         updateAudioTimingReport();
         return;
@@ -3035,10 +3050,10 @@ function resetPerformanceGenerators({keepDrums=false,keepPhrase=false}={}){
  }
  gameStop();
  stopArpClock();
- arpStopVoice();
+ clearRootHighlight();
  if(keepPhrase)transport.clearHeld();
  else{transport.clearNotes();arp.step=0;game.step=0;seqPreview=false}
- arp.root=null;setSeqTransportLabel();
+ setSeqTransportLabel();
  for(const key of keys.values())key.classList.remove('down');
 }
 /** The synth sequence is playing: Seq preview, or an arp running from latched notes. */

@@ -1,4 +1,4 @@
-// A step clock for the page sequencers (drums, Root Arp, Game Arp).
+// The page's ticking step clock: the drums (the arps only need step-grid.js).
 //
 // Each step aims at start + n × step (anchor + n × ms) instead of "one interval
 // after the last tick" (setInterval). setInterval never catches up: a tick delayed
@@ -70,18 +70,6 @@ export function createGridTimer({
   stop(){
    if(pending!==null)clearTimer(pending);
    pending=null;grid=null;
-  },
-  /**
-   * Runs the pending step now if it is due within toleranceMs (another clock on the
-   * same grid instant fired first). Returns true when it ran. Keeps a defined order
-   * for steps that share an instant: the Root Arp step before the Game Arp step.
-   */
-  runDue(toleranceMs=1){
-   if(!grid||pending===null)return false;
-   if(grid.anchor+grid.n*grid.ms>now()+toleranceMs)return false;
-   clearTimer(pending);
-   fire();
-   return true;
   },
   /**
    * Milliseconds from now to this grid's first step at least minDelayMs away,

@@ -56,10 +56,12 @@ async function checkScaleChangeKeepsPlaying(page) {
   await set('arpOn', false);
   await set('scaleId', scale, 'value');
 }
-/** The sequencer modules do not load in the worklet: the page's own timers play the drums and both arps. */
-async function checkPageClockFallback(browser, engine) {
+/** The sequencer modules do not load in the worklet: the page's own timer plays the drums, the arps say that they cannot play, keys play. */
+async function checkWithoutSequencerModules(browser, engine) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true });
   const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript({ path: 'test/fixtures/block-sequencer-modules.js' });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.getElementById('loadingSheet').open, null, { timeout: 30000 });
@@ -67,18 +69,52 @@ async function checkPageClockFallback(browser, engine) {
   await page.waitForFunction(() => globalThis.__project6581Test.audioTiming().sequencerModules, null, { timeout: 10000 });
   const timing = await page.evaluate(() => globalThis.__project6581Test.audioTiming());
   assert.equal(timing.sequencerModules.available, false, 'the sequencer modules are blocked');
-  assert.deepEqual([timing.workletDrumTiming.reason, timing.workletGameArp.reason], ['not-loaded', 'not-loaded'], 'diagnostics say why the page plays');
+  assert.deepEqual([timing.workletDrumTiming.reason, timing.workletGameArp.reason], ['not-loaded', 'not-loaded'], 'diagnostics say why');
+  const noteOns = pattern => page.evaluate(source => globalThis.__project6581Test.exportStudioTrace().entries
+    .filter(entry => entry.type === 'note-on' && new RegExp(source).test(entry.source)).length, pattern);
+  const setRootArp = on => page.evaluate(value => {
+    const input = document.getElementById('arpOn');
+    input.checked = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, on);
+  const unavailable = () => page.evaluate(() => document.getElementById('arpStatus').dataset.unavailable ?? null);
   await page.evaluate(() => { document.getElementById('drumSeqRun').click(); document.getElementById('seqRun').click(); });
-  await page.waitForFunction(() => {
-    const sources = globalThis.__project6581Test.exportStudioTrace().entries.filter(entry => entry.type === 'note-on').map(entry => entry.source);
-    return sources.filter(source => source.startsWith('drum:')).length >= 4 && sources.filter(source => /^game(@|$)/.test(source)).length >= 4;
-  }, null, { timeout: 15000 });
-  assert.equal(await page.evaluate(() => globalThis.__project6581Test.playback().worklet), false, 'the page plays the Game Arp');
+  await page.waitForFunction(() => globalThis.__project6581Test.exportStudioTrace().entries
+    .filter(entry => entry.type === 'note-on' && entry.source.startsWith('drum:')).length >= 4, null, { timeout: 15000 });
+  assert.equal(await unavailable(), 'not-loaded', 'the Game Arp says that it cannot play');
   await page.evaluate(() => { document.getElementById('drumSeqStop').click(); document.getElementById('seqStop').click(); });
-  const rootArp = await playRootArpAlone(page);
-  assert.ok(rootArp.ons.every(note => note.player === undefined), 'the page plays the Root Arp');
-  assert.equal(rootArp.offs.length, rootArp.ons.length, 'every Root Arp note is released by the page');
-  console.log(engine + ' page clock fallback: drums, Game Arp and Root Arp play');
+  await setRootArp(true);
+  const key = page.locator('#keyboard .key').nth(4);
+  await key.hover();
+  await page.mouse.down();
+  assert.equal(await unavailable(), 'not-loaded', 'the Root Arp says that it cannot play');
+  await page.mouse.up();
+  assert.equal(await noteOns('^(game|arp)(@|$)'), 0, 'neither arp plays');
+  await setRootArp(false);
+  const before = await noteOns('^key:');
+  await key.click();
+  assert.ok(await noteOns('^key:') > before, 'a key plays with both arps off');
+  assert.equal(await unavailable(), null);
+  assert.deepEqual(errors, []);
+  console.log(engine + ' without the sequencer modules: drums and keys play, the arps say that they cannot');
+  await context.close();
+}
+/** Preview pressed as soon as its button works, before the engine is ready: the Game Arp plays once it is. */
+async function checkPreviewDuringStart(browser, engine) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => globalThis.__project6581Test, null, { timeout: 30000 });
+  const early = await page.evaluate(() => {
+    document.getElementById('seqRun').click();
+    return globalThis.__project6581Test.playback().worklet === false;
+  });
+  await page.waitForFunction(() => !document.getElementById('loadingSheet').open, null, { timeout: 30000 });
+  // Safari starts sound only from a touch: a pointer press that plays no key.
+  await page.locator('#octaveLabel').click();
+  await page.waitForFunction(() => globalThis.__project6581Test.exportStudioTrace().entries
+    .filter(entry => entry.type === 'note-on' && /^game(@|$)/.test(entry.source)).length >= 4, null, { timeout: 15000 });
+  console.log(engine + ' Preview pressed ' + (early ? 'before' : 'after') + ' the engine was ready: the Game Arp plays');
   await context.close();
 }
 for (const engine of engines) {
@@ -545,7 +581,8 @@ for (const engine of engines) {
     console.log('SID_TIMING_SUMMARY ' + JSON.stringify({ browser: engine, ...summary }));
     assert.equal(errors.length, 0, 'Unexpected JavaScript errors: ' + errors.join('; '));
     await context.close();
-    await checkPageClockFallback(browser, engine);
+    await checkWithoutSequencerModules(browser, engine);
+    await checkPreviewDuringStart(browser, engine);
     console.log('PASS ' + engine + ': tabs, visibility, keyboard toggle');
   } catch (error) {
     failures++;

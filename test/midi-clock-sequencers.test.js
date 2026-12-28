@@ -8,6 +8,7 @@ import {createDrumShadow,createShadowComparator} from '../src/sequencer-shadow.j
 import {createWorkletGenerators} from '../src/worklet-generators.js';
 import {createMidiClockFollower} from '../src/midi-clock-follow.js';
 import {createTransportState} from '../src/transport-state.js';
+import {fakeArpWorklet} from './fixtures/fake-arp-worklet.mjs';
 import {fakeDom,installFakeDocument,fakeClock} from './fixtures/fake-dom.mjs';
 
 const RATE=48000;
@@ -122,34 +123,34 @@ test('drums end to end: a 127.5 BPM clock retimes the drum grid through the foll
  times.forEach((at,n)=>assert.ok(Math.abs(at-n*STEP_127_5)<0.05,'step '+n+' at '+at+', wanted '+n*STEP_127_5));
 });
 
-function mountArps({transportPatch={},tempoClock,workletGenerators=null,gameOn=true}={}){
+function mountArps({transportPatch={},tempoClock,gameOn=true}={}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
  const {$}=fakeDom({gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}});
  const transport=createTransportState();
  transport.set({...transportPatch,notes:{held:[60,64,67]}});
- const plays=[];
+ const arps=fakeArpWorklet(clock);
  let api;
  try{
   api=mountPerformance({
    $,names:['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],keyboardState:{octave:3},
-   arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},directOwned:new Map(),
-   play:(note,source)=>plays.push([source,clock.now()]),stop:()=>{},silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
+   arp:{step:0},game:{step:0},directOwned:new Map(),
+   play:()=>{},stop:()=>{},silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
    getArpKeyVisual:()=>({show(){},clear(){}}),gameEnabled:()=>gameOn,arpEnabled:()=>true,
-   activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.activeNotes().sort((a,b)=>a-b),latchOn:()=>false,
+   activeNotes:()=>transport.activeNotes(),latchOn:()=>false,
    isSeqPreview:()=>false,setSeqPreview(){},getActiveSeqStep:()=>-1,setActiveSeqStep(){},
-   performanceArp:{set(){}},transport,tempoClock,workletGenerators,...clock
+   performanceArp:{set(){}},transport,tempoClock,workletGenerators:arps.workletGenerators,...clock
   });
  }finally{restoreDocument()}
- return {api,clock,plays,transport};
+ return {api,clock,arps,transport};
 }
 
 test('arps: both clocks take the clock tempo with Sync on, are followed, and are released on stop',()=>{
  const tempoClock=fakeTempoClock(rate=>STEP_127_5*4/rate);
- const {api,clock}=mountArps({transportPatch:{masterBpm:90,arp:{rate:2,sync:true},game:{rate:4}},tempoClock});
- clock.delays.length=0;
+ const {api,arps}=mountArps({transportPatch:{masterBpm:90,arp:{rate:2,sync:true},game:{rate:4}},tempoClock});
  api.restartGenerators();
- assert.deepEqual(clock.delays.slice(0,2).map(ms=>Math.round(ms*1000)/1000),[235.294,117.647]);
+ const [run]=arps.runs();
+ assert.deepEqual([run.rootStepMs,run.gameStepMs].map(ms=>Math.round(ms*1000)/1000),[235.294,117.647]);
  assert.deepEqual(tempoClock.calls.filter(call=>call[0]==='follow'),[['follow','arp',2,true],['follow','game',4,true]]);
  api.stopGenerators();
  const released=tempoClock.calls.filter(call=>call[0]==='release').map(call=>call[1]);
@@ -157,61 +158,57 @@ test('arps: both clocks take the clock tempo with Sync on, are followed, and are
 
  const own=fakeTempoClock(()=>100);
  const local=mountArps({transportPatch:{masterBpm:90,arp:{rate:2,sync:false,localBpm:60},game:{rate:4}},tempoClock:own});
- local.clock.delays.length=0;
  local.api.restartGenerators();
- assert.deepEqual(local.clock.delays.slice(0,2),[500,250],'local 60 BPM');
+ const [localRun]=local.arps.runs();
+ assert.deepEqual([localRun.rootStepMs,localRun.gameStepMs],[undefined,undefined],'the worklet uses the local 60 BPM');
+ assert.equal(local.api.generatorGrid().ms,250);
  assert.equal(own.calls.some(call=>call[0]==='follow'),false);
 });
 
 test('arps: restartGenerators({delayMs}) puts the first steps that far away',()=>{
- const {api,clock,plays}=mountArps({tempoClock:fakeTempoClock(()=>null)});
+ const {api,arps}=mountArps({tempoClock:fakeTempoClock(()=>null)});
  api.restartGenerators({delayMs:40});
- assert.equal(plays.length,0);
- clock.advance(40);
- assert.ok(plays.length>=1&&plays.every(([,at])=>at===40));
+ assert.equal(arps.runs()[0].delayMs,40);
+ assert.deepEqual(api.generatorGrid().peek(),{n:0,at:40});
 });
 
-/** mountArps() in worklet mode; report(clock, n) is the worklet's report of a step it just played. */
-function mountWorkletArps(options){
- const sent=[];
- const workletGenerators={leadMs:50,active:()=>true,run:message=>{sent.push(['run',message]);return 1},
-  sync:message=>sent.push(['sync',message]),stop(){},pageTimeOf:frame=>frame};
- const arps=mountArps({...options,workletGenerators});
- sent.length=0;
- arps.api.restartGenerators();
- const report=(clock,n)=>arps.api.applyWorkletReport({steps:[{run:1,clock,n,frame:arps.clock.now(),highlight:{},
+/** mountArps(), started; report(clock, n) is the worklet's report of a step it just played. */
+function startArps(options){
+ const mounted=mountArps(options);
+ mounted.api.restartGenerators();
+ const report=(clock,n)=>mounted.api.applyWorkletReport({steps:[{run:1,clock,n,frame:mounted.clock.now(),highlight:{},
   status:{type:clock,index:0,note:60,root:60,count:1},stepIndex:0}]});
- return {...arps,report,run:sent[0][1],syncs:()=>sent.filter(([kind])=>kind==='sync').map(([,message])=>message)};
+ return {...mounted,report,run:mounted.arps.runs()[0],syncs:()=>mounted.arps.syncs().map(({action:_action,at:_at,...message})=>message)};
 }
 
-test('arps in worklet mode: at the clock tempo each reported step sends one sync with the step length',()=>{
- const {clock,report,run,syncs}=mountWorkletArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock(rate=>500/rate)});
+test('arps: at the clock tempo each reported step sends one sync with the step length',()=>{
+ const {clock,report,run,syncs}=startArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock(rate=>500/rate)});
  assert.deepEqual([run.rootStepMs,run.gameStepMs],[250,125]);
  clock.advance(5);report('root',0);report('game',0);
  clock.advance(125);report('game',1);
  assert.deepEqual(syncs(),[{clock:'root',n:1,delayMs:245,stepMs:250},{clock:'game',n:1,delayMs:120,stepMs:125},{clock:'game',n:2,delayMs:120,stepMs:125}]);
 });
 
-test('arps in worklet mode: at the internal tempo the worklet leads, and nothing is sent',()=>{
- const {clock,report,run,syncs}=mountWorkletArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock()});
- assert.deepEqual(Object.keys(run),['rootOn','gameOn','seqPreview','delayMs']);
+test('arps: at the internal tempo the worklet leads, and nothing is sent',()=>{
+ const {clock,report,run,syncs}=startArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock:fakeTempoClock()});
+ assert.deepEqual([run.rootStepMs,run.gameStepMs],[undefined,undefined]);
  for(let n=0;n<8;n++){report('game',n);clock.advance(140)}
  assert.deepEqual(syncs(),[]);
 });
 
-test('arps in worklet mode: a retimed MIDI clock reaches the worklet with the next reported step',()=>{
+test('arps: a retimed MIDI clock reaches the worklet with the next reported step',()=>{
  const tempoClock=fakeTempoClock(rate=>500/rate);
  let grid=null;
  tempoClock.follow=(key,followed)=>{if(key==='game')grid=followed};
- const {clock,report,syncs}=mountWorkletArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock});
+ const {clock,report,syncs}=startArps({transportPatch:{arp:{rate:2,sync:true},game:{rate:4}},tempoClock});
  clock.advance(125);
  grid.retime({ms:100,firstAt:40});
  report('game',1);
  assert.deepEqual(syncs(),[{clock:'game',n:1,delayMs:15,stepMs:100}]);
 });
 
-test('Root Arp alone in worklet mode takes the clock tempo',()=>{
- const {report,run,syncs}=mountWorkletArps({gameOn:false,transportPatch:{arp:{rate:2,sync:true}},tempoClock:fakeTempoClock(rate=>500/rate)});
+test('Root Arp alone takes the clock tempo',()=>{
+ const {report,run,syncs}=startArps({gameOn:false,transportPatch:{arp:{rate:2,sync:true}},tempoClock:fakeTempoClock(rate=>500/rate)});
  assert.equal(run.rootStepMs,250);
  report('root',0);
  assert.deepEqual(syncs().map(message=>[message.clock,message.stepMs]),[['root',250]]);

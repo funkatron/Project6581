@@ -113,6 +113,7 @@ When `voice.pitchEnvelope.enabled` is true, `UnisonSidController` invokes workle
 | Keyboard, multi-touch allocation, arpeggiators, latch, layer routing, stop-all | Partially automated; device QA pending |
 | iPad Safari unlock, lifecycle, worklet performance | Device QA ([ipad-safari-qa.md](ipad-safari-qa.md)) |
 | Explicit labeled fallback synth | **Intentionally not implemented** |
+| Arps when the sequencer modules do not load | Silent, with a message in the status line and the way to fix it. Drums and keys play (`scripts/browser-smoke.mjs`) |
 | GitHub Pages deployment vs CI | Separate manual verification |
 
 Automated coverage mapping: [ipad-safari-automation-map.md](ipad-safari-automation-map.md).

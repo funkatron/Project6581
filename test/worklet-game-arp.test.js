@@ -1,54 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mountPerformance} from '../src/performance-play.js';
 import {createWorkletGameArp} from '../src/worklet-game-arp.js';
 import {createTransportState,arpStepMs,gameStepMs} from '../src/transport-state.js';
 import {defaultSequence,sequenceForStyle} from '../src/game-step-sequencer.js';
-import {fakeDom,installFakeDocument,fakeClock} from './fixtures/fake-dom.mjs';
 
 const RATE=48000;
-const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-
-/**
- * The page's Root Arp + Game Arp (performance-play.js) on a fake clock. Gate
- * timers (global setTimeout) run on the same clock, so every play()/stop()
- * call is recorded with its time in ms.
- */
-function runPage({transport,sequence,game=true,root=false,preview=false,octave=3,ms,changes=[]}){
- const restoreDocument=installFakeDocument();
- const clock=fakeClock();
- const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
- globalThis.setTimeout=(fn,delay)=>clock.setTimer(fn,delay);
- globalThis.clearTimeout=id=>clock.clearTimer(id);
- const calls=[];
- try{
-  const {$}=fakeDom({gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}});
-  let activeSeqStep=-1;
-  const resolve=note=>transport.resolveNote(note);
-  const api=mountPerformance({
-   $,names:NAMES,keyboardState:{octave},
-   arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},
-   directOwned:new Map(),performanceNote:resolve,
-   play:(note,source)=>calls.push(['on',note,source,clock.now()]),
-   stop:(note,source)=>calls.push(['off',note,source,clock.now()]),
-   silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
-   getArpKeyVisual:()=>({show:()=>{},clear:()=>{}}),
-   gameEnabled:()=>game,arpEnabled:()=>root,
-   activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.arpNotes(),
-   latchOn:()=>false,isSeqPreview:()=>preview,setSeqPreview:()=>{},
-   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
-   performanceArp:{set:()=>{}},transport,...clock
-  });
-  transport.setSequence(sequence);api.renderSequenceSteps();
-  api.restartGenerators();
-  let at=0;
-  for(const [time,change] of changes){clock.advance(time-at);at=time;change()}
-  clock.advance(ms-at);
- }finally{
-  Object.assign(globalThis,saved);restoreDocument();
- }
- return calls;
-}
 
 /**
  * The worklet player on audio frames: Root steps and Game steps on one frame
@@ -74,10 +30,11 @@ function runWorklet({transport,game=true,root=false,preview=false,octave=3,ms,ch
   const gateAt=player.nextGateAt();
   if(gateAt!==null&&gateAt<=Math.min(next,end)){record(player.releaseDue(gateAt));continue}
   if(next>end)break;
-  // A change at the same time as a step lands after it (the page's clock.advance order).
+  // A change at the same time as a step lands after it.
   if(nextChange<Math.min(nextGame,nextRoot)){pendingChanges.shift()[1]();continue}
   if(next===nextRoot){
-   player.rootStep({notes:transport.arpNotes(),pattern:state().arp.pattern,phraseLength:transport.sequence.length,resolve});
+   player.rootStep({notes:transport.arpNotes(),pattern:state().arp.pattern,phraseLength:transport.sequence.length,
+    gameTrigger:state().arp.gameTrigger,resolve});
    rootN++;continue;
   }
   const result=player.gameStep({frame:next,stepFrames:gameMs*RATE/1000,arpEnabled:root,
@@ -90,20 +47,20 @@ function runWorklet({transport,game=true,root=false,preview=false,octave=3,ms,ch
  return calls;
 }
 
-function assertParity(options){
- const page=runPage({...options,transport:options.transport()});
- const pageTransport=options.transport();
- pageTransport.setSequence(options.sequence);
- const worklet=runWorklet({...options,transport:pageTransport});
- assert.ok(page.length>=4,'the page played something: '+page.length);
- assert.equal(worklet.length,page.length,'same number of note calls');
- page.forEach((call,i)=>{
-  const [type,note,source,at]=worklet[i];
-  assert.deepEqual([type,note,source],call.slice(0,3),'call '+i+' at '+call[3]+' ms');
-  // Frames round each time to 1/48 ms.
-  assert.ok(Math.abs(at-call[3])<=0.03,'call '+i+': page '+call[3]+' ms, worklet '+at+' ms');
- });
- return page;
+/** Written-out calls, one per word: +60@125 is a note-on for note 60 at 125 ms, -60@250 its note-off. */
+const written=calls=>calls.map(([type,note,,ms])=>(type==='on'?'+':'-')+note+'@'+Number(ms.toFixed(2)));
+
+/** The player gives `expected` (written-out calls), each within a frame of its time. */
+function assertPlays({transport:make,changes=()=>[],...options},expected){
+ const transport=make();
+ transport.setSequence(options.sequence);
+ const calls=runWorklet({...options,transport,changes:changes(transport)});
+
+ const words=expected.split(' '),played=written(calls);
+ const split=word=>word.split('@');
+ assert.deepEqual(played.map(word=>split(word)[0]),words.map(word=>split(word)[0]));
+ words.forEach((word,i)=>assert.ok(Math.abs(split(word)[1]-split(played[i])[1])<=0.03,'call '+i+': '+word+', played '+played[i]));
+ assert.ok(calls.every(([,,source])=>source==='game'),'the Root Arp itself makes no sound');
 }
 
 const transportWith=(patch,held=[60])=>()=>{
@@ -112,8 +69,9 @@ const transportWith=(patch,held=[60])=>()=>{
  return transport;
 };
 
-test('built-in Action phrase on a held note matches the page, note for note',()=>{
- assertParity({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence:sequenceForStyle('action'),ms:4000});
+test('built-in Action phrase on a held note',()=>{
+ assertPlays({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence:sequenceForStyle('action'),ms:990},
+  '+60@0 -60@125 +72@125 -72@250 +67@250 -67@375 +72@375 -72@500 +60@500 -60@625 +67@625 -67@750 +72@750 -72@875 +79@875');
 });
 
 test('custom phrase: rests, 25–100 % lengths, 8 steps, scale lock, an uneven tempo',()=>{
@@ -121,38 +79,62 @@ test('custom phrase: rests, 25–100 % lengths, 8 steps, scale lock, an uneven t
  sequence.length=8;
  const offsets=[0,3,7,-5,12,0,5,24],durations=[25,50,75,100,40,90,60,35];
  sequence.steps=sequence.steps.map((step,i)=>i<8?{offset:offsets[i],gate:i!==3&&i!==6,duration:durations[i]}:step);
- const calls=assertParity({transport:transportWith({masterBpm:133,game:{rate:4},scale:{id:'minor',tonic:2,lock:true}},[62]),sequence,ms:5000});
- assert.ok(calls.some(([type])=>type==='off'),'gate-offs exercised');
+ assertPlays({transport:transportWith({masterBpm:133,game:{rate:4},scale:{id:'minor',tonic:2,lock:true}},[62]),sequence,ms:1000},
+  '+62@0 -62@28.2 +65@112.78 -65@169.17 +69@225.56 -69@310.15 +74@451.13 -74@496.24 +62@563.91 -62@665.41 +86@789.47 -86@828.95 +62@902.26 -62@930.45');
 });
 
-test('Root Arp on: it picks the root silently and the phrase changes root on its boundary',()=>{
- const calls=assertParity({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up'},game:{rate:4}},[48,55,60]),
-  sequence:sequenceForStyle('adventure'),root:true,ms:8000});
- const roots=new Set(calls.filter(([type])=>type==='on').map(([,note])=>note));
- assert.ok(roots.size>4,'several roots heard');
- assert.ok(calls.every(([,,source])=>source==='game'),'the Root Arp itself makes no sound');
+test('Root Arp on: it picks the root silently, and the phrase follows it',()=>{
+ assertPlays({transport:transportWith({masterBpm:120,arp:{rate:2,pattern:'up'},game:{rate:4}},[48,55,60]),
+  sequence:sequenceForStyle('adventure'),root:true,ms:990},
+  '+48@0 -48@125 +51@125 -51@250 +55@250 -55@375 +58@375 -58@500 +60@500 -60@625 +63@625 -63@750 +48@750 -48@875 +51@875');
 });
 
-test('Root at 1/2 and an 8-step phrase at 1/16: a new root every phrase',()=>{
+test('Root at 1/4 and a 4-step phrase at 1/16: a new root every phrase',()=>{
  const sequence=defaultSequence();
- sequence.length=8;
- assertParity({transport:transportWith({masterBpm:110,arp:{rate:0.5,pattern:'updown'},game:{rate:4}},[45,52,57,60]),sequence,root:true,ms:9000});
+ sequence.length=4;
+ assertPlays({transport:transportWith({masterBpm:110,arp:{rate:1,pattern:'updown'},game:{rate:4}},[45,52,57,60]),sequence,root:true,ms:1080},
+  '+45@0 -45@102.27 +45@136.36 -45@238.64 +45@272.73 -45@375 +45@409.09 -45@511.36 +52@545.45 -52@647.73 +52@681.82 -52@784.09 +52@818.18 -52@920.45 +52@954.55 -52@1056.82');
 });
 
 test('preview with no keys plays from the keyboard octave',()=>{
- assertParity({transport:transportWith({masterBpm:126,game:{rate:2}},[]),sequence:sequenceForStyle('arcade'),preview:true,octave:4,ms:4000});
+ assertPlays({transport:transportWith({masterBpm:126,game:{rate:2}},[]),sequence:sequenceForStyle('arcade'),preview:true,octave:4,ms:1400},
+  '+60@0 -60@238.1 +72@238.1 -72@476.19 +60@476.19 -60@714.29 +67@714.29 -67@952.38 +72@952.38 -72@1190.48 +67@1190.48');
 });
 
-test('held notes change mid-run; releasing everything stops the Game Arp like the page',()=>{
- const changes=transport=>[[1010,()=>transport.set({notes:{held:[64]}})],[2333,()=>transport.set({notes:{held:[67,72]}})],[3500,()=>transport.set({notes:{held:[]}})]];
- const page=(()=>{const t=transportWith({masterBpm:120,game:{rate:4}})();t.setSequence(sequenceForStyle('action'));return runPage({transport:t,sequence:sequenceForStyle('action'),ms:5000,changes:changes(t)})})();
- const t2=transportWith({masterBpm:120,game:{rate:4}})();t2.setSequence(sequenceForStyle('action'));
- const worklet=runWorklet({transport:t2,ms:5000,changes:changes(t2)});
- assert.deepEqual(worklet.map(c=>c.slice(0,3)),page.map(c=>c.slice(0,3)));
- worklet.forEach((c,i)=>assert.ok(Math.abs(c[3]-page[i][3])<=0.03,'call '+i));
- const last=page.at(-1);
- assert.equal(last[0],'off','the last note is released');
- assert.ok(page.every(c=>c[3]<=3500+125),'nothing plays after the keys are released');
+test('held notes change mid-run; releasing everything stops the Game Arp',()=>{
+ assertPlays({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence:sequenceForStyle('action'),ms:1500,
+  changes:t=>[[260,()=>t.set({notes:{held:[64]}})],[583,()=>t.set({notes:{held:[67,72]}})],[830,()=>t.set({notes:{held:[]}})]]},
+  '+60@0 -60@125 +72@125 -72@250 +67@250 -67@375 +76@375 -76@500 +64@500 -64@625 +79@625 -79@750 +84@750 -84@875');
+});
+
+/** One Game Arp step of a phrase on a held C4, at `frame`. */
+function gameStepAt(player,sequence,frame,{stepFrames=6000,resolve=note=>note}={}){
+ return player.gameStep({frame,stepFrames,arpEnabled:false,heldNotes:[60],seqPreview:false,previewRootMidi:48,sequence,resolve});
+}
+
+test('a very short gate at a high rate is not lengthened',()=>{
+ const sequence=defaultSequence();
+ sequence.steps[0]={offset:0,gate:true,duration:25};
+ assert.equal(gameStepAt(createWorkletGameArp({sampleRate:RATE}),sequence,0,{stepFrames:375}).gateAt,94,'a quarter of 7.8 ms');
+});
+
+test('a gate left over from the step before does not cut the next note',()=>{
+ const sequence=defaultSequence();
+ sequence.steps[0]={offset:0,gate:true,duration:50};
+ sequence.steps[1]={offset:2,gate:true,duration:100};
+ const player=createWorkletGameArp({sampleRate:RATE});
+ assert.equal(gameStepAt(player,sequence,0).gateAt,3000);
+ gameStepAt(player,sequence,2000);
+ assert.deepEqual(player.releaseDue(5000),[]);
+ assert.equal(player.gameClock.last,62);
+});
+
+test('with scale lock moving a short step, the gate releases the note that sounds',()=>{
+ const sequence=defaultSequence();
+ sequence.steps[0]={offset:1,gate:true,duration:50};
+ const player=createWorkletGameArp({sampleRate:RATE});
+ gameStepAt(player,sequence,0,{resolve:note=>note===61?60:note});
+ assert.deepEqual(player.releaseDue(3000).map(event=>[event.type,event.note]),[['off',60]]);
 });
 
 test('stop() releases the sounding note; reset() starts both clocks over',()=>{

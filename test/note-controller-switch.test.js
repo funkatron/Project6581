@@ -42,3 +42,16 @@ test('no switch: no Panic and nothing restarted',()=>{
  const {calls}=run({worklet:true,playing:{}});
  assert.deepEqual(calls,[]);
 });
+
+test('arps asked for while the engine starts play when the worklet reports in, once',()=>{
+ const from=source.indexOf('function playWaitingArps(){');
+ const waiting=source.slice(from,source.indexOf('\n}\n',from)+2);
+ const restarts=(playing,running)=>{
+  const calls=[];
+  vm.runInNewContext(waiting+'\nplayWaitingArps();',{arpsPlaying:()=>playing,workletRunning:()=>running,restartGenerators:options=>calls.push({...options})});
+  return calls;
+ };
+ assert.deepEqual(restarts(true,false),[{keepStep:true}]);
+ assert.deepEqual(restarts(true,true),[],'already playing, for example resumed by the switch');
+ assert.deepEqual(restarts(false,false),[],'the key was let go before');
+});

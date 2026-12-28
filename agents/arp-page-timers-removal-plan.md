@@ -1,6 +1,6 @@
 # Remove the page's arp timers (G5c)
 
-Status: **approved by Edward, 2026-12-28. Steps 1 and 2 are built; steps 3 to 5 are open.** Step 3 waits for his iPad check of the first two. Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
+Status: **approved by Edward, 2026-12-28. Steps 1 and 2 are in 0.200.4; steps 3 and 4 are built in 0.201.0; step 5, his iPad check, is open.** Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
 
 ## Goal
 
@@ -182,7 +182,7 @@ The page's player still exists after this step and still plays when the modules 
 6. **When the audio thread cannot play.** `workletGenerators.active()` becomes `unavailable()`: null, or the reason from `arpsPageClockReason()`, or `'starting'` without `sidAudio` or before the worklet writes the notes.
    - `restartGenerators()`, after releasing the direct notes: with a reason, start nothing, set `$('arpStatus').dataset.unavailable=reason`, call the new option `onUnavailable(reason)` and return. A run that starts removes the attribute.
    - **`'starting'`**: no message. In the `sequencer-support` handler of `src/sid-studio.js`, after `selectNoteController()`: `if(arpsPlaying()&&!workletRunning())restartGenerators({keepStep:true})`. So a key held, or Preview pressed, before the engine is ready starts then.
-   - **Any other reason**: `announceStatus()` once per engine start. `#arpStatus` is hidden in the current interface, so the status bar has to say it. Suggested text: "Arps can't play: part of the audio engine did not load. Open Diagnostics and press Restart engine." Keep it beside the other strings of the module.
+   - **Any other reason**: `announceStatus()`, not again while it still shows (10 s). Built so in place of "once per engine start": after the message has gone, the next silent key would have no explanation. `#arpStatus` is hidden in the current interface, so the status bar has to say it. Suggested text: "Arps can't play: part of the audio engine did not load. Open Diagnostics and press Restart engine." Keep it beside the other strings of the module.
    - Rename in `src/worklet-clock.js`: `arpsPageClockReason` → `arpsUnavailableReason`. `drumsPageClockReason` keeps its name; the drums still have a page clock.
    - Trace: `traceStudio('page-clock-fallback',{reason})` becomes `traceStudio('sequencer-modules-unavailable',{reason})`.
 7. **`src/audio-timing-panel.js`** `formatWorkletGameArp()`: without the audio clock, "Arp timing: not available" and the reason, not "page timer".
