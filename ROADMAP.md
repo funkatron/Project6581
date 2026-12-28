@@ -224,7 +224,7 @@ SID playback + highlighted keyboard keys
 
 **Goal (owner, 2026-12-27):** The audio clock runs the drums, the Game Arp and the Root Arp, with no settings to choose. Today the Root Arp's own notes still come from a page timer. Plan: [agents/root-arp-worklet-plan.md](agents/root-arp-worklet-plan.md).
 
-- [ ] Plan approved.
+- [x] Plan approved (owner, 2026-12-27): without drums, the first note sounds at once for both arps.
 - [ ] Root Arp alone plays on the audio clock, chords included; the two clock settings are gone.
 - [ ] Checked on the iPad.
 - [ ] Later (G5c): remove the page's arp timers.

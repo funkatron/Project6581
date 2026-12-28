@@ -1,6 +1,6 @@
 # Root Arp on the audio clock (G5b)
 
-Status: **plan, waiting for Edward's OK (2026-12-27).** No code yet. Read against 0.199.0.
+Status: **approved by Edward, 2026-12-27.** Read against 0.199.0.
 
 ## Goal
 
@@ -19,7 +19,7 @@ The switches that choose a clock go away in the same pull request: the audio clo
 
 | # | Decision | Why |
 | --- | --- | --- |
-| 1 | **For Edward.** Without drums, the first note plays as soon as the run reaches the worklet, for both arps. With drums running, the first step still waits for a drum step at least 50 ms away | See "First note" |
+| 1 | Without drums, the first note plays as soon as the run reaches the worklet, for both arps (Edward, 2026-12-27). With drums running, the first step still waits for a drum step at least 50 ms away | See "First note" |
 | 2 | The worklet works out the chord itself, from mirrored keys and scale plus the chord settings sent with the run | It can never lag behind the keys, and G5c needs no page for it |
 | 3 | "A worklet run is on" is held in one place, `performance-play.js`, not on `game` | A Root-only run has no Game Arp |
 | 4 | A note is released by who owns it, not by the route or scale at that moment | Fixes two stuck-note faults, see "Found while planning" |
@@ -40,8 +40,6 @@ Measured 2026-12-27 with the Game Arp's worklet run, 15 starts each. The figure 
 - The lead does matter with drums on: it lets the first note land exactly with a drum hit. So it stays there.
 - With drums on, a key pressed less than 50 ms before a drum step waits for the next one. Root Arp catches that step today; the Game Arp already waits.
 - Without a lead, dragging BPM restarts the Game Arp audibly on each move, as Root Arp does today.
-
-**If Edward prefers 50 ms:** in step 2, use `?? leadMs` in place of `?? 0`. Nothing else changes.
 
 ## How it works
 
