@@ -25,8 +25,8 @@ const args=process.argv.slice(2);
 const port=Number(args[args.indexOf('--port')+1])||8793;
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml'};
 // Every optional part, as the guard names it (src/sid-studio.js and src/studio-bootstrap.js).
-const PARTS=['Diagnostics','Master meter','Editor tabs','Help','Help buttons','Chord panel',
- 'Drum kit library','Drum sound panels','Drum pattern','Drum meters','Generator buttons',
+const PARTS=['Diagnostics','Editor tabs','Help','Help buttons','Chord panel',
+ 'Drum kit library','Drum sound panels','Drum pattern','Generator buttons',
  'Groove library','Prefs dialog','MIDI','Preset library',
  'UI v2 shell','SYNTH page','SEQ page','DRUMS page','Drum pads','FX page'];
 const slug=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');

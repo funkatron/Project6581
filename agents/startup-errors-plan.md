@@ -21,13 +21,11 @@ Already safe (no change needed): stored drum kits, grooves, presets, drafts and 
 | Part | Mount | Stub methods |
 | --- | --- | --- |
 | Diagnostics | `mountDiagnosticsPanel` | `afterNoteEvent`, `isVisible`→false, `refresh` |
-| Master meter | `mountMasterLoudnessMeter` | `update` |
 | Help | `mountHelpDialog`, `mountHelpTriggers` | `openHelp` |
 | Editor tabs | `mountEditorTabs` | none |
 | Chord UI | `mountKeyboardChordUi` | a function that does nothing |
 | Drum kit library | `mountDrumKitLibrary` | none |
 | Drum voice panels | `mountDrumSlotVoicePanels` | `render` |
-| Drum bus meters | `mountDrumBusMeters` | `update` |
 | Generator LEDs | `mountGeneratorLeds` | none |
 | Groove library | `mountDrumGrooveLibrary` | none |
 | Prefs dialog and audio prefs | `mountPreferencesDialog`, `mountAudioOutputPref`, `mountAudioBufferPref`, `mountAudioSampleRatePref`, `mountFxDcBlockPref`, `mountReleaseSilencePref`, `mountWorkletDrumTimingPref`, `mountWorkletGameArpTimingPref` | each pref returns its default (for example `latencyHint`→'interactive', `enabled`→the markup default) |
