@@ -1,5 +1,4 @@
 import {needsAudioResume} from './sid-note-gate.js?v=__BUILD_ID__';
-import {selectRoot} from './arp-composition.js?v=__BUILD_ID__';
 import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 
 // Physical keys and the on-screen keyboard. The studio still owns play(), stop(),
@@ -10,11 +9,11 @@ import {clampVelocity,FULL_VELOCITY} from './velocity-curve.js?v=__BUILD_ID__';
 // them. The pitch is kept because the scale can change while a key is down.
 export function createKeyGesture({
   audioTiming,sidEventLog,getSidContext,sidMusicalInputBlocked,armSidResume,hasController,countKeyPress,
-  activeNotes,arp,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
-  gameRestart,arpStopVoice,arpNotes,isSeqPreview,performanceNote,$,transport,
-  // While the audio clock plays the arps, the worklet holds the Root Arp root and re-picks it there.
+  activeNotes,gameEnabled,arpEnabled,latchOn,directOwned,play,stop,restartGenerators,stopGenerators,
+  isSeqPreview,performanceNote,$,transport,
+  // The worklet holds the Root Arp root, and re-picks it there when its key is let go.
   // generatorsRunning: an arp clock runs, so a new key joins it instead of restarting it.
-  generatorsRunning=()=>false,workletRunning=()=>false,releaseWorkletRoot=null,syncChord=()=>false,chordNotes=()=>null
+  generatorsRunning=()=>false,workletRunning=()=>false,releaseWorkletRoot=null,syncChord=()=>false
 }){
  if(!transport)throw new TypeError('createKeyGesture requires transport');
  if(!latchOn)latchOn=()=>transport.arp.latch;
@@ -86,14 +85,8 @@ export function createKeyGesture({
   if(!transport.held.length&&(!latchOn()||!transport.latched.length)&&!isSeqPreview()){
    stopGenerators();$('arpStatus').textContent='No notes held';return;
   }
-  // Game Arp keeps its clock while the held set changes; gameTick() picks up the new root.
-  if(arpEnabled()&&!latchOn()&&workletRunning()&&releaseWorkletRoot){releaseWorkletRoot(note);return}
-  if(arpEnabled()&&!latchOn()&&chordNotes()===null&&arp.root===note){
-   // Keep the root valid, without firing an extra off-grid arpeggio note.
-   const notes=arpNotes();
-   arp.root=notes.length?selectRoot(notes,transport.arp.pattern,arp.step):null;
-   if(!gameEnabled())arpStopVoice();
-  }
+  // The arps keep their clocks while the held set changes; their next steps use the keys still held.
+  if(arpEnabled()&&!latchOn()&&workletRunning())releaseWorkletRoot?.(note);
  }
  return {flushQueuedKeys,clearQueuedKeys:()=>{queuedKeyNotes=[];queuedVelocity.clear()},beginKey,keyDown,keyUp};
 }

@@ -5,6 +5,7 @@ import {mountPerformance} from '../src/performance-play.js';
 import {mountDrumPerformance} from '../src/drum-performance.js';
 import {createTransportState,phaseLocked} from '../src/transport-state.js';
 import {sequenceForStyle} from '../src/game-step-sequencer.js';
+import {fakeArpWorklet} from './fixtures/fake-arp-worklet.mjs';
 import {fakeDom,installFakeDocument,fakeClock} from './fixtures/fake-dom.mjs';
 
 const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -35,29 +36,25 @@ test('phaseLocked only when the drums and the arps both follow the master BPM',(
 });
 
 /** Both real modules on one fake clock, wired as in sid-studio.js. */
-function rig({patch={},held=[],root=false,gameOn=true,worklet=null,shadow=undefined}={}){
+function rig({patch={},held=[],root=false,gameOn=true,shadow=undefined}={}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
- const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
- globalThis.setTimeout=(fn,delay)=>clock.setTimer(fn,delay);
- globalThis.clearTimeout=id=>clock.clearTimer(id);
  const transport=createTransportState();
  transport.set({masterBpm:120,game:{rate:4},drum:{rate:4},...patch,notes:{held}});
  const {$}=fakeDom({gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}});
- const notes=[],drumSteps=[];
+ const drumSteps=[],arps=fakeArpWorklet(clock);
  const drum={step:0,timer:null,running:false,worklet:false};
  let drumApi=null,activeSeqStep=-1;
  const perf=mountPerformance({
   $,names:NAMES,keyboardState:{octave:3},
-  arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},
-  directOwned:new Map(),
-  play:(note,source)=>notes.push([source,note,clock.now()]),stop:()=>{},
+  arp:{step:0},game:{step:0},
+  directOwned:new Map(),play(){},stop(){},
   silenceSidOutput(){},refreshPresetDirty(){},getArpKeyVisual:()=>({show(){},clear(){}}),
   gameEnabled:()=>gameOn,arpEnabled:()=>root,
-  activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.arpNotes(),
+  activeNotes:()=>transport.activeNotes(),
   latchOn:()=>false,isSeqPreview:()=>false,setSeqPreview(){},
   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
-  performanceArp:{set(){}},transport,workletGenerators:worklet,
+  performanceArp:{set(){}},transport,workletGenerators:arps.workletGenerators,
   drumGrid:()=>phaseLocked(transport.getState())?drumApi.drumGrid():null,
   ...clock
  });
@@ -68,49 +65,51 @@ function rig({patch={},held=[],root=false,gameOn=true,worklet=null,shadow=undefi
   shadow,workletDrums:()=>Boolean(shadow),onGridSync:()=>perf.syncToDrums(),
   ...clock
  });
- const done=()=>{Object.assign(globalThis,saved);restoreDocument()};
- return {clock,transport,perf,drumApi,notes,drumSteps,done};
+ return {clock,transport,perf,drumApi,arps,drumSteps,done:restoreDocument};
 }
 
-test('page timers: an arp started while the drums run waits for the next drum step',()=>{
- const r=rig();
- try{
-  r.drumApi.drumStart();
-  r.clock.advance(310);
-  r.transport.set({notes:{held:[60]}});r.perf.restartGenerators();
-  r.clock.advance(1000);
-  const times=r.notes.map(note=>note[2]);
-  assert.ok(times.length>=4,'the Game Arp played');
-  assert.equal(times[0],375,'first Game step on the next drum step');
-  for(const at of times)assert.equal(at%125,0,'Game step at '+at+' ms is on the drum grid');
-  assert.ok(times.every(at=>r.drumSteps.includes(at)),'every Game step coincides with a drum step');
- }finally{r.done()}
+const delays=r=>r.arps.runs().map(run=>run.delayMs);
+
+test('an arp started while the drums run starts on the first drum step at least the lead away',()=>{
+ for(const arp of [{},{root:true,gameOn:false}]){
+  const r=rig(arp);
+  try{
+   r.drumApi.drumStart();
+   r.clock.advance(310);
+   r.transport.set({notes:{held:[60]}});r.perf.restartGenerators();
+   r.clock.advance(30);
+   r.perf.restartGenerators();
+   assert.deepEqual(delays(r),[65,160],'310 → 375 ms (65 ≥ lead); 340 → 375 is under the lead, so 500');
+  }finally{r.done()}
+ }
 });
 
-test('page timers: drums on their own BPM are not locked',()=>{
- const r=rig({patch:{drum:{rate:4,sync:false,localBpm:120}}});
- try{
-  r.drumApi.drumStart();
-  r.clock.advance(310);
-  r.transport.set({notes:{held:[60]}});r.perf.restartGenerators();
-  r.clock.advance(10);
-  assert.equal(r.notes[0][2],310,'starts at once, as before');
- }finally{r.done()}
-});
-
-test('page timers: drums started while the Game Arp runs wait for its next step',()=>{
- const r=rig({held:[60],root:true});
+test('without drums, or with drums on their own BPM, an arp starts at once',()=>{
+ const r=rig({held:[60],patch:{drum:{rate:4,sync:false,localBpm:120}}});
  try{
   r.perf.restartGenerators();
-  r.clock.advance(190);
   r.drumApi.drumStart();
-  r.clock.advance(1000);
-  assert.equal(r.drumSteps[0],250);
-  for(const at of r.drumSteps)assert.equal(at%125,0,'drum step at '+at+' ms is on the Game grid');
+  r.clock.advance(310);
+  r.perf.restartGenerators();
+  assert.deepEqual(delays(r),[0,0]);
  }finally{r.done()}
 });
 
-test('page timers: a drum tempo restart follows the running arp grid',()=>{
+test('drums started while an arp runs wait for its next step, and stay on its grid',()=>{
+ for(const arp of [{},{root:true},{root:true,gameOn:false,patch:{arp:{rate:4}}}]){
+  const r=rig({held:[60],...arp});
+  try{
+   r.perf.restartGenerators();
+   r.clock.advance(190);
+   r.drumApi.drumStart();
+   r.clock.advance(1000);
+   assert.equal(r.drumSteps[0],250);
+   for(const at of r.drumSteps)assert.equal(at%125,0,'drum step at '+at+' ms is on the arp grid');
+  }finally{r.done()}
+ }
+});
+
+test('a drum tempo restart follows the running arp grid',()=>{
  const r=rig({held:[60]});
  try{
   r.perf.restartGenerators();
@@ -124,46 +123,11 @@ test('page timers: a drum tempo restart follows the running arp grid',()=>{
  }finally{r.done()}
 });
 
-test('worklet Game Arp: the run starts on the first drum step at least the lead away',()=>{
- const runs=[];
- const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){},pageTimeOf:()=>null};
- const r=rig({worklet});
- try{
-  r.drumApi.drumStart();
-  r.clock.advance(310);
-  r.transport.set({notes:{held:[60]}});r.perf.restartGenerators();
-  r.clock.advance(30);
-  r.perf.restartGenerators();
-  assert.deepEqual(runs,[65,160],'310 → 375 ms (65 ≥ lead); 340 → 375 is under the lead, so 500');
- }finally{r.done()}
-});
-
-test('Root Arp alone on the audio clock: drums started later land on its grid, and it waits for running drums',()=>{
- const runs=[];
- const worklet={leadMs:50,active:()=>true,run:({delayMs})=>{runs.push(delayMs);return runs.length},sync(){},stop(){},pageTimeOf:()=>null};
- const first=rig({held:[60],root:true,gameOn:false,worklet,patch:{arp:{rate:4}}});
- try{
-  first.perf.restartGenerators();
-  assert.equal(runs.at(-1),0,'no drums: at once');
-  first.clock.advance(190);
-  first.drumApi.drumStart();
-  first.clock.advance(500);
-  assert.equal(first.drumSteps[0],250);
- }finally{first.done()}
- const second=rig({held:[60],root:true,gameOn:false,worklet,patch:{arp:{rate:4}}});
- try{
-  second.drumApi.drumStart();
-  second.clock.advance(340);
-  second.perf.restartGenerators();
-  assert.equal(runs.at(-1),160,'the drum step at 375 ms is under 50 ms away, so the one at 500 ms');
- }finally{second.done()}
-});
-
 test('each drum step syncs the drums, then the arps, at the same moment; not when the drums keep their own tempo',()=>{
  const posted=[];
- const worklet={leadMs:50,active:()=>true,run:()=>1,sync:({clock})=>posted.push([clock,r.clock.now()]),stop(){},pageTimeOf:()=>null};
  const shadow={run(){},tick(){},stop(){},sync:()=>posted.push(['drums',r.clock.now()])};
- const r=rig({worklet,shadow,held:[60],root:true});
+ const r=rig({shadow,held:[60],root:true});
+ r.arps.workletGenerators.sync=({clock})=>posted.push([clock,r.clock.now()]);
  try{
   r.perf.restartGenerators();r.drumApi.drumStart();
   r.clock.advance(250);

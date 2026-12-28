@@ -5,10 +5,11 @@ import {mountDrumPerformance} from '../src/drum-performance.js';
 import {createKeyGesture} from '../src/keyboard-input.js';
 import {createTransportState} from '../src/transport-state.js';
 import {defaultSequence,sequenceForStyle} from '../src/game-step-sequencer.js';
+import {fakeArpWorklet} from './fixtures/fake-arp-worklet.mjs';
 import {fakeDom,installFakeDocument,recordTimers,fakeClock} from './fixtures/fake-dom.mjs';
 
-// Playback reads tempo, rates, Root Arp order, the Game Arp phrase, latch and held
-// notes from transport-state, not the DOM.
+// The arps' tempo and rates, the Game Arp phrase, latch and held notes come from
+// transport-state, not the DOM. What the arps play is tested in worklet-generators.test.js.
 // Each harness seeds the DOM with values that disagree with the transport, so a
 // stray DOM read fails the test.
 const MISLEADING_DOM={
@@ -17,27 +18,26 @@ const MISLEADING_DOM={
  gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}
 };
 
-function mountPlay({transportPatch={},held=[60,64,67],game=false,root=false,seq=defaultSequence(),latch=false,directOwned=new Map(),restart=true,dom={},keepMountedPhrase=false,performanceNote=note=>note}={}){
+function mountPlay({transportPatch={},held=[60,64,67],game=false,root=false,seq=defaultSequence(),latch=false,directOwned=new Map(),restart=true,preview=false,reason=()=>null,dom={},keepMountedPhrase=false,performanceNote=note=>note}={}){
  const restoreDocument=installFakeDocument();
  const timers=recordTimers();
  const clock=fakeClock();
  const {$}=fakeDom({...MISLEADING_DOM,...dom});
  const transport=createTransportState();
  transport.set({...transportPatch,arp:{...transportPatch.arp,latch},notes:{held}});
- const arpState={step:0,root:null,timer:null,last:null};
- const gameState={step:0,timer:null,last:null,gateTimer:null};
+ const arps=fakeArpWorklet(clock,{reason}),unavailable=[];
  const plays=[],stops=[],visual=[],arpSets=[];
- let seqPreview=false,activeSeqStep=-1,latchOn=latch;
+ let seqPreview=preview,activeSeqStep=-1,latchOn=latch;
  let api;
  try{
   api=mountPerformance({
    $,names:['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],keyboardState:{octave:3},
-   arp:arpState,game:gameState,directOwned,performanceNote,
+   arp:{step:0},game:{step:0},directOwned,performanceNote,
    play:(note,source)=>plays.push([note,source]),stop:(note,source)=>stops.push([note,source]),
    silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
    getArpKeyVisual:()=>({show:(note,kind)=>visual.push(['show',note,kind]),clear:kind=>visual.push(['clear',kind])}),
    gameEnabled:()=>game,arpEnabled:()=>root,
-   activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.activeNotes().sort((a,b)=>a-b),
+   activeNotes:()=>transport.activeNotes(),workletGenerators:arps.workletGenerators,onUnavailable:reason=>unavailable.push(reason),
    latchOn:()=>latchOn,
    isSeqPreview:()=>seqPreview,setSeqPreview:value=>{seqPreview=value},
    getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
@@ -51,53 +51,20 @@ function mountPlay({transportPatch={},held=[60,64,67],game=false,root=false,seq=
  }finally{
   timers.restore();restoreDocument();
  }
- return {api,timers,clock,plays,stops,visual,arpSets,arpState,gameState,transport,$,
+ return {api,clock,plays,stops,visual,arpSets,arps,unavailable,transport,$,
   setLatch:value=>{latchOn=value},isSeqPreview:()=>seqPreview};
 }
 
-test('Root Arp and Game Arp timers use independent transport rates',()=>{
- const {clock}=mountPlay({root:true,game:true,transportPatch:{masterBpm:120,arp:{rate:2,sync:true},game:{rate:4}}});
- assert.deepEqual(clock.delays,[250,125]);
+test('Root Arp and Game Arp keep independent transport rates',()=>{
+ const {api}=mountPlay({root:true,game:true,transportPatch:{masterBpm:120,arp:{rate:2,sync:true},game:{rate:4}}});
+ assert.equal(api.generatorGrid().ms,125,'the Game Arp');
+ api.applyWorkletReport({steps:[{run:1,clock:'game',stop:true}]});
+ assert.equal(api.generatorGrid().ms,250,'the Root Arp plays on');
 });
 
 test('arp clocks follow the local Arp BPM when Sync is off',()=>{
- const {clock}=mountPlay({root:true,transportPatch:{masterBpm:200,arp:{rate:1,sync:false,localBpm:60}}});
- assert.deepEqual(clock.delays,[1000]);
-});
-
-test('Root Arp order comes from the transport',()=>{
- const {plays}=mountPlay({root:true,held:[60,64,67],transportPatch:{arp:{pattern:'down'}}});
- assert.deepEqual(plays,[[67,'arp']]);
-});
-
-test('high-rate Game Arp gates have no artificial 20 ms minimum',()=>{
- const seq=defaultSequence();
- seq.steps[0]={...seq.steps[0],gate:true,duration:25};
- const {timers,plays}=mountPlay({game:true,seq,transportPatch:{masterBpm:240,arp:{sync:true},game:{rate:32}}});
- assert.equal(plays.length,1);
- assert.equal(timers.timeouts.length,1);
- assert.ok(Math.abs(timers.timeouts[0].ms-60000/240/32*0.25)<1e-9,'~1.95 ms quarter gate');
-});
-
-test('releasing the Root Arp root reselects with the transport order and adds no tick',()=>{
- const arp={step:0,root:67,timer:null,last:null};
- const transport=createTransportState();
- transport.set({arp:{pattern:'down'},notes:{held:[60,64,67]}});
- let restarts=0;
- const gesture=createKeyGesture({
-  audioTiming:{},sidEventLog:{enabled:false,add:()=>{}},
-  getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
-  armSidResume:()=>{},hasController:()=>true,countKeyPress:()=>{},
-  activeNotes:()=>transport.activeNotes(),arp,game:{step:0,timer:null,last:null,gateTimer:null},
-  gameEnabled:()=>false,arpEnabled:()=>true,latchOn:()=>false,directOwned:new Map(),
-  play:()=>{},stop:()=>{},restartGenerators:()=>{restarts++},stopGenerators:()=>{},
-  gameRestart:()=>{},arpStopVoice:()=>{},arpNotes:()=>transport.held,
-  isSeqPreview:()=>false,performanceNote:note=>note,
-  $:fakeDom(MISLEADING_DOM).$,transport
- });
- gesture.keyUp(67);
- assert.equal(arp.root,64);
- assert.equal(restarts,0);
+ const {api}=mountPlay({root:true,transportPatch:{masterBpm:200,arp:{rate:1,sync:false,localBpm:60}}});
+ assert.equal(api.generatorGrid().ms,1000);
 });
 
 test('drum clock uses transport rate and master BPM',()=>{
@@ -120,27 +87,6 @@ test('drum clock uses transport rate and master BPM',()=>{
 
 test('mountDrumPerformance requires a transport',()=>{
  assert.throws(()=>mountDrumPerformance({$:fakeDom().$,drum:{}}),/requires transport/);
-});
-
-test('Game trigger Phrase start: the Root Arp root changes only on a phrase boundary',()=>{
- const seq=defaultSequence();
- seq.length=4;
- seq.steps[0]={offset:12,gate:true,duration:100};
- const {plays,arpState,gameState,clock,transport}=mountPlay({root:true,game:true,held:[60,64],seq,transportPatch:{arp:{pattern:'up',gameTrigger:'phrase-start'}}});
- // First arp tick sets the root; the Game Arp voices root+12 on step 1.
- assert.equal(arpState.root,60);
- assert.deepEqual(plays,[[72,'game']]);
- const [arpStep]=clock.timerFns(); // the Root Arp clock starts first
- const saved=recordTimers();
- try{
-  clock.run(arpStep); // game.step 1: mid-phrase, root holds
-  assert.equal(arpState.root,60);
-  gameState.step=4;clock.run(arpStep); // phrase boundary: root follows the arp
-  assert.equal(arpState.root,60,'up order wraps back to 60 on the third tick');
-  gameState.step=8;clock.run(arpStep);
-  assert.equal(arpState.root,64);
- }finally{saved.restore()}
- assert.equal(transport.sequence.length,4);
 });
 
 test('step editor writes pitch, gate and length edits to the transport phrase',()=>{
@@ -210,17 +156,15 @@ test('Stop on the step sequencer clears held and latched notes',()=>{
 });
 
 test('latching key presses: first key of a new chord replaces the latched set',()=>{
- const arp={step:0,root:null,timer:null,last:null};
  const transport=createTransportState();
  transport.set({arp:{latch:true}});
  const gesture=createKeyGesture({
   audioTiming:{},sidEventLog:{enabled:false,add:()=>{}},
   getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
   armSidResume:()=>{},hasController:()=>false,countKeyPress:()=>{},
-  activeNotes:()=>transport.activeNotes(),arp,game:{step:0,timer:{},last:null,gateTimer:null},
+  activeNotes:()=>transport.activeNotes(),generatorsRunning:()=>true,
   gameEnabled:()=>false,arpEnabled:()=>true,latchOn:()=>transport.arp.latch,directOwned:new Map(),
   play:()=>{},stop:()=>{},restartGenerators:()=>{},stopGenerators:()=>{},
-  gameRestart:()=>{},arpStopVoice:()=>{},arpNotes:()=>transport.activeNotes(),
   isSeqPreview:()=>false,performanceNote:note=>note,$:fakeDom().$,transport
  });
  gesture.keyDown(60);gesture.keyDown(64);
@@ -246,36 +190,25 @@ test('mount loads the selected built-in Game Arp phrase into the transport',()=>
  assert.match($('seqStatus').textContent,/^Action · \d+-step phrase/);
 });
 
-test('Game Arp voices root + step offset; with Game on, Root Arp only picks the root',()=>{
- const seq=defaultSequence();
- seq.steps[0]={offset:7,gate:true,duration:100};
- const {plays,visual,arpState}=mountPlay({root:true,game:true,held:[60],seq});
- assert.equal(arpState.root,60);
- assert.equal(arpState.last,null,'Root Arp does not sound while Game Arp is on');
- assert.deepEqual(plays,[[67,'game']]);
- assert.deepEqual(visual.filter(v=>v[0]==='show'),[['show',60,'root'],['show',67,'game']]);
-});
-
 test('arpeggiator release paths remove the key highlight',()=>{
  const {api,visual}=mountPlay({root:true,game:true,held:[60]});
  visual.length=0;
- withTimers(()=>{api.gameStop();api.arpStopVoice()});
+ withTimers(()=>{api.gameStop();api.clearRootHighlight()});
  assert.deepEqual(visual,[['clear','game'],['clear','root']]);
 });
 
 test('direct polyphonic notes are released before an arpeggiator takes ownership',()=>{
  const directOwned=new Map([[60,60],[64,64]]);
- const {stops,plays}=mountPlay({root:true,held:[60,64],directOwned});
+ const {stops,plays,arps}=mountPlay({root:true,held:[60,64],directOwned});
  assert.deepEqual(stops.filter(([,source])=>source===undefined),[[60,undefined],[64,undefined]]);
  assert.equal(directOwned.size,0);
- assert.deepEqual(plays,[[60,'arp']]);
+ assert.deepEqual([plays,arps.runs().length],[[],1],'the audio thread plays');
 });
 
-test('with no notes and no preview, arps report it and start no clocks',()=>{
- const {timers,$,plays}=mountPlay({root:true,game:true,held:[]});
+test('with no notes and no preview, arps report it and start nothing',()=>{
+ const {api,$,arps}=mountPlay({root:true,game:true,held:[]});
  assert.equal($('arpStatus').textContent,'No notes held');
- assert.equal(timers.intervals.length,0);
- assert.deepEqual(plays,[]);
+ assert.deepEqual([arps.posted,api.generatorsRunning()],[[],false]);
 });
 
 test('step editor renders one pitch slider, one gate button and one length slider per step',()=>{
@@ -302,37 +235,18 @@ test('step editor renders one pitch slider, one gate button and one length slide
  assert.equal($('seqLength').value,'8');
 });
 
-test('a rest step sounds nothing and reports the rest',()=>{
- const seq=defaultSequence();
- seq.steps[0]={offset:0,gate:false,duration:75};
- const {plays,$}=mountPlay({game:true,held:[60],seq,dom:{gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}}});
- assert.deepEqual(plays,[]);
- assert.equal($('arpStatus').textContent,'Custom step 1 · rest');
-});
-
-test('a stale note gate does not cut the next step; the next tick cancels it',()=>{
- const seq=defaultSequence();
- seq.steps[0]={offset:0,gate:true,duration:50};
- seq.steps[1]={offset:2,gate:true,duration:100};
- const {timers,clock,stops,gameState}=mountPlay({game:true,held:[60],seq});
- const [gate]=timers.timeouts,[gameMs]=clock.delays;
- withTimers(()=>clock.run(gameMs));
- assert.equal(gameState.last,62);
- assert.equal(gameState.gateTimer,null,'a full-length step sets no gate timer');
- stops.length=0;
- gate.fn();
- assert.deepEqual(stops,[],'the old gate is ignored once the clock has moved');
- assert.equal(gameState.last,62);
+test('a reported rest shows as one',()=>{
+ const {api,$}=mountPlay({game:true,held:[60]});
+ api.applyWorkletReport({steps:[{run:1,clock:'game',n:0,frame:0,stepIndex:3,highlight:{game:null},status:{index:3,type:'rest',root:60}}]});
+ assert.match($('arpStatus').textContent,/4 · rest/);
 });
 
 test('Preview runs the phrase without held keys; Stop ends preview and turns Game off',()=>{
- const seq=defaultSequence();
- seq.steps[0]={offset:5,gate:true,duration:100};
- const {$,plays,arpSets,isSeqPreview,transport}=mountPlay({game:true,held:[],seq,restart:false});
+ const {$,arps,arpSets,isSeqPreview,transport}=mountPlay({game:true,held:[],restart:false});
  withTimers(()=>$('seqRun').dispatch('click'));
  assert.equal(isSeqPreview(),true);
  assert.equal($('gameArpStyle').value,'custom');
- assert.deepEqual(plays,[[48+5,'game']],'preview root is C of the keyboard octave');
+ assert.deepEqual(arps.runs().map(run=>[run.seqPreview,run.gameOn]),[[true,true]]);
  assert.equal($('seqRun').getAttribute('aria-pressed'),'true');
  transport.set({notes:{held:[60],latched:[60]}});
  withTimers(()=>$('seqStop').dispatch('click'));
@@ -356,52 +270,30 @@ test('drum clock triggers the hits in the transport grid',()=>{
  assert.deepEqual(hits,[['kick','ch'],['sn']]);
 });
 
-test('with scale lock remapping a short Game Arp step, the gate still releases it',()=>{
- const seq=defaultSequence();
- seq.steps[0]={offset:1,gate:true,duration:50}; // C# snaps to C
- const {timers,stops,gameState,visual}=mountPlay({game:true,held:[60],seq,performanceNote:note=>note===61?60:note});
- assert.equal(gameState.last,60);
- const [gate]=timers.timeouts;
- stops.length=0;visual.length=0;
- gate.fn();
- assert.deepEqual(stops,[[60,'game']]);
- assert.equal(gameState.last,null);
- assert.deepEqual(visual,[['clear','game']]);
+// ---- The audio thread cannot play the arps ----
+
+test('modules not loaded: an arp plays nothing and says why; with both arps off the keys play',()=>{
+ for(const arps of [{root:true},{game:true}]){
+  const page=mountPlay({...arps,held:[60],reason:()=>'not-loaded'});
+  assert.deepEqual([page.arps.posted,page.plays,page.api.generatorsRunning()],[[],[],false]);
+  assert.equal(page.$('arpStatus').dataset.unavailable,'not-loaded');
+  assert.deepEqual(page.unavailable,['not-loaded']);
+ }
+ const direct=mountPlay({held:[60],reason:()=>'not-loaded'});
+ assert.deepEqual([direct.plays,direct.unavailable],[[[60,undefined]],[]]);
+ assert.equal(direct.$('arpStatus').dataset.unavailable,undefined);
 });
 
-test('Game Arp stays in phase after a stall: the passed step is skipped, never played late in a burst',()=>{
- const seq=defaultSequence();
- seq.length=8;
- for(let i=0;i<8;i++)seq.steps[i]={offset:i,gate:true,duration:100};
- const {plays,clock,gameState}=mountPlay({game:true,held:[60],seq,transportPatch:{masterBpm:120,game:{rate:4}}});
- assert.deepEqual(clock.delays,[125]);
- withTimers(()=>{
-  clock.advance(130);              // phrase step 1 at 125
-  clock.stall(300);clock.advance(0); // busy until 430: step 2 (250) passed, step 3 (375) is due
-  clock.advance(200);              // steps 4 (500) and 5 (625) on the grid
- });
- assert.deepEqual(plays.filter(([,s])=>s==='game').map(([n])=>n-60),[0,1,3,4,5]);
- assert.equal(gameState.step,6);
+test('nothing held and no preview: nothing is said to be unavailable',()=>{
+ assert.deepEqual(mountPlay({root:true,held:[],reason:()=>'not-loaded'}).unavailable,[]);
 });
 
-test('Root Arp keeps its pattern position through a stall',()=>{
- const {plays,clock,arpState}=mountPlay({root:true,held:[60,62,64,65,67],transportPatch:{masterBpm:120,arp:{pattern:'up',rate:4,sync:true}}});
- assert.deepEqual(clock.delays,[125]);
- withTimers(()=>{
-  clock.advance(130);                // up: 60, 62
-  clock.stall(300);clock.advance(0);   // 64 (250) skipped; 65 (375) plays at 430
-  clock.advance(200);                // 67 (500), then 60 again (625)
- });
- assert.deepEqual(plays.filter(([,s])=>s==='arp').map(([n])=>n),[60,62,65,67,60]);
- assert.equal(arpState.step,6);
-});
-
-test('stopping the generators cancels both step clocks',()=>{
- const {api,clock,arpState,gameState}=mountPlay({root:true,game:true});
- assert.equal(clock.pending,2);
- assert.ok(arpState.timer&&gameState.timer,'running clocks read as truthy, as keyboard-input expects');
- withTimers(()=>api.stopGenerators());
- assert.equal(clock.pending,0);
- assert.equal(arpState.timer,null);
- assert.equal(gameState.timer,null);
+test('once the audio thread can play, a restart from the kept step starts one run and clears the reason',()=>{
+ let reason='starting';
+ const {api,$,arps}=mountPlay({game:true,held:[60],reason:()=>reason});
+ assert.equal($('arpStatus').dataset.unavailable,'starting');
+ reason=null;
+ api.restartGenerators({keepStep:true});
+ assert.equal(arps.runs().length,1);
+ assert.equal($('arpStatus').dataset.unavailable,undefined);
 });

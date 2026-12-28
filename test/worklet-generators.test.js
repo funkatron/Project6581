@@ -6,10 +6,7 @@ import {mountPerformance} from '../src/performance-play.js';
 import {createWorkletGenerators,GENERATORS_MESSAGE} from '../src/worklet-generators.js';
 import {createTransportState} from '../src/transport-state.js';
 import {defaultSequence,sequenceForStyle} from '../src/game-step-sequencer.js';
-import {keyboardChord} from '../src/keyboard-chords.js';
-import {selectRoot} from '../src/arp-composition.js';
-import {routeMask,routingKeyForSource,dispatchUsesLayer,DEFAULT_ROUTING} from '../src/sid-engines.js';
-import {canDispatchNote,shouldBlockMusicalInput,needsAudioResume} from '../src/sid-note-gate.js';
+import {fakeArpWorklet} from './fixtures/fake-arp-worklet.mjs';
 import {fakeDom,installFakeDocument,fakeClock} from './fixtures/fake-dom.mjs';
 import {createKeyGesture} from '../src/keyboard-input.js';
 import {formatWorkletGameArp} from '../src/audio-timing-panel.js';
@@ -18,16 +15,12 @@ import {createSidWriteBatcher} from '../src/sid-write-batcher.js';
 import {createDrumShadow} from '../src/sequencer-shadow.js';
 import {createMirrorSender} from '../src/sequencer-mirror.js';
 
-// Steps G3 and G5b: the worklet's Game Arp and Root Arp must ask the note
-// controller for exactly what the page asks today: the page's performance-play.js
-// clocks, through sid-studio.js play()/stop() (routing, layers, owners,
-// voice-enabled gate), on a fake clock, against createWorkletGenerators on
-// 128-frame blocks. Worklet calls land at their block's start: up to 2.7 ms early.
+// Steps G3 and G5b: what the worklet's Game Arp and Root Arp ask of the note controller, on
+// 128-frame blocks (a call lands at its block's start: up to 2.7 ms early). The written-out
+// lists were recorded from the page's own arp player, which this replaced (G5c).
 
 const RATE=48000,BLOCK=128;
 const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const studio=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
-const notesSource=studio.slice(studio.indexOf('const activeOwners=new Map();'),studio.indexOf('function updateUnison(){'));
 
 /** Records controller calls as [kind, note, chipMask, layerChip, ms]; offs name the on they release. */
 function recorder(now){
@@ -35,51 +28,6 @@ function recorder(now){
  return {calls,
   on(note,{chipMask,layerChip},token){byToken.set(token,calls.length);calls.push(['on',note,JSON.stringify(chipMask),layerChip??null,now()])},
   off(note,token){calls.push(['off',note,byToken.get(token)??null,null,now()])}};
-}
-
-function runPage({transport,sequence=defaultSequence(),route='all',arpRoute='all',game=true,chord=null,enabled=[true,true,true],root=false,preview=false,octave=3,ms,changes=[],arpStep=0,arp={step:arpStep,root:null,timer:null,last:null},gameStep=0}){
- const restoreDocument=installFakeDocument();
- const clock=fakeClock();
- const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
- globalThis.setTimeout=(fn,delay)=>clock.setTimer(fn,delay);
- globalThis.clearTimeout=id=>clock.clearTimer(id);
- const rec=recorder(clock.now);
- let tokens=0;
- try{
-  const scope=vm.createContext({FULL_VELOCITY:127,sidEventLog:{enabled:false},sidInputEvent:null,sidContext:{state:'running'},activeSeqStep:-1,
-   sidController:{noteOn:(note,_getter,options)=>{const token=++tokens;rec.on(note,options,token);return token},noteOff:(note,token)=>rec.off(note,token)},
-   sidAudio:null,canDispatchNote,shouldBlockMusicalInput,needsAudioResume,restoreSidOutput(){},
-   pendingSidStartup:null,pendingSidClose:null,presetLoading:false,sidCleanupBlocked:false,sidStarting:false,
-   engines:enabled.map(on=>({voice:{enabled:on}})),currentSidSettings:{},
-   routingKeyForSource,routeMask,dispatchUsesLayer,DEFAULT_ROUTING,
-   performanceRouting:{getState:()=>({keyboard:'all',arp:arpRoute,game:route})},
-   sidMusicalInputBlocked:()=>false,transport,traceStudio(){},diagnosticsUi:{afterNoteEvent(){}}});
-  vm.runInContext(notesSource,scope);
-  const {$}=fakeDom({gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}});
-  let activeSeqStep=-1;
-  const api=mountPerformance({
-   $,names:NAMES,keyboardState:{octave},
-   arp,game:{step:gameStep,timer:null,last:null,gateTimer:null},
-   directOwned:new Map(),performanceNote:note=>transport.resolveNote(note),
-   play:(note,source,options)=>scope.play(note,source,options),stop:(note,source,options)=>scope.stop(note,source,options),
-   chordNotes:()=>chord&&!game?keyboardChord(transport.activeNotes().at(-1),chord,transport.scale).notes:null,
-   silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
-   getArpKeyVisual:()=>({show:()=>{},clear:()=>{}}),
-   gameEnabled:()=>game,arpEnabled:()=>root,
-   activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.arpNotes(),
-   latchOn:()=>false,isSeqPreview:()=>preview,setSeqPreview:()=>{},
-   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
-   performanceArp:{set:()=>{}},transport,...clock
-  });
-  transport.setSequence(sequence);api.renderSequenceSteps();
-  api.restartGenerators({keepStep:gameStep>0||arpStep>0});
-  let at=0;
-  for(const [time,change] of changes){clock.advance(time-at);at=time;change()}
-  clock.advance(ms-at);
- }finally{
-  Object.assign(globalThis,saved);restoreDocument();
- }
- return rec.calls;
 }
 
 function runWorklet({transport,sequence=defaultSequence(),route='all',arpRoute='all',game=true,chord=null,enabled=[true,true,true],root=false,preview=false,octave=3,ms,changes=[],gameStep,arpStep}){
@@ -102,17 +50,32 @@ function runWorklet({transport,sequence=defaultSequence(),route='all',arpRoute='
  return {calls:rec.calls,report:generators.takeReport(),generators};
 }
 
-function assertParity(options){
- const page=runPage({...options,transport:options.transport()});
- const {calls:worklet,report}=runWorklet({...options,transport:options.transport()});
- assert.ok(page.length>=4,'the page played something: '+page.length);
- assert.deepEqual(worklet.map(call=>call.slice(0,4)),page.map(call=>call.slice(0,4)));
- page.forEach((call,i)=>{
-  const early=call[4]-worklet[i][4];
-  assert.ok(early>=-0.03&&early<=BLOCK*1000/RATE+0.03,'call '+i+': page '+call[4]+' ms, worklet '+worklet[i][4]+' ms');
+/**
+ * Written-out calls, one per word: +60/2@125 is a note-on for note 60 on SID 2 at 125 ms (/13L: SID 1 and 3 as
+ * layers, one call each); -60:4@250 is the note-off that releases call 4.
+ */
+const written=calls=>calls.map(([kind,note,chips,layerChip,ms])=>{
+ const at='@'+Number(ms.toFixed(2));
+ return kind==='on'?'+'+note+'/'+JSON.parse(chips).map(chip=>chip+1).join('')+(layerChip===null?'':'L')+at:'-'+note+':'+chips+at;
+});
+const timeOf=word=>Number(word.split('@')[1]),callOf=word=>word.split('@')[0];
+
+/** The worklet plays `expected` (written-out calls): each at its time, or up to one block early. */
+function assertPlays(options,expected){
+ const {make=options.transport,changes=()=>[],...rest}=options;
+ const transport=make();
+ const {calls,report,generators}=runWorklet({...rest,transport,changes:changes(transport)});
+
+ const words=expected.split(' '),played=written(calls);
+ assert.deepEqual(played.map(callOf),words.map(callOf));
+ words.forEach((word,i)=>{
+  const early=timeOf(word)-timeOf(played[i]);
+  assert.ok(early>=-0.03&&early<=BLOCK*1000/RATE+0.03,'call '+i+': '+word+', played '+played[i]);
  });
- return {page,report};
+ return {calls,report,generators};
 }
+
+const ons=calls=>calls.filter(call=>call[0]==='on').map(call=>call[1]);
 
 const transportWith=(patch,held=[60])=>()=>{
  const transport=createTransportState();
@@ -120,46 +83,38 @@ const transportWith=(patch,held=[60])=>()=>{
  return transport;
 };
 
-test('Action phrase routed to SID 2: same notes, chips and releases as the page',()=>{
- assertParity({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence:sequenceForStyle('action'),route:'sid2',ms:2990});
+test('Action phrase routed to SID 2',()=>{
+ assertPlays({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence:sequenceForStyle('action'),route:'sid2',ms:990},
+  '+60/2@0 -60:0@125 +72/2@125 -72:2@250 +67/2@250 -67:4@375 +72/2@375 -72:6@500 +60/2@500 -60:8@625 +67/2@625 -67:10@750 +72/2@750 -72:12@875 +79/2@875');
 });
 
 test('route all plays one layer per chip, each with its own owner; a disabled chip is skipped',()=>{
- const {page,report}=assertParity({transport:transportWith({masterBpm:132,game:{rate:4}},[57]),sequence:sequenceForStyle('action'),
-  route:'all',enabled:[true,false,true],ms:2490});
- assert.ok(page.some(call=>call[2]==='[2]'&&call[3]===2),'a layer on SID 3');
- assert.ok(!page.some(call=>call[2]==='[1]'),'SID 2 is off');
+ const {report}=assertPlays({transport:transportWith({masterBpm:132,game:{rate:4}},[57]),sequence:sequenceForStyle('action'),
+  route:'all',enabled:[true,false,true],ms:450},
+  '+57/1L@0 +57/3L@0 -57:0@113.64 -57:1@113.64 +69/1L@113.64 +69/3L@113.64 -69:4@227.27 -69:5@227.27 +64/1L@227.27 +64/3L@227.27 -64:8@340.91 -64:9@340.91 +69/1L@340.91 +69/3L@340.91');
  assert.ok(report.counts.skipped['voice-disabled']>0);
 });
 
 test('Root Arp on: silent root picking transposes the phrase on its boundary, scale lock on',()=>{
  const sequence=defaultSequence();
- sequence.length=8;
- sequence.steps=sequence.steps.map((step,index)=>({...step,offset:[0,7,12,3,-5,0,2,10][index%8]??0,
-  gate:index%5!==3,duration:[25,50,75,100][index%4]}));
- assertParity({transport:transportWith({masterBpm:117,arp:{rate:1,pattern:'up',gameTrigger:'phrase-start'},game:{rate:4},
-  scale:{tonic:2,id:'dorian',lock:true}},[60,64,67]),sequence,route:'layer',root:true,ms:4990});
+ sequence.length=4;
+ [[0,25],[7,50],[3,100],[0,100,false]].forEach(([offset,duration,gate=true],index)=>{sequence.steps[index]={offset,duration,gate}});
+ assertPlays({transport:transportWith({masterBpm:120,arp:{rate:1,pattern:'up',gameTrigger:'phrase-start'},game:{rate:4},
+  scale:{tonic:2,id:'dorian',lock:true}},[60,64,67]),sequence,route:'layer',root:true,ms:740},
+  '+60/1L@0 +60/2L@0 +60/3L@0 -60:0@31.25 -60:1@31.25 -60:2@31.25 +67/1L@125 +67/2L@125 +67/3L@125 -67:6@187.5 -67:7@187.5 -67:8@187.5 +62/1L@250 +62/2L@250 +62/3L@250 -62:12@375 -62:13@375 -62:14@375 +64/1L@500 +64/2L@500 +64/3L@500 -64:18@531.25 -64:19@531.25 -64:20@531.25 +71/1L@625 +71/2L@625 +71/3L@625 -71:24@687.5 -71:25@687.5 -71:26@687.5');
 });
 
-test('held notes change mid-run and the last key is released: the Game Arp stops as the page does',()=>{
- const make=transportWith({masterBpm:120,game:{rate:4}},[60]);
- const changes=t=>[[1031,()=>t.set({notes:{held:[60,65]}})],[2063,()=>t.set({notes:{held:[65]}})],[3094,()=>t.set({notes:{held:[]}})]];
- let pageTransport,workletTransport;
- const page=runPage({transport:pageTransport=make(),sequence:sequenceForStyle('action'),route:'sid1',ms:4000,
-  changes:changes(pageTransport)});
- const {calls:worklet,report,generators}=runWorklet({transport:workletTransport=make(),sequence:sequenceForStyle('action'),route:'sid1',ms:4000,
-  changes:changes(workletTransport)});
- assert.deepEqual(worklet.map(call=>call.slice(0,4)),page.map(call=>call.slice(0,4)));
- assert.ok(page.some(call=>call[1]===65),'the new root played');
+test('held notes change mid-run and the last key is released: the Game Arp stops',()=>{
+ const {report,generators}=assertPlays({transport:transportWith({masterBpm:120,game:{rate:4}},[60]),sequence:sequenceForStyle('action'),route:'sid1',ms:1250,
+  changes:t=>[[281,()=>t.set({notes:{held:[60,65]}})],[531,()=>t.set({notes:{held:[65]}})],[781,()=>t.set({notes:{held:[]}})]]},
+  '+60/1@0 -60:0@125 +72/1@125 -72:2@250 +67/1@250 -67:4@375 +77/1@375 -77:6@500 +65/1@500 -65:8@625 +72/1@625 -72:10@750 +77/1@750 -77:12@875');
  assert.ok(report.steps.some(step=>step.stop),'the worklet reported the stop');
  assert.equal(generators.owners.size,0,'nothing left sounding');
 });
 
-test('a restart that keeps the step carries on mid-phrase, on the page and in the worklet alike (drafts plan D1)',()=>{
- const sequence=sequenceForStyle('action');
- const fromStart=runPage({transport:transportWith({masterBpm:120,game:{rate:4}})(),sequence,route:'sid1',ms:2990});
- const {page,report}=assertParity({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence,route:'sid1',ms:2990,gameStep:5});
- assert.notDeepEqual(page.map(call=>call[1]),fromStart.map(call=>call[1]),'not the phrase from its first step');
+test('a restart that keeps the step carries on mid-phrase (drafts plan D1)',()=>{
+ const {report}=assertPlays({transport:transportWith({masterBpm:120,game:{rate:4}}),sequence:sequenceForStyle('action'),route:'sid1',ms:490,gameStep:5},
+  '+67/1@0 -67:0@125 +72/1@125 -72:2@250 +79/1@250 -79:4@375 +60/1@375');
  const game=report.steps.filter(step=>step.clock==='game');
  assert.equal(game[0].stepIndex,5,'the first step played is step 6 of the phrase');
  assert.equal(game[0].position,6,'each report gives the next step, so a later restart can carry on');
@@ -176,7 +131,8 @@ test('a run starts at step 0 when its start step is missing or not a whole numbe
 });
 
 test('preview with no held key plays from the keyboard octave',()=>{
- assertParity({transport:transportWith({masterBpm:126,game:{rate:2}},[]),sequence:sequenceForStyle('action'),route:'sid1',preview:true,octave:4,ms:2990});
+ assertPlays({transport:transportWith({masterBpm:126,game:{rate:2}},[]),sequence:sequenceForStyle('action'),route:'sid1',preview:true,octave:4,ms:1400},
+  '+60/1@0 -60:0@238.1 +72/1@238.1 -72:2@476.19 +67/1@476.19 -67:4@714.29 +72/1@714.29 -72:6@952.38 +60/1@952.38 -60:8@1190.48 +67/1@1190.48');
 });
 
 test('stop, page-clock sync and reports',()=>{
@@ -212,25 +168,15 @@ test('stop, page-clock sync and reports',()=>{
  assert.equal(noNotes.running,false);assert.equal(noNotes.takeReport().error,'note controller not ready');
 });
 
-test('releasing the Root Arp root key re-picks the root as keyboard-input keyUp() does',()=>{
- const make=transportWith({masterBpm:120,arp:{rate:1,pattern:'down'},game:{rate:4}},[60,64,67]);
- const sequence=sequenceForStyle('action');
- const pageArp={step:0,root:null,timer:null,last:null};
- const pageT=make(),workletT=make();
- // At 1,060 ms the player lets go of whichever key is the root (the page's keyUp branch).
- const release=(t,root)=>{t.set({notes:{held:t.getState().notes.held.filter(note=>note!==root)}});return root};
- let released=null;
- const page=runPage({transport:pageT,sequence,route:'sid1',root:true,ms:2990,arp:pageArp,changes:[[1060,()=>{
-  released=release(pageT,pageArp.root);
-  const notes=pageT.arpNotes();
-  pageArp.root=notes.length?selectRoot(notes,pageT.arp.pattern,pageArp.step):null;
+test('Root Arp on: releasing the root key re-picks the root from the keys still held, for the next Game step',()=>{
+ const transport=transportWith({masterBpm:120,arp:{rate:1,pattern:'down'},game:{rate:4}},[60,64,67])();
+ const sequence=defaultSequence();
+ sequence.steps=sequence.steps.map(step=>({...step,offset:0,gate:true,duration:100}));
+ const {calls}=runWorklet({transport,sequence,route:'sid1',root:true,ms:490,changes:[[200,(generators,frame)=>{
+  transport.set({notes:{held:[60,64]}});
+  generators.control({action:'release-root',note:67},transport.getState(),frame);
  }]]});
- const {calls:worklet}=runWorklet({transport:workletT,sequence,route:'sid1',root:true,ms:2990,changes:[[1060,(generators,frame)=>{
-  release(workletT,released);
-  generators.control({action:'release-root',note:released},workletT.getState(),frame);
- }]]});
- assert.ok(released!==null);
- assert.deepEqual(worklet.map(call=>call.slice(0,4)),page.map(call=>call.slice(0,4)));
+ assert.deepEqual(ons(calls),[67,67,60,60],'the second step of the pattern: down from 64 is 60');
 });
 
 // ---- G5b: Root Arp alone ----
@@ -238,39 +184,42 @@ test('releasing the Root Arp root key re-picks the root as keyboard-input keyUp(
 const CHORD_FIRST_INVERSION={enabled:true,shape:'major',inversion:1};
 const C_MAJOR_LOCKED={tonic:0,id:'major',lock:true};
 
-test('Root Arp alone: same notes, chips and releases as the page, for each order and route',()=>{
- for(const pattern of ['up','down','updown'])for(const rate of [1,4]){
-  assertParity({transport:transportWith({masterBpm:117,arp:{pattern,rate}},[60,64,67,71]),game:false,root:true,arpRoute:'sid2',ms:4990});
+test('Root Arp alone: each order, one note at a time on the beat',()=>{
+ for(const [pattern,order] of [['up',[60,64,67,71,60,64,67,71]],['down',[71,67,64,60,71,67,64,60]],['updown',[60,64,67,71,67,64,60,64]]])for(const rate of [1,4]){
+  const stepMs=60000/120/rate;
+  const expected=order.flatMap((note,i)=>[...(i?['-'+order[i-1]+':'+2*(i-1)+'@'+i*stepMs]:[]),'+'+note+'/2@'+i*stepMs]);
+  assertPlays({transport:transportWith({masterBpm:120,arp:{pattern,rate}},[60,64,67,71]),game:false,root:true,arpRoute:'sid2',ms:7.9*stepMs},expected.join(' '));
  }
- const {page,report}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:4}},[60,64]),game:false,root:true,
-  arpRoute:'all',enabled:[true,false,true],ms:1990});
- assert.ok(page.some(call=>call[2]==='[2]'&&call[3]===2),'a layer on SID 3');
+});
+
+test('Root Arp alone: one layer per chip; a disabled chip is skipped',()=>{
+ const {report}=assertPlays({transport:transportWith({masterBpm:120,arp:{rate:4}},[60,64]),game:false,root:true,
+  arpRoute:'all',enabled:[true,false,true],ms:490},
+  '+60/1L@0 +60/3L@0 -60:0@125 -60:1@125 +64/1L@125 +64/3L@125 -64:4@250 -64:5@250 +60/1L@250 +60/3L@250 -60:8@375 -60:9@375 +64/1L@375 +64/3L@375');
  assert.ok(report.counts.skipped['voice-disabled']>0,'SID 2 is off');
- assertParity({transport:transportWith({masterBpm:120,arp:{rate:4}},[60,64]),game:false,root:true,arpRoute:'layer',ms:1990});
+ assertPlays({transport:transportWith({masterBpm:120,arp:{rate:4}},[60,64]),game:false,root:true,arpRoute:'layer',ms:370},
+  '+60/1L@0 +60/2L@0 +60/3L@0 -60:0@125 -60:1@125 -60:2@125 +64/1L@125 +64/2L@125 +64/3L@125 -64:6@250 -64:7@250 -64:8@250 +60/1L@250 +60/2L@250 +60/3L@250');
 });
 
 test('Root Arp alone follows its own route, not the Game Arp\'s',()=>{
- const {report}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:4}},[60]),game:false,root:true,route:'sid1',arpRoute:'sid3',ms:990});
+ const {report}=assertPlays({transport:transportWith({masterBpm:120,arp:{rate:4}},[60]),game:false,root:true,route:'sid1',arpRoute:'sid3',ms:370},
+  '+60/3@0 -60:0@125 +60/3@125 -60:2@250 +60/3@250');
  assert.ok(report.events.every(event=>event[2]==='arp'));
 });
 
-test('Root Arp alone: scale lock, keys added and released mid-run, and a start mid-pattern match the page',()=>{
- for(const chord of [null,CHORD_FIRST_INVERSION]){
-  const make=transportWith({masterBpm:120,arp:{rate:4},scale:C_MAJOR_LOCKED},[61,66]);
-  const changes=t=>[[531,()=>t.set({notes:{held:[61,66,70]}})],[1063,()=>t.set({notes:{held:[70]}})],[1531,()=>t.set({notes:{held:[70,62]}})]];
-  const pageT=make(),workletT=make();
-  const options={game:false,root:true,arpRoute:'sid1',chord,ms:2490,arpStep:5};
-  const page=runPage({...options,transport:pageT,changes:changes(pageT)});
-  const {calls}=runWorklet({...options,transport:workletT,changes:changes(workletT)});
-  assert.ok(page.length>=20);
-  assert.deepEqual(calls.map(call=>call.slice(0,4)),page.map(call=>call.slice(0,4)),chord?'with Chord':'without Chord');
+test('Root Arp alone: scale lock, keys added and released mid-run, and a start mid-pattern',()=>{
+ for(const [chord,expected] of [[null,
+  '+65/1@0 -65:0@125 +60/1@125 -60:2@250 +65/1@250 -65:4@375 +69/1@375 -69:6@500 +60/1@500 -60:8@625 +69/1@625 -69:10@750 +69/1@750 -69:12@875 +62/1@875'],[CHORD_FIRST_INVERSION,
+  '+77/1@0 -77:0@125 +69/1@125 -69:2@250 +76/1@250 -76:4@375 +81/1@375 -81:6@500 +73/1@500 -73:8@625 +76/1@625 -76:10@750 +81/1@750 -81:12@875 +66/1@875']]){
+  assertPlays({transport:transportWith({masterBpm:120,arp:{rate:4},scale:C_MAJOR_LOCKED},[61,66]),game:false,root:true,arpRoute:'sid1',chord,ms:990,arpStep:5,
+   changes:t=>[[156,()=>t.set({notes:{held:[61,66,70]}})],[531,()=>t.set({notes:{held:[70]}})],[781,()=>t.set({notes:{held:[70,62]}})]]},expected);
  }
 });
 
 test('Root Arp with Chord plays the chord\'s own tones, also outside a locked scale',()=>{
- const {page}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:4},scale:C_MAJOR_LOCKED},[62]),
+ const {calls}=runWorklet({transport:transportWith({masterBpm:120,arp:{rate:4},scale:C_MAJOR_LOCKED},[62])(),
   game:false,root:true,arpRoute:'sid1',chord:CHORD_FIRST_INVERSION,ms:490});
- assert.deepEqual(page.filter(call=>call[0]==='on').map(call=>call[1]),[66,69,74,66],'F sharp, A, D');
+ assert.deepEqual(ons(calls),[66,69,74,66],'F sharp, A, D');
 });
 
 /** A player with one run started at frame 0, and the notes it still sounds. */
@@ -360,41 +309,35 @@ test('Root Arp alone takes its step length from an outside tempo',()=>{
 
 // ---- Page side: performance-play.js in worklet mode, Prefs, panel line, key release ----
 
-function mountWorkletMode({root=false,gameOn=true,active=true,drumGrid=()=>null}={}){
+function mountArps({root=false,gameOn=true,drumGrid=()=>null}={}){
  const restoreDocument=installFakeDocument();
  const clock=fakeClock();
  const transport=createTransportState();
  transport.set({masterBpm:120,game:{rate:4},arp:{rate:1},notes:{held:[60]}});
- const posted=[],played=[],keys=[],enabled={root,game:gameOn};
+ const arps=fakeArpWorklet(clock),played=[],keys=[],enabled={root,game:gameOn};
  const {$}=fakeDom({gameArpStyle:{value:'action',selectedOptions:[{text:'Action'}]}});
- let activeSeqStep=-1,run=0;
- const game={step:0,timer:null,last:null,gateTimer:null};
- const workletGenerators={leadMs:50,active:()=>active,
-  run:options=>{posted.push({action:'run',...options,at:clock.now()});return ++run},
-  sync:message=>posted.push({action:'sync',...message,at:clock.now()}),
-  pageTimeOf:frame=>frame*1000/RATE,
-  stop:()=>posted.push({action:'stop',at:clock.now()})};
+ let activeSeqStep=-1;
  const api=mountPerformance({
   $,names:NAMES,keyboardState:{octave:3},
-  arp:{step:0,root:null,timer:null,last:null},game,directOwned:new Map(),performanceNote:note=>note,
+  arp:{step:0},game:{step:0},directOwned:new Map(),performanceNote:note=>note,
   play:(note,source)=>played.push(['on',note,source]),stop:(note,source)=>played.push(['off',note,source]),
   silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
   getArpKeyVisual:()=>({show:(note,kind)=>keys.push(['show',note,kind]),clear:kind=>keys.push(['clear',kind])}),
   gameEnabled:()=>enabled.game,arpEnabled:()=>enabled.root,drumGrid,
-  activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.arpNotes(),
+  activeNotes:()=>transport.activeNotes(),
   latchOn:()=>false,isSeqPreview:()=>false,setSeqPreview:()=>{},
   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
-  performanceArp:{set:()=>{}},transport,workletGenerators,...clock
+  performanceArp:{set:()=>{}},transport,workletGenerators:arps.workletGenerators,...clock
  });
  /** The worklet's report of step n, which it played at `at` ms. */
- const report=(kind,n,at=clock.now())=>api.applyWorkletReport({steps:[{run,clock:kind,n,frame:at*RATE/1000,stepIndex:0,highlight:{},
+ const report=(kind,n,at=clock.now())=>api.applyWorkletReport({steps:[{run:arps.currentRun(),clock:kind,n,frame:at,stepIndex:0,highlight:{},
   status:{type:kind,index:0,note:60,root:60,count:1}}]});
- return {api,$,clock,posted,played,keys,enabled,report,syncs:()=>posted.filter(message=>message.action==='sync'),
+ return {api,$,clock,posted:arps.posted,played,keys,enabled,report,syncs:arps.syncs,
   restoreDocument,getStep:()=>activeSeqStep};
 }
 
-test('worklet mode: the page sends one run that starts at once, then nothing; the worklet leads',()=>{
- const page=mountWorkletMode({root:true});
+test('arps on the page: the page sends one run that starts at once, then nothing; the worklet leads',()=>{
+ const page=mountArps({root:true});
  try{
   page.api.restartGenerators();
   assert.deepEqual(page.posted.at(-1),{action:'run',rootOn:true,gameOn:true,seqPreview:false,delayMs:0,at:0});
@@ -409,8 +352,8 @@ test('worklet mode: the page sends one run that starts at once, then nothing; th
  }finally{page.restoreDocument()}
 });
 
-test('worklet mode: the page\'s grid follows the worklet after an audio dropout, for drums started later',()=>{
- const page=mountWorkletMode();
+test('arps on the page: the page\'s grid follows the worklet after an audio dropout, for drums started later',()=>{
+ const page=mountArps();
  try{
   page.api.restartGenerators();
   page.clock.advance(600);
@@ -421,9 +364,9 @@ test('worklet mode: the page\'s grid follows the worklet after an audio dropout,
  }finally{page.restoreDocument()}
 });
 
-test('worklet mode with drums in step: the drums lead; their steps sync each arp that is on, its reports do not',()=>{
+test('arps on the page with drums in step: the drums lead; their steps sync each arp that is on, its reports do not',()=>{
  let drums={delayToGrid:()=>0};
- const page=mountWorkletMode({root:true,drumGrid:()=>drums});
+ const page=mountArps({root:true,drumGrid:()=>drums});
  try{
   page.api.restartGenerators();
   page.clock.advance(130);
@@ -441,8 +384,8 @@ test('worklet mode with drums in step: the drums lead; their steps sync each arp
  }finally{page.restoreDocument()}
 });
 
-test('worklet mode, Root Arp alone: one run without the Game Arp, nothing played by the page',()=>{
- const page=mountWorkletMode({root:true,gameOn:false,drumGrid:()=>({delayToGrid:()=>0})});
+test('Root Arp alone on the page: one run without the Game Arp, nothing played by the page',()=>{
+ const page=mountArps({root:true,gameOn:false,drumGrid:()=>({delayToGrid:()=>0})});
  try{
   page.api.restartGenerators();
   assert.deepEqual(page.posted.at(-1),{action:'run',rootOn:true,gameOn:false,seqPreview:false,delayMs:0,at:0});
@@ -480,9 +423,9 @@ test('after a dropout, syncs from drum steps move the drums and the arps in the 
  assert.deepEqual(arpFrames,drumFrames);
 });
 
-test('worklet mode, Root Arp alone: each way of stopping ends the run once',()=>{
+test('Root Arp alone on the page: each way of stopping ends the run once',()=>{
  for(const end of ['gameStop','stopArpClock','stopGenerators']){
-  const page=mountWorkletMode({root:true,gameOn:false});
+  const page=mountArps({root:true,gameOn:false});
   try{
    page.api.restartGenerators();
    const before=page.posted.length;
@@ -494,8 +437,8 @@ test('worklet mode, Root Arp alone: each way of stopping ends the run once',()=>
  }
 });
 
-test('worklet mode: turning the Game Arp on and off mid-run starts a new run each time',()=>{
- const page=mountWorkletMode({root:true,gameOn:false});
+test('arps on the page: turning the Game Arp on and off mid-run starts a new run each time',()=>{
+ const page=mountArps({root:true,gameOn:false});
  try{
   page.api.restartGenerators();
   for(const on of [true,false]){
@@ -504,13 +447,13 @@ test('worklet mode: turning the Game Arp on and off mid-run starts a new run eac
    page.api.restartGenerators();
    assert.deepEqual(page.posted.slice(before).map(message=>[message.action,message.gameOn]),[['stop',undefined],['run',on]]);
   }
-  page.api.applyWorkletReport({steps:[{run:page.posted.filter(message=>message.action==='run').length,clock:'root',highlight:{},status:{type:'idle'}}]});
+  page.api.applyWorkletReport({steps:[{run:3,clock:'root',highlight:{},status:{type:'idle'}}]});
   assert.equal(page.api.generatorGrid().ms,500,'only the Root Arp\'s grid is left');
  }finally{page.restoreDocument()}
 });
 
 test('worklet reports drive the step highlight, key highlight and status; stale runs are ignored',()=>{
- const page=mountWorkletMode({root:true});
+ const page=mountArps({root:true});
  try{
   page.api.restartGenerators();
   page.api.applyWorkletReport({steps:[
@@ -529,36 +472,25 @@ test('worklet reports drive the step highlight, key highlight and status; stale 
  }finally{page.restoreDocument()}
 });
 
-test('audio clock unavailable: the page timers play each arp',()=>{
- for(const [options,source] of [[{},'game'],[{root:true,gameOn:false},'arp']]){
-  const page=mountWorkletMode({...options,active:false});
-  try{
-   page.api.restartGenerators();
-   assert.equal(page.posted.length,0);
-   assert.deepEqual(page.played[0],['on',60,source]);
-  }finally{page.restoreDocument()}
- }
-});
-
-test('releasing the root key in worklet mode asks the worklet to re-pick the root',()=>{
- const released=[];
- const transport=createTransportState();
- transport.set({notes:{held:[60,64]}});
- const arp={root:60,step:1};
- const gesture=createKeyGesture({audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),
-  sidMusicalInputBlocked:()=>false,armSidResume(){},hasController:()=>true,countKeyPress(){},
-  activeNotes:()=>transport.activeNotes(),arp,generatorsRunning:()=>true,workletRunning:()=>true,gameEnabled:()=>true,arpEnabled:()=>true,
-  latchOn:()=>false,directOwned:new Map(),play(){},stop(){},restartGenerators(){},stopGenerators(){},
-  gameRestart(){},arpStopVoice(){},arpNotes:()=>transport.arpNotes(),isSeqPreview:()=>false,performanceNote:note=>note,
-  $:()=>({textContent:''}),transport,releaseWorkletRoot:note=>released.push(note)});
- gesture.keyUp(64);
- assert.deepEqual(released,[64]);
- assert.equal(arp.root,60,'the page root is not touched');
+test('letting go of a key asks the worklet to re-pick the root, while a Root Arp run is on and Latch is off',()=>{
+ const release=({running=true,rootOn=true,latch=false})=>{
+  const released=[],transport=createTransportState();
+  transport.set({notes:{held:[60,64]}});
+  createKeyGesture({audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>({state:'running'}),
+   sidMusicalInputBlocked:()=>false,armSidResume(){},hasController:()=>true,countKeyPress(){},
+   activeNotes:()=>transport.activeNotes(),generatorsRunning:()=>running,workletRunning:()=>running,gameEnabled:()=>true,arpEnabled:()=>rootOn,
+   latchOn:()=>latch,directOwned:new Map(),play(){},stop(){},restartGenerators(){},stopGenerators(){},
+   isSeqPreview:()=>false,performanceNote:note=>note,
+   $:()=>({textContent:''}),transport,releaseWorkletRoot:note=>released.push(note)}).keyUp(64);
+  return released;
+ };
+ assert.deepEqual(release({}),[64]);
+ assert.deepEqual([release({running:false}),release({rootOn:false}),release({latch:true})],[[],[],[]]);
 });
 
 test('Audio timing line for the arps: who plays them, with the run\'s figures',()=>{
- assert.match(formatWorkletGameArp(null),/page timer/);
- assert.match(formatWorkletGameArp({active:false,reason:'not-loaded'}),/page timer \(.+\)/);
+ assert.doesNotMatch(formatWorkletGameArp({active:false,reason:'not-loaded'}),/audio clock|steps/);
+ assert.notEqual(formatWorkletGameArp({active:false,reason:'not-loaded'}),formatWorkletGameArp(null),'the reason shows');
  const line=formatWorkletGameArp({active:true,playing:true,steps:12,notes:9,leadMs:-4.5,skipped:{'voice-disabled':2},
   syncs:3,shiftMaxMs:12.25,syncSkipped:1,error:null});
  assert.match(line,/audio clock/);
@@ -609,7 +541,8 @@ test('fast steps with long gates: a gate-off due just before the next step in th
  const sequence=defaultSequence();
  sequence.length=4;
  sequence.steps=sequence.steps.map((step,index)=>({...step,offset:[0,5,7,12][index%4],duration:[95,90,95,100][index%4]}));
- assertParity({transport:transportWith({masterBpm:240,game:{rate:16}},[60]),sequence,route:'sid1',ms:1004});
+ assertPlays({transport:transportWith({masterBpm:240,game:{rate:16}},[60]),sequence,route:'sid1',ms:120},
+  '+60/1@0 -60:0@14.84 +65/1@15.63 -65:2@29.69 +67/1@31.25 -67:4@46.09 +72/1@46.88 -72:6@62.5 +60/1@62.5 -60:8@77.34 +65/1@78.13 -65:10@92.19 +67/1@93.75 -67:12@108.59 +72/1@109.38');
 });
 
 test('a sync that finds the worklet behind skips steps and moves the phrase on, like the page',()=>{
@@ -637,69 +570,28 @@ function g4Sequence(){
  sequence.steps=sequence.steps.map((step,index)=>({...step,offset:G4_OFFSETS[index],gate:true,duration:100}));
  return sequence;
 }
-const ons=calls=>calls.filter(call=>call[0]==='on').map(call=>call[1]);
 
-test('G4 Every root step: each Root step restarts the phrase on its root (page = worklet)',()=>{
- const {page}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'every-step'},game:{rate:4}},[60,64,67]),
+test('G4 Every root step: each Root step restarts the phrase on its root',()=>{
+ const {calls}=runWorklet({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'every-step'},game:{rate:4}},[60,64,67])(),
   sequence:g4Sequence(),route:'sid1',root:true,ms:3990});
  const first8=G4_OFFSETS.slice(0,8);
- assert.deepEqual(ons(page),[...first8.map(o=>60+o),...first8.map(o=>64+o),...first8.map(o=>67+o),...first8.map(o=>60+o)]);
+ assert.deepEqual(ons(calls),[...first8.map(o=>60+o),...first8.map(o=>64+o),...first8.map(o=>67+o),...first8.map(o=>60+o)]);
 });
 
 test('G4 New root only: the phrase restarts when the root changes, runs on when it repeats',()=>{
  // One held note: the root never changes, so the 16-step phrase runs through.
- const {page:same}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:0.5,gameTrigger:'new-root'},game:{rate:4}},[60]),
+ const {calls:same}=runWorklet({transport:transportWith({masterBpm:120,arp:{rate:0.5,gameTrigger:'new-root'},game:{rate:4}},[60])(),
   sequence:g4Sequence(),route:'sid1',root:true,ms:3990});
  assert.deepEqual(ons(same),[...G4_OFFSETS,...G4_OFFSETS].map(o=>60+o));
- const {page:moving}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'new-root'},game:{rate:4}},[60,64]),
+ const {calls:moving}=runWorklet({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'new-root'},game:{rate:4}},[60,64])(),
   sequence:g4Sequence(),route:'sid1',root:true,ms:1990});
  const first8=G4_OFFSETS.slice(0,8);
  assert.deepEqual(ons(moving),[...first8.map(o=>60+o),...first8.map(o=>64+o)]);
 });
 
 test('G4 Phrase start: no restart; the new root is taken when the phrase comes round',()=>{
- const {page}=assertParity({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'phrase-start'},game:{rate:4}},[60,64]),
+ const {calls}=runWorklet({transport:transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'phrase-start'},game:{rate:4}},[60,64])(),
   sequence:g4Sequence(),route:'sid1',root:true,ms:3990});
  // Root steps at 0, 1, 2, 3 s pick 60, 64, 60, 64; the phrase boundaries (0 s, 2 s) take 60 both times.
- assert.deepEqual(ons(page),[...G4_OFFSETS,...G4_OFFSETS].map(o=>60+o));
-});
-
-test('G4 page timers: a Game step that fires before the Root step of the same instant still restarts the phrase',()=>{
- const restoreDocument=installFakeDocument();
- const clock=fakeClock();
- const saved={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
- globalThis.setTimeout=(fn,delay)=>clock.setTimer(fn,delay);
- globalThis.clearTimeout=id=>clock.clearTimer(id);
- const played=[];
- try{
-  const transport=transportWith({masterBpm:120,arp:{rate:0.5,pattern:'up',gameTrigger:'every-step'},game:{rate:4}},[60,64])();
-  const {$}=fakeDom({gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}});
-  let activeSeqStep=-1;
-  const api=mountPerformance({
-   $,names:NAMES,keyboardState:{octave:3},
-   arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},
-   directOwned:new Map(),performanceNote:note=>note,
-   play:note=>played.push(note),stop:()=>{},silenceSidOutput(){},refreshPresetDirty(){},
-   getArpKeyVisual:()=>({show(){},clear(){}}),
-   gameEnabled:()=>true,arpEnabled:()=>true,
-   activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.arpNotes(),
-   latchOn:()=>false,isSeqPreview:()=>false,setSeqPreview(){},
-   getActiveSeqStep:()=>activeSeqStep,setActiveSeqStep:value=>{activeSeqStep=value},
-   performanceArp:{set(){}},transport,...clock
-  });
-  transport.setSequence(g4Sequence());api.renderSequenceSteps();
-  api.restartGenerators();
-  clock.advance(999);
-  // Both clocks are due at 1000 ms; the browser runs the Game timer's callback first.
-  clock.stall(1);
-  const [rootFn,gameFn]=clock.timerFns();
-  assert.notEqual(rootFn,gameFn);
-  clock.run(gameFn);
-  assert.equal(played.at(-1),64+G4_OFFSETS[0],'the Root step ran first: phrase step 1 on the new root');
-  assert.equal(clock.timerFns().length,2,'both clocks are rescheduled once');
-  clock.advance(125);
-  assert.equal(played.at(-1),64+G4_OFFSETS[1]);
- }finally{
-  Object.assign(globalThis,saved);restoreDocument();
- }
+ assert.deepEqual(ons(calls),[...G4_OFFSETS,...G4_OFFSETS].map(o=>60+o));
 });

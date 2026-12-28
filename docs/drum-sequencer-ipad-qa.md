@@ -48,7 +48,7 @@ See [ipad-safari-automation-map.md](ipad-safari-automation-map.md) for CI covera
 
 ## The audio clock (drums, Game Arp, Root Arp)
 
-The audio engine plays the drums and both arps. There is no setting for it. The page's own timers play only when the sequencer modules do not load; **Audio timing** then says `page timer` and why. Note: iPad Safari's diagnostics export shows a Mac user agent ("Macintosh … Safari") because iPad requests desktop sites by default.
+The audio engine plays the drums and both arps. There is no setting for it. When the sequencer modules do not load, the page's own timer plays the drums, and the arps do not play: the status line under the keyboard says so, and **Audio timing** says why. Note: iPad Safari's diagnostics export shows a Mac user agent ("Macintosh … Safari") because iPad requests desktop sites by default.
 
 Root Arp alone (new in 0.200):
 
@@ -58,6 +58,13 @@ Root Arp alone (new in 0.200):
 - [ ] **Chord** on: it steps through the chord, and follows a new key.
 - [ ] While it plays: Game Arp on and off, a new scale, a new play target for Root Arp. No note stays.
 - [ ] Drums on, then Root Arp: they land together.
+
+Arps and drums keep time together (new in 0.200.4):
+
+- [ ] Game Arp and drums for a minute, while changing pages: they stay together.
+- [ ] Game Arp latched, drums a few seconds later: the drums land on the arp's beat.
+- [ ] Right after a reload, **Preview** on the SEQ page: it starts, without a second press.
+- [ ] With a MIDI clock and no drums: the arps follow a tempo change.
 
 Drums:
 

@@ -5,16 +5,16 @@ import {formatSequencerMirror} from './sequencer-mirror.js?v=__BUILD_ID__';
 import {formatDrumShadow} from './sequencer-shadow.js?v=__BUILD_ID__';
 import {formatMidiClock} from './midi-clock-follow.js?v=__BUILD_ID__';
 
-const PAGE_CLOCK_REASONS={starting:'the audio engine has not started','not-loaded':'the sequencer modules did not load',
+const CLOCK_REASONS={starting:'the audio engine has not started','not-loaded':'the sequencer modules did not load',
  'self-test':'the sequencer self-test failed','old-version':'the sequencer modules are too old'};
-const pageTimer=reason=>'page timer'+(reason?' ('+(PAGE_CLOCK_REASONS[reason]??reason)+')':'');
+const pageTimer=reason=>'page timer'+(reason?' ('+(CLOCK_REASONS[reason]??reason)+')':'');
 /** Who plays the drums. */
 export function formatDrumClock(report){
  return 'Drum timing: '+(report?.active?'audio clock':pageTimer(report?.reason));
 }
 /** Steps G3 and G5b: who plays the arps, and how the worklet's runs went. */
 export function formatWorkletGameArp(report){
- if(!report?.active)return 'Arp timing: '+pageTimer(report?.reason);
+ if(!report?.active)return 'Arp timing: not available ('+(CLOCK_REASONS[report?.reason]??report?.reason??CLOCK_REASONS.starting)+')';
  let line='Arp timing: audio clock'+(report.playing?' (playing)':'')+' · '+(report.steps??0)+' steps, '+(report.notes??0)+' notes';
  if(Number.isFinite(report.leadMs))line+=' · start lead '+(report.leadMs>=0?'+':'')+report.leadMs.toFixed(1)+' ms';
  const skipped=Object.entries(report.skipped??{});

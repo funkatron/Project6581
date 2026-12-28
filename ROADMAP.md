@@ -230,7 +230,7 @@ SID playback + highlighted keyboard keys
 - [ ] G5c: remove the page's arp timers. Plan: [agents/arp-page-timers-removal-plan.md](agents/arp-page-timers-removal-plan.md), approved (owner, 2026-12-28).
   - [x] Nothing ticks on the page for the arps; alone they keep their own time, with drums they move together.
   - [ ] Checked on the iPad.
-  - [ ] The page's second arp player goes; if the audio thread cannot play the arps, the app says so.
+  - [x] The page's second arp player is gone; if the audio thread cannot play the arps, the app says so (0.201.0).
 
 ## Done: a loading sheet, the 6581 warming up (0.199.0)
 

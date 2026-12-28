@@ -601,20 +601,6 @@ async function main(){
   check('nothing running: a load starts nothing',!idle.drumRunning&&!idle.seqPreview&&!idle.phrase);
   check('nothing running: the preset brings its own sequence',JSON.stringify(idle.sequence)!==JSON.stringify(keptSequence));
 
-  // 2 again where the sequencer modules do not load: the page's own timers play the phrase.
-  const fallbackContext=await browser.newContext({viewport:{width:1366,height:1024}});
-  const fallback=await fallbackContext.newPage();
-  fallback.on('pageerror',error=>errors.push(error.message));
-  await fallback.addInitScript({path:path.join(root,'test/fixtures/block-sequencer-modules.js')});
-  await fallback.goto(`http://localhost:${port}/?testHooks=1&ui=2`,{waitUntil:'domcontentloaded'});
-  await ready(fallback);
-  await press(fallback,'seqRun');
-  await waitForSteps(fallback,'gameStep',3);
-  check('page timers: the page plays the phrase',(await playback(fallback)).worklet===false);
-  await phraseCarriesOn(fallback,'page timers, factory preset',()=>loadPreset(fallback,'factory',FACTORY_QUIET));
-  await phraseCarriesOn(fallback,'page timers, preset that needs silence',()=>loadPreset(fallback,'factory',FACTORY_SILENCING));
-  await fallbackContext.close();
-
   // 5. Preset drafts (D3).
   await presetDrafts(page);
 
