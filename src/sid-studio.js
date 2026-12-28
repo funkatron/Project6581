@@ -858,7 +858,7 @@ $('panic').addEventListener('click',()=>{
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 // Clock runtime only. Held and latched notes live in the transport.
 const arp={timer:null,step:0,root:null,last:null};
-const directOwned=new Set(); // Physical notes sounding independently of either generator.
+const directOwned=new Map(); // Physical keys sounding independently of either generator, each with its pitch.
 const game={timer:null,last:null,step:0,gateTimer:null};
 const drum={timer:null,step:0,running:false,worklet:false};
 const drumReleaseTimers=new Map();
@@ -1794,8 +1794,8 @@ function stepGroove(delta){
 $('drumGroovePrev')?.addEventListener('click',()=>stepGroove(-1));
 $('drumGrooveNext')?.addEventListener('click',()=>stepGroove(1));
 syncGrooveStepButtons();
-let renderKeyboard=()=>{};
-({flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard}=mountKeyboard({
+let renderKeyboard=()=>{},showScale=()=>{};
+({flushQueuedKeys,clearQueuedKeys,keyDown,keyUp,renderKeyboard,showScale}=mountKeyboard({
  $,keys,names,keyboardState,audioTiming,sidEventLog,
  getSidContext:()=>sidContext,
  sidMusicalInputBlocked,armSidResume,
@@ -1819,8 +1819,7 @@ let renderKeyboard=()=>{};
 }));
 for(const id of ['scaleKey','scaleId','scaleLock']){
  $(id)?.addEventListener('change',()=>{
-  renderKeyboard();
-  arpKeyVisual.refresh();renderChord();
+  showScale();renderChord();
   refreshPresetDirty();
  });
 }

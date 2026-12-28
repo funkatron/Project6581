@@ -1,4 +1,4 @@
-// Changing the keyboard's octave (src/keyboard-input.js): nothing stops, and a held key ends its own note.
+// Changing the keyboard's octave or scale (src/keyboard-input.js): nothing stops, and a held key ends its own note.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFakeDocument,fire} from './fixtures/ui2-fake-dom.mjs';
@@ -7,7 +7,7 @@ import {createTransportState} from '../src/transport-state.js';
 
 const NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 
-function keyboard({latch=false,game=false}={}){
+function keyboard({latch=false,game=false,inScale=()=>true}={}){
  const doc=createFakeDocument(),win=new globalThis.EventTarget();
  win.matchMedia=()=>({matches:false});
  for(const [tag,id] of [['div','keyboard'],['div','keyboardPanel'],['button','keyboardToggle'],['output','octaveLabel'],['button','octaveDown'],['button','octaveUp'],['output','arpStatus']]){
@@ -18,18 +18,18 @@ function keyboard({latch=false,game=false}={}){
  transport.set({arp:{latch}});
  const s={panics:0,plays:[],stops:[],restarts:0,generatorStops:0,octaveChanges:0,refreshes:0};
  const keys=new Map(),keyboardState={octave:3};
- mountKeyboard({$,keys,names:NAMES,keyboardState,transport,doc,win,
+ const api=mountKeyboard({$,keys,names:NAMES,keyboardState,transport,doc,win,
   audioTiming:{},sidEventLog:{enabled:false,add(){}},getSidContext:()=>null,sidMusicalInputBlocked:()=>false,armSidResume(){},
   hasController:()=>true,countKeyPress(){},activeNotes:()=>transport.activeNotes(),arp:{timer:null,root:null},game:{timer:game?1:null},
-  gameEnabled:()=>game,arpEnabled:()=>false,latchOn:()=>latch,directOwned:new Set(),
+  gameEnabled:()=>game,arpEnabled:()=>false,latchOn:()=>latch,directOwned:new Map(),
   play:note=>s.plays.push(note),stop:note=>s.stops.push(note),
   restartGenerators(){s.restarts++},stopGenerators(){s.generatorStops++},gameRestart(){},arpStopVoice(){},arpNotes:()=>[],
-  isSeqPreview:()=>false,performanceNote:note=>note,traceInput:(note,source,action,run)=>run(),
+  isSeqPreview:()=>false,performanceNote:note=>note,pitchInScale:note=>inScale(note),traceInput:(note,source,action,run)=>run(),
   panic(){s.panics++},octaveChanged(){s.octaveChanges++},getArpKeyVisual:()=>({refresh(){s.refreshes++}})});
  // Mounting draws the keyboard once, which clears everything: count from here.
  s.panics=0;s.refreshes=0;
  const typing=(type,key)=>{const event=new Event(type);Object.assign(event,{key,repeat:false});Object.defineProperty(event,'target',{value:{matches:()=>false}});win.dispatchEvent(event)};
- return {$,s,keys,keyboardState,transport,typing,noteOf:key=>Number(key.dataset.note)};
+ return {$,s,api,keys,keyboardState,transport,typing,noteOf:key=>Number(key.dataset.note)};
 }
 
 test('octave up and down name the same keys again, and stop nothing',()=>{
@@ -87,4 +87,16 @@ test('the ends of the range: the button is off, and a press there changes nothin
  const {$,s,keyboardState}=keyboard();
  for(let i=0;i<10;i++)fire($('octaveUp'),'click');
  assert.deepEqual([keyboardState.octave,$('octaveUp').disabled,$('octaveDown').disabled,s.octaveChanges],[7,true,false,4]);
+});
+
+test('another scale marks the same keys again, and stops nothing',()=>{
+ let tonicOnly=false;
+ const {$,s,api,keys,transport}=keyboard({latch:true,game:true,inScale:note=>!tonicOnly||note%12===0});
+ fire(keys.get(50),'pointerdown',{pointerId:1});
+ const before=[...$('keyboard').children],restarts=s.restarts,latched=[...transport.latched];
+ tonicOnly=true;api.showScale();
+ assert.deepEqual([...$('keyboard').children],before);
+ assert.deepEqual([keys.get(48),keys.get(50)].map(key=>[key.classList.contains('scale-in'),key.classList.contains('scale-out')]),[[true,false],[false,true]]);
+ assert.equal(keys.get(50).classList.contains('down'),true,'the finger keeps its key');
+ assert.deepEqual([s.panics,s.stops.length,s.generatorStops,s.restarts,transport.held,transport.latched],[0,0,0,restarts,[50],latched]);
 });

@@ -17,7 +17,7 @@ const MISLEADING_DOM={
  gameArpStyle:{value:'custom',selectedOptions:[{text:'Custom'}]}
 };
 
-function mountPlay({transportPatch={},held=[60,64,67],game=false,root=false,seq=defaultSequence(),latch=false,directOwned=new Set(),restart=true,dom={},keepMountedPhrase=false,performanceNote=note=>note}={}){
+function mountPlay({transportPatch={},held=[60,64,67],game=false,root=false,seq=defaultSequence(),latch=false,directOwned=new Map(),restart=true,dom={},keepMountedPhrase=false,performanceNote=note=>note}={}){
  const restoreDocument=installFakeDocument();
  const timers=recordTimers();
  const clock=fakeClock();
@@ -89,7 +89,7 @@ test('releasing the Root Arp root reselects with the transport order and adds no
   getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
   armSidResume:()=>{},hasController:()=>true,countKeyPress:()=>{},
   activeNotes:()=>transport.activeNotes(),arp,game:{step:0,timer:null,last:null,gateTimer:null},
-  gameEnabled:()=>false,arpEnabled:()=>true,latchOn:()=>false,directOwned:new Set(),
+  gameEnabled:()=>false,arpEnabled:()=>true,latchOn:()=>false,directOwned:new Map(),
   play:()=>{},stop:()=>{},restartGenerators:()=>{restarts++},stopGenerators:()=>{},
   gameRestart:()=>{},arpStopVoice:()=>{},arpNotes:()=>transport.held,
   isSeqPreview:()=>false,performanceNote:note=>note,
@@ -179,25 +179,25 @@ test('Latch on keeps held keys; Latch off clears the latched set',()=>{
 // With an arp running, the restart after Clear releases direct notes by design;
 // this covers the arps-off case where Clear must touch only the latched set.
 test('clear latch preserves physical keys and direct notes',()=>{
- const directOwned=new Set([48]);
+ const directOwned=new Map([[48,48]]);
  const {$,transport}=mountPlay({held:[60],latch:true,directOwned,restart:false});
  transport.set({notes:{latched:[60,67]}});
  const timers=recordTimers();
  try{$('arpClear').dispatch('click')}finally{timers.restore()}
  assert.deepEqual(transport.latched,[]);
  assert.deepEqual(transport.held,[60]);
- assert.deepEqual([...directOwned],[48]);
+ assert.deepEqual([...directOwned.keys()],[48]);
  assert.equal($('arpStatus').textContent,'Latch cleared');
 });
 
 test('turning both arps off returns held keys to direct sound and drops the latch',()=>{
- const directOwned=new Set();
+ const directOwned=new Map();
  const {api,plays,transport}=mountPlay({held:[60,64],latch:true,directOwned,restart:false});
  transport.set({notes:{latched:[72]}});
  const timers=recordTimers();
  try{api.restartGenerators()}finally{timers.restore()}
  assert.deepEqual(plays,[[60,undefined],[64,undefined]]);
- assert.deepEqual([...directOwned],[60,64]);
+ assert.deepEqual([...directOwned.keys()],[60,64]);
  assert.deepEqual(transport.latched,[]);
 });
 
@@ -218,7 +218,7 @@ test('latching key presses: first key of a new chord replaces the latched set',(
   getSidContext:()=>({state:'running'}),sidMusicalInputBlocked:()=>false,
   armSidResume:()=>{},hasController:()=>false,countKeyPress:()=>{},
   activeNotes:()=>transport.activeNotes(),arp,game:{step:0,timer:{},last:null,gateTimer:null},
-  gameEnabled:()=>false,arpEnabled:()=>true,latchOn:()=>transport.arp.latch,directOwned:new Set(),
+  gameEnabled:()=>false,arpEnabled:()=>true,latchOn:()=>transport.arp.latch,directOwned:new Map(),
   play:()=>{},stop:()=>{},restartGenerators:()=>{},stopGenerators:()=>{},
   gameRestart:()=>{},arpStopVoice:()=>{},arpNotes:()=>transport.activeNotes(),
   isSeqPreview:()=>false,performanceNote:note=>note,$:fakeDom().$,transport
@@ -264,7 +264,7 @@ test('arpeggiator release paths remove the key highlight',()=>{
 });
 
 test('direct polyphonic notes are released before an arpeggiator takes ownership',()=>{
- const directOwned=new Set([60,64]);
+ const directOwned=new Map([[60,60],[64,64]]);
  const {stops,plays}=mountPlay({root:true,held:[60,64],directOwned});
  assert.deepEqual(stops.filter(([,source])=>source===undefined),[[60,undefined],[64,undefined]]);
  assert.equal(directOwned.size,0);

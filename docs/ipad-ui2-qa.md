@@ -107,6 +107,8 @@ Open `?ui=2`, SYNTH, LFOs (right of Mix). The old LFO panel is gone from the pag
 - [ ] Close, Esc and a tap on the dark area close the sheet; focus returns to P.Env. Edits mark `*`.
 - [ ] ▲ ▼ preset load with the sheet open: it shows the new preset's envelope.
 - [ ] Octave − + while sound is playing: a held key, latched notes, the arps, a sequence and the drums all play on with no gap. A key held through the change ends its own note when let go, and plays the new octave when pressed again.
+- [ ] Change KEY (key, scale, lock) while sound is playing: latched arps, a sequence and the drums play on, and the arps are in the new scale from their next step. A held key keeps its pitch until it is let go.
+- [ ] Scale lock on, two neighbouring keys that play the same pitch (C and C♯ in C major): let them go in either order. No note stays.
 - [ ] Hide keyboard: the drawer shows the monitor (scope + level meter per SID) at full drawer height; octave and Slim are hidden. Show keyboard brings the keys back. No dropout when switching.
 ## SEQ (U4)
 

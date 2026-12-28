@@ -209,13 +209,7 @@ export function mountPerformance({
   arpStopVoice();arp.root=null;
  }
  function releaseDirectNotes(){
-  const seen=new Set();
-  for(const physical of directOwned){
-   const resolved=performanceNote(physical);
-   if(seen.has(resolved))continue;
-   seen.add(resolved);
-   stop(physical);
-  }
+  for(const pitch of new Set(directOwned.values()))stop(pitch,undefined,{resolved:true});
   directOwned.clear();
  }
  /**
@@ -238,10 +232,10 @@ export function mountPerformance({
    const heard=new Set();
    for(const note of transport.held){
     const resolved=performanceNote(note);
-    directOwned.add(note);
+    directOwned.set(note,resolved);
     if(heard.has(resolved))continue;
     heard.add(resolved);
-    play(note);
+    play(resolved,undefined,{resolved:true});
    }
    $('arpStatus').textContent='Arps off';return;
   }

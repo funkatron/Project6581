@@ -7,7 +7,6 @@ import {readStudioCss} from './studio-css.mjs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const studioCss=readStudioCss();
 const script=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
-const keyboard=readFileSync(new URL('../src/keyboard-input.js',import.meta.url),'utf8');
 
 test('inline keyboard application remains valid JavaScript after adding the visual module',()=>{
  assert.ok(script,'module script must exist');
@@ -44,8 +43,7 @@ test('changing note text cannot move the keyboard octave controls',()=>{
 });
 
 test('studio and keyboard keep direct-note ownership for arp hand-off',()=>{
- assert.match(script,/const directOwned=new Set\(\)/);
- assert.match(keyboard,/if\(directOwned\.delete\(note\)\)stop\(note\)/);
+ assert.match(script,/const directOwned=new Map\(\)/);
  assert.match(script,/directOwned\.clear\(\);activeOwners\.clear\(\);arpKeyVisual\.clear\(\);sidController\?\.panic\(\)/);
 });
 

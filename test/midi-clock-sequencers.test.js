@@ -133,7 +133,7 @@ function mountArps({transportPatch={},tempoClock,workletGenerators=null,gameOn=t
  try{
   api=mountPerformance({
    $,names:['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],keyboardState:{octave:3},
-   arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},directOwned:new Set(),
+   arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},directOwned:new Map(),
    play:(note,source)=>plays.push([source,clock.now()]),stop:()=>{},silenceSidOutput:()=>{},refreshPresetDirty:()=>{},
    getArpKeyVisual:()=>({show(){},clear(){}}),gameEnabled:()=>gameOn,arpEnabled:()=>true,
    activeNotes:()=>transport.activeNotes(),arpNotes:()=>transport.activeNotes().sort((a,b)=>a-b),latchOn:()=>false,

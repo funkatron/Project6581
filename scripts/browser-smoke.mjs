@@ -32,6 +32,30 @@ async function playRootArpAlone(page) {
   }, from, { timeout: 5000 });
   return { ons: await notes('note-on'), offs: await notes('note-off') };
 }
+/** Latches a key with Root Arp on and the drums running, then changes the scale: both play on. */
+async function checkScaleChangeKeepsPlaying(page) {
+  const set = (id, value, property = 'checked') => page.evaluate(([control, next, name]) => {
+    const input = document.getElementById(control);
+    input[name] = next;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [id, value, property]);
+  const scale = await page.evaluate(() => document.getElementById('scaleId').value);
+  await set('arpOn', true);
+  await set('arpLatch', true);
+  await page.locator('#keyboard .key').first().click();
+  await page.evaluate(() => document.getElementById('drumSeqRun').click());
+  await set('scaleId', scale === 'major' ? 'natural-minor' : 'major', 'value');
+  const from = await page.evaluate(() => performance.now());
+  await page.waitForFunction(since => {
+    const sources = globalThis.__project6581Test.exportStudioTrace().entries
+      .filter(entry => entry.type === 'note-on' && entry.atMs >= since).map(entry => entry.source);
+    return sources.filter(source => /^arp(@|$)/.test(source)).length >= 4 && sources.some(source => source.startsWith('drum:'));
+  }, from, { timeout: 15000 });
+  await page.evaluate(() => document.getElementById('drumSeqStop').click());
+  await set('arpLatch', false);
+  await set('arpOn', false);
+  await set('scaleId', scale, 'value');
+}
 /** The sequencer modules do not load in the worklet: the page's own timers play the drums and both arps. */
 async function checkPageClockFallback(browser, engine) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true });
@@ -346,6 +370,8 @@ for (const engine of engines) {
     assert.ok(rootArp.ons.every(note => note.player === 'worklet'), 'the audio clock plays the Root Arp alone');
     assert.equal(rootArp.offs.length, rootArp.ons.length, 'every Root Arp note is released');
     assert.equal((await timing()).workletGameArp.error, null, 'the Root Arp run reported an error');
+    // A scale change leaves a latched arp and the drums playing.
+    await checkScaleChangeKeepsPlaying(page);
     // FX, chain EQ (agents/fx-eq-plan.md, E8): with the engine running, the EQ curves show the spectrum of what
     // plays, and they draw only while FX is on screen. The drawing work is counted as Diagnostics counts it. The
     // module is imported at the address the app loaded it from (a stamped build has its build id in it), so it

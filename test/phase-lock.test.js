@@ -50,7 +50,7 @@ function rig({patch={},held=[],root=false,gameOn=true,worklet=null}={}){
  const perf=mountPerformance({
   $,names:NAMES,keyboardState:{octave:3},
   arp:{step:0,root:null,timer:null,last:null},game:{step:0,timer:null,last:null,gateTimer:null},
-  directOwned:new Set(),
+  directOwned:new Map(),
   play:(note,source)=>notes.push([source,note,clock.now()]),stop:()=>{},
   silenceSidOutput(){},refreshPresetDirty(){},getArpKeyVisual:()=>({show(){},clear(){}}),
   gameEnabled:()=>gameOn,arpEnabled:()=>root,
