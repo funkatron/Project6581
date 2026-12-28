@@ -220,6 +220,23 @@ SID playback + highlighted keyboard keys
 
 **Completion checks:** A documented iPad setup plays the synth from both a physical controller and another app on the same iPad. Supported desktop browsers pass the same note-lifecycle checks.
 
+## Planned: a loading sheet, the 6581 warming up (not scheduled)
+
+**Goal (owner, 2026-12-27):** One sheet covers the app while it cannot be used yet: at page load, so the interface is never seen before its styles, and during long pauses such as turning on threaded render. It shows a MOS 6581 chip that appears to be warming up.
+
+**Where the time goes now:** every audio engine start goes through `startSid()` in `src/sid-studio.js`. On Edward's iPad (0.196.3, 3 workers) turning threaded render on took 5.3 s, and only a small spinner in the status bar shows it.
+
+- [ ] Plan, with a drawing of the chip for Edward to approve before any code. Start from the app icon's chip (`design/app-icon`): beige technical drawing, orange audio-out pin.
+- [ ] Page load: the sheet is part of `index.html` with its own few styles inline, so it is there before the stylesheets and scripts. It goes when the interface is drawn.
+- [ ] Engine starts again: threaded render on or off, workers, render-ahead, audio buffer, sample rate, Restart.
+- [ ] The warming follows the real startup stages (modules, worklet, workers, chip), not a made-up percentage.
+- [ ] Short waits show no sheet, so nothing flashes. Look for other waits over about half a second, and list them in the plan.
+- [ ] It never hides an error, Retry or the button that turns audio on, and it always goes away when a start fails or times out.
+- [ ] Reduced motion: a still chip. A screen reader is told that the engine is loading, and when it is ready.
+- [ ] The drawing costs little: on the iPad the render workers warm up at the same time.
+
+The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just before this sheet, so the two should follow on from each other.
+
 ## Priority 3b: audio output and DAW integration
 
 **Goal:** Choose where the sound goes, control latency and sample rate, follow a DAW's tempo, and route audio and MIDI between Project6581 and a DAW. Planned before desktop packaging (Priority 4); everything here works in the browser and carries over to a desktop app.
