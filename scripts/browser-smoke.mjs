@@ -427,6 +427,20 @@ for (const engine of engines) {
     const quietCurve = await page.locator(drumsCurve).evaluate(canvas => canvas.toDataURL());
     await page.evaluate(() => document.getElementById('drumSeqRun').click());
     await page.waitForFunction(([selector, quiet]) => document.querySelector(selector).toDataURL() !== quiet, [drumsCurve, quietCurve], { timeout: 10000 });
+    // While FX is open, the playing drums change nothing on the hidden SYNTH page. The master meter, which is
+    // always in view, is the clock: 20 of its changes are about a second of playing.
+    const hiddenChanges = await page.evaluate(() => new Promise(resolve => {
+      let hidden = 0, visible = 0;
+      const watched = { subtree: true, attributes: true, childList: true, characterData: true };
+      const synth = new MutationObserver(changes => { hidden += changes.length; });
+      const master = new MutationObserver(() => {
+        if (++visible < 20) return;
+        synth.disconnect(); master.disconnect(); resolve(hidden);
+      });
+      synth.observe(document.getElementById('voicePanel'), watched);
+      master.observe(document.querySelector('.ss-shell-meter'), watched);
+    }));
+    assert.equal(hiddenChanges, 0, 'SYNTH is not redrawn while FX is open');
     await page.evaluate(() => document.getElementById('drumSeqStop').click());
     await page.locator('#tabVoice').click();
     assert.equal(await eqDrawings(), 0, 'the EQ spectrum stops when FX is left');

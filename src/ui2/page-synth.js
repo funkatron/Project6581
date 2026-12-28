@@ -45,6 +45,9 @@ function svg(doc,tag,attrs={}){
  return node;
 }
 
+/** SYNTH's name in `#workspace[data-tab]`. */
+const SYNTH_TAB='voice';
+
 /** Hides a v1 container whose controls moved (kept in the DOM, as A2 requires). */
 function retire(node){
  if(!node)return;
@@ -105,8 +108,8 @@ function displayBox(doc,{label,caption,box,grid=box.height}){
  return {element:root,art,line};
 }
 
-/** Mix display: scope line plus a 16-cell L/R meter, repainted on the shared meter frame. */
-function mixDisplay(doc,chip,loop){
+/** Mix display: scope line plus a 16-cell L/R meter, repainted on the shared meter frame while `isShown()`. */
+export function mixDisplay(doc,chip,loop,isShown){
  const view=displayBox(doc,{label:engineName(chip)+' output',caption:'SCOPE',box:SCOPE_BOX,grid:66});
  const rows=[0,1].map(row=>Array.from({length:SCOPE_BOX.cells},(_,i)=>{
   const step=(SCOPE_BOX.right-SCOPE_BOX.left)/SCOPE_BOX.cells;
@@ -124,7 +127,7 @@ function mixDisplay(doc,chip,loop){
    if(level!==undefined)target.amp=Math.round(meterDisplayFraction(level)*20)/20;
    if(left!==undefined)target.lit=[litCells(meterDisplayFraction(left),SCOPE_BOX.cells),litCells(meterDisplayFraction(right),SCOPE_BOX.cells)];
    target.shape=target.wave+':'+target.pulse;
-   if(target.amp!==shown.amp||target.shape!==shown.shape||target.lit[0]!==shown.lit[0]||target.lit[1]!==shown.lit[1])loop.request(display);
+   if(isShown()&&(target.amp!==shown.amp||target.shape!==shown.shape||target.lit[0]!==shown.lit[0]||target.lit[1]!==shown.lit[1]))loop.request(display);
   },
   paint(){
    if(target.amp!==shown.amp||target.shape!==shown.shape){
@@ -252,6 +255,9 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
  // ── Filter and Mix (second row) ───────────────────────────────────────────
  const mixSpecs=mixFaderSpecs();
  const meterLoop=createMeterLoop({raf:win?.requestAnimationFrame?.bind(win)});
+ // While another page is open the scopes only keep their latest level; opening SYNTH paints it.
+ const workspace=$('workspace');
+ const isShown=()=>!workspace||workspace.dataset.tab===SYNTH_TAB;
  const row2=el(doc,'div','ss-synth-row');
  page.append(row2);
  const filterModule=createModule({title:'Filter',helpKey:'filter',onHelp,doc});
@@ -283,7 +289,7 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   }
   column.msButtons=msButtons;
   column.ms=ms;
-  column.scope=mixDisplay(doc,chip,meterLoop);
+  column.scope=mixDisplay(doc,chip,meterLoop,isShown);
   column.mix.element.append(column.scope.element);
   mixGroups.append(column.mix.element);
  });
@@ -488,7 +494,6 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
   // Left of the row: only the pitch envelope editor (U3d) and the card title stay visible.
   retire(card.querySelector('.sid-engine-voice-heading'));
   retire(card.querySelector('.voice-toggles'));
-  retire(card.querySelector('.sid-engine-header .sid-rainbow-meter'));
 
   const renderShape=()=>{
    const values={};
@@ -518,6 +523,11 @@ export function mountSynthPage(doc=globalThis.document,{win=globalThis.window,on
    monitor?.columns[chip].set({level:peak});
   });
  });
+
+ const Watcher=win?.MutationObserver??globalThis.MutationObserver;
+ if(workspace&&Watcher)new Watcher(()=>{
+  if(isShown())for(const column of columns)meterLoop.request(column.scope);
+ }).observe(workspace,{attributes:true,attributeFilter:['data-tab']});
 
  const adoptAll=()=>{
   const adopted=SYNTH_CHIPS.map(adoptCard);

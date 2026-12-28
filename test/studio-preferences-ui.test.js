@@ -11,7 +11,7 @@ test('system preferences dialog mounts from studio',()=>{
  assert.match(prefs,/dialog\.showModal\(\)/);
 });
 test('studio routes drum steps and grid taps to the worklet while the audio clock plays the drums',()=>{
- assert.match(studio,/if\(drum\.worklet\)\{for\(const hit of hits\)bumpDrumBusMeter\(hit\.lane\);return\}/);
+ assert.match(studio,/if\(drum\.worklet\)\{for\(const hit of hits\)showDrumHit\(hit\.lane\);return\}/);
  assert.match(studio,/triggerDrumLane:auditionDrumLane,/);
  assert.match(studio,/workletDrums:\(\)=>Boolean\(sidAudio\)&&drumsOnAudioClock\(\),/);
 });

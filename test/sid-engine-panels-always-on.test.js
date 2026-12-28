@@ -10,13 +10,10 @@ test('engine panels render melodic cards on SYNTH and SID 4 bus hosts on DRUM SE
  assert.match(panels,/drum-bus-sid-engine/);
  assert.match(panels,/renderDrumBusPanels/);
  assert.match(panels,/isDrumChip/);
- assert.match(html,/id="drumBusMeters"/);
  assert.doesNotMatch(panels,/sidEngineAdd|engine\.enabled|sid-engine-remove/);
 });
 
-test('SID 4 drum card exposes stereo meter and shared bus filter controls',()=>{
- assert.match(panels,/renderStereoChipMeter/);
- assert.match(panels,/sid-stereo-meter/);
+test('SID 4 drum card exposes shared bus filter controls',()=>{
  assert.match(panels,/Bus filter/);
  assert.doesNotMatch(panels,/if\(!isDrumChip\)card\.querySelectorAll\('input\[data-filter\]'\)/);
 });

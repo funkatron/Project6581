@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PAGE_LABELS,scaleAbbrev,keyReadout,designScale,portraitNote,engineAlert,buildVersion} from '../src/ui2/shell-logic.js';
 import {orderedPresetKeys,stepPresetKey,onPresetState} from '../src/preset-library-ui.js';
-import {onMasterLevel,mountMasterLoudnessMeter} from '../src/master-loudness-meter-ui.js';
+import {onMasterLevel,publishMasterLevel} from '../src/master-loudness-meter-ui.js';
 import {HELP_CONTENT} from '../src/ui-help-content.js';
 import {METER_COLORS} from '../src/ui2/meter.js';
 
@@ -59,13 +59,10 @@ test('preset ▲ ▼ step through the library order and wrap',()=>{
 test('master level subscribers receive each normalised peak, and can unsubscribe',()=>{
  const seen=[];
  const off=onMasterLevel(level=>seen.push(level));
- const fill={style:{}};
- const root={querySelector:()=>fill,setAttribute(){}};
- const meter=mountMasterLoudnessMeter(()=>root);
- meter.update(0.5);meter.update(7);meter.update(-1);
+ publishMasterLevel(0.5);publishMasterLevel(7);publishMasterLevel(-1);
  off();
- meter.update(0.25);
- assert.deepEqual(seen,[0,0.5,1,0]);
+ publishMasterLevel(0.25);
+ assert.deepEqual(seen,[0.5,1,0]);
 });
 
 test('shell is UI only: it never imports audio, engine or transport modules',()=>{

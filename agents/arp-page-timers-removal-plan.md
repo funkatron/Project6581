@@ -1,6 +1,6 @@
 # Remove the page's arp timers (G5c)
 
-Status: **approved by Edward, 2026-12-28. Steps 1 and 2 are in 0.200.4; steps 3 and 4 are built in 0.201.0; step 5, his iPad check, is open.** Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
+Status: **approved by Edward, 2026-12-28. Steps 1 and 2 are in 0.200.4; steps 3 and 4 in 0.201.0. Done: he checked both on the iPad, 2026-12-28.** Read against 0.200.2, 2026-12-28. The timing design was tried in a throwaway prototype; figures are under "Measured".
 
 ## Goal
 

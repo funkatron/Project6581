@@ -1,5 +1,3 @@
-import {meterDisplayMasterWidth} from './sid-meter-display.js?v=__BUILD_ID__';
-
 /** Combined output level from worklet mixed PCM (0–1). */
 export function normalizeMasterPeak(level){
  const value=Number(level);
@@ -13,17 +11,7 @@ export function onMasterLevel(listener){
  masterLevelListeners.add(listener);
  return ()=>masterLevelListeners.delete(listener);
 }
-
-export function mountMasterLoudnessMeter($){
- const root=$('masterLoudnessMeter');
- if(!root)return {update:()=>{}};
- const fill=root.querySelector('.master-rainbow-meter-fill');
- function update(level){
-  const width=meterDisplayMasterWidth(normalizeMasterPeak(level));
-  if(fill)fill.style.width=width;
-  root.setAttribute('aria-label','Overall output level '+width);
-  if(masterLevelListeners.size){const peak=normalizeMasterPeak(level);for(const listener of masterLevelListeners)listener(peak)}
- }
- update(0);
- return {update};
+export function publishMasterLevel(level){
+ const peak=normalizeMasterPeak(level);
+ for(const listener of masterLevelListeners)listener(peak);
 }

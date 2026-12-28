@@ -5,7 +5,7 @@ import {createSidEventLog} from './sid-event-log.js?v=__BUILD_ID__';
 import {createStudioTraceLog} from './studio-trace-log.js?v=__BUILD_ID__';
 import {mountDiagnosticsPanel} from './diagnostics-panel.js?v=__BUILD_ID__';
 import {mountFxProbe} from './fx-probe-ui.js?v=__BUILD_ID__';
-import {formatActiveSidStatus,formatPlaybackLatencyStatus,formatSidProgressMessage,shouldShowSidUnlock,sidLedAriaLabel,sidLedState} from './sid-engine-status-ui.js?v=__BUILD_ID__';
+import {formatActiveSidStatus,formatSidProgressMessage,shouldShowSidUnlock,sidLedAriaLabel,sidLedState} from './sid-engine-status-ui.js?v=__BUILD_ID__';
 import {canDispatchNote,needsAudioResume,shouldBlockMusicalInput} from './sid-note-gate.js?v=__BUILD_ID__';
 import {closeSidContext} from './sid-audio-lifecycle.js?v=__BUILD_ID__';
 import {createArpKeyVisual} from "./arp-key-visual.js?v=__BUILD_ID__";
@@ -34,7 +34,6 @@ import {FACTORY_SEQUENCES,readUserSequences,writeUserSequences,newUserSequenceId
 import {mountGameSequenceLibrary} from "./game-sequence-library-ui.js?v=__BUILD_ID__";
 import {mountDrumLfoPanel} from "./drum-lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountDrumSlotVoicePanels,effectiveLaneTimbre} from "./drum-slot-voice-ui.js?v=__BUILD_ID__";
-import {mountDrumBusMeters} from "./drum-bus-meters-ui.js?v=__BUILD_ID__";
 import {drumLfoTargetsForKit} from "./drum-voice-ui-policy.js?v=__BUILD_ID__";
 import {DRUM_LANE_IDS,defaultDrumKit,validateDrumKit,validateDrumSequence} from "./drum-step-sequencer.js?v=__BUILD_ID__";
 import {drumChipForBus,isDrumChip} from "./sid-engines.js?v=__BUILD_ID__";
@@ -71,8 +70,8 @@ import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
 import {mountAudioTimingPanel} from "./audio-timing-panel.js?v=__BUILD_ID__";
 import {applyFirstEnergyTiming} from "./audio-timing-metrics.js?v=__BUILD_ID__";
 import {createDefaultEngines,clampVoiceCount,maxVoicesForEngines,routeMask,routingKeyForSource,dispatchUsesLayer,layerCapacity} from "./sid-engines.js?v=__BUILD_ID__";
-import {mountSidEnginePanels,publishVoiceGates,querySidEngineCard} from "./sid-engine-panels-ui.js?v=__BUILD_ID__";
-import {mountMasterLoudnessMeter} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
+import {mountSidEnginePanels,publishChipLevels,publishVoiceGates,querySidEngineCard} from "./sid-engine-panels-ui.js?v=__BUILD_ID__";
+import {publishMasterLevel} from "./master-loudness-meter-ui.js?v=__BUILD_ID__";
 import {mountHelpDialog,mountHelpTriggers} from "./ui-help-dialog.js?v=__BUILD_ID__";
 import {mountMidiInput} from "./midi-input.js?v=__BUILD_ID__";
 import {fxDiagnostics,storageUsage,storedSettings,traceStorageFailures} from "./diagnostic-context.js?v=__BUILD_ID__";
@@ -224,7 +223,7 @@ let midiPadSequencer=null;
 // Launchkey Drum-layout pads in DAW mode: lane colours, a white blink on every hit.
 let midiDrumPadLights=null;
 let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
-const {updateAudioTimingReport}=mountAudioTimingPanel({
+const {updateAudioTimingReport,renderAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
  getSidAudio:()=>sidAudio,getSidContext:()=>sidContext,
  getReportContext:()=>({
@@ -248,7 +247,7 @@ const diagnosticsUi=guard.part('Diagnostics',()=>mountDiagnosticsPanel({
   fx:(()=>{try{return fxDiagnostics(readFxChainsDom($),readFxMutesDom($),{align:fxAlign.enabled,bypassed:$(FX_BYPASS_ID).checked})}catch(error){return {error:String(error?.message??error)}}})(),
   preferences:storedSettings(globalThis.localStorage),storage:storageUsage(globalThis.localStorage),
   startupFailures:guard.failed(),dropouts:dropoutWatch.stats(),missedBlocks:missedBlocksLog.stats(),effectsCost:fxProbeUi?.last?.()??null
- }),updateAudioTimingReport
+ }),renderAudioTimingReport
 }),{refresh(){},isVisible:()=>false,afterNoteEvent(){}});
 // Setup: current measures the FX page's effects as they are, with Align chains.
 const fxProbeUi=guard.part('Effects cost',()=>mountFxProbe({$,getContext:()=>sidContext,trace:(type,details)=>studioTrace.add(type,details),getDevice:()=>deviceSummary(deviceInfo()),
@@ -357,34 +356,12 @@ const engineLiveSettings=[null,null,null,null];
 const useAudioClockLfo=true;
 let enginePanelsUi=null;
 let chipPeakLevels=[0,0,0,0,0,0];
-let drumBusPeakLevels=[0,0,0];
-const DRUM_BUS_METER_DECAY=0.86;
-function bumpDrumBusMeter(laneId){
- // Every drum hit passes here (page drums, worklet drums, taps, pads): blink the Launchkey pad too.
- midiDrumPadLights?.hit(laneId);
- const busIndex=drumBusIndexForLane(laneId);
- const lane=drumKit.lanes?.[laneId];
- if(!lane)return;
- const level=Math.min(1,drumLaneLevelGain(lane)*0.42);
- if(level<=0)return;
- drumBusPeakLevels[busIndex]=Math.max(drumBusPeakLevels[busIndex],level);
-}
-function decayDrumBusPeakLevels(){
- for(let i=0;i<drumBusPeakLevels.length;i++){
-  drumBusPeakLevels[i]*=DRUM_BUS_METER_DECAY;
-  if(drumBusPeakLevels[i]<0.002)drumBusPeakLevels[i]=0;
- }
-}
-function publishDrumBusMeters(){
- decayDrumBusPeakLevels();
- drumBusMetersUi?.update(drumBusPeakLevels);
- enginePanelsUi?.updateMeters(chipPeakLevels,drumBusPeakLevels);
-}
-const masterLoudnessMeter=guard.part('Master meter',()=>mountMasterLoudnessMeter($),{update(){}});
+/** Every drum hit passes here (page drums, worklet drums, taps, pads): blink the Launchkey pad. */
+function showDrumHit(laneId){midiDrumPadLights?.hit(laneId)}
 function updateMasterLoudnessFromLevels(masterPeak,chipPeaks){
- if(Number.isFinite(masterPeak))masterLoudnessMeter.update(masterPeak);
+ if(Number.isFinite(masterPeak))publishMasterLevel(masterPeak);
  else if(Array.isArray(chipPeaks)&&chipPeaks.length){
-  masterLoudnessMeter.update(Math.max(...chipPeaks.map(level=>Number(level)||0)));
+  publishMasterLevel(Math.max(...chipPeaks.map(level=>Number(level)||0)));
  }
 }
 function syncLegacyFilterInputs(){
@@ -467,8 +444,6 @@ function drumBusFilterForIndex(busIndex){
 }
 enginePanelsUi=mountSidEnginePanels({
  $,engines,getEngines:()=>engines,ranges,formatControlValue,
- getMeterLevels:()=>chipPeakLevels,
- getDrumBusMeterLevels:()=>drumBusPeakLevels,
  getActiveDrumBusIndex:()=>activeDrumBusIndex,
  getDrumBusFilter:busIndex=>drumBusFilterForIndex(busIndex),
  setDrumBusFilterField:(busIndex,key,value)=>{
@@ -482,7 +457,6 @@ enginePanelsUi=mountSidEnginePanels({
  onEngineChange:(_index,kind)=>{
   syncLegacyFilterInputs();
   syncEnginePans();
-  enginePanelsUi?.updateMeters(chipPeakLevels);
   if(kind==='model'){
    if(_index===0){
     $('chip').value=String(engines[0].model);
@@ -647,7 +621,7 @@ function triggerDrumStep(rawHits){
  const hits=resolveDrumHitsOnStep(rawHits.filter(hit=>transport.drumLaneAudible(hit.lane)));
  if(!hits.length)return;
  // The worklet plays this step on the audio clock; the page only shows it.
- if(drum.worklet){for(const hit of hits)bumpDrumBusMeter(hit.lane);return}
+ if(drum.worklet){for(const hit of hits)showDrumHit(hit.lane);return}
  for(const hit of hits)triggerDrumLane(hit.lane,{drumSlot:hit.slot,skipFilter:true});
 }
 /**
@@ -659,7 +633,7 @@ function auditionDrumLane(laneId,{velocity=FULL_VELOCITY}={}){
  if(sidAudio&&worklet){
   // velocity: MIDI drum pads as struck; scales the hit level (velocity plan V2).
   sidAudio.sendSequencerMirror?.({type:'sequencer-drums',action:'audition',lane:laneId,velocity});
-  bumpDrumBusMeter(laneId);
+  showDrumHit(laneId);
   return;
  }
  triggerDrumLane(laneId,{velocity});
@@ -710,7 +684,7 @@ function triggerDrumLane(laneId,{drumSlot,skipFilter=false,velocity=FULL_VELOCIT
  sidAudio?.endNoteTrace(null,traceStart);
  sidAudio?.noteDispatched?.('drum');
  activeOwners.set(ownerKey,{note,token,drumSlot:0,chip});
- bumpDrumBusMeter(laneId);
+ showDrumHit(laneId);
  traceStudio('note-on',{note,source:ownerKey,chipMask:[chip],drumBus:busIndex,
   drumFilter:{cutoff:busFilter.cutoff,resonance:busFilter.resonance,mode:busFilter.mode,volume:busFilter.volume},
   drumSlot:0,chip,activeDrumOwners:activeOwners.size});
@@ -1373,7 +1347,6 @@ drumPanelUi=guard.part('Drum pattern',()=>mountDrumPanel({
  setDrumSolo:(lane,on)=>transport.setDrumSolo(lane,on),
  onPatternChange:()=>refreshPresetDirty()
 }),{render(){},setActiveStep(){},syncMix(){}});
-const drumBusMetersUi=guard.part('Drum meters',()=>mountDrumBusMeters({$,getLevels:()=>drumBusPeakLevels}),{update(){}});
 // UI v2 drum pads in the keyboard drawer (src/ui2/drum-pads.js).
 $('drumPanel')?.addEventListener('drum-audition',event=>{
  const lane=event.detail?.lane;
@@ -2302,6 +2275,8 @@ function updateModulation({uiOnly=false}={}){
    pitchLfo:((modWheelArmed||pressureArmed)&&!isDrumChip(chip))||chipLfos.some(lfo=>lfo.enabled&&lfo.depth>0&&PITCH_LFO_TARGETS.includes(lfo.target))};
   engineLiveSettings[chip]=live;
   if(chip===0)currentSidSettings=live;
+  // The frame loop changes no slider: the pages show an LFO as a band, set when its controls change.
+  if(uiOnly)continue;
   const card=querySidEngineCard(chip);
   for(const target of SLIDER_TARGETS){
    if(target==='detune')continue;
@@ -2375,13 +2350,10 @@ function updateSidActivation(){
  $('sidUnlock').hidden=!shouldShowSidUnlock({contextRetired:sidContextRetired,context:sidContext});
  updateSidLed();
 }
-function refreshPlaybackLatencyFooter(){
- $('sidLatencyStatus').textContent=formatPlaybackLatencyStatus(audioTiming);
-}
 function refreshEngineStatus(){
  if(!sidAudio||!sidContext)return;
  $('sidEngineStatus').textContent=formatActiveSidStatus(sidContext.state,activeSidModel,{afterInit:true});
- refreshPlaybackLatencyFooter();
+ updateAudioTimingReport();
 }
 // Opt-in threaded render: a device preference shared by Prefs and Diagnostics,
 // off by default and applied by restarting the engine.
@@ -2517,32 +2489,16 @@ async function startSid({gesture=false}={}){
         updateAudioTimingReport();
         return;
       }
-      if(event.type==='modulation-display'){
-        for(const entry of event.engines??[]){
-          const chip=entry.chip;
-          if(!Number.isInteger(chip)||chip<0||chip>2)continue;
-          const card=querySidEngineCard(chip);
-          if(!card)continue;
-          for(const key of ['volume','cutoff','resonance']){
-            const base=Number(engines[chip].filter[key]);
-            const effective=Number(entry.filter?.[key]);
-            if(!Number.isFinite(effective))continue;
-            presentModulatedSlider(card,key,base,effective,Math.abs(effective-base)>1e-6);
-          }
-        }
-        return;
-      }
       if(event.type==='first-energy'){
         applyFirstEnergyTiming(audioTiming,event,context);
-        refreshPlaybackLatencyFooter();
-        if(audioTiming.keyEnergyMs!==null||audioTiming.keyEnergyMissed)updateAudioTimingReport();
+        updateAudioTimingReport();
         return;
       }
       if(event.type==='meter-levels'){
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
         if(!visualPaused())publishVoiceGates(event.voiceGates);
         if(!visualPaused())timeVisualWork('sidMeterDispatch',()=>{
-          publishDrumBusMeters();updateMasterLoudnessFromLevels(event.masterPeak,chipPeakLevels);
+          publishChipLevels(chipPeakLevels);updateMasterLoudnessFromLevels(event.masterPeak,chipPeakLevels);
         });
         return;
       }
@@ -2558,7 +2514,7 @@ async function startSid({gesture=false}={}){
         const peak=(event.peak*100).toFixed(2);
         if(Array.isArray(event.chipPeaks))chipPeakLevels=event.chipPeaks;
         if(!visualPaused())timeVisualWork('sidMeterDispatch',()=>{
-          publishDrumBusMeters();if(Number.isFinite(event.peak))updateMasterLoudnessFromLevels(event.peak,chipPeakLevels);
+          publishChipLevels(chipPeakLevels);if(Number.isFinite(event.peak))updateMasterLoudnessFromLevels(event.peak,chipPeakLevels);
         });
         $('sidPlaybackStatus').textContent='SID key presses: '+sidKeys+' · register writes (recent): '+event.writes+' · audio peak: '+peak+'%';
       }

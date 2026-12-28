@@ -20,9 +20,3 @@ test('worklet includes drum chip in meter hold arrays',()=>{
  assert.match(worklet,/for\(let i=0;i<chipCount;i\+\+\)/);
  assert.doesNotMatch(worklet,/for\(let i=0;i<3;i\+\+\)/);
 });
-
-test('SID 4 engine card uses stereo meter markup',()=>{
- const ui=readFileSync(new URL('../src/sid-engine-panels-ui.js',import.meta.url),'utf8');
- assert.match(ui,/renderStereoChipMeter/);
- assert.match(ui,/sid-stereo-meter--stacked/);
-});

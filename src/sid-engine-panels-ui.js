@@ -1,7 +1,6 @@
 import {mountPitchEnvelopeEditor} from './pitch-envelope-editor.js?v=__BUILD_ID__';
 import {mountWaveStepsEditor} from './drum-wave-steps-ui.js?v=__BUILD_ID__';
-import {DRUM_ENGINE_INDEX,SID_ENGINE_COUNT,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=__BUILD_ID__';
-import {chipPanStereoPeaks,meterDisplayWidth} from './sid-meter-display.js?v=__BUILD_ID__';
+import {DRUM_ENGINE_INDEX,drumChipForBus,isDrumChip as chipIsDrum} from './sid-engines.js?v=__BUILD_ID__';
 import {formatPanBrief,formatHzBrief,formatPercent,formatFinePercent} from './control-format.js?v=__BUILD_ID__';
 import {setLayoutInert} from './ui-layout.js?v=__BUILD_ID__';
 import {GLIDE_TIME_RANGE,PITCH_OFFSET_RANGE,VIBRATO_DEPTH_RANGE,VIBRATO_RATE_RANGE,VIBRATO_DELAY_RANGE,VIBRATO_DIVISIONS,
@@ -16,10 +15,13 @@ export function querySidEngineCard(chip){
 const DRUM_BUS_SID_LABELS=['Kick','Snare','Cymbals'];
 
 const chipLevelListeners=new Set();
-/** UI v2 Mix and drum SID meters: called with the chip peaks and drum bus peaks on each meter update. Returns an unsubscribe. */
+/** The SYNTH scopes and the monitor: called with the six chip peaks on each meter update. Returns an unsubscribe. */
 export function onChipLevels(listener){
  chipLevelListeners.add(listener);
  return ()=>chipLevelListeners.delete(listener);
+}
+export function publishChipLevels(levels){
+ for(const listener of chipLevelListeners)listener(levels);
 }
 
 const voiceGateListeners=new Set();
@@ -38,56 +40,10 @@ export function publishVoiceGates(masks){
 }
 
 export function mountSidEnginePanels({
- $,engines,getEngines,ranges,formatControlValue,onEngineChange,getMeterLevels,getDrumBusMeterLevels,
+ $,engines,getEngines,ranges,formatControlValue,onEngineChange,
  getActiveDrumBusIndex,getDrumBusFilter,setDrumBusFilterField
 }={}){
  if(!$||!engines)throw new TypeError('mountSidEnginePanels requires $ and engines');
- function renderRainbowMeter(level=0){
-  const wrap=document.createElement('div');
-  wrap.className='sid-rainbow-meter';
-  wrap.setAttribute('role','img');
-  const width=meterDisplayWidth(level);
-  wrap.setAttribute('aria-label','SID output level '+width);
-  const track=document.createElement('div');
-  track.className='sid-rainbow-meter-track';
-  track.setAttribute('aria-hidden','true');
-  const fill=document.createElement('div');
-  fill.className='sid-rainbow-meter-fill';
-  fill.style.width=width;
-  wrap.append(track,fill);
-  return wrap;
- }
- function renderStereoChipMeter(chipIndex,monoLevel,panPercent){
-  const {left,right}=chipPanStereoPeaks(monoLevel,panPercent);
-  const wrap=document.createElement('div');
-  wrap.className='sid-stereo-meter sid-stereo-meter--stacked';
-  wrap.dataset.chip=String(chipIndex);
-  wrap.setAttribute('role','img');
-  function channel(side,labelText,level){
-   const channelEl=document.createElement('div');
-   channelEl.className='sid-stereo-meter-channel';
-   channelEl.dataset.channel=side;
-   const label=document.createElement('span');
-   label.className='sid-stereo-meter-label';
-   label.textContent=labelText;
-   const meter=renderRainbowMeter(level);
-   meter.dataset.channel=side;
-   channelEl.append(label,meter);
-   return channelEl;
-  }
-  wrap.append(channel('left','L',left),channel('right','R',right));
-  const lWidth=meterDisplayWidth(left);
-  const rWidth=meterDisplayWidth(right);
-  wrap.setAttribute('aria-label','Drum bus level L '+lWidth+' R '+rWidth);
-  return wrap;
- }
- function applyMeterWidth(meterEl,level){
-  const fill=meterEl?.querySelector('.sid-rainbow-meter-fill');
-  if(!fill)return null;
-  const width=meterDisplayWidth(level);
-  fill.style.width=width;
-  return width;
- }
  function drumBusFilterForCard(engine,busIndex){
   const resolved=busIndex??getActiveDrumBusIndex?.()??0;
   return getDrumBusFilter?.(resolved)??engine.filter;
@@ -108,14 +64,6 @@ export function mountSidEnginePanels({
   if(isDrumChip){
    title.textContent='SID '+(index+1)+' · '+(DRUM_BUS_SID_LABELS[busIndexForCard]??'Drums');
   }else title.textContent='SID '+(index+1);
-  let peakLevel=getMeterLevels?.()[index]??0;
-  if(isDrumChip&&fixedBusIndex!==null){
-   const busPeak=getDrumBusMeterLevels?.()?.[busIndexForCard];
-   if(Number.isFinite(busPeak))peakLevel=busPeak;
-  }
-  const meter=isDrumChip
-   ?renderStereoChipMeter(index,peakLevel,engine.pan)
-   :(()=>{const mono=renderRainbowMeter(peakLevel);mono.dataset.chip=String(index);return mono;})();
   const modelLabel=document.createElement('label');
   modelLabel.textContent='Model ';
   const model=document.createElement('select');
@@ -129,7 +77,7 @@ export function mountSidEnginePanels({
   }
   model.value=String(engine.model);
   modelLabel.append(model);
-  header.append(title,meter,modelLabel);
+  header.append(title,modelLabel);
   function appendParamRow(parent,labelText,{value,min,max,step,filter,prop,formatFn}){
    const row=document.createElement('div');
    row.className='param-row';
@@ -386,35 +334,6 @@ export function mountSidEnginePanels({
   // UI v2 (src/ui2/page-drums.js) re-adopts the drum SID pans on this event.
   $('drumPanel')?.dispatchEvent?.(new Event('drum-sids-rendered'));
  }
- function updateMeters(levels,busLevels){
-  const busMeterLevels=busLevels??getDrumBusMeterLevels?.();
-  if(chipLevelListeners.size&&levels)for(const listener of chipLevelListeners)listener(levels,busMeterLevels);
-  document.querySelectorAll('.sid-engine-card[data-drum-bus]').forEach(card=>{
-   const chip=Number(card.dataset.engine);
-   const bus=Number(card.dataset.drumBus);
-   if(!Number.isInteger(chip)||!Number.isInteger(bus))return;
-   const stereo=card.querySelector('.sid-stereo-meter');
-   if(!stereo)return;
-   const chipPeak=Number(levels?.[chip]);
-   const busPeak=Number(busMeterLevels?.[bus]);
-   let peak=0;
-   if(Number.isFinite(chipPeak)&&chipPeak>0)peak=chipPeak;
-   else if(Number.isFinite(busPeak))peak=busPeak;
-   const pan=getEngines()[chip]?.pan??0;
-   const {left,right}=chipPanStereoPeaks(peak,pan);
-   applyMeterWidth(stereo.querySelector('[data-channel="left"] .sid-rainbow-meter'),left);
-   applyMeterWidth(stereo.querySelector('[data-channel="right"] .sid-rainbow-meter'),right);
-   const lWidth=meterDisplayWidth(left);
-   const rWidth=meterDisplayWidth(right);
-   stereo.setAttribute('aria-label','SID '+(chip+1)+' level L '+lWidth+' R '+rWidth);
-  });
-  document.querySelectorAll('.sid-engine-card .sid-rainbow-meter[data-chip]').forEach(meter=>{
-   const chip=Number(meter.dataset.chip);
-   if(!Number.isInteger(chip)||chip<0||chip>=SID_ENGINE_COUNT||chipIsDrum(chip))return;
-   const width=applyMeterWidth(meter,levels?.[chip]);
-   if(width)meter.setAttribute('aria-label','SID output level '+width);
-  });
- }
  function renderDrumBus(){
   renderDrumBusPanels();
  }
@@ -437,5 +356,5 @@ export function mountSidEnginePanels({
   if(mode)mode.value=drumBusFilter.mode;
  }
  render();
- return {render,renderDrumBus,renderDrumBusPanels,refreshDrumBusControls,updateMeters};
+ return {render,renderDrumBus,renderDrumBusPanels,refreshDrumBusControls};
 }
