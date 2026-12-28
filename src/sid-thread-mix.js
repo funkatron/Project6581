@@ -97,13 +97,15 @@ export function mixBusAccumulators(sums,frames,pcm,keys,drums){
 // Requests and results over one MessagePort per worker, with the methods of
 // ringForWorklet (sid-shared-ring.js).
 function messageLink(ports,{onError}){
- const results=ports.map(()=>new Map());
+ const results=ports.map(()=>new Map()),slowestMs=ports.map(()=>0);
  let failures=0,closed=false;
  ports.forEach((port,index)=>{
   port.onmessage=({data})=>{
    if(closed)return;
    if(data?.type==='error'){failures++;onError(String(data.message));return}
-   if(Number.isInteger(data?.b))results[index].set(data.b,data);
+   if(!Number.isInteger(data?.b))return;
+   results[index].set(data.b,data);
+   slowestMs[index]=Math.max(slowestMs[index],data.tookMs??0);
   };
  });
  return {
@@ -113,7 +115,8 @@ function messageLink(ports,{onError}){
    results[worker].delete(b);
    return result;
   },
-  ready:b=>results.every(result=>result.has(b)),
+  has:(worker,b)=>results[worker].has(b),
+  takeSlowestMs(worker){const ms=slowestMs[worker];slowestMs[worker]=0;return ms},
   failures:()=>failures,
   close(){closed=true;for(const port of ports){port.onmessage=null;try{port.close()}catch{}}},
  };
@@ -122,7 +125,7 @@ function messageLink(ports,{onError}){
 // Stand-in for the native exports inside the worklet. The processor keeps its
 // own instance (`local`) for validation and its output memory; rendering is
 // delegated to the workers behind `ring` (ringForWorklet) or `ports` (one per range).
-export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT_THREAD_RANGES,lead=DEFAULT_THREAD_LEAD_BLOCKS,onError=()=>{}}){
+export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT_THREAD_RANGES,lead=DEFAULT_THREAD_LEAD_BLOCKS,onError=()=>{},now=()=>Date.now()}){
  if(!ring&&(!Array.isArray(ports)||ports.length!==ranges.length||!ports.length))throw Error('One render worker per chip range is required');
  if(!Number.isInteger(lead)||lead<1||lead>64)throw Error('Invalid render lead');
  const covered=new Set();
@@ -134,7 +137,10 @@ export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT
  let pending=[],next=0,closed=false;
  // blocks: calls of sid_render. missingBlocks: the calls that played silence, waiting for a worker;
  // silentBlocks is the same number, kept for the missed-blocks log and older bundles.
- const stats={lead,workers:ranges.length,blocks:0,missingBlocks:0,silentBlocks:0};
+ // lateBlocks: the missing blocks each worker had not finished; more than one worker can be late for a block.
+ const stats={lead,workers:ranges.length,blocks:0,missingBlocks:0,silentBlocks:0},lateBlocks=ranges.map(()=>0);
+ // The longest time between two calls of sid_render since the last report (whole ms: an AudioWorklet has only Date).
+ let lastCallAt=null,callGapMaxMs=0;
  const sums=new Int32Array(BUS_COUNT*THREAD_BLOCK_FRAMES);
  const link=ring??messageLink(ports,{onError});
  for(let b=0;b<lead;b++)link.request(b,[]);
@@ -161,7 +167,11 @@ export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT
   sid_chip_peaks_ptr:()=>local.sid_chip_peaks_ptr(),
   sid_render(frames){
    if(closed||frames!==THREAD_BLOCK_FRAMES)return 0;
-   const ready=link.ready(next);
+   const calledAt=now();
+   if(lastCallAt!==null)callGapMaxMs=Math.max(callGapMaxMs,calledAt-lastCallAt);
+   lastCallAt=calledAt;
+   let ready=true;
+   for(let worker=0;worker<ranges.length;worker++)if(!link.has(worker,next)){ready=false;lateBlocks[worker]++}
    sums.fill(0);
    const peaks=view(Float32Array,local.sid_chip_peaks_ptr(),THREAD_CHIP_COUNT);
    if(ready){
@@ -182,7 +192,13 @@ export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT
    stats.blocks++;
    return frames;
   },
-  threadStats:()=>({...stats,workerErrors:link.failures()}),
+  /** Totals since the start; slowestMs (each worker's longest block) and callGapMaxMs are since the last call. */
+  threadStats(){
+   const report={...stats,workerErrors:link.failures(),lateBlocks:[...lateBlocks],
+    slowestMs:ranges.map((_,worker)=>link.takeSlowestMs(worker)),callGapMaxMs};
+   callGapMaxMs=0;
+   return report;
+  },
   close(){closed=true;link.close()},
  };
 }

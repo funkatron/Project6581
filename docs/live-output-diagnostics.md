@@ -91,7 +91,19 @@ With threaded render on, a 2.7 ms block whose chips do not arrive in time is pla
 
 - `share`: missed blocks as a part of all blocks (0.06 = 6%). `missed` counts blocks played as silence while a worker was late (`silent` is the same number since 0.196.2; before, a block could lack only some chips), `lostMs` the time in missed blocks.
 - `byPage`: the same for each page (voice = SYNTH, play = SEQ, drum = DRUMS, fx = FX, diag = Diagnostics).
-- `recent`: the newest 20 runs, each with its time, length, pages, page stalls, moved controls, and whether visuals were paused. A run ends after about a second without a miss, or after about 10 seconds. The activity log has a `missed-blocks` line for each.
+- `recent`: the newest 20 runs, each with its time, length, pages, page stalls, moved controls, and whether visuals were paused. A run ends after about a second without a miss, or after about 10 seconds. The activity log has a `missed-blocks` line for each. Since 0.196.4 each run also says what was late:
+
+| Field | What it is |
+| --- | --- |
+| `lateBlocks` | for each render worker, the missed blocks it had not finished |
+| `slowestMs` | for each render worker, the longest it took over one block; a block must take under 2.7 ms on average |
+| `callGapMaxMs` | the longest time between two calls from the browser's audio thread, in whole ms; up to about 13 is normal where the browser asks for several blocks at once |
+
+| What you see | What it means |
+| --- | --- |
+| One worker late, and its `slowestMs` is long | that worker was held up in the middle of a block |
+| Workers late, `slowestMs` short, `callGapMaxMs` normal | the workers were not given the processor in time |
+| `callGapMaxMs` about as long as the gap | the audio thread itself was held up, then asked for its blocks in a rush |
 
 The first seconds after the engine starts always miss some blocks, on both transports, so judge a session by its later part or by `recent`.
 

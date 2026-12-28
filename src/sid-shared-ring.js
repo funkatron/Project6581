@@ -39,6 +39,7 @@ function layout(workers){
   state:part(Int32Array,1),
   done:part(Int32Array,workers),
   failed:part(Int32Array,workers),
+  slowestUs:part(Int32Array,workers),
   opCount:part(Int32Array,RING_SLOTS),
   ops:part(Float64Array,RING_SLOTS*OPS_PER_SLOT),
   acc:part(Int32Array,workers*RING_SLOTS*ACC_LENGTH),
@@ -83,11 +84,10 @@ export function ringForWorklet({buffer,ranges}){
   },
   /** One worker's block b, or null until it is finished. A view: use it before b+RING_SLOTS is requested. */
   result(worker,b){return Atomics.load(ring.done,worker)<=b?null:results[worker][b%RING_SLOTS]},
-  /** True when every worker has finished block b. */
-  ready(b){
-   for(let worker=0;worker<ranges.length;worker++)if(Atomics.load(ring.done,worker)<=b)return false;
-   return true;
-  },
+  /** True when this worker has finished block b. */
+  has(worker,b){return Atomics.load(ring.done,worker)>b},
+  /** The longest this worker took over one block since the last call, in ms (missed-blocks log). */
+  takeSlowestMs(worker){return Atomics.exchange(ring.slowestUs,worker,0)/1000},
   /** How many workers have failed. */
   failures(){
    let count=0;
@@ -118,10 +118,11 @@ export function ringForWorker({buffer,ranges},index){
    }
    return null;
   },
-  /** Hands over block b: its bus accumulators, and the peaks of this worker's chips from the first on. */
-  finish(b,acc,peaks){
-   const result=results[b%RING_SLOTS];
+  /** Hands over block b: its bus accumulators, the peaks of this worker's chips from the first on, and how long it took. */
+  finish(b,acc,peaks,tookMs=0){
+   const result=results[b%RING_SLOTS],tookUs=Math.round(tookMs*1000);
    result.acc.set(acc);result.peaks.set(peaks);
+   if(tookUs>Atomics.load(ring.slowestUs,index))Atomics.store(ring.slowestUs,index,tookUs);
    Atomics.store(ring.done,index,b+1);
   },
   /** This worker renders no more blocks. */
