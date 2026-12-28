@@ -119,6 +119,6 @@ for(const [linkName,makeLink] of Object.entries(links))for(const [model,lead,wor
   const stemSeparationDb=10*Math.log10(stemSignalSquares/Math.max(1e-30,stemDiffSquares));
   assert.ok(stemSeparationDb>=50,`FX stems must differ only by dither (was ${stemSeparationDb.toFixed(1)} dB below signal)`);
   const stats=shim.threadStats();
-  assert.equal(stats.missingBlocks,0);assert.equal(stats.lateResults,0);
+  assert.equal(stats.missingBlocks,0);
  });
 }

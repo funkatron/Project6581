@@ -159,9 +159,24 @@ WebKit 26.0 (Playwright, Linux), the same machine and settings:
 | Quiet | messages | 753 | 161 of 8704 |
 | Blocked 100 ms twice a second | messages | 1015 | **2573 of 8576 (30%)** |
 
-The first seconds miss blocks on both transports, as before this change; it is not looked into here.
+The first seconds missed blocks on both transports; see "Start-up misses" below.
 
 **Found on the way, fixed in 0.196.1:** drum Run pressed in the first moment after a load was sometimes silent until Stop and Run, with threaded render off too. The page sent a new engine the sequence only with its next modulation update; a Run before that was dropped.
+
+### Start-up misses (looked into 2026-12-26, changed in 0.196.2)
+
+- **Main cause: late blocks were skipped.** After one stall the workers still had to render every skipped block, so they stayed late. The worklet now waits: it plays silence and mixes the late block on its next call. `full()` is gone from the ring, which can no longer fill.
+- **Second cause, not changed: WebKit starts WebAssembly slowly.** A worker's first 10 blocks took 7 to 23 ms each, against about 0.5 ms after 50 to 200 blocks. A second engine of the same module is fast from its first block, so a warm-up on a throwaway engine works. It adds about 1.1 s (WebKit) or 0.4 s (Chrome) to the load on 2 cores, so it waits for a check on the iPad. Branch `fix/warm-up-render-workers`.
+- When audio starts without a tap, the browser asks for the first 200 to 300 blocks two to three times faster than real time. On a tap it does not.
+
+Audio started by a tap, WebKit 26.0, 2 cores, blocks missed in the first 2 s or so (mean):
+
+| Workers | Skipping (0.196.1) | Waiting | Waiting and warm-up |
+| --- | --- | --- | --- |
+| 3 | 227 | 119 | 88 |
+| 6 | 866 | 370 | 223 |
+
+Playing on with the page blocked 100 ms twice a second, 3 workers, after the first 5 s: shared memory 66 of 8448 before, 0 of 8704 now; messages 2573 of 8576 (30%) before, 1747 of 8576 (20%) now.
 
 ## Step 3. The app says which way it runs (in step 2's pull request)
 

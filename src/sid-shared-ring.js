@@ -15,7 +15,10 @@
 // (WebKit 237144).
 import {BUS_COUNT,THREAD_BLOCK_FRAMES,THREAD_CHIP_COUNT,wholeOpsLength} from './sid-thread-mix.js?v=__BUILD_ID__';
 
-/** Blocks the ring holds; must be more than twice the longest render-ahead (8). */
+/**
+ * Blocks the ring holds. The worklet requests a block only after mixing the one a render-ahead
+ * before it, so a slot is free again long before it is reused; the longest render-ahead is 8.
+ */
 export const RING_SLOTS=64;
 /** Numbers per block, not ops: an op is a code and its arguments. */
 export const OPS_PER_SLOT=4096;
@@ -80,14 +83,10 @@ export function ringForWorklet({buffer,ranges}){
   },
   /** One worker's block b, or null until it is finished. A view: use it before b+RING_SLOTS is requested. */
   result(worker,b){return Atomics.load(ring.done,worker)<=b?null:results[worker][b%RING_SLOTS]},
-  /**
-   * True when requesting block b would overwrite a slot some worker still needs. A failed worker
-   * needs nothing more, so it does not hold up the others.
-   */
-  full(b){
-   for(let worker=0;worker<ranges.length;worker++)
-    if(Atomics.load(ring.done,worker)<=b-RING_SLOTS&&Atomics.load(ring.failed,worker)===0)return true;
-   return false;
+  /** True when every worker has finished block b. */
+  ready(b){
+   for(let worker=0;worker<ranges.length;worker++)if(Atomics.load(ring.done,worker)<=b)return false;
+   return true;
   },
   /** How many workers have failed. */
   failures(){

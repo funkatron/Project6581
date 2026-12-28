@@ -9,6 +9,12 @@
 // request for block n+lead and applied by every worker before it renders that
 // block, so the cost is a fixed latency of `lead` blocks, never drift.
 //
+// When a worker is late, the worklet plays silence and mixes the same block on
+// its next call. Skipping the block instead made a short stall into a long gap:
+// the worker still had to render every skipped block before a new one could be
+// on time. Register writes go out with the next request, so notes after a wait
+// have the same latency as before it.
+//
 // The requests and results travel by shared memory where the page is
 // cross-origin isolated (sid-shared-ring.js), otherwise by MessagePort.
 //
@@ -89,28 +95,25 @@ export function mixBusAccumulators(sums,frames,pcm,keys,drums){
 }
 
 // Requests and results over one MessagePort per worker, with the methods of
-// ringForWorklet (sid-shared-ring.js). `isPast(b)` tells whether block b has been mixed.
-function messageLink(ports,{isPast,onLate,onError}){
+// ringForWorklet (sid-shared-ring.js).
+function messageLink(ports,{onError}){
  const results=ports.map(()=>new Map());
  let failures=0,closed=false;
  ports.forEach((port,index)=>{
   port.onmessage=({data})=>{
    if(closed)return;
    if(data?.type==='error'){failures++;onError(String(data.message));return}
-   if(!Number.isInteger(data?.b))return;
-   if(isPast(data.b)){onLate();return}
-   results[index].set(data.b,data);
+   if(Number.isInteger(data?.b))results[index].set(data.b,data);
   };
  });
  return {
   request(b,ops){for(const port of ports)port.postMessage({b,ops});return []},
   result(worker,b){
-   const result=results[worker].get(b);
-   if(!result)return null;
+   const result=results[worker].get(b)??null;
    results[worker].delete(b);
    return result;
   },
-  full:()=>false,
+  ready:b=>results.every(result=>result.has(b)),
   failures:()=>failures,
   close(){closed=true;for(const port of ports){port.onmessage=null;try{port.close()}catch{}}},
  };
@@ -129,10 +132,11 @@ export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT
  }
  if(covered.size!==THREAD_CHIP_COUNT)throw Error('Chip ranges must cover all six chips');
  let pending=[],next=0,closed=false;
- // lateResults is counted for messages only: a late block in the ring is simply never read.
- const stats={lead,workers:ranges.length,blocks:0,missingBlocks:0,silentBlocks:0,lateResults:0};
+ // blocks: calls of sid_render. missingBlocks: the calls that played silence, waiting for a worker;
+ // silentBlocks is the same number, kept for the missed-blocks log and older bundles.
+ const stats={lead,workers:ranges.length,blocks:0,missingBlocks:0,silentBlocks:0};
  const sums=new Int32Array(BUS_COUNT*THREAD_BLOCK_FRAMES);
- const link=ring??messageLink(ports,{isPast:b=>b<next,onLate:()=>{stats.lateResults++},onError});
+ const link=ring??messageLink(ports,{onError});
  for(let b=0;b<lead;b++)link.request(b,[]);
  const op=(...args)=>{pending.push(...args)};
  const view=(Type,ptr,length)=>new Type(local.memory.buffer,ptr,length);
@@ -157,25 +161,24 @@ export function createThreadedExports({local,ring=null,ports=null,ranges=DEFAULT
   sid_chip_peaks_ptr:()=>local.sid_chip_peaks_ptr(),
   sid_render(frames){
    if(closed||frames!==THREAD_BLOCK_FRAMES)return 0;
-   // A worker is a whole ring behind. Wait for it in silence: the ops are kept and `next`
-   // stays, so both sides pause together and the render-ahead is the same afterwards.
-   const waiting=link.full(next+lead);
-   // What did not fit goes first in the next block.
-   if(!waiting)pending=link.request(next+lead,pending);
+   const ready=link.ready(next);
    sums.fill(0);
    const peaks=view(Float32Array,local.sid_chip_peaks_ptr(),THREAD_CHIP_COUNT);
-   let missing=0;
-   ranges.forEach(([first,count],index)=>{
-    const result=waiting?null:link.result(index,next);
-    if(!result){missing++;for(let c=first;c<first+count;c++)peaks[c]*=0.85;return}
-    for(let i=0;i<sums.length;i++)sums[i]+=result.acc[i];
-    for(let c=0;c<count;c++)peaks[first+c]=result.peaks[c];
-   });
-   if(missing)stats.missingBlocks++;
-   if(missing===ranges.length)stats.silentBlocks++;
+   if(ready){
+    // What did not fit goes first in the next block.
+    pending=link.request(next+lead,pending);
+    ranges.forEach(([first,count],index)=>{
+     const result=link.result(index,next);
+     for(let i=0;i<sums.length;i++)sums[i]+=result.acc[i];
+     for(let c=0;c<count;c++)peaks[first+c]=result.peaks[c];
+    });
+   }else{
+    stats.missingBlocks++;stats.silentBlocks++;
+    for(let c=0;c<THREAD_CHIP_COUNT;c++)peaks[c]*=0.85;
+   }
    mixBusAccumulators(sums,frames,view(Int16Array,local.sid_pcm_ptr(),frames*2),
     view(Float32Array,local.sid_keys_pcm_ptr(),frames*2),view(Float32Array,local.sid_drums_pcm_ptr(),frames*2));
-   if(!waiting)next++;
+   if(ready)next++;
    stats.blocks++;
    return frames;
   },
