@@ -3,6 +3,7 @@
 // returns that range's int32 bus accumulators and chip peaks, over shared
 // memory (`ring` and `index` in the init message) or a MessagePort (`port`).
 import {applyThreadOps,readBusAccumulators,BUS_COUNT,THREAD_BLOCK_FRAMES,THREAD_CHIP_COUNT} from './sid-thread-mix.js?v=__BUILD_ID__';
+import {warmUpEngine} from './sid-engine-warmup.js?v=__BUILD_ID__';
 import {ringForWorker} from './sid-shared-ring.js?v=__BUILD_ID__';
 
 const wasi={fd_write:()=>0,fd_close:()=>0,fd_seek:()=>0,proc_exit:()=>0,environ_sizes_get:()=>0,environ_get:()=>0,args_sizes_get:()=>0,args_get:()=>0};
@@ -12,11 +13,18 @@ self.onmessage=async({data})=>{
  started=true;
  const {bytes,model,sampleRate,first,count,port,ring,index}=data;
  try{
-  const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:wasi,env:{}});
+  const imports={wasi_snapshot_preview1:wasi,env:{}};
+  const {module,instance}=await WebAssembly.instantiate(bytes,imports);
+  const start=engine=>{
+   engine._initialize?.();
+   if(!engine.sid_init(model,sampleRate))throw Error('SID initialization failed in render worker');
+  };
   const e=instance.exports;
   if(typeof e.sid_render_range!=='function'||typeof e.sid_bus_acc_ptr!=='function')throw Error('SID engine lacks threaded render exports');
-  e._initialize?.();
-  if(!e.sid_init(model,sampleRate))throw Error('SID initialization failed in render worker');
+  const throwaway=(await WebAssembly.instantiate(module,imports)).exports;
+  start(throwaway);
+  warmUpEngine(throwaway,first,count);
+  start(e);
   const renderBlock=ops=>{
    applyThreadOps(e,ops);
    if(e.sid_render_range(first,count,THREAD_BLOCK_FRAMES)!==THREAD_BLOCK_FRAMES)throw Error('Render worker block failed');
