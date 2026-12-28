@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeMasterPeak,mountMasterLoudnessMeter} from '../src/master-loudness-meter-ui.js';
+import {normalizeMasterPeak} from '../src/master-loudness-meter-ui.js';
 
 function masterPeakWorkletHarness(){
  let Processor;
@@ -50,31 +50,11 @@ test('normalizeMasterPeak clamps invalid input',()=>{
  assert.equal(normalizeMasterPeak(Number.NaN),0);
 });
 
-test('master loudness meter updates fill width',()=>{
- const fill={style:{width:''}};
- const root={
-  setAttribute(){},
-  querySelector:()=>fill
- };
- const meter=mountMasterLoudnessMeter(id=>id==='masterLoudnessMeter'?root:null);
- meter.update(0.2);
- assert.notEqual(fill.style.width,'');
- assert.match(fill.style.width,/\d+\.\d%/);
-});
-
 // U11d: the v1 header meter band is retired; the shell's meter strip is the full-width master meter.
 test('header master meter is a full-bleed horizontal bar (v2 shell meter strip)',()=>{
  const css=readFileSync(new URL('../src/ui2/shell.css',import.meta.url),'utf8');
  assert.match(css,/main\.ss-shell>\.ss-shell-meter\{grid-row:2\}/);
  assert.match(readFileSync(new URL('../src/ui2/shell.js',import.meta.url),'utf8'),/const meterStrip=el\(doc,'div','ss-shell-meter'\);/);
-});
-
-test('header includes Plus/4 style master meter markup',()=>{
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(html,/id="masterLoudnessMeter"/);
- assert.match(html,/master-rainbow-meter-fill/);
- assert.match(html,/class="header-meter-band"><div id="masterLoudnessMeter"/);
- assert.doesNotMatch(html,/class="statusbar"[^>]*>[\s\S]*?masterLoudnessMeter/);
 });
 
 test('worklet publishes mixed master peak with chip meter levels',()=>{

@@ -750,11 +750,6 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       e.sid_write(baseReg+0x17,(resonance<<4)|7);
       e.sid_write(baseReg+0x18,modeBits|(volume&15));
     }
-    if(this.blocks%16===0){
-      this.port.postMessage({type:'modulation-display',engines:config.engines.map((engine,chip)=>({
-        chip,filter:{...engine.filter}
-      })),lfoPhase:[...this.lfoPhase]});
-    }
   }
   // Transfer buffers every ~85 ms at 48 kHz, never posting one message per audio quantum.
   flushRecording(){

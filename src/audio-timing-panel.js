@@ -44,11 +44,24 @@ export function formatSequencerSupport(support){
  return 'Worklet sequencer modules: self-test failed ('+(support.selfTest?.error??'no result')+')';
 }
 
+/** The timing text is rewritten at most this often: notes and engine reports ask for it many times a second. */
+export const TIMING_REPORT_INTERVAL_MS=500;
+/** Runs `run` now, then at most once per interval; a call in between runs it when the interval is over. */
+export function atMostEvery(intervalMs,run,{setTimer=(fn,ms)=>setTimeout(fn,ms)}={}){
+ let waiting=false,again=false;
+ const start=()=>{
+  waiting=true;again=false;
+  setTimer(()=>{waiting=false;if(again)start()},intervalMs);
+  run();
+ };
+ return ()=>{if(waiting)again=true;else start()};
+}
+
 export function mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,getSidAudio,getSidContext,getReportContext
 }={}){
  if(!$||!sidEventLog||!audioTiming)throw new TypeError('mountAudioTimingPanel requires $, sidEventLog, and audioTiming');
- function updateAudioTimingReport(){
+ function renderAudioTimingReport(){
   const show=value=>Number.isFinite(value)?value.toFixed(1)+' ms':'not reported';
   const keyLine=audioTiming.keyEnergyMissed
    ?'Key → loud PCM in worklet: no loud sample within 16 render blocks.'
@@ -86,12 +99,13 @@ export function mountAudioTimingPanel({
   $('audioTimingSummary').textContent=lines.join('\n');
   $('sidLatencyStatus').textContent=formatPlaybackLatencyStatus(audioTiming);
  }
+ const updateAudioTimingReport=atMostEvery(TIMING_REPORT_INTERVAL_MS,renderAudioTimingReport);
  updateAudioTimingReport();
  const sidAudio=()=>getSidAudio?.()??null;
  const sidContext=()=>getSidContext?.()??null;
  $('audioTimingDetails').addEventListener('toggle',()=>{
   sidAudio()?.setTimingEnabled?.($('audioTimingDetails').open);
-  if($('audioTimingDetails').open)updateAudioTimingReport();
+  if($('audioTimingDetails').open)renderAudioTimingReport();
  });
  $('sidEventLogging').addEventListener('change',()=>{
   sidEventLog.setEnabled($('sidEventLogging').checked);

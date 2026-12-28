@@ -45,7 +45,7 @@ function downloadText(filename,text){
 }
 
 export function mountDiagnosticsPanel({getDevice=()=>null,
- $,studioTrace,sidEventLog,getReportContext,updateAudioTimingReport,
+ $,studioTrace,sidEventLog,getReportContext,renderAudioTimingReport,
  mailEndpoint=DIAGNOSTICS_MAIL_ENDPOINT,fetchImpl
 }={}){
  if(!$||!studioTrace||!sidEventLog)throw new TypeError('mountDiagnosticsPanel requires $, studioTrace, and sidEventLog');
@@ -60,7 +60,7 @@ export function mountDiagnosticsPanel({getDevice=()=>null,
  function refresh(){
   const activityText=formatDiagnosticActivityText(studioTrace.snapshot(),sidEventLog.snapshot());
   if(activityView)activityView.textContent=activityText;
-  updateAudioTimingReport?.();
+  renderAudioTimingReport?.();
   if(timingView&&$('audioTimingSummary'))timingView.textContent=$('audioTimingSummary').textContent;
  }
  function openPanel(){

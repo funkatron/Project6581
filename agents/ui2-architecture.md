@@ -21,7 +21,7 @@ Rules for building the redesigned interface ("v2"). The designs are frozen lands
 
 - **Filter, per SID:** `select[data-filter=mode]` (switch LP/BP/HP), `input[data-filter=cutoff]` (fader, `curve:'log'`), `input[data-filter=resonance]`. A RESPONSE picture (two-pole curve of the settings over 50 Hz – 10 kHz; not a measurement) follows them.
 - **Mix, per SID:** `[data-prop=pan]`, `input[data-filter=volume]` (faders). SCOPE: the selected wave's shape at the SID's live level, with a 16-cell L/R meter split by pan (`chipPanStereoPeaks`). The engine sends per-chip peaks, not samples.
-- **Levels:** `sid-engine-panels-ui.js` exports `onChipLevels(listener)`; `updateMeters()` calls listeners with the chip peaks. The page repaints scopes and meters on one `createMeterLoop()` frame, only when the lit count, the level step (0.05) or the shape changes.
+- **Levels:** `sid-engine-panels-ui.js` exports `onChipLevels(listener)`; `publishChipLevels()` calls listeners with the chip peaks. While SYNTH is open (`#workspace[data-tab]`), the page repaints scopes and meters on one `createMeterLoop()` frame, only when the lit count, the level step (0.05) or the shape changes.
 - **M/S** for SID 1–3 toggle `synthSidMute` (`src/synth-sid-mute.js`, E8 #245): live state, not saved; sid-studio sends the silenced set to the engine (`setChipMute`). A silenced column dims its scope.
 - The v1 cards now show only their title and the pitch envelope editor (U3d); the header meter is hidden.
 

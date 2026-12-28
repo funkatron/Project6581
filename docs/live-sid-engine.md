@@ -82,7 +82,7 @@ See [software notices](software-notices.md) for the emulator license and build n
 - Note and parameter changes use `AudioWorkletNode.port.postMessage`; batched `writes` arrays reduce per-turn traffic (`sid-write-batcher.js`).
 - **Pitch envelopes** schedule in the worklet from `currentFrame` (see [pitch-envelope.md](pitch-envelope.md)).
 - **LFO (hybrid):**
-  - With **`useAudioClockLfo=true`** (current default), **cutoff, resonance, and volume** for each chip are modulated inside `applyAudioClockModulation()` every render quantum; the worklet posts **`modulation-display`** for slider visualization.
+  - With **`useAudioClockLfo=true`** (current default), **cutoff, resonance, and volume** for each chip are modulated inside `applyAudioClockModulation()` every render quantum. The page is not told the moving values: SYNTH shows an LFO as a band on the fader.
   - **ADSR, pulse width, PWM, pan, and detune** targets are applied on the main thread in `updateModulation()` via `modulation.modulate()` → `UnisonSidController` / `setPan` helpers, using wall-clock phase for LFO waves. Extending audio-thread coverage is [roadmap](audio-clock-lfo-investigation.md) work.
 - LFOs can target **all engines** or a single SID (`lfos[].engines`: `'all'|'1'|'2'|'3'`).
 

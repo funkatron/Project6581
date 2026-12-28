@@ -30,7 +30,7 @@ Project6581 stays vanilla JS. When the same value appears in more than one place
 
 ## LFO presentation (not a slice bug)
 
-LFO **settings** live in `lfoState`. **Presentation** (`presentModulatedSlider`, worklet `modulation-display`) must target engine panel markup (including `.param-row` filter sliders). Envelope/detune animation uses `syncModulationUiLoop()` with `updateModulation({ uiOnly: true })` so the worklet is not reconfigured every frame.
+LFO **settings** live in `lfoState`. **Presentation:** the SYNTH page draws an LFO as a band on each fader (`modulationBand()`), set when an LFO or fader control changes, not per frame. Pan, drum LFOs and the live settings for the next note use `syncModulationUiLoop()` with `updateModulation({ uiOnly: true })` so the worklet is not reconfigured every frame.
 
 ## When to add a slice
 

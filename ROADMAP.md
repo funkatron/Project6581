@@ -70,7 +70,9 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] Threaded render's missed blocks are logged by time and page (`missedBlocks` in the bundle): the dropout watch cannot see them (owner, 2026-12-26).
 - [x] Threaded render on Safari: its messages go through the page's main thread, so a busy page silences all chips. At app.project6581.com the workers now use shared memory instead. Plan: [agents/shared-memory-render-plan.md](agents/shared-memory-render-plan.md).
 - [ ] Threaded render with shared memory: check it on the iPad at app.project6581.com (step 4 of the plan), then test the iPad app (step 5).
-- [ ] While one page is open, the hidden pages' scopes and meters are still updated, hundreds of changes a second.
+- [x] While one page is open, the hidden pages' scopes and meters are no longer updated: in Chrome about 1,150 hidden changes a second became 10 to 19. The old interface's meters, which nothing could show, are gone, and an LFO no longer costs a search for its old sliders on every frame.
+- [ ] Noise when nothing plays, with effects on (owner, iPad, 2026-12-28): 25 s after the last note the output still held about -39 dBFS with a spike every second or two (up to -28 dBFS), with no missed block. The SID's idle noise, raised by distortion and the compressors' makeup, is the suspect.
+- [ ] Stopping a WAV recording on the iPad held the page for about 2 s, and threaded render over messages missed 72 blocks (owner's diagnostics, 2026-12-28).
 - [ ] Optional: zip the bundle that Send to support emails (owner's idea, 2026-12-26). A 162 KB bundle zips to 17 KB, but the mail Worker takes 4 MB, so size is no problem today. It needs a change in the Worker, and the attachment must be unzipped to be read.
 - [x] Diagnostics page layout: Log, Output test and Effects cost side by side, one large log below with Activity, Audio timing, Measurement and Effects cost views. Nothing scrolls on a landscape iPad. Lists and buttons at the design-system sizes.
 
@@ -227,9 +229,9 @@ SID playback + highlighted keyboard keys
 - [x] Plan approved (owner, 2026-12-27): without drums, the first note sounds at once for both arps.
 - [x] Root Arp alone plays on the audio clock, chords included; the two clock settings are gone (0.200.0).
 - [x] Checked on the iPad (owner, 2026-12-28).
-- [ ] G5c: remove the page's arp timers. Plan: [agents/arp-page-timers-removal-plan.md](agents/arp-page-timers-removal-plan.md), approved (owner, 2026-12-28).
+- [x] G5c: remove the page's arp timers. Plan: [agents/arp-page-timers-removal-plan.md](agents/arp-page-timers-removal-plan.md), approved (owner, 2026-12-28).
   - [x] Nothing ticks on the page for the arps; alone they keep their own time, with drums they move together.
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-28).
   - [x] The page's second arp player is gone; if the audio thread cannot play the arps, the app says so (0.201.0).
 
 ## Done: a loading sheet, the 6581 warming up (0.199.0)
