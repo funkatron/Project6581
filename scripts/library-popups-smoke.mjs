@@ -66,7 +66,7 @@ const layoutProblems=id=>page.evaluate(({id,MIN_TARGET,ROUNDING})=>{
  if(box.left<0||box.top<0||box.right>window.innerWidth+ROUNDING||box.bottom>window.innerHeight+ROUNDING)problems.push('outside the window');
  if(dialog.scrollWidth>dialog.clientWidth+1)problems.push('scrolls sideways');
  for(const list of dialog.querySelectorAll('.preset-list'))if(list.scrollWidth>list.clientWidth+1)problems.push(list.id+' scrolls sideways');
- for(const button of dialog.querySelectorAll('button:not(.help-trigger)')){
+ for(const button of dialog.querySelectorAll('button')){
   const name=button.id||button.dataset.id||button.textContent.slice(0,20);
   if(button.getBoundingClientRect().height<MIN_TARGET-ROUNDING)problems.push(name+' is '+button.getBoundingClientRect().height.toFixed(1)+' px high');
   if(button.scrollHeight>button.clientHeight+1||button.scrollWidth>button.clientWidth+1)problems.push(name+' cuts its text off');

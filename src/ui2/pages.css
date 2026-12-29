@@ -336,7 +336,7 @@
 .ss-dsheet--pop{right:auto;min-height:0;width:auto;overflow:visible;gap:calc(8 * var(--u));padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));background:var(--bar);color:var(--bar-ink);border:0;border-radius:calc(10 * var(--u));box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .ss-dsheet--pop .ss-dsheet__head{min-height:0;height:auto;margin:0;padding:0;background:transparent;color:var(--bar-ink)}
 .ss-dsheet--pop .ss-dsheet__title{color:var(--bar-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;white-space:nowrap}
-.ss-dsheet--pop .ss-module__help{color:var(--bar-ink);margin-right:0}
+.ss-dsheet--pop .ss-module__help{border-color:#6a625a;color:var(--bar-ink)}
 .ss-dsheet--pop .ss-dsheet__body{color:var(--ink);background:color-mix(in srgb,var(--dsheet-tint,var(--drum-kick)) 18%,var(--panel));border-radius:calc(4 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u))}
 .ss-dsheet--pop .ss-dsheet-lfoset{background:transparent}
 .ss-dsheet--pop .ss-dsheet__faders .ss-fader{width:calc(48 * var(--u))}
@@ -541,7 +541,7 @@
 .ss-fx-chipslot.is-target{outline:max(2px, calc(2 * var(--u))) solid var(--accent);outline-offset:max(1px, calc(1 * var(--u)));border-radius:calc(4 * var(--u))}
 .ss-fx-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ss-fx-arrow{flex:none;color:var(--accent);font:700 calc(13 * var(--u))/1 var(--font-sans)}
-.ss-fx-help{position:absolute;right:calc(8 * var(--u));top:50%;transform:translateY(-50%);color:var(--ink);border-color:var(--ink)}
+.ss-fx-help{position:absolute;right:calc(8 * var(--u));top:50%;transform:translateY(-50%);width:calc(40 * var(--u));height:calc(34 * var(--u));margin:0;border-color:var(--control-edge);background:var(--panel-raised);color:var(--ink)}
 /* Bands: every effect of a chain in view */
 .ss-fx-bands{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) calc(260 * var(--u));grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:calc(8 * var(--u))}
 .ss-fx-band{min-width:0;min-height:0;display:flex;border:max(1px, calc(2 * var(--u))) solid var(--fx-tint);border-radius:calc(4 * var(--u));overflow:hidden;background:color-mix(in srgb,var(--fx-tint) 22%,transparent)}
@@ -552,7 +552,7 @@
 .ss-fx-band__note[hidden]{display:none}
 /* At the top of the MASTER column, out of the flow, so the name stays centred. */
 .ss-fx-band--master .ss-fx-band__side{position:relative}
-.ss-fx-band__help{position:absolute;top:0;left:50%;transform:translateX(-50%);margin:0;width:max(44px, calc(44 * var(--u)));height:max(44px, calc(44 * var(--u)))}
+.ss-fx-band__help{position:absolute;top:calc(8 * var(--u));left:50%;transform:translateX(-50%);margin:0;width:max(44px, calc(44 * var(--u)));height:max(44px, calc(44 * var(--u)))}
 .ss-fx-band__side--input{justify-content:flex-start;gap:0;padding-bottom:0}
 /* Name block, then the INPUT group: its fader row starts 83 units below the band's top and its
    readout row ends 15 above the bottom, like the effect modules beside it (row padding 6, header
@@ -578,7 +578,6 @@
    page-fx.js), plus its own frame (18: border and padding). So every fader in a band is the same width (Edward, 2026-12-24). */
 .ss-fx-sec{flex:var(--fx-faders,1) 1 calc(18 * var(--u));min-width:0;display:flex;flex-direction:column;background:transparent;border-color:var(--fx-tint)}
 .ss-fx-sec .ss-module__head{background:var(--fx-tint);gap:calc(6 * var(--u));padding-top:0;padding-bottom:0;min-height:calc(26 * var(--u))}
-.ss-fx-sec .ss-module__help{height:calc(22 * var(--u));min-height:0}
 .ss-fx-sec .ss-module__title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* A switched-off effect: grey header, controls dimmed as an unused control is on SYNTH (they still work) */
 .ss-fx-sec.is-off{background:rgba(42,38,34,.09)}

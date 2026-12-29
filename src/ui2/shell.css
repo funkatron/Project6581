@@ -128,7 +128,7 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 .ss-shell-octave .ss-shell-octbtn{width:calc(44 * var(--u));height:calc(44 * var(--u));min-height:0;padding:0;margin:0;border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(18 * var(--u))/1 var(--font-sans)}
 .ss-shell-octave #octaveLabel{width:calc(56 * var(--u));text-align:center;font:700 calc(12 * var(--u)) var(--font-mono);color:var(--ink)}
 .ss-shell-drawer-head .ss-shell-textbtn{height:calc(44 * var(--u));min-height:0;margin:0;padding:0 var(--space-2);border:1px solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 calc(10 * var(--u))/1.1 var(--font-sans)}
-.ss-shell-drawer-head .ss-shell-help{width:calc(32 * var(--u));height:calc(32 * var(--u));min-height:0;padding:0;margin:0;border-radius:50%;box-shadow:none}
+.ss-shell-drawer-head .ss-shell-help{border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 
 /* Recording status and download link, shown only while they have something to say. */
 
@@ -277,7 +277,8 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 :is(.ss-library,.ss-form-dialog)::backdrop{background:rgba(28,22,18,.5)}
 .ss-library .preset-dialog-header{position:sticky;top:calc(-16 * var(--u));z-index:2;margin:calc(-16 * var(--u)) calc(-16 * var(--u)) 0;padding:calc(12 * var(--u)) calc(16 * var(--u));background:var(--panel)}
 .ss-form-dialog .preset-dialog-header{margin:0}
-.ss-library button.ss-close{width:var(--lib-target);height:var(--lib-target)}
+.ss-library :is(button.ss-close,.help-trigger){width:var(--lib-target);height:var(--lib-target)}
+.ss-library .help-trigger{margin-inline-end:auto;font-size:max(16px, calc(17 * var(--u)))}
 :is(.ss-library,.ss-form-dialog) h2{margin:0;color:var(--ink);font:700 max(14px, calc(15 * var(--u)))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
 .ss-library .preset-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--lib-gap)}
 .ss-library .preset-group{position:relative;min-width:0;padding:0 var(--lib-gap) var(--lib-gap);border:var(--lib-line) solid var(--rule)}

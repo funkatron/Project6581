@@ -171,7 +171,7 @@ label>.base-value{color:#424b43;font-size:10px;text-align:right}
 label>.modulated-value{color:#236b58;font-size:10px;font-weight:700;text-align:right}
 label:has(.slider-stack){gap:4px}
 label:not(:has(.param-track))>.base-value,label:not(:has(.param-track))>.modulated-value{min-width:var(--control-value-width,48px);flex:none}
-:root,main,header,.tabbar,.workspace{--bar-h:38px;--label-w:6.25rem;--value-w:5rem;--help-btn:30px;--root-teal:#2d7465;--root-teal-accent:#7bcabb;--game-orange:#e15a24}
+:root,main,header,.tabbar,.workspace{--bar-h:38px;--label-w:6.25rem;--value-w:5rem;--root-teal:#2d7465;--root-teal-accent:#7bcabb;--game-orange:#e15a24}
 .workspace{--control-gap:10px;--control-value-width:var(--value-w)}
 .workspace .panel label{gap:var(--control-gap);min-width:0}
 .workspace .panel label>output{text-align:right;font-variant-numeric:tabular-nums}
@@ -179,7 +179,6 @@ label:not(:has(.param-track))>.base-value,label:not(:has(.param-track))>.modulat
 .workspace .lfo-panel .lfo-controls label>select{max-width:65%}
 @media(max-width:520px){.workspace{--control-gap:6px;--control-value-width:32px}}
 .midi-status{width:100%;margin:0;font-size:12px;opacity:.9}
-.help-trigger{width:var(--help-btn,30px);height:var(--help-btn,30px);min-height:var(--help-btn,30px);padding:0;border-radius:50%;font-size:13px;font-weight:800;line-height:1;flex:none}
 .help-popover{margin:auto}
 .help-popover::backdrop{background:#090f18c9}
 .help-popover:not([open]){display:none}
