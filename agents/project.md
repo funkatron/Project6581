@@ -32,6 +32,4 @@ If any line in the next section still holds a bracketed placeholder, run the pro
 
 ## Overrides
 
-Record here any rule or file that differs from the template, with the reason.
-
-- **`agents/engineering-judgment.md` is not copied into this repository.** Read it in the private template repository, `meadestreet/project-template`. Reason: this repository is public, and that guide is kept private.
+None yet. Record here any rule that differs from `AGENTS.md` for this project, with the reason.
