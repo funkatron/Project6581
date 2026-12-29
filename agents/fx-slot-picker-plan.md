@@ -1,6 +1,6 @@
 # Pick the effect in a slot, with up to two of each
 
-Status: **approved by Edward, 2026-12-29.** P1 and P2 are built; P3 is not. Changes made while building P2 are listed at its end. Asked for by Edward, 2026-12-24. Choices and drawing approved 2026-12-28. Read against `main` at `ce2da20` (0.204.0).
+Status: **approved by Edward, 2026-12-29.** P1, P2 and P3 are built. Changes made while building are listed at the end of P2 and P3. Asked for by Edward, 2026-12-24. Choices and drawing approved 2026-12-28. Read against `main` at `ce2da20` (0.204.0).
 
 Related: [fx-chains-plan.md](fx-chains-plan.md), [fx-eq-plan.md](fx-eq-plan.md).
 
@@ -290,6 +290,16 @@ Also run `drafts-smoke`, `drum-kits-smoke`, `preset-parts-smoke` and `launchkey-
 3. Pick Phaser again: its settings are as they were.
 4. While a groove plays, swap effects several times: a short dip, no clicks.
 5. Diagnostics, Effects cost, Run: read "Delay, two", "Distortion, two" and "Heaviest chain".
+
+### 3.9 Changed while building
+
+- `openOptionList()` also takes `field`, the element the list goes under: the picker opens it under the whole button, not under the chevron. `selected` is an index.
+- The choice is applied after the list has closed: applying it redraws the lane, and that closes an open list. Loading a sound while a list is open closes it too, since its rows are those of the old order.
+- Tap and hold also ends when the press moves 8 px up or down, or leaves the button: a mouse let go outside the button sends it no `pointerup`. The click after a hold is ignored until the next press, not for one timer turn, since Safari can send it late.
+- `fxSectionFor()` gives each section an `effect` too ('delay' for 'delay2'), for its help, its class and its special cases.
+- A parked EQ needs nothing to stop its drawing: its canvases have no size, so `paint()` returns at once.
+- The band with more than 22 faders (`.is-wide`) needed more than smaller names: smaller values and lists, Reduction over its value, and a tighter EQ header, or "EQ 2" was cut to "E…".
+- The smoke test runs axe on the chevrons and the list only. The FX page had findings before this (contrast of switched-off effects, short labels that differ from the spoken name), the same on `main`.
 
 ---
 

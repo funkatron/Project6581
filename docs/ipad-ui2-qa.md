@@ -172,6 +172,12 @@ Open DRUMS.
 - [ ] Order: drag a Synth or Drums lane button sideways onto another place. It follows the finger, the target place is outlined, and on release the lane and the boxes below show the new order. A short tap still switches the effect and never moves it. Master buttons do not move.
 - [ ] Order by ear: with Distortion and Compressor on, moving Compressor before Distortion changes the sound. The change makes a short dip, not a click, also while the delay is ringing.
 - [ ] Order is kept: save a patch, change the order, reload the patch: the order comes back. The same for a kit you save (Drums order).
+- [ ] Effect in a slot (slot picker P3, 2026-12-29): each effect button in the SYNTH and DRUMS lanes has a chevron at its right end. Tap the one on PHASER in SYNTH: the list opens under the button, and a tap outside closes it. Pick Delay 2: it is lit in the lane, its box stands where Phaser's was, and with DELAY on too, two delays sound with different times.
+- [ ] Effect in a slot, hold: hold an effect button about half a second without moving: the list opens, and the effect stays on or off as it was after you let go. A short tap still switches it and a drag still moves it. No Safari menu or text selection appears.
+- [ ] Effect in a slot, settings: change some Phaser settings, put Delay 2 in its slot, then pick Phaser again: its settings are as you left them, and it is on.
+- [ ] Effect in a slot, by ear: while a groove plays, swap effects several times: a short dip each time, no clicks.
+- [ ] Effect in a slot, widest: Distortion 2 and Phaser 2 beside the first ones in one chain: every fader is still easy to grab and no name touches the next.
+- [ ] Effects cost with copies: Diagnostics → Effects cost → Measure effects: note "Delay, two", "Distortion, two" and "Heaviest chain".
 - [ ] Align chains (Preferences → Sound, off by default): turn on Compressor and Limiter on Drums only and play a phrase with the drums. With Align chains on, synth and drums land together. With it off, the drums are a little late. Switching effects while it is on gives no click.
 - [ ] Every fader is easy to grab at iPad size; values under the faders do not overlap.
 - [ ] An effect that is off has a grey header and dimmed controls; its controls still move.

@@ -4,7 +4,7 @@ import {createFakeDocument,rangeInput,selectWith,recordEvents,fire} from './fixt
 import {mountFader,rangeOf,DOUBLE_TAP_MS} from '../src/ui2/fader.js';
 import {mountSwitch,arrowTarget} from '../src/ui2/switch.js';
 import {mountLedToggle,createLedIndicator} from '../src/ui2/led-toggle.js';
-import {mountReadout,popoverPlacement,listTarget} from '../src/ui2/readout.js';
+import {mountReadout,openOptionList,popoverPlacement,listTarget} from '../src/ui2/readout.js';
 import {createModule,createGroup,tintBackground} from '../src/ui2/module.js';
 
 function faderSetup(options={},rangeProps={value:40}){
@@ -249,6 +249,30 @@ test('readout: Esc and an outside tap close without choosing',()=>{
  Object.defineProperty(event,'target',{value:outside});
  doc.dispatchEvent(event);
  assert.equal(field.isOpen,false);
+});
+
+test('option list: a control without a select opens one under any element; a disabled row is not chosen',()=>{
+ const doc=createFakeDocument(),anchor=doc.createElement('button'),field=doc.createElement('span'),log=[];
+ field.rect={top:10,left:200,bottom:42,right:350,width:150,height:32};
+ doc.body.append(field);field.append(anchor);
+ const open=()=>openOptionList({anchor,field,name:'Slot 2',options:[{label:'Phaser'},{label:'Delay 2'},{label:'EQ',disabled:true}],selected:1,
+  onChoose:index=>log.push(index),onClose:()=>log.push('closed'),doc,win:{innerHeight:1024}});
+ let list=open();
+ const items=list.element.children;
+ assert.equal(doc.activeElement,items[1],'the focus starts on the selected row');
+ assert.equal(list.element.style.left,'200px');
+ assert.equal(anchor.getAttribute('aria-expanded'),'true');
+ fire(items[2],'click');
+ assert.deepEqual(log,[],'a disabled row does nothing');
+ fire(items[0],'click');
+ assert.deepEqual(log,[0,'closed']);
+ assert.equal(doc.activeElement,anchor);
+ assert.equal(anchor.getAttribute('aria-expanded'),'false');
+ list.close();
+ assert.deepEqual(log,[0,'closed'],'it closes once');
+ list=open();
+ list.close({focus:false});
+ assert.notEqual(doc.activeElement,anchor);
 });
 
 function groupedSelect(doc){

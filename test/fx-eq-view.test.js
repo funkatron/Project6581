@@ -8,6 +8,7 @@ import {mountFader} from '../src/ui2/fader.js';
 import {setEqEngine} from '../src/fx-eq-engine.js?v=__BUILD_ID__';
 import {createModule} from '../src/ui2/module.js';
 import {FX_CHAINS,FX_EQ_SECTION} from '../src/ui2/fx-logic.js';
+import {fxCopyId} from '../src/fx-chains-dom.js';
 import {EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
 import {xAtHz,yAtDb} from '../src/fx-eq-curve.js';
 import {FIT_BANDS_HZ} from '../src/fx-eq-fit.js';
@@ -35,18 +36,18 @@ function countingCanvases(doc){
 }
 
 /** A page with the chain's real EQ controls (read from index.html) waiting in a natives holder. */
-function mounted(chain,{spectrum=null,listen=null,onHelp=null,win={innerWidth:1366,innerHeight:1024}}={}){
+function mounted(chain,{name='eq',spectrum=null,listen=null,onHelp=null,win={innerWidth:1366,innerHeight:1024}}={}){
  const doc=createFakeDocument(),natives=doc.createElement('div'),kept=[];
  countingCanvases(doc);
  doc.body.append(natives);
  const enabled=doc.createElement('input');
- enabled.type='checkbox';enabled.id=chain.prefix+FX_EQ_SECTION.enabledId;
+ enabled.type='checkbox';enabled.id=chain.prefix+fxCopyId(FX_EQ_SECTION.enabledId,name);
  natives.append(enabled);
  for(const item of [...FX_EQ_SECTION.faders,...FX_EQ_SECTION.advanced]){
   const id=chain.prefix+item.id,tag=new RegExp('<input id="'+id+'"[^>]*>').exec(html)[0];
   const attr=name=>new RegExp('\\b'+name+'="([^"]+)"').exec(tag)[1];
   const input=rangeInput(doc,{min:attr('min'),max:attr('max'),step:attr('step'),value:attr('value')});
-  input.id=id;
+  input.id=chain.prefix+fxCopyId(item.id,name);
   natives.append(input);
  }
  const module=createModule({title:'EQ',helpKey:'fx-eq',onHelp(){},doc}),top=doc.createElement('div');
@@ -58,9 +59,9 @@ function mounted(chain,{spectrum=null,listen=null,onHelp=null,win={innerWidth:13
  if(listen){
   const row=doc.createElement('div');
   module.body.append(row);
-  for(const item of FX_EQ_SECTION.faders){row.append($(chain.prefix+item.id));gains[item.band]=mountFader($(chain.prefix+item.id),{label:item.label,doc})}
+  for(const item of FX_EQ_SECTION.faders){const range=$(chain.prefix+fxCopyId(item.id,name));row.append(range);gains[item.band]=mountFader(range,{label:item.label,doc})}
  }
- const eq=mountEqSection({chain,module,top,spectrum,listen:typeof listen==='function'?listen({$,doc,win}):listen,gains,onHelp,$,doc,win,keep:skin=>{kept.push(skin);return skin}});
+ const eq=mountEqSection({chain,name,module,top,spectrum,listen:typeof listen==='function'?listen({$,doc,win}):listen,gains,onHelp,$,doc,win,keep:skin=>{kept.push(skin);return skin}});
  return {doc,module,top,eq,kept,enabled,gains,win};
 }
 const allFound=(doc,chain)=>ADVANCED_IDS.every(id=>doc.getElementById(chain.prefix+id)?.id===chain.prefix+id);
@@ -309,19 +310,19 @@ test('EQ curves: paint() reads no layout, so the spectrum\'s loop does not force
 });
 
 /** A window that can lose focus, and a #workspace whose page changes are seen as the app's are. */
-function listenPage(chain,{tab='fx'}={}){
- const calls=[],engine={setListen(chainKey,band){calls.push([chainKey,band])}};
+function listenPage(chain,{tab='fx',name='eq'}={}){
+ const calls=[],names=[],engine={setListen(chainKey,band,eqName){calls.push([chainKey,band]);names.push(eqName)}};
  let tabChanged=()=>{};
  const win=Object.assign(new globalThis.EventTarget(),{innerWidth:1366,innerHeight:1024,MutationObserver:class{constructor(run){tabChanged=run}observe(){}}});
  let workspace;
- const page=mounted(chain,{win,listen:options=>{
+ const page=mounted(chain,{name,win,listen:options=>{
   workspace=options.doc.createElement('div');
   workspace.id='workspace';workspace.dataset.tab=tab;
   options.doc.body.append(workspace);
   return createEqListen(options);
  }});
  setEqEngine(engine);
- return {...page,calls,engine,show(name){workspace.dataset.tab=name;tabChanged()},heard:()=>calls.splice(0)};
+ return {...page,calls,names,engine,show(name){workspace.dataset.tab=name;tabChanged()},heard:()=>calls.splice(0)};
 }
 const withListen=run=>()=>{try{run()}finally{setEqEngine(null)}};
 const pressed=button=>button.getAttribute('aria-pressed');
@@ -729,3 +730,37 @@ test('with onHelp the pop-up has a help button right before Close, for the tab t
  fire(without.button,'click');
  assert.equal(without.popup.head.find(isHelp),null);
 });
+
+test('a second EQ: reads and moves its own controls, and Listen names it to the engine',withListen(()=>{
+ for(const chain of chains){
+  const {eq,doc,names,heard}=listenPage(chain,{name:'eq2'}),$=id=>doc.getElementById(id);
+  const gain=$(chain.prefix+'Eq2MidGain'),twin=eq.twins.mid.input;
+  twin.value='5';
+  fire(twin,'input');
+  assert.equal(gain.value,'5');
+  assert.equal(readEq(chain,$,'eq2').midGain,5);
+  assert.equal(readEq(chain,$),null,'this page has no first EQ');
+  fire(eq.listen.section.mid,'pointerdown',{pointerId:1,button:0});
+  assert.deepEqual([heard(),names],[[[chain.key,'mid']],['eq2']]);
+  fire(eq.listen.section.mid,'pointerup',{pointerId:1});
+ }
+}));
+
+test('an EQ taken out of the chain closes its pop-up, ends its Listen and its Fit',withEngine(async()=>{
+ const {eq,openFit}=fitPage(chains[0]);
+ openFit();
+ assert.equal(eq.fit.busy,true);
+ eq.park();
+ assert.equal(eq.popup,null);
+ assert.equal(eq.fit.busy,false);
+ assert.ok(eq.holder.contains(eq.body),'its controls are back in the section');
+ eq.park();
+}));
+
+test('an EQ taken out of the chain ends a band held on the panel',withListen(()=>{
+ const {eq,heard}=listenPage(chains[0]);
+ fire(eq.listen.section.low,'pointerdown',{pointerId:1,button:0});
+ heard();
+ eq.park();
+ assert.deepEqual(heard(),[[chains[0].key,null]]);
+}));

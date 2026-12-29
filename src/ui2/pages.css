@@ -536,8 +536,17 @@
 .ss-fx-chip--none,.ss-fx-arrow.is-none{visibility:hidden}
 /* Synth and Drums buttons can be dragged to a new place in their lane (X5) */
 .ss-fx-chipslot.is-movable .ss-fx-chip{touch-action:none;cursor:grab}
+/* The slot's chevron (agents/fx-slot-picker-plan.md, P3): joined to the effect button, with one line between
+   them. It is drawn 34 by 32; its touch area fills the lane's height and the gap after it, 42 by 40. */
+.ss-fx-chipslot.is-movable .ss-fx-chip{border-right:0;border-radius:calc(4 * var(--u)) 0 0 calc(4 * var(--u));-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ss-fx-chev{position:relative;flex:none;box-sizing:border-box;width:calc(34 * var(--u));height:calc(32 * var(--u));min-width:0;min-height:0;margin:0;padding:0;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:0 calc(4 * var(--u)) calc(4 * var(--u)) 0;background:var(--panel-raised);color:var(--ink);box-shadow:0 max(1px, calc(1 * var(--u))) 0 rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation}
+.ss-fx-chev::before{content:"";position:absolute;inset:calc(-4 * var(--u)) calc(-8 * var(--u)) calc(-4 * var(--u)) 0}
+.ss-fx-chev::after{content:"";position:absolute;left:50%;top:50%;width:calc(6 * var(--u));height:calc(6 * var(--u));margin:calc(-5 * var(--u)) 0 0 calc(-4 * var(--u));border-right:max(1px, calc(2 * var(--u))) solid currentColor;border-bottom:max(1px, calc(2 * var(--u))) solid currentColor;transform:rotate(45deg)}
+.ss-fx-chip[aria-pressed=false]~.ss-fx-chev{background:transparent;border-style:dashed;box-shadow:none;color:var(--ink-muted)}
+.ss-fx-chip~.ss-fx-chev:is(:active,[aria-expanded=true]){background:var(--control);border-style:solid;color:var(--control-ink);box-shadow:none}
+.ss-fx-chev:focus-visible{outline:2px solid var(--focus);outline-offset:1px;z-index:1}
 .ss-fx-chipslot.is-dragging{position:relative;z-index:2}
-.ss-fx-chipslot.is-dragging .ss-fx-chip{cursor:grabbing;background:var(--panel-raised);border-style:solid;box-shadow:0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0,0,0,.35)}
+.ss-fx-chipslot.is-dragging :is(.ss-fx-chip,.ss-fx-chev){cursor:grabbing;background:var(--panel-raised);border-style:solid;box-shadow:0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0,0,0,.35)}
 .ss-fx-chipslot.is-target{outline:max(2px, calc(2 * var(--u))) solid var(--accent);outline-offset:max(1px, calc(1 * var(--u)));border-radius:calc(4 * var(--u))}
 .ss-fx-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ss-fx-arrow{flex:none;color:var(--accent);font:700 calc(13 * var(--u))/1 var(--font-sans)}
@@ -612,6 +621,16 @@
 /* Reduction is a value, not a control: written as a fader's value is. */
 .ss-fx-reduction{cursor:default;justify-content:space-between}
 .ss-fx-reduction__val{font:600 calc(11 * var(--u))/calc(30 * var(--u)) var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
+/* A band with more faders than the six effects have (two distortions, say): names and values are 1 smaller,
+   Reduction stands over its value, and the EQ's header keeps room for "EQ 2" beside ADV and ?. */
+.ss-fx-band.is-wide .ss-fx-faders :is(.ss-fader__lab,.ss-fader__val){font-size:calc(9 * var(--u))}
+.ss-fx-band.is-wide .ss-fx-ro .ss-readout__lab{font-size:calc(9 * var(--u))}
+.ss-fx-band.is-wide .ss-fx-top .ss-readout--v .ss-readout__lcd{font-size:calc(10 * var(--u));padding:0 calc(14 * var(--u)) 0 calc(4 * var(--u))}
+.ss-fx-band.is-wide .ss-fx-reduction{flex-direction:column;align-items:flex-start;gap:0}
+.ss-fx-band.is-wide .ss-fx-reduction__val{line-height:calc(16 * var(--u))}
+.ss-fx-band.is-wide .ss-fx-sec--eq .ss-module__head{gap:calc(3 * var(--u));padding-left:calc(5 * var(--u))}
+.ss-fx-band.is-wide .ss-fx-sec--eq .ss-module__title{letter-spacing:0}
+.ss-fx-band.is-wide .ss-eq-adv-btn{padding:0 calc(5 * var(--u))}
 .ss-fx-band--master .ss-fx-band__row{flex-direction:column}
 .ss-fx-band--master .ss-fx-sec{flex:1 1 0}
 .ss-fx-body{flex:1;min-height:0;display:flex;gap:calc(4 * var(--u))}

@@ -26,6 +26,87 @@ export function listTarget(key,index,count){
 }
 
 /**
+ * Opens a list of options (`ss-popover`) and puts the focus on the selected one. Esc, Tab, a choice or a
+ * tap outside closes it; all but the tap outside give the focus back to `anchor`.
+ *
+ * @param {object} options
+ *   anchor    the button that opens it: it gets aria-expanded, and a tap on it is left to it
+ *   field     the element the list goes under, when that is not `anchor`
+ *   name      the list's accessible name
+ *   options   [{label, disabled, group}]: a `group` text heads the options that share it
+ *   selected  index of the option that is set now
+ *   onChoose  (index) → void, before the list closes
+ *   onClose   called once, when the list is gone and the focus is back
+ * @returns {{element, close({focus})}}
+ */
+export function openOptionList({anchor,field=anchor,name,options,selected=-1,onChoose,onClose=()=>{},doc=globalThis.document,win=globalThis.window}){
+ const list=doc.createElement('div');
+ list.className='ss-popover';
+ list.setAttribute('role','listbox');
+ list.setAttribute('aria-label',name);
+ let isOpen=true;
+ const outside=event=>{if(!list.contains(event.target)&&!anchor.contains(event.target))close({focus:false})};
+ function close({focus=true}={}){
+  if(!isOpen)return;
+  isOpen=false;
+  list.remove();
+  doc.removeEventListener('pointerdown',outside,true);
+  anchor.setAttribute('aria-expanded','false');
+  if(focus)anchor.focus();
+  onClose();
+ }
+ const choose=index=>{
+  if(options[index].disabled)return;
+  onChoose(index);
+  close();
+ };
+ const items=options.map((option,index)=>{
+  const item=doc.createElement('div');
+  item.className='ss-popover__item';
+  item.setAttribute('role','option');
+  item.tabIndex=-1;
+  item.textContent=option.label;
+  item.setAttribute('aria-selected',index===selected?'true':'false');
+  if(option.disabled)item.setAttribute('aria-disabled','true');
+  item.addEventListener('click',()=>choose(index));
+  item.addEventListener('keydown',event=>{
+   if(event.key==='Enter'||event.key===' '){event.preventDefault?.();choose(index);return}
+   if(event.key==='Escape'||event.key==='Tab'){event.preventDefault?.();close();return}
+   const next=listTarget(event.key,index,items.length);
+   if(next>=0){event.preventDefault?.();items[next].focus()}
+  });
+  return item;
+ });
+ // Headers are not options, so the keys above (which step through `items`) never land on them.
+ let group=null;
+ options.forEach((option,index)=>{
+  const own=option.group??null;
+  if(own!==null&&own!==group){
+   const header=doc.createElement('div');
+   header.className='ss-popover__group';
+   header.setAttribute('role','presentation');
+   header.textContent=own;
+   list.append(header);
+  }
+  group=own;
+  list.append(items[index]);
+ });
+ doc.body.append(list);
+ // Layout reads happen on open only, never while audio-critical gestures run.
+ const box=field.getBoundingClientRect();
+ const height=list.getBoundingClientRect().height;
+ const place=popoverPlacement(box,{height,viewportHeight:win?.innerHeight??Infinity});
+ list.style.left=place.left+'px';
+ list.style.top=place.top+'px';
+ if(place.maxHeight!=null)list.style.maxHeight=place.maxHeight+'px';
+ list.style.minWidth=box.width+'px';
+ anchor.setAttribute('aria-expanded','true');
+ doc.addEventListener('pointerdown',outside,true);
+ (items[selected]??items[0])?.focus();
+ return {element:list,close};
+}
+
+/**
  * @param {object} options label, name, vertical; host puts the field elsewhere
  *   (the select stays where it is); hideNative:false leaves the select visible
  *   where it is (a page not yet rebuilt still shows it); display(option) → the
@@ -55,74 +136,16 @@ export function mountReadout(select,{label='',name=label,vertical=false,host=nul
   button.disabled=select.disabled;
  };
 
- let list=null,items=[],removeOutside=null;
- const close=({focus=true}={})=>{
-  if(!list)return;
-  list.remove();
-  list=null;items=[];
-  removeOutside?.();removeOutside=null;
-  button.setAttribute('aria-expanded','false');
-  if(focus)button.focus();
- };
- const choose=index=>{
-  if(select.options[index]?.disabled)return;
-  setControlValue(select,select.options[index].value);
-  render();
-  close();
- };
+ let list=null;
+ const close=options=>list?.close(options);
  const open=()=>{
   if(list||select.disabled)return;
-  list=doc.createElement('div');
-  list.className='ss-popover';
-  list.setAttribute('role','listbox');
-  list.setAttribute('aria-label',name);
-  items=[...select.options].map((option,index)=>{
-   const item=doc.createElement('div');
-   item.className='ss-popover__item';
-   item.setAttribute('role','option');
-   item.tabIndex=-1;
-   item.textContent=option.textContent;
-   item.setAttribute('aria-selected',option.value===select.value?'true':'false');
-   if(option.disabled)item.setAttribute('aria-disabled','true');
-   item.addEventListener('click',()=>choose(index));
-   item.addEventListener('keydown',event=>{
-    if(event.key==='Enter'||event.key===' '){event.preventDefault?.();choose(index);return}
-    if(event.key==='Escape'||event.key==='Tab'){event.preventDefault?.();close();return}
-    const next=listTarget(event.key,index,items.length);
-    if(next>=0){event.preventDefault?.();items[next].focus()}
-   });
-   return item;
-  });
-  // An <optgroup>'s label shows as a header before its first option; headers are not
-  // options, so the keys above (which step through `items`) never land on them.
-  let group=null;
-  [...select.options].forEach((option,index)=>{
-   const parent=option.parentNode;
-   const inGroup=parent?.tagName==='OPTGROUP'?parent:null;
-   if(inGroup&&inGroup!==group){
-    const header=doc.createElement('div');
-    header.className='ss-popover__group';
-    header.setAttribute('role','presentation');
-    header.textContent=inGroup.label??inGroup.getAttribute?.('label')??'';
-    list.append(header);
-   }
-   group=inGroup;
-   list.append(items[index]);
-  });
-  doc.body.append(list);
-  // Layout reads happen on open only, never while audio-critical gestures run.
-  const field=button.getBoundingClientRect();
-  const height=list.getBoundingClientRect().height;
-  const place=popoverPlacement(field,{height,viewportHeight:win?.innerHeight??Infinity});
-  list.style.left=place.left+'px';
-  list.style.top=place.top+'px';
-  if(place.maxHeight!=null)list.style.maxHeight=place.maxHeight+'px';
-  list.style.minWidth=field.width+'px';
-  button.setAttribute('aria-expanded','true');
-  const outside=event=>{if(list&&!list.contains(event.target)&&!button.contains(event.target))close({focus:false})};
-  doc.addEventListener('pointerdown',outside,true);
-  removeOutside=()=>doc.removeEventListener('pointerdown',outside,true);
-  (items[select.selectedIndex]??items[0])?.focus();
+  // An <optgroup>'s label heads its options.
+  const groupOf=option=>option.parentNode?.tagName==='OPTGROUP'?option.parentNode.label??option.parentNode.getAttribute?.('label')??'':null;
+  list=openOptionList({anchor:button,name,selected:select.selectedIndex,doc,win,
+   options:[...select.options].map(option=>({label:option.textContent,disabled:option.disabled,group:groupOf(option)})),
+   onChoose:index=>{setControlValue(select,select.options[index].value);render()},
+   onClose:()=>{list=null}});
  };
  button.addEventListener('click',()=>list?close():open());
 

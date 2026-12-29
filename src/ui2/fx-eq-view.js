@@ -17,19 +17,20 @@ import {eqEngine,onEqEngine} from '../fx-eq-engine.js?v=__BUILD_ID__';
 import {setControlChecked,setControlValue} from '../ui-control.js?v=__BUILD_ID__';
 import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {openPopup} from './popup.js?v=__BUILD_ID__';
-import {FX_CHAINS,FX_EQ_SECTION,compactValue} from './fx-logic.js?v=__BUILD_ID__';
+import {FX_CHAINS,compactValue,fxSectionFor} from './fx-logic.js?v=__BUILD_ID__';
+import {fxCopyId} from '../fx-chains-dom.js?v=__BUILD_ID__';
 
-/** Every string a person reads or hears from this file. */
+/** Every string a person reads or hears from this file. `eq` is an EQ's name with its chain: "Synth EQ", "Drums EQ 2". */
 const TEXT=Object.freeze({
  advanced:'Adv',
- buttonName:chain=>chain+' EQ advanced: gain, frequency and Q',
+ buttonName:eq=>eq+' advanced: gain, frequency and Q',
  gain:'Gain',
- title:chain=>chain+' EQ · Advanced',
- closeName:chain=>'Close '+chain+' EQ advanced',
+ title:eq=>eq+' · Advanced',
+ closeName:eq=>'Close '+eq+' advanced',
  bands:Object.freeze({low:'Low',mid:'Mid',high:'High'}),
- listenName:(band,chain)=>band+' band, '+chain+' EQ: hold to listen',
- curveName:chain=>chain+' EQ curve',
- curveOff:chain=>chain+' EQ curve, EQ off',
+ listenName:(band,eq)=>band+' band, '+eq+': hold to listen',
+ curveName:eq=>eq+' curve',
+ curveOff:eq=>eq+' curve, EQ off',
  tabs:Object.freeze({bands:'BANDS',fit:'FIT'}),
  helpNames:Object.freeze({bands:'Help: EQ',fit:'Help: EQ Fit'}),
  fit:Object.freeze({
@@ -95,14 +96,19 @@ function el(doc,tag,className,text=''){
  return node;
 }
 
+/** "Synth EQ", "Synth EQ 2". */
+const eqTitle=(chain,name)=>chain.title+' '+fxSectionFor(name).title;
+/** The document id of an EQ control: of the chain's EQ, or of its second one ('eq2'). */
+const eqId=(chain,name,id)=>chain.prefix+fxCopyId(id,name);
+
 /**
- * The chain's EQ as the controls have it now: {enabled, lowGain, …, highFreq}. Null while a control
- * is not in the document, as while page-fx.js is still building the page.
+ * A chain's EQ, `name` being 'eq' or 'eq2', as the controls have it now: {enabled, lowGain, …, highFreq}. Null
+ * while a control is not in the document, as while page-fx.js is still building the page.
  */
-export function readEq(chain,$){
- const eq={enabled:$(chain.prefix+EQ_ENABLED_ID)?.checked===true};
+export function readEq(chain,$,name='eq'){
+ const eq={enabled:$(eqId(chain,name,EQ_ENABLED_ID))?.checked===true};
  for(const [field,id] of Object.entries(EQ_FIELDS)){
-  const input=$(chain.prefix+id);
+  const input=$(eqId(chain,name,id));
   if(!input)return null;
   eq[field]=Number(input.value);
  }
@@ -126,10 +132,10 @@ export function readEq(chain,$){
  * suggest(eq) draws that EQ's curve dashed over the chain's own, until suggest(null) (E10).
  *
  * @param {HTMLCanvasElement} canvas
- * @param {object} options chain, $, spectrum (createEqSpectrum()'s result, or null for no spectrum)
+ * @param {object} options chain, name ('eq' or 'eq2'), $, spectrum (createEqSpectrum()'s result, or null for no spectrum)
  * @returns {{element, refresh(), paint(), suggest(eq)}}
  */
-export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window}){
+export function mountEqCurve(canvas,{chain,name='eq',$,spectrum=null,win=globalThis.window}){
  canvas.setAttribute('role','img');
  const frequencies=logFrequencies(CURVE_POINTS);
  /** What paint() needs, from the last refresh: size, colours, EQ. Null until the curve can be drawn. */
@@ -141,18 +147,18 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   const {eq}=drawing;
   response={rate,curve:eqResponseDb(eq,frequencies,rate),dots:drawing.mini?eqResponseDb(eq,drawing.dotsHz,rate):[eq.lowGain,eq.midGain,eq.highGain]};
  }
- const nameOf=eq=>(eq.enabled?TEXT.curveName:TEXT.curveOff)(chain.title);
+ const nameOf=eq=>(eq.enabled?TEXT.curveName:TEXT.curveOff)(eqTitle(chain,name));
  const dotsHzOf=eq=>[eq.lowFreq,eq.midFreq,eq.highFreq];
  function draw(){
   drawing=null;
-  const eq=readEq(chain,$);
+  const eq=readEq(chain,$,name);
   if(!eq)return;
   canvas.setAttribute('aria-label',nameOf(eq));
   const box=canvas.getBoundingClientRect?.(),width=box?.width??0,height=box?.height??0;
   const context=canvas.getContext?.('2d');
   if(!context||!width||!height)return;
   const ratio=win?.devicePixelRatio||1,css=win?.getComputedStyle?.(canvas)??null;
-  const colour=(name,fallback)=>css?.getPropertyValue(name).trim()||fallback;
+  const colour=(property,fallback)=>css?.getPropertyValue(property).trim()||fallback;
   const pixelWidth=Math.round(width*ratio),pixelHeight=Math.round(height*ratio);
   if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
   if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
@@ -264,7 +270,7 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
   win.requestAnimationFrame(()=>{queued=false;redraw()});
  }
  function redraw(){
-  const eq=drawing&&readEq(chain,$);
+  const eq=drawing&&readEq(chain,$,name);
   if(!eq)return;
   canvas.setAttribute('aria-label',nameOf(eq));
   Object.assign(drawing,{eq,dotsHz:dotsHzOf(eq)});
@@ -275,10 +281,10 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
  // in the document yet.
  let listening=false;
  function listen(){
-  if(listening||!readEq(chain,$))return;
+  if(listening||!readEq(chain,$,name))return;
   listening=true;
   for(const id of [EQ_ENABLED_ID,...Object.values(EQ_FIELDS)]){
-   const input=$(chain.prefix+id);
+   const input=$(eqId(chain,name,id));
    input?.addEventListener('input',edited);
    input?.addEventListener('change',edited);
   }
@@ -298,9 +304,9 @@ export function mountEqCurve(canvas,{chain,$,spectrum=null,win=globalThis.window
  * faders do the same from the keyboard. `enabled()` false (Fit is listening) leaves the curve alone and
  * ends a drag.
  */
-function mountEqDots(canvas,{chain,$,enabled}){
+function mountEqDots(canvas,{chain,name,$,enabled}){
  let drag=null;
- const range=(band,part)=>$(chain.prefix+EQ_FIELDS[band+part]);
+ const range=(band,part)=>$(eqId(chain,name,EQ_FIELDS[band+part]));
  const place=(event,box=canvas.getBoundingClientRect())=>({x:event.clientX-box.left,y:event.clientY-box.top,width:box.width,height:box.height});
  function dotAt({x,y,width,height}){
   let best=null;
@@ -380,18 +386,19 @@ const LISTEN_KEY=' ';
  * ends that button's hold, and stop() ends any (the pop-up calls it for its buttons when it closes).
  *
  * @param {object} options $ (id → element), doc, win
- * @returns {{hold(button, chainKey, band), stop(button?), readonly held}} `held` is {button, chain, band} or null
+ * @returns {{hold(button, chainKey, band, name), stop(button?), readonly held}} `name` is 'eq' or 'eq2';
+ *   `held` is {button, chain, band, name} or null
  */
 export function createEqListen({$,doc=globalThis.document,win=globalThis.window}){
  let held=null;
  const show=(button,on)=>button.setAttribute('aria-pressed',String(on));
- function start(button,chain,band){
+ function start(button,chain,band,name){
   if(held?.button===button)return;
   if(held)show(held.button,false);
-  held={button,chain,band};
+  held={button,chain,band,name};
   show(button,true);
-  // The engine ends Listen on the other chain itself.
-  eqEngine()?.setListen(chain,band);
+  // The engine ends Listen on the other EQs itself.
+  eqEngine()?.setListen(chain,band,name);
  }
  function stop(button=held?.button){
   if(!held||held.button!==button)return;
@@ -400,19 +407,19 @@ export function createEqListen({$,doc=globalThis.document,win=globalThis.window}
   held=null;
   eqEngine()?.setListen(chain,null);
  }
- function hold(button,chain,band){
+ function hold(button,chain,band,name='eq'){
   button.addEventListener('pointerdown',event=>{
    if(event.button>0)return;
    // No focus change and no text selection: a hold is not a click.
    event.preventDefault?.();
    button.setPointerCapture?.(event.pointerId);
-   start(button,chain,band);
+   start(button,chain,band,name);
   });
   for(const type of ['pointerup','pointercancel','lostpointercapture','blur'])button.addEventListener(type,()=>stop(button));
   button.addEventListener('keydown',event=>{
    if(event.key!==LISTEN_KEY)return;
    event.preventDefault?.();
-   if(!event.repeat)start(button,chain,band);
+   if(!event.repeat)start(button,chain,band,name);
   });
   button.addEventListener('keyup',event=>{
    if(event.key!==LISTEN_KEY)return;
@@ -421,7 +428,7 @@ export function createEqListen({$,doc=globalThis.document,win=globalThis.window}
   });
  }
  // The first press on a fresh page also starts the engine: the band is set once it runs.
- onEqEngine(engine=>{if(engine&&held)engine.setListen(held.chain,held.band)});
+ onEqEngine(engine=>{if(engine&&held)engine.setListen(held.chain,held.band,held.name)});
  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden')stop()});
  win?.addEventListener?.('blur',()=>stop());
  const workspace=$('workspace');
@@ -436,6 +443,7 @@ export function createEqListen({$,doc=globalThis.document,win=globalThis.window}
  *
  * @param {object} options
  *   chain   the chain from FX_CHAINS (title, prefix, tint)
+ *   name    which of the chain's EQs: 'eq' or 'eq2'
  *   module  the section's createModule() result; the button goes in `head`, the holder in `body`
  *   top     the section's top row: the mini curve goes there. Without it there is no mini curve
  *   spectrum  createEqSpectrum()'s result, for the curves; see mountEqCurve()
@@ -445,18 +453,20 @@ export function createEqListen({$,doc=globalThis.document,win=globalThis.window}
  *   $       id → element
  *   onHelp  (helpKey) → void: with it the pop-up has a help button beside Close, for the tab that shows
  *   keep    (skin) → skin: page-fx.js refreshes every kept skin after a preset load
- * @returns {{button, holder, body, faders, twins, curves: {mini, large}, listen: {section, popup}, fit, readonly popup}}
+ * @returns {{button, holder, body, faders, twins, curves: {mini, large}, listen: {section, popup}, fit, park(), readonly popup}}
  *   `faders` are the pop-up's Hz and Q faders by control, `twins` its Gain faders by band.
  *   `popup` is null while closed; `listen.section` and `listen.popup` are {low, mid, high} buttons, or empty.
  *   `fit` is the FIT tab: {panel, status, reasons, again, apply, cancel, undo, readonly busy,
- *   readonly suggestion, readonly canUndo}
+ *   readonly suggestion, readonly canUndo}. park() is for when the EQ leaves the chain: it closes the pop-up
+ *   and ends a Listen and a capture.
  */
-export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=null,gains={},onHelp=null,doc=globalThis.document,win=globalThis.window,keep=skin=>skin}){
+export function mountEqSection({chain,name='eq',module,$,top=null,spectrum=null,listen=null,gains={},onHelp=null,doc=globalThis.document,win=globalThis.window,keep=skin=>skin}){
+ const spec=fxSectionFor(name),title=eqTitle(chain,name);
  const button=el(doc,'button','ss-module__act ss-eq-adv-btn',TEXT.advanced);
  button.type='button';
  button.setAttribute('aria-haspopup','dialog');
  button.setAttribute('aria-expanded','false');
- button.setAttribute('aria-label',TEXT.buttonName(chain.title));
+ button.setAttribute('aria-label',TEXT.buttonName(title));
  const help=[...module.head.children].find(node=>node.classList.contains('ss-module__help'));
  if(help)module.head.insertBefore(button,help);else module.head.append(button);
 
@@ -464,9 +474,9 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   const hold=el(doc,'button',className,TEXT.bands[band]);
   hold.type='button';
   hold.dataset.band=band;
-  hold.setAttribute('aria-label',TEXT.listenName(TEXT.bands[band],chain.title));
+  hold.setAttribute('aria-label',TEXT.listenName(TEXT.bands[band],title));
   hold.setAttribute('aria-pressed','false');
-  listen.hold(hold,chain.key,band);
+  listen.hold(hold,chain.key,band,name);
   return hold;
  };
  const names={section:{},popup:{}};
@@ -484,7 +494,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  const bands=el(doc,'div','ss-eq-adv__bands');
  const faders={},twins={};
  for(const band of Object.keys(TEXT.bands)){
-  const items=FX_EQ_SECTION.advanced.filter(item=>item.band===band);
+  const items=spec.advanced.filter(item=>item.band===band);
   const group=el(doc,'div','ss-eq-adv__band');
   group.dataset.band=band;
   group.setAttribute('role','group');
@@ -493,9 +503,9 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   if(listen)names.popup[band]=listenButton(band,'ss-eq__band');
   group.append(names.popup[band]??el(doc,'span','ss-eq-adv__name',TEXT.bands[band]),row);
   // The panel's faders are not in the document yet while page-fx.js builds the page: ask them first.
-  const gain=FX_EQ_SECTION.faders.find(item=>item.band===band),native=gains[band]?.input??$(chain.prefix+gain.id);
+  const gain=spec.faders.find(item=>item.band===band),native=gains[band]?.input??$(chain.prefix+gain.id);
   if(native){
-   const text=MASTER_FX_RANGE_FORMATS['fx'+gain.id];
+   const text=MASTER_FX_RANGE_FORMATS['fx'+gain.format];
    const twin=twins[band]=keep(mountTwinFader(native,{label:TEXT.gain,color:chain.tint,defaultValue:gain.defaultValue,
     format:value=>compactValue(text(value)),spoken:text,doc}));
    row.append(twin.element);
@@ -503,9 +513,9 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   for(const item of items){
    const range=$(chain.prefix+item.id);
    if(!range)continue;
-   const text=MASTER_FX_RANGE_FORMATS['fx'+item.id];
+   const text=MASTER_FX_RANGE_FORMATS['fx'+item.format];
    row.append(range);
-   faders[item.id]=keep(mountFader(range,{label:item.label,color:chain.tint,curve:item.curve,defaultValue:DEFAULTS[item.id]??null,
+   faders[item.id]=keep(mountFader(range,{label:item.label,color:chain.tint,curve:item.curve,defaultValue:DEFAULTS[item.format]??null,
     format:value=>compactValue(text(value)),spoken:text,doc}));
   }
   bands.append(group);
@@ -522,10 +532,10 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  const other=FX_CHAINS.find(entry=>entry.key!==chain.key&&entry.key!=='master');
  const curve=canvas=>{
   canvas.style.setProperty('--eq-other-tint','var(--drum-'+other.tint+')');
-  return keep(mountEqCurve(canvas,{chain,$,spectrum,win}));
+  return keep(mountEqCurve(canvas,{chain,name,$,spectrum,win}));
  };
  const curves={mini:mini?curve(mini):null,large:curve(large)};
- mountEqDots(large,{chain,$,enabled:()=>!fit.capture});
+ mountEqDots(large,{chain,name,$,enabled:()=>!fit.capture});
  let popup=null;
 
  // ── The FIT tab (E10) ──
@@ -568,7 +578,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  const reasonText=({band,hz,db})=>TEXT.fit.reason(TEXT.bands[band],spoken(EQ_FIELDS[band+'Gain'])(db),spoken(EQ_FIELDS[band+'Freq'])(hz));
  /** The EQ that APPLY would leave: only the bands with a reason, so an edit made to another band since the capture is kept. */
  function suggested(){
-  const now=fit.suggestion&&readEq(chain,$);
+  const now=fit.suggestion&&readEq(chain,$,name);
   if(!now)return null;
   const next={...now,enabled:true};
   for(const {band} of fit.suggestion.reasons)for(const field of BAND_FIELDS[band])next[field]=fit.suggestion.eq[field];
@@ -596,7 +606,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   if(fit.capture)return;
   fit.suggestion=null;
   const engine=eqEngine();
-  if(!engine||!readEq(chain,$)){showFit(TEXT.fit.quiet);return}
+  if(!engine||!readEq(chain,$,name)){showFit(TEXT.fit.quiet);return}
   // A held band filters this chain's output: a capture ends Listen, and frames during a new hold do not count.
   listen?.stop();
   // A probe of its own: every read is one smoothing step, so the spectrum's analysers are not shared.
@@ -610,7 +620,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
    probe.close();
    if(fit.capture!==run)return;
    fit.capture=null;
-   const result=fitSuggestion(levels,chain.key,readEq(chain,$),probe.sampleRate);
+   const result=fitSuggestion(levels,chain.key,readEq(chain,$,name),probe.sampleRate);
    if(result.eq)fit.suggestion={eq:result.eq,reasons:result.reasons};
    showFit(result.eq?TEXT.fit.found:TEXT.fit[result.reason]);
    // The button was disabled under the finger or the key that pressed it.
@@ -620,8 +630,8 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  /** Writes an EQ to the chain's controls as one edit: the app hears one `change`, on the on switch. */
  function writeEq(eq){
   fit.writing=true;
-  for(const [field,id] of Object.entries(EQ_FIELDS))setControlValue($(chain.prefix+id),eq[field],{emitChange:false});
-  const box=$(chain.prefix+EQ_ENABLED_ID);
+  for(const [field,id] of Object.entries(EQ_FIELDS))setControlValue($(eqId(chain,name,id)),eq[field],{emitChange:false});
+  const box=$(eqId(chain,name,EQ_ENABLED_ID));
   setControlChecked(box,eq.enabled,{emitChange:false});
   box.dispatchEvent(new Event('change',{bubbles:true}));
   fit.writing=false;
@@ -640,7 +650,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  }
  function watchEdits(){
   if(fit.watching)return;
-  const inputs=[EQ_ENABLED_ID,...Object.values(EQ_FIELDS)].map(id=>$(chain.prefix+id));
+  const inputs=[EQ_ENABLED_ID,...Object.values(EQ_FIELDS)].map(id=>$(eqId(chain,name,id)));
   if(inputs.some(input=>!input))return;
   fit.watching=true;
   for(const input of inputs){
@@ -648,15 +658,15 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
    input.addEventListener('change',onEdit);
   }
  }
- keep({refresh(){if(fit.undone&&!sameEq(readEq(chain,$),fit.undone.applied))dropUndo()}});
+ keep({refresh(){if(fit.undone&&!sameEq(readEq(chain,$,name),fit.undone.applied))dropUndo()}});
  again.addEventListener('click',capture);
  apply.addEventListener('click',()=>{
-  const before=readEq(chain,$),next=suggested();
+  const before=readEq(chain,$,name),next=suggested();
   if(!next)return;
   fit.suggestion=null;
   fit.undone=null;
   writeEq(next);
-  fit.undone={before,applied:readEq(chain,$)};
+  fit.undone={before,applied:readEq(chain,$,name)};
   showFit(TEXT.fit.applied);
   undo.focus?.();
  });
@@ -692,7 +702,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
 
  button.addEventListener('click',()=>{
   if(popup){popup.close();return}
-  popup=openPopup({anchor:button,title:TEXT.title(chain.title),closeName:TEXT.closeName(chain.title),body,arrow:true,doc,win,
+  popup=openPopup({anchor:button,title:TEXT.title(title),closeName:TEXT.closeName(title),body,arrow:true,doc,win,
    extras:popupHelp?[popupHelp]:[],
    tabs:[{id:'bands',label:TEXT.tabs.bands},{id:'fit',label:TEXT.tabs.fit}],
    onTab:showTab,
@@ -704,7 +714,12 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
     holder.append(body);
    }});
  });
- return {button,holder,body,faders,twins,curves,listen:names,
+ /** The EQ leaves the chain: nothing of it stays open, held or listening. */
+ function park(){
+  popup?.close({restoreFocus:false});
+  for(const hold of Object.values(names.section))listen.stop(hold);
+ }
+ return {button,holder,body,faders,twins,curves,listen:names,park,
   fit:{panel,status,reasons,again,apply,cancel,undo,get busy(){return Boolean(fit.capture)},get suggestion(){return fit.suggestion},get canUndo(){return Boolean(fit.undone)}},
   get popup(){return popup}};
 }

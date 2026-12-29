@@ -110,7 +110,9 @@ export function applyMapping(mapping,value,{doc,knobs,last}){
  const id=(mapping.msg??'cc')+':'+mapping.channel+':'+mapping.cc;
  const before=last.get(id)??0;
  last.set(id,value);
- if(!control)return 'missing';
+ // The controls of an effect that is out of its chain wait in #fxParked (ui2/page-fx.js): turning one
+ // would change a kept setting that nobody sees.
+ if(!control||control.closest?.('#fxParked'))return 'missing';
  if(mapping.kind==='slider'||control.type==='range'){
   return knobs.moveSlider('map:'+mapping.key,control,value);
  }
