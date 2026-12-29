@@ -77,6 +77,8 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
   - [ ] Checked on the iPad.
 - [x] Exports on the iPad (owner, 2026-12-28): Export bank ended in "WebKitBlobResource", an error of Safari's. On an iPad or iPhone the JSON exports and the diagnostics download now open the share sheet, and the Download JSON link holds the file itself (`src/export-file.js`).
   - [ ] Checked on the iPad.
+- [x] All saved sounds in one file (owner, 2026-12-28): System preferences, Saved sounds, Export all and Import all take presets, kits, grooves, sequences and drafts to another address, browser or device. Device settings are not in the file (`src/all-sounds.js`).
+  - [ ] Checked on the iPad, from the old address to app.project6581.com.
 - [ ] Stopping a WAV recording on the iPad held the page for about 2 s, and threaded render over messages missed 72 blocks (owner's diagnostics, 2026-12-28).
 - [ ] Optional: zip the bundle that Send to support emails (owner's idea, 2026-12-26). A 162 KB bundle zips to 17 KB, but the mail Worker takes 4 MB, so size is no problem today. It needs a change in the Worker, and the attachment must be unzipped to be read.
 - [x] Diagnostics page layout: Log, Output test and Effects cost side by side, one large log below with Activity, Audio timing, Measurement and Effects cost views. Nothing scrolls on a landscape iPad. Lists and buttons at the design-system sizes.

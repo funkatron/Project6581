@@ -17,7 +17,8 @@ import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
 import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,presetHasPart,keepUnheldParts,presetPartsFor,PRESET_PARTS,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetParts,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
-import {createDraftStore,draftsForLoad} from "./drafts.js?v=__BUILD_ID__";
+import {createDraftStore,draftsForLoad,readDrafts,writeDrafts} from "./drafts.js?v=__BUILD_ID__";
+import {mountAllSounds} from "./all-sounds-ui.js?v=__BUILD_ID__";
 import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
@@ -3220,7 +3221,25 @@ presetLibrary=guard.part('Preset library',()=>mountPresetLibrary({
  // the preset draft holds them. A pattern is only held by a groove draft.
  keepOtherDrafts:({presetChanged,presetHasKit,presetHasPattern,replacesKit,replacesPattern})=>
   keepDraftsForLoad({replaces:['preset',...(replacesKit?['kit']:[]),...(replacesPattern?['groove']:[])],presetChanged,presetHasKit,presetHasPattern})
-}),{refreshDirty(){},loadLabDraft:async()=>false,selectFactoryPreset(){},selectedKind:()=>null,userCount:()=>0});
+}),{refreshDirty(){},loadLabDraft:async()=>false,selectFactoryPreset(){},selectedKind:()=>null,userCount:()=>0,
+ userPresets(){throw new Error('The preset library did not start')},replaceUserPresets(){throw new Error('The preset library did not start')}});
+// Every saved sound in one file (System preferences, Saved sounds).
+guard.part('All sounds',()=>mountAllSounds({
+ $,
+ read(){
+  const unreadable=userKitStorageError??userGrooveStorageError??userSequenceStorageError;
+  if(unreadable)throw new Error('Some saved sounds could not be read: '+unreadable);
+  return {presets:presetLibrary.userPresets(),kits:userDrumKits,grooves:userGrooves,sequences:userSequences,
+   drafts:readDrafts(window.localStorage).drafts};
+ },
+ save:{
+  presets:next=>presetLibrary.replaceUserPresets(next),
+  kits:next=>{saveUserKits(next);refreshPresetDirty()},
+  grooves:saveUserGrooves,
+  sequences:saveUserSequences,
+  drafts:next=>writeDrafts(window.localStorage,next)
+ }
+}));
 // Lab "Audition on keyboard": a separate keyboard plays a rendering of the Lab's sound
 // (a recording, transposed per key). The main keyboard is hidden, and every other sound
 // source, including all SID chips, is stopped and muted.

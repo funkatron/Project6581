@@ -191,6 +191,7 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 #preferencesDialog h2{font-size:max(14px, calc(15 * var(--u)))}
 #preferencesDialog .midi-status.prefs-status{margin:0 0 calc(8 * var(--u));padding:calc(6 * var(--u)) calc(10 * var(--u));border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);font:500 var(--prefs-text)/1.4 var(--font-sans)}
 #preferencesDialog .midi-status.prefs-status:empty{display:none}
+#preferencesDialog #allSoundsLink:not([hidden]){display:inline-flex;align-items:center;min-height:var(--prefs-target);color:var(--ink);font:700 var(--prefs-text)/1 var(--font-sans)}
 #preferencesDialog .prefs-group+.prefs-group{margin-top:calc(6 * var(--u))}
 #preferencesDialog .prefs-group-title{margin:calc(12 * var(--u)) 0 calc(2 * var(--u));color:var(--rule);font:700 max(12px, calc(12 * var(--u)))/1.2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
 #preferencesDialog .prefs-help{margin:calc(10 * var(--u)) 0 calc(4 * var(--u));border-top:1px solid rgba(87,80,74,.25)}

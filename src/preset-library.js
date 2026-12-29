@@ -1415,6 +1415,20 @@ export function writeUserPresets(storage,presets){
 function storedPreset(preset){
  return {...preset,settings:stripPresetParts(preset.settings)};
 }
+export function newUserPresetId(){
+ return typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'
+  ?crypto.randomUUID():'local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+}
+/** Imported presets added to the user presets; one with a user preset's name replaces it, keeping its id and place. */
+export function mergeImportedPresets(existing,imported){
+ const byName=new Map(existing.map(preset=>[preset.name.toLowerCase(),preset]));
+ for(const preset of imported){
+  const key=preset.name.toLowerCase();
+  byName.set(key,{...preset,id:byName.get(key)?.id??newUserPresetId()});
+ }
+ if(byName.size>MAX_USER_PRESETS)throw new RangeError('At most '+MAX_USER_PRESETS+' presets can be kept');
+ return [...byName.values()];
+}
 export function exportPreset(preset){
  return JSON.stringify({type:'project6581-preset',version:PRESET_VERSION,preset:storedPreset(validatePreset(preset))},null,2);
 }

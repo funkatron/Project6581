@@ -19,6 +19,8 @@ The studio is at **https://app.project6581.com**, served by a Cloudflare Worker 
 
 https://funkatron.github.io/Project6581/ shows `pages/moved.html`, which sends the browser to app.project6581.com and keeps the query and hash. The same build stays beside it at https://funkatron.github.io/Project6581/studio.html, because sounds saved at the old address can only be read there. A browser that has saved sounds sees a page with both links instead, until it has opened the new address from there once (`project6581.moved-seen`). Other files, such as `dist/residfp.wasm` and the pull request previews in `pr-*/`, stay where they were.
 
+To move the sounds: at the old address open System preferences, Saved sounds, **Export all…**; at the new address, **Import all…** and that file (`src/all-sounds.js`; checked by `scripts/all-sounds-smoke.mjs`).
+
 If app.project6581.com is ever taken down, first remove the step "Put the page for the old address in front" and its counterpart in the `cloudflare` job.
 
 ## How a deploy runs
