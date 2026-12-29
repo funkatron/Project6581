@@ -24,6 +24,7 @@ export function ratio(a,b){
 const PAIRS=[
  ['ink','panel',4.5],['ink','panel-raised',4.5],['ink-muted','panel',4.5],['ink-muted','panel-raised',4.5],
  ['ink','case',4.5],['block-ink','block',4.5],['bar-ink','bar',4.5],['control-ink','control',4.5],
+ ['sid1-ink','panel',4.5],
  ['focus','panel',3],['focus','case',3]
 ];
 // Hand-written overrides in components-local.css win over the generated tokens.

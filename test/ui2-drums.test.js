@@ -211,7 +211,7 @@ test('Kit library (K10): the dialog has its lists, actions and status, and Kitsâ
  for(const id of ['drumKitDialog','drumKitDialogTitle','drumKitClose','factoryKitList','userKitList','drumKitSave','drumKitSaveAs',
   'drumKitRename','drumKitDelete','drumKitExport','drumKitExportAll','drumKitImport','drumKitFile','drumKitStatus','drumKitExportLink','drumKitsOpen'])
   assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(html,/<dialog id="drumKitDialog" aria-labelledby="drumKitDialogTitle">/);
+ assert.match(html,/<dialog id="drumKitDialog" aria-labelledby="drumKitDialogTitle"/);
  assert.match(html,/<output id="drumKitStatus" role="status" aria-live="polite">/);
  const kit=html.indexOf('id="drumKit"'),open=html.indexOf('id="drumKitsOpen"');
  assert.ok(kit<open&&open<html.indexOf('id="drumSync"'),'v1: Kitsâ€¦ right after the Kit picker');
@@ -225,7 +225,7 @@ test('Groove library (D5): the dialog has its list, actions and status, and Groo
   'drumGrooveRename','drumGrooveDelete','drumGrooveExport','drumGrooveExportAll','drumGrooveImport','drumGrooveFile',
   'drumGrooveStatus','drumGrooveExportLink','drumGroovesOpen'])
   assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(html,/<dialog id="drumGrooveDialog" aria-labelledby="drumGrooveDialogTitle">/);
+ assert.match(html,/<dialog id="drumGrooveDialog" aria-labelledby="drumGrooveDialogTitle"/);
  assert.match(html,/<output id="drumGrooveStatus" role="status" aria-live="polite">/);
  assert.match(html,/id="drumGroovesOpen" aria-haspopup="dialog"/);
  const kits=html.indexOf('id="drumKitsOpen"'),grooves=html.indexOf('id="drumGroovesOpen"');

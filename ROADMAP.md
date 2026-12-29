@@ -79,6 +79,8 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
   - [ ] Checked on the iPad.
 - [x] All saved sounds in one file (owner, 2026-12-28): System preferences, Saved sounds, Export all and Import all take presets, kits, grooves, sequences and drafts to another address, browser or device. Device settings are not in the file (`src/all-sounds.js`).
   - [ ] Checked on the iPad, from the old address to app.project6581.com.
+- [x] The library pop-ups (presets, kits, sequences, grooves), Save as… and Send to support match the design system (owner, 2026-12-24 and 2026-12-28): sounds are lined rows, only real buttons look like buttons, and every button is at least 44 px high. Styles: `.ss-library` and `.ss-form-dialog` in `src/ui2/shell.css`; check: `scripts/library-popups-smoke.mjs`.
+  - [ ] Checked on the iPad.
 - [ ] Stopping a WAV recording on the iPad: no drawing for about 2 s, and threaded render over messages missed 72 blocks, 0.19 s (owner's diagnostics, 2026-12-28).
   - [x] The app's share: it copied the recording sample by sample. In WebKit the page was held 192 ms after 100 s of recording, now 58 ms (`wavParts` in `src/wav-encoder.js`).
   - [ ] The rest is probably Safari's download prompt. The trace now has a `recording-saved` line that tells held code from held drawing (`src/recording-save-log.js`): read it in Edward's next bundle.

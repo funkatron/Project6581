@@ -60,7 +60,7 @@ test('the Save preset dialog has its controls', () => {
     'presetSaveError', 'presetSaveConfirm', 'presetSaveCancel']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
-  assert.match(html, /<dialog id="presetSaveDialog" aria-labelledby="presetSaveTitle">/);
+  assert.match(html, /<dialog id="presetSaveDialog" aria-labelledby="presetSaveTitle"/);
   assert.match(html, /<output id="presetSaveError" role="alert">/);
   assert.match(html, /<button id="presetSaveConfirm" type="submit">/);
 });
