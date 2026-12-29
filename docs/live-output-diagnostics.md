@@ -129,3 +129,16 @@ Diagnostics watches the audio clock against real time once a second. When the au
 - `measuringEffects`: true when Diagnostics → Effects cost was measuring. Its offline rendering competes with playback for the processor, so a dropout then is expected; `before` also lists `effects-cost` start and done.
 - `before`: up to 8 things the studio did in the 5 s before it started (page changes, preset and kit loads, settings), with how many seconds before.
 - `chips`, `threaded`, `visualsPaused`: the engine settings at the time.
+
+## Saving a recording
+
+About 6 seconds after a recording is saved, the trace gets a `recording-saved` line:
+
+| Field | What it is |
+| --- | --- |
+| `steps.fileMs` | from pressing Stop until the file is made, including the last samples from the engine |
+| `steps.downloadMs` | handing the file to the browser |
+| `codeGapMaxMs` | the longest time in which none of the page's code ran; this is what can cost blocks in threaded render over messages |
+| `frameGapMaxMs` | the longest time without a drawn frame |
+
+A long `frameGapMaxMs` with a short `codeGapMaxMs` means that only the drawing stood still, as behind a prompt of the browser's. With `hidden: true` the page was not showing, and the frame gap says nothing.
