@@ -1,6 +1,6 @@
 # Pick the effect in a slot, with up to two of each
 
-Status: **waiting for Edward's OK.** Asked for by Edward, 2026-12-24. Choices and drawing approved 2026-12-28. Read against `main` at `ce2da20` (0.204.0). No code is written.
+Status: **approved by Edward, 2026-12-29.** P1 is built; P2 and P3 are not. Asked for by Edward, 2026-12-24. Choices and drawing approved 2026-12-28. Read against `main` at `ce2da20` (0.204.0).
 
 Related: [fx-chains-plan.md](fx-chains-plan.md), [fx-eq-plan.md](fx-eq-plan.md).
 
