@@ -57,7 +57,7 @@ Not a substitute for native capture; `getSidStatus()` is not a write trace.
 | `dist/residfp.wasm` | `build:wasm` / `scripts/build-residfp.sh` (Emscripten) |
 | | `render-residfp-offline.js`, `test/sid-instrument-lab-real-wasm.test.js` |
 
-**Do not** rebuild WASM for JS-only Instrument Lab changes (see `AGENTS.md`).
+**Do not** rebuild WASM for JS-only Instrument Lab changes (see [project.md](project.md)).
 
 ## Optional: real HVSC / RSID verification
 
