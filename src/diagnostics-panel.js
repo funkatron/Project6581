@@ -1,3 +1,4 @@
+import {exportJsonFile} from './export-file.js?v=__BUILD_ID__';
 import {formatSidDiagnosticReport} from './sid-event-log.js?v=__BUILD_ID__';
 import {formatStudioTraceReport} from './studio-trace-log.js?v=__BUILD_ID__';
 import {formatDiagnosticActivityText} from './diagnostics-format.js?v=__BUILD_ID__';
@@ -32,16 +33,12 @@ function buildBundle(studioTrace,sidEventLog,getReportContext){
 }
 
 function downloadText(filename,text){
- const blob=new Blob([text],{type:'application/json;charset=utf-8'});
- const url=URL.createObjectURL(blob);
  const link=document.createElement('a');
- link.href=url;
- link.download=filename;
  link.rel='noopener';
+ // In the page while it is clicked: the iPad app catches downloads on the document (platform/ipad-save.js).
  document.body.append(link);
- link.click();
+ exportJsonFile({text,filename,anchor:link});
  link.remove();
- setTimeout(()=>URL.revokeObjectURL(url),0);
 }
 
 export function mountDiagnosticsPanel({getDevice=()=>null,
@@ -138,7 +135,7 @@ export function mountDiagnosticsPanel({getDevice=()=>null,
   refresh();
   const stamp=new Date().toISOString().replace(/\.\d{3}Z$/,'Z').replace(/:/g,'-');
   downloadText(`project6581-diagnostics-${stamp}.json`,buildBundle(studioTrace,sidEventLog,getReportContext));
-  if(status)status.textContent='Diagnostic bundle downloaded.';
+  if(status)status.textContent='Diagnostic bundle ready.';
  });
  // Send to support: asks what went wrong, then emails the same bundle that Download log saves.
  const sendDialog=$('diagnosticsSendDialog');

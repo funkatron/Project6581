@@ -1,4 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {exportJsonFile} from './export-file.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 import {serializeGrooveBank,serializeGrooveFile,suggestGrooveName} from './drum-groove-library.js?v=__BUILD_ID__';
 
@@ -26,8 +27,6 @@ const TEXT={
  importedAndLoaded:name=>'Imported and loaded '+name,
  importedNotLoaded:name=>'Imported '+name+' · not loaded; the current pattern stays',
  fileTooLarge:'Groove file is larger than 2 MB',
- fileReady:'File ready · tap Download JSON if it did not download',
- downloadLink:'Download JSON',
  error:message=>'Groove error: '+message,
  storage:message=>'Saved grooves are unavailable: '+message,
  idle:'Choose a groove, or save the current pattern and kit as your own.',
@@ -82,7 +81,6 @@ export function mountDrumGrooveLibrary({$,getFactoryGrooves=()=>[],getUserGroove
  getDrafts=()=>[],applyDraft,saveDraft,clearDrafts,doc=globalThis.document,win=globalThis.window}){
  const dialog=$('drumGrooveDialog'),opener=$('drumGroovesOpen');
  if(!dialog||!opener)return null;
- let downloadUrl=null;
 
  function message(text,{announce=true}={}){
   $('drumGrooveStatus').textContent=text;
@@ -155,13 +153,7 @@ export function mountDrumGrooveLibrary({$,getFactoryGrooves=()=>[],getUserGroove
   return id?getUserGrooves().find(groove=>groove.id===id)??null:null;
  }
  function exportFile(json,filename){
-  if(downloadUrl)URL.revokeObjectURL(downloadUrl);
-  downloadUrl=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-  const anchor=$('drumGrooveExportLink');
-  anchor.href=downloadUrl;anchor.download=filename;anchor.hidden=false;
-  anchor.textContent=TEXT.downloadLink;
-  anchor.click();
-  message(TEXT.fileReady);
+  exportJsonFile({text:json,filename,anchor:$('drumGrooveExportLink'),say:message});
  }
 
  opener.addEventListener('click',()=>{

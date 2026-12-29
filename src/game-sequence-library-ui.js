@@ -1,4 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {exportJsonFile} from './export-file.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 import {serializeSequenceBank,serializeSequenceFile,suggestSequenceName} from './game-sequence-library.js?v=__BUILD_ID__';
 
@@ -27,8 +28,6 @@ const TEXT={
  importedAndLoaded:name=>'Imported and loaded '+name,
  importedNotLoaded:name=>'Imported '+name+' · not loaded; the current steps stay',
  fileTooLarge:'Sequence file is larger than 2 MB',
- fileReady:'File ready · tap Download JSON if it did not download',
- downloadLink:'Download JSON',
  error:message=>'Sequence error: '+message,
  storage:message=>'Saved sequences are unavailable: '+message,
  idle:'Choose a sequence, or save the current steps as your own.',
@@ -82,7 +81,6 @@ export function mountGameSequenceLibrary({$,getFactorySequences=()=>[],getUserSe
  doc=globalThis.document,win=globalThis.window}){
  const dialog=$('gameSequenceDialog'),opener=$('gameSequencesOpen');
  if(!dialog||!opener)return null;
- let downloadUrl=null;
 
  function message(text,{announce=true}={}){
   $('gameSequenceStatus').textContent=text;
@@ -155,13 +153,7 @@ export function mountGameSequenceLibrary({$,getFactorySequences=()=>[],getUserSe
   return id?getUserSequences().find(sequence=>sequence.id===id)??null:null;
  }
  function exportFile(json,filename){
-  if(downloadUrl)URL.revokeObjectURL(downloadUrl);
-  downloadUrl=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-  const anchor=$('gameSequenceExportLink');
-  anchor.href=downloadUrl;anchor.download=filename;anchor.hidden=false;
-  anchor.textContent=TEXT.downloadLink;
-  anchor.click();
-  message(TEXT.fileReady);
+  exportJsonFile({text:json,filename,anchor:$('gameSequenceExportLink'),say:message});
  }
 
  opener.addEventListener('click',()=>{
