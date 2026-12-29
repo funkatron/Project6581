@@ -9,7 +9,7 @@ If any line in the next section still holds a bracketed placeholder, run the pro
 - **Stack and runtime targets:** Plain JavaScript ES modules in `src/` with `index.html`; no bundler and no build step for JavaScript or UI. reSIDfp is compiled to WASM under `native/` and is rebuilt only for native changes. Live at https://app.project6581.com/ on a Cloudflare Worker with static assets. GitHub Pages serves the page for the old address and the pull request previews. *Found: `package.json`, `.github/workflows/`, [cloudflare-app-hosting.md](../docs/cloudflare-app-hosting.md).*
 - **Test environments:** GitHub Actions (`.github/workflows/test.yml`, `browser-smoke.yml`, and the audio and latency workflows). iPad Safari, including real audio verification. Raiden (Linux Mint, Chrome). *Found: `.github/workflows/`, [ipad-ui2-qa.md](../docs/ipad-ui2-qa.md). Raiden: stated by Edward.*
 - **Commands:** test `npm test` (`node --test`); lint `npm run lint`; MIDI smoke checks `npm run test:launchkey-mock` and `npm run test:midi-clock`; version sync `node scripts/sync-package-version.mjs`; WASM build `npm run build:wasm`. *Found: `package.json`.*
-- **Supported locales:** English only for now. *Assumed, 29 Dec 2026: the repository has no localization files. Edward to confirm.*
+- **Supported locales:** English now. German and Dutch are planned. *Confirmed by Edward, 29 Dec 2026.*
 - **Branch and merge policy:** Feature branch and PR. Inspect CI and all Copilot reviews. Publish previews only when requested. Merge and production deployment need Edward's explicit authorization. PR titles follow [versioning-policy.md](versioning-policy.md). *Found: the rules below.*
 
 ## Project rules
