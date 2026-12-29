@@ -579,12 +579,11 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [x] Align chains (X6): a preference, off by default (Edward, 2026-12-17).
 - [x] Chain EQ: a three-band EQ in the Synth and Drums chains, with curves, a spectrum of both chains, band Listen and Fit (Edward, 2026-12-20; built 2026-12-24 and 2026-12-25): [agents/fx-eq-plan.md](agents/fx-eq-plan.md). Open: tuning Fit by ear, and the device checks in [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).
-- [ ] Pick the effect in a slot (Edward, 2026-12-24). Planned, not scheduled, no plan written yet.
+- [ ] Pick the effect in a slot (Edward, 2026-12-24). Plan: [agents/fx-slot-picker-plan.md](agents/fx-slot-picker-plan.md), waiting for his OK. At most two of each effect in a chain, and a picked effect is always on (Edward, 2026-12-28).
   - Tap and hold an effect button in a lane at the top of the FX page to open a list of effects, and pick a different one for that slot. A short tap still switches the effect on and off, and a drag still reorders.
   - A chevron on each effect button opens the same list, so it is visible that the slot can be changed and there is a way in that needs no tap and hold (keyboard, VoiceOver).
   - Duplicates are allowed: the same effect can sit in two slots of a chain, each with its own settings (two delays, say).
   - Settings are kept: an effect that is replaced keeps its settings with the chain, and picking it again brings them back.
-  - What the plan has to work out: today a chain holds each effect exactly once, and its order is a list of effect names. Duplicates need a new way to save a chain (slots with their own settings), a schema change with a loader for older presets, kits and grooves, a second copy of an effect's audio nodes, and new control ids, meters and MIDI targets per slot. The cost of a duplicated effect should be measured in Diagnostics, Effects cost.
 
 ## Planned: load and save Game Arp sequences
 
