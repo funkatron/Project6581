@@ -162,6 +162,8 @@ try{
  await chevron('Synth',5).click();
  const full=list.getByRole('option',{name:'Distortion',exact:true});
  check('an effect that is in twice cannot be picked again',await full.getAttribute('aria-disabled')==='true');
+ const strength=row=>row.evaluate(node=>Number(getComputedStyle(node).opacity));
+ check('and it is dimmed',await strength(full)<await strength(list.getByRole('option',{name:'EQ',exact:true})));
  await full.click({force:true});
  check('a tap on it does nothing',await list.count()===1);
  await page.keyboard.press('Escape');
