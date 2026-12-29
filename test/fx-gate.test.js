@@ -2,7 +2,7 @@
 // sounds saved before it existed load with it off.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GateCore} from '../src/fx-gate-worklet.js';
+import {FxGateProcessor,GateCore} from '../src/fx-gate-worklet.js';
 import {createMasterFxBus} from '../src/master-fx-bus.js';
 import {DISTORTION_GATE_OFF_DB,defaultMasterFx,distortionGateThreshold,validateMasterFx} from '../src/master-fx.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
@@ -97,4 +97,17 @@ test('a sound saved without a gate loads with it off; out-of-range values are re
  assert.throws(()=>validateMasterFx(fx({gate:-81})),RangeError);
  assert.match(MASTER_FX_RANGE_FORMATS.fxDistortionGate('-80'),/^Off/);
  assert.match(MASTER_FX_RANGE_FORMATS.fxDistortionGate('-45'),/-45/);
+});
+
+test('a distortion that leaves the chain ends its gate, which would otherwise keep running',()=>{
+ const context=fakeContext(),ended=[];
+ const bus=createMasterFxBus(context,null,{createGate:()=>{const gate=context.gate();gate.port={postMessage:message=>ended.push(message)};return gate}});
+ bus.apply(fx({enabled:true,gate:-40}));
+ assert.equal(ended.length,0);
+ bus.apply({...fx({enabled:true,gate:-40}),order:['delay2','phaser','delay','eq','compressor','limiter']});
+ assert.equal(ended.length,1);
+ const block=()=>[[new Float32Array(BLOCK),new Float32Array(BLOCK)]],processor=new FxGateProcessor();
+ assert.equal(processor.process(block(),block(),{threshold:[0.01]}),true);
+ processor.port.onmessage({data:ended[0]});
+ assert.equal(processor.process(block(),block(),{threshold:[0.01]}),false);
 });

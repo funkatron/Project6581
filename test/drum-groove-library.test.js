@@ -6,6 +6,7 @@ import {
 } from '../src/drum-groove-library.js';
 import {buildDrumGroove,parseDrumGrooveText} from '../src/drum-groove.js';
 import {defaultDrumKit,defaultDrumSequence} from '../src/drum-step-sequencer.js';
+import {defaultFxChain} from '../src/fx-chains.js';
 
 function memoryStorage(){
  const items=new Map();
@@ -133,4 +134,13 @@ test('groove files: version 1 is lowered, version 2 is not; a bank row without a
  assert.equal(parseGrooveFileText(bank(2,[row()])).grooves[0].drumTrim,27);
  assert.equal(parseGrooveFileText(bank(2,[row(2)])).grooves[0].drumTrim,27);
  assert.equal(JSON.parse(serializeGrooveBank([groove])).version,2);
+});
+
+test('a groove keeps a second delay through storage and a file (agents/fx-slot-picker-plan.md, P2)',()=>{
+ const drumFx={...defaultFxChain(),order:['distortion','delay2','delay','eq','compressor','limiter'],delay2:{enabled:true,sync:false,timeMs:250}};
+ const groove={...buildDrumGroove({name:'Two delays',drumSequence:defaultDrumSequence(),drumKit:defaultDrumKit(),drumFx}),id:newUserGrooveId()};
+ const storage=memoryStorage(),[saved]=writeUserGrooves(storage,[groove]);
+ assert.equal(saved.drumFx.delay2.timeMs,250);
+ assert.deepEqual(readUserGrooves(storage)[0].drumFx,saved.drumFx);
+ assert.deepEqual(parseGrooveFileText(serializeGrooveFile(saved)).grooves[0].drumFx,saved.drumFx);
 });

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {FX_PROBE_CASES,PROBE_CLICK_FRAME,PROBE_EQ,setupChains,fillTestSignal,firstArrival,formatFxProbe,formatLiveView,partCases,probeSettings,readLiveLoad,runFxProbe,setupLatencyMs,watchLiveLoad} from '../src/fx-probe.js';
 import {mountFxProbe} from '../src/fx-probe-ui.js';
 import {validateMasterFx} from '../src/master-fx.js';
+import {FX_EFFECT_LATENCY_MS,validateFxChain} from '../src/fx-chains.js';
 
 test('probe settings switch on only the named effects and stay valid',()=>{
  for(const probeCase of FX_PROBE_CASES.filter(item=>!item.setup&&!item.parts)){
@@ -252,4 +253,26 @@ test('the EQ is measured: its own case, in the all-on cases, in the full setup a
  assert.equal(eqPart.chains.synth.distortion.enabled,false);
  assert.equal(parts.find(item=>item.id==='part-synth-distortion').chains.synth.eq.enabled,false,'and off in the other parts');
  assert.equal(setupLatencyMs(setup).synth,setupLatencyMs(sampleSetup()).synth,'it adds no delay');
+});
+
+test('two of an effect: measured by its own cases, listed in the parts, and counted in the setup latency',()=>{
+ const byId=id=>FX_PROBE_CASES.find(item=>item.id===id);
+ for(const id of ['delay-x2','distortion-x2','heaviest']){
+  const {effects}=byId(id),chain=validateFxChain(probeSettings(effects));
+  assert.deepEqual(chain.order.filter(name=>chain[name].enabled),effects,id+': all of them, in the chain');
+ }
+ assert.equal(byId('heaviest').effects.length,6);
+ assert.equal(probeSettings(['delay']).order,undefined,'without a copy the order is left as it is');
+ const setup=sampleSetup(),before=setupLatencyMs(setup).synth;
+ setup.chains.synth.order=['distortion','distortion2','delay','eq','compressor','limiter'];
+ setup.chains.synth.distortion2={enabled:true,drive:20};
+ // The phaser is out of the chain, on or not.
+ setup.chains.synth.phaser={...setup.chains.synth.phaser,enabled:true};
+ const parts=partCases(setup),part=parts.find(item=>item.id==='part-synth-distortion2');
+ assert.ok(part.chains.synth.distortion2.enabled&&!part.chains.synth.distortion.enabled&&!part.chains.synth.delay.enabled);
+ assert.notEqual(part.label,parts.find(item=>item.id==='part-synth-distortion').label);
+ assert.ok(!parts.some(item=>item.id==='part-synth-phaser'));
+ const now=setupLatencyMs(setup);
+ assert.ok(Math.abs(now.synth-before-FX_EFFECT_LATENCY_MS.distortion)<1e-9);
+ assert.equal(now.on.synth.length,3);
 });

@@ -449,13 +449,13 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
       },
       /**
        * Band Listen (EQ plan E9): plays one band ('low', 'mid' or 'high') of the EQ of one chain
-       * ('synth' or 'drums') and ends Listen on the other chain, so one band is heard at a time.
-       * A null band ends it.
+       * ('synth' or 'drums'), its second one for 'eq2', and ends Listen everywhere else, so one band
+       * is heard at a time. A null band ends it.
        */
-      setEqListen(chain,band){
+      setEqListen(chain,band,name='eq'){
         const [target,other]=chain==='drums'?[drumsBus,bus]:[bus,drumsBus];
         other?.setEqListen?.(null);
-        target?.setEqListen?.(band);
+        target?.setEqListen?.(band,name);
       },
       setDcBlock(enabled){bus?.setDcBlock?.(enabled);drumsBus?.setDcBlock?.(enabled)},
       /** Align chains: the chain with less effect delay waits for the other; a preference, off by default. */

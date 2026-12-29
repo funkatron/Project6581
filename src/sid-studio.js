@@ -65,7 +65,7 @@ import {beginVisualMeasurement,endVisualMeasurement,timeVisualWork,setVisualPaus
 import {publishFxLevels} from './fx-levels.js?v=__BUILD_ID__';
 import {setEqEngine} from './fx-eq-engine.js?v=__BUILD_ID__';
 import {DEFAULT_DRUMS_TRIM_DB,PATCH_TRIM_HOLD_DB,bypassFxChains,defaultFxChains,validateDrumsFxChain,validateFxTrim,validateFxChains,validatePresetFxChains} from "./fx-chains.js?v=__BUILD_ID__";
-import {FX_BYPASS_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
+import {FX_BYPASS_ID,FX_TRIM_ID,ensureFxCopies,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from "./fx-chains-dom.js?v=__BUILD_ID__";
 import {repairWithDefaults} from './repair-with-defaults.js?v=__BUILD_ID__';
 import {createElementLookup,createStartupGuard,reportStartupFailures} from './startup-guard.js?v=__BUILD_ID__';
 import {mountLfoPanel} from "./lfo-panel-ui.js?v=__BUILD_ID__";
@@ -107,6 +107,8 @@ import {createShadowComparator,workletDrumTraceEntries} from "./sequencer-shadow
 export function startSidStudio({loadingSheet,studioTrace=createStudioTraceLog(),
  guard=createStartupGuard({trace:(type,details)=>studioTrace.add(type,details)}),
  $=createElementLookup(document)}={}){
+// Before anything reads the chains: the loaded kit is noted long before the effects are first sent.
+ensureFxCopies(document);
 const sidStartupLog=[];
 const liveOutputHistory=[];
 function rememberOutputDiagnostic(entry){

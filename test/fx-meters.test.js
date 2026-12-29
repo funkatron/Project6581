@@ -60,21 +60,23 @@ test('bus: reduction from the compressor and the limiter',()=>{
  const source={connections:[],connect(t){source.connections.push(t)}};
  const bus=createMasterFxBus(fakeContext(),source);
  assert.ok(bus.limitDry.connections.includes(bus.limitOut)&&bus.limitWet.connections.includes(bus.limitOut)&&bus.limitOut.connections.includes(bus.end)&&bus.end.connections.includes(bus.toOutput));
- assert.deepEqual(bus.reduction(),{compressor:0,limiter:0},'off: no reduction is reported');
+ assert.deepEqual(bus.reduction(),{compressor:0,limiter:0,compressor2:0,limiter2:0},'off: no reduction is reported');
  bus.apply({compressor:{enabled:true,threshold:-18,ratio:4,makeup:0},limiter:{enabled:true,input:0,ceiling:-0.3,release:120}});
- assert.deepEqual(bus.reduction(),{compressor:-4.5,limiter:-4.5});
+ assert.deepEqual(bus.reduction(),{compressor:-4.5,limiter:-4.5,compressor2:0,limiter2:0});
+ bus.apply({order:['compressor','compressor2','delay','eq','phaser','distortion'],compressor2:{enabled:true},limiter:{enabled:true}});
+ assert.deepEqual(bus.reduction(),{compressor:0,limiter:0,compressor2:-4.5,limiter2:0},'a second compressor has its own value, a replaced limiter none');
 });
 
 test('levels: the output and the drums input in stereo, and each stage\'s gain reduction',()=>{
  const levels=fxLevelsFromEvent({split:true,output:[0.25,0.125],drumsInput:[0.5,0.75],
   reduction:{synth:{compressor:-3.21,limiter:0.4},drums:{compressor:-1,limiter:-6},master:{compressor:-2,limiter:0}}});
  assert.deepEqual([levels.output,levels.drumsInput,levels.split],[[0.25,0.125],[0.5,0.75],true]);
- assert.deepEqual(levels.synth.reduction,{compressor:-3.21,limiter:0},'never positive');
- assert.deepEqual(levels.drums.reduction,{compressor:-1,limiter:-6});
+ assert.deepEqual(levels.synth.reduction,{compressor:-3.21,limiter:0,compressor2:0,limiter2:0},'never positive');
+ assert.deepEqual(levels.drums.reduction,{compressor:-1,limiter:-6,compressor2:0,limiter2:0});
  assert.equal(levels.master.reduction.compressor,-2);
  const missing=fxLevelsFromEvent(undefined);
  assert.deepEqual([missing.output,missing.drumsInput,missing.split],[[0,0],[0,0],false],'a missing part reads as silence');
- assert.deepEqual(missing.drums.reduction,{compressor:0,limiter:0});
+ assert.deepEqual(missing.drums.reduction,{compressor:0,limiter:0,compressor2:0,limiter2:0});
  assert.notEqual(formatReduction(-3.21),formatReduction(-0.01));
  assert.equal(formatReduction(-0.01),formatReduction(undefined));
  let got=null;
@@ -91,8 +93,11 @@ test('reduction values: a few updates a second, each the deepest since the last,
  assert.equal(at(1066,-2),null);
  const next=at(1000+REDUCTION_HOLD_MS,-0.5);
  assert.equal(next.synth.compressor,-9);
- assert.deepEqual(next.master,{compressor:0,limiter:0});
+ assert.deepEqual(next.master,{compressor:0,limiter:0,compressor2:0,limiter2:0});
  assert.equal(at(1000+2*REDUCTION_HOLD_MS,-0.5).synth.compressor,-0.5,'the peak is let go');
+ const second=createReductionHold(),push=(ms,compressor2)=>second.push(fxLevelsFromEvent({reduction:{synth:{compressor2}}}),ms);
+ push(1000,-1);push(1033,-9);
+ assert.equal(push(1000+REDUCTION_HOLD_MS,-0.5).synth.compressor2,-9,'the second compressor holds its own');
 });
 
 test('engine wiring: meter node on the taps, levels reach the UI through onStatus',()=>{

@@ -44,18 +44,21 @@ export class GateCore{
  }
 }
 
-const Base=globalThis.AudioWorkletProcessor??class{};
-class FxGateProcessor extends Base{
+const Base=globalThis.AudioWorkletProcessor??class{port={}};
+/** Runs until its node's port gets a message: the Distortion it belongs to has left the chain. */
+export class FxGateProcessor extends Base{
  static get parameterDescriptors(){
   return [{name:'threshold',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'}];
  }
  constructor(){
   super();
   this.core=new GateCore(globalThis.sampleRate??48000);
+  this.ended=false;
+  this.port.onmessage=()=>{this.ended=true};
  }
  process(inputs,outputs,parameters){
   this.core.process(inputs[0],outputs[0],parameters.threshold[0]);
-  return true;
+  return !this.ended;
  }
 }
 if(typeof registerProcessor==='function')registerProcessor('fx-gate-processor',FxGateProcessor);

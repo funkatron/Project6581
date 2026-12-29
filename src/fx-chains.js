@@ -7,13 +7,22 @@ import {defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
  *
  * A chain is {order, distortion, phaser, delay, eq, compressor, limiter}: five effects' settings
  * as master-fx.js validates them, the chain's EQ (fx-eq.js), and the order the six run in
- * (agents/fx-eq-plan.md). The master stage is {compressor, limiter}, on the sum of both chains.
+ * (agents/fx-eq-plan.md). It can hold two of an effect (agents/fx-slot-picker-plan.md): the second
+ * copy has a name of its own ('delay2'), for its settings and its place in the order. The master stage is {compressor, limiter}, on the sum of both chains.
  *
  * Saved in the preset: {synth: chain, master: stage}, plus {drums: chain} when the preset has
  * drums. Kits will hold the Drums chain too (plan X1b).
  */
 
 export const FX_EFFECTS=Object.freeze(['distortion','phaser','delay','eq','compressor','limiter']);
+export const FX_COPIES=Object.freeze(FX_EFFECTS.map(name=>name+'2'));
+/** Every name an order may use: the six effects, then their second copies. */
+export const FX_SLOT_NAMES=Object.freeze([...FX_EFFECTS,...FX_COPIES]);
+/** The effect a name stands for: 'delay2' → 'delay'. */
+export function fxEffectOf(name){
+ const copy=FX_COPIES.indexOf(name);
+ return copy<0?name:FX_EFFECTS[copy];
+}
 /** The order every chain starts with, and the fixed order of the one chain before chains. */
 export const DEFAULT_FX_ORDER=FX_EFFECTS;
 /** What an effect adds to a chain's delay while it is on, in ms (Diagnostics → Effects cost). */
@@ -84,21 +93,40 @@ function object(value,name){
  return value;
 }
 
-/** The six effect names, each once, in the order they run. Missing: the default order. */
+/** Six different names from FX_SLOT_NAMES, in the order they run. Missing: the default order. */
 export function validateFxOrder(order){
  if(order===undefined||order===null)return [...DEFAULT_FX_ORDER];
- if(!Array.isArray(order))throw new RangeError('FX order must list the six effects');
+ if(!Array.isArray(order))throw new RangeError('FX order must list six effects');
  const next=[...order];
  // Saved before the EQ existed (five names): the EQ goes right before the compressor, its default place.
  if(next.length===FX_EFFECTS.length-1&&!next.includes('eq')&&next.includes('compressor'))next.splice(next.indexOf('compressor'),0,'eq');
- if(next.length!==FX_EFFECTS.length)throw new RangeError('FX order must list the six effects');
- for(const name of FX_EFFECTS)if(!next.includes(name))throw new RangeError('FX order must list each effect once');
+ if(next.length!==FX_EFFECTS.length)throw new RangeError('FX order must list six effects');
+ for(const name of next)if(!FX_SLOT_NAMES.includes(name))throw new RangeError('FX order has an unknown effect');
+ if(new Set(next).size!==next.length)throw new RangeError('FX order must list each name once');
  return next;
 }
 
 function effects(value){
  const {distortion,phaser,delay,compressor,limiter}=validateMasterFx(value);
  return {distortion,phaser,delay,compressor,limiter};
+}
+
+/** One effect's checked settings, `effect` being one of FX_EFFECTS; missing: its defaults, off. */
+export function validateFxEffect(effect,row){
+ return effect==='eq'?validateFxEq(row):validateMasterFx({[effect]:row})[effect];
+}
+
+const DEFAULT_EFFECT_JSON=Object.fromEntries(FX_EFFECTS.map(effect=>[effect,JSON.stringify(validateFxEffect(effect))]));
+/** The second copies a chain holds: those in its order, and those whose settings are not the defaults. */
+function copies(chain,order){
+ const kept={};
+ for(const name of FX_COPIES){
+  const placed=order.includes(name);
+  if(!placed&&(chain[name]===undefined||chain[name]===null))continue;
+  const effect=fxEffectOf(name),row=validateFxEffect(effect,chain[name]);
+  if(placed||JSON.stringify(row)!==DEFAULT_EFFECT_JSON[effect])kept[name]=row;
+ }
+ return kept;
 }
 
 /** A chain with every effect off, in the default order. */
@@ -113,12 +141,14 @@ export function defaultDrumsFxChain(){
 
 /**
  * A checked chain; a missing chain, effect or order gets its default. A missing trim is 0, or
- * `defaultTrim` (the Drums chain passes DEFAULT_DRUMS_TRIM_DB: validateDrumsFxChain).
+ * `defaultTrim` (the Drums chain passes DEFAULT_DRUMS_TRIM_DB: validateDrumsFxChain). The six effects
+ * are always there, also one that a copy has replaced in the order; an unused copy is left out.
  */
 export function validateFxChain(value,defaultTrim=0){
  if(value===undefined||value===null)return {...defaultFxChain(),trim:defaultTrim};
  const chain=object(value,'FX chain');
- return {order:validateFxOrder(chain.order),level:level(chain.level),trim:trim(chain.trim,defaultTrim),...effects(chain),eq:validateFxEq(chain.eq)};
+ const order=validateFxOrder(chain.order);
+ return {order,level:level(chain.level),trim:trim(chain.trim,defaultTrim),...effects(chain),eq:validateFxEq(chain.eq),...copies(chain,order)};
 }
 
 /** A checked Drums chain: a missing trim is DEFAULT_DRUMS_TRIM_DB. */
@@ -193,13 +223,13 @@ export function validateFxChains(value){
 export function bypassFxChains(value){
  const chains=validateFxChains(value);
  for(const part of [chains.synth,chains.drums,chains.master])
-  for(const name of FX_EFFECTS)if(part[name])part[name]={...part[name],enabled:false};
+  for(const name of FX_SLOT_NAMES)if(part[name])part[name]={...part[name],enabled:false};
  return chains;
 }
 
-/** True when any effect in the chain is switched on. */
+/** True when any effect in the chain is switched on. One that is not in the order does not count. */
 export function fxChainActive(chain){
- return FX_EFFECTS.some(name=>chain[name].enabled);
+ return chain.order.some(name=>chain[name].enabled);
 }
 
 /**
@@ -214,16 +244,18 @@ export function fxAlignDelaysMs(synth,drums,enabled){
 
 /** The delay a chain adds with its current effects on, in ms. */
 export function fxChainLatencyMs(chain){
- return FX_EFFECTS.reduce((total,name)=>total+(chain[name].enabled?FX_EFFECT_LATENCY_MS[name]:0),0);
+ return chain.order.reduce((total,name)=>total+(chain[name].enabled?FX_EFFECT_LATENCY_MS[fxEffectOf(name)]:0),0);
 }
 
+/** The effects that can add offset. */
+const OFFSET_EFFECTS=Object.freeze(['distortion','phaser','delay']);
 /**
- * The stages a chain's sound passes, in order: the six effects, with the DC blocker ('dc')
- * right after the last of the distortion, phaser and delay (they are what can add offset).
+ * The stages a chain's sound passes, in order: the six effects, with the DC blocker ('dc') right
+ * after the last distortion, phaser or delay, of either copy. With none of them it comes first.
  */
 export function fxSignalPath(order){
  const path=validateFxOrder(order);
- const last=Math.max(path.indexOf('distortion'),path.indexOf('phaser'),path.indexOf('delay'));
+ const last=path.findLastIndex(name=>OFFSET_EFFECTS.includes(fxEffectOf(name)));
  path.splice(last+1,0,'dc');
  return path;
 }
@@ -245,6 +277,32 @@ export function moveFxEffect(order,name,step){
  if(to<0||to>=next.length||!step)return next;
  [next[from],next[to]]=[next[to],next[from]];
  return next;
+}
+
+/**
+ * What the list of the slot at `index` offers, in FX_EFFECTS order: [{name, current, disabled}].
+ * The slot's own effect is `current`. Another effect is offered by the first of its names that is
+ * not in the chain, and is `disabled` when both are. When both are out, the second has a row of its
+ * own too if it holds settings, so that they can be brought back.
+ */
+export function fxSlotChoices(chain,index){
+ const here=chain.order[index],free=name=>!chain.order.includes(name),rows=[];
+ for(const effect of FX_EFFECTS){
+  const copy=FX_COPIES[FX_EFFECTS.indexOf(effect)];
+  if(fxEffectOf(here)===effect){rows.push({name:here,current:true,disabled:false});continue}
+  const name=!free(effect)&&free(copy)?copy:effect;
+  rows.push({name,current:false,disabled:!free(name)});
+  if(free(effect)&&free(copy)&&copies(chain,chain.order)[copy])rows.push({name:copy,current:false,disabled:false});
+ }
+ return rows;
+}
+
+/** The order with `name` in the slot at `index`. RangeError for a name that is in another slot. */
+export function pickFxEffect(order,index,name){
+ const next=validateFxOrder(order);
+ if(!Number.isInteger(index)||index<0||index>=next.length)throw new RangeError('FX slot must be 0 to '+(next.length-1));
+ next[index]=name;
+ return validateFxOrder(next);
 }
 
 function switchedOff(row){

@@ -1,5 +1,5 @@
 import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionGateThreshold,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
-import {FX_EFFECTS,fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_EFFECTS,fxEffectOf,fxSignalPath,validateFxEffect,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 import {EQ_SMOOTH_SECONDS,defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 import {shelfQBells} from './fx-eq-curve.js?v=__BUILD_ID__';
 
@@ -189,8 +189,9 @@ export function createEqProbe(context,synthBus,drumsBus,{smoothing=EQ_PROBE_SMOO
 /*
  * The effects, one function each. A stage is {in, out, nodes, apply(settings, bpm)}: the bus wires
  * the stages in the chain's order, and nothing in one runs until the bus connects it. `apply` takes
- * that effect's own settings. Inside, an effect is fed only while it is on, so an idle one costs
- * no processor time.
+ * that effect's own checked settings. Inside, an effect is fed only while it is on, so an idle one
+ * costs no processor time. `dispose()`, where there is one, ends what would keep running when the stage
+ * is dropped. A chain can hold two of an effect: two stages from the same function.
  */
 
 /** Distortion: dry beside gate → drive → shaper → scoop → presence → tone. */
@@ -270,7 +271,12 @@ function createDistortionStage(context,createGate){
   level.gain.setValueAtTime(shaped.level,now);
   tone.frequency.setValueAtTime(shaped.tone,now);
  }
- return {in:distIn,out:sum,apply,nodes:{distIn,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone}};
+ return {
+  in:distIn,out:sum,apply,
+  /** By the Web Audio spec the gate keeps running, connected or not, until it says that it has ended. */
+  dispose(){gate?.port?.postMessage('end')},
+  nodes:{distIn,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone}
+ };
 }
 
 /** Phaser and flanger, one unit: dry beside a swept filter or delay per channel, with feedback. */
@@ -592,11 +598,16 @@ function createLimiterStage(context){
  };
 }
 
-/** The EQ in the shape of the other stages. Its `apply` checks the settings itself. */
+/** The EQ in the shape of the other stages. */
 function createEqEffectStage(context){
  const eq=createEqStage(context);
  return {in:eq.input,out:eq.output,nodes:eq,apply:eq.apply};
 }
+
+const STAGE_MAKERS=Object.freeze({
+ distortion:createDistortionStage,phaser:createPhaserStage,delay:createDelayStage,
+ eq:createEqEffectStage,compressor:createCompressorStage,limiter:createLimiterStage
+});
 
 /**
  * The master stage: a compressor and a limiter on the sum of the Synth and Drums chains.
@@ -671,19 +682,31 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
  const drumsChain=stereoGain(context);
  const drumsDry=stereoGain(context);
  const output=stereoGain(context);
- // The DC blocker ('dc') follows the last of the distortion, phaser and delay, wherever the order puts them.
- const stages={
-  distortion:createDistortionStage(context,createGate),phaser:createPhaserStage(context),delay:createDelayStage(context),
-  dc:createDcStage(context),eq:createEqEffectStage(context),compressor:createCompressorStage(context),limiter:createLimiterStage(context)
- };
+ // The stages in use, by their names in the order, plus the DC blocker ('dc'), which follows the last
+ // distortion, phaser or delay. A second copy is made when an order first has it.
+ const stages={dc:createDcStage(context)};
+ const stageOf=name=>stages[name]??=STAGE_MAKERS[fxEffectOf(name)](context,createGate);
+ FX_EFFECTS.forEach(stageOf);
  // The end of the chain: the last effect feeds it only while the chain is in use, so an unused
  // chain does not run. Its gain dips while the effects are rewired.
  const end=stereoGain(context);
  let order=validateFxOrder(null),wires=[],endWire=null,joined=false,rewireTimer=null;
+ /**
+  * Drops the stages that have left the chain, once their wires are gone. A delay that is not connected
+  * stands still with its echoes in it; a new one does not play them when the effect comes back.
+  */
+ function dropUnused(){
+  for(const name of Object.keys(stages)){
+   if(name==='dc'||order.includes(name))continue;
+   stages[name].dispose?.();
+   delete stages[name];
+  }
+ }
  function wire(){
   for(const [from,to] of wires)from.disconnect(to);
   if(endWire&&joined)endWire.disconnect(end);
-  const path=fxSignalPath(order).map(name=>stages[name]);
+  dropUnused();
+  const path=fxSignalPath(order).map(name=>name==='dc'?stages.dc:stageOf(name));
   wires=[[chainIn,path[0].in]];
   for(let i=1;i<path.length;i++)wires.push([path[i-1].out,path[i].in]);
   for(const [from,to] of wires)from.connect(to);
@@ -696,12 +719,13 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
   if(next)endWire.connect(end);
   else endWire.disconnect(end);
  }
- /** Rewires at once when nothing can be heard or timed (tests); otherwise inside a short dip. */
+ /** Rewires at once when nothing can be heard or timed (not in use, audio not running, tests); otherwise inside a short dip. */
  function setOrder(next){
   if(next.every((name,i)=>name===order[i]))return;
   order=[...next];
   const gain=end.gain,now=context.currentTime||0;
-  if(!joined||typeof gain.linearRampToValueAtTime!=='function'){wire();return}
+  const standsStill=context.state==='suspended'||context.state==='interrupted';
+  if(!joined||standsStill||typeof gain.linearRampToValueAtTime!=='function'){wire();return}
   clearTimeout(rewireTimer);
   gain.cancelScheduledValues?.(now);
   gain.setValueAtTime(gain.value,now);
@@ -756,7 +780,8 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
   const now=context.currentTime||0;
   const route=fxInputRouting(fx.input,stemsAvailable,only);
   setOrder(validateFxOrder(settings?.order));
-  for(const name of FX_EFFECTS)stages[name].apply(name==='eq'?settings?.eq:fx[name],bpm);
+  // Only what is in the chain: an effect that is leaving stays as it is until the dip is silent.
+  for(const name of order)stageOf(name).apply(validateFxEffect(fxEffectOf(name),settings?.[name]),bpm);
   joinChain(route.chain);
   mixChain.gain.setValueAtTime(route.mixChain,now);
   mixDry.gain.setValueAtTime(route.mixDry,now);
@@ -786,16 +811,32 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
   if(typeof time.setTargetAtTime==='function')time.setTargetAtTime(next,now,ALIGN_GLIDE_SECONDS);
   else time.setValueAtTime(next,now);
  }
- return {
-  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,eq:stages.eq.nodes,setEqListen:band=>stages.eq.nodes.listen(band),setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+ /** Listen on one EQ of the chain ('eq' or 'eq2'); it ends on the other. */
+ function setEqListen(band,name='eq'){
+  for(const eq of ['eq','eq2'])stages[eq]?.nodes.listen(eq===name?band:null);
+ }
+ /** Gain reduction of one dynamics effect; 0 for one that is not in the chain. */
+ const reductionOf=name=>order.includes(name)?stages[name].reduction():0;
+ const bus={
+  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,setEqListen,
+  /** The nodes of an effect in the chain, by its name in the order; undefined for one that is not. */
+  nodesOf:name=>stages[name]?.nodes,
+  get eq(){return stages.eq?.nodes},
+  setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
-  ...stages.distortion.nodes,...stages.phaser.nodes,...stages.delay.nodes,...stages.dc.nodes,...stages.compressor.nodes,...stages.limiter.nodes,
+  ...stages.dc.nodes,
   setDcBlock:enabled=>{
    stages.dc.setDcBlock(enabled);
    const now=context.currentTime||0;
    dryDcOn.gain.setValueAtTime(enabled===false?0:1,now);
    dryDcOff.gain.setValueAtTime(enabled===false?1:0,now);
   },dryIn,dryLowCut,dryDcOn,dryDcOff,
-  reduction:()=>({compressor:stages.compressor.reduction(),limiter:stages.limiter.reduction()})
+  reduction:()=>({compressor:reductionOf('compressor'),limiter:reductionOf('limiter'),compressor2:reductionOf('compressor2'),limiter2:reductionOf('limiter2')})
  };
+ // The first copies' nodes by name (bus.delayIn). Looked up on each read: a stage can be replaced by a new one.
+ for(const effect of FX_EFFECTS){
+  if(effect==='eq')continue;
+  for(const key of Object.keys(stages[effect].nodes))Object.defineProperty(bus,key,{enumerable:true,get:()=>stages[effect]?.nodes[key]});
+ }
+ return bus;
 }
