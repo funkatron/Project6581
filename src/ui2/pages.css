@@ -336,7 +336,7 @@
 .ss-dsheet--pop{right:auto;min-height:0;width:auto;overflow:visible;gap:calc(8 * var(--u));padding:calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u));background:var(--bar);color:var(--bar-ink);border:0;border-radius:calc(10 * var(--u));box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .ss-dsheet--pop .ss-dsheet__head{min-height:0;height:auto;margin:0;padding:0;background:transparent;color:var(--bar-ink)}
 .ss-dsheet--pop .ss-dsheet__title{color:var(--bar-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);letter-spacing:.06em;white-space:nowrap}
-.ss-dsheet--pop .ss-module__help{border-color:#6a625a;color:var(--bar-ink)}
+:is(.ss-dsheet--pop,.ss-pop) .ss-module__help{border-color:#6a625a;color:var(--bar-ink)}
 .ss-dsheet--pop .ss-dsheet__body{color:var(--ink);background:color-mix(in srgb,var(--dsheet-tint,var(--drum-kick)) 18%,var(--panel));border-radius:calc(4 * var(--u));padding:calc(8 * var(--u)) calc(10 * var(--u))}
 .ss-dsheet--pop .ss-dsheet-lfoset{background:transparent}
 .ss-dsheet--pop .ss-dsheet__faders .ss-fader{width:calc(48 * var(--u))}

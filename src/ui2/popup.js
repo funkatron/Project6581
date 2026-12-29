@@ -190,8 +190,13 @@ export function createPopup({anchor=null,title='',label=null,tabs=null,body=null
   pointer.hidden=!tip;
   if(tip){pointer.dataset.side=tip.side;pointer.style.setProperty('left',tip.offset+'px')}
  }
+ // Help, or any dialog opened over the pop-up: a press or a key in it is not for the pop-up below.
+ const inDialogAbove=target=>{
+  const dialog=target?.closest?.('dialog');
+  return Boolean(dialog)&&!dialog.contains(element);
+ };
  const onKey=event=>{
-  if(event.key!=='Escape'||!open)return;
+  if(event.key!=='Escape'||!open||inDialogAbove(event.target))return;
   event.preventDefault();
   api.close();
  };
@@ -199,7 +204,7 @@ export function createPopup({anchor=null,title='',label=null,tabs=null,body=null
  // in it is not a press outside.
  const onOutside=event=>{
   const target=event.target;
-  if(!open||element.contains(target)||opener?.contains?.(target)||target?.closest?.('.ss-popover'))return;
+  if(!open||element.contains(target)||opener?.contains?.(target)||target?.closest?.('.ss-popover')||inDialogAbove(target))return;
   api.close({restoreFocus:false});
  };
  const onResize=()=>place();

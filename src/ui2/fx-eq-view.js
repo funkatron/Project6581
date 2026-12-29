@@ -31,13 +31,13 @@ const TEXT=Object.freeze({
  curveName:chain=>chain+' EQ curve',
  curveOff:chain=>chain+' EQ curve, EQ off',
  tabs:Object.freeze({bands:'BANDS',fit:'FIT'}),
+ helpNames:Object.freeze({bands:'Help: EQ',fit:'Help: EQ Fit'}),
  fit:Object.freeze({
   to:other=>'Fit to '+other,
   again:'Listen again (4 s)',
   apply:'Apply',
   cancel:'Cancel',
   undo:'Undo',
-  helpName:'Help: EQ Fit',
   listening:'Listening for 4 seconds. Keep both playing.',
   quiet:'Not enough of both to compare. Play the synth and the drums together, then press Listen again.',
   'no-clash':'Nothing to change: the two are not in each other’s way.',
@@ -51,6 +51,9 @@ const TEXT=Object.freeze({
 });
 /** What a double-tap on each fader returns it to. */
 const DEFAULTS=Object.freeze({EqLowFreq:EQ_LOW_HZ.default,EqLowQ:EQ_SHELF_Q.default,EqMidFreq:EQ_MID_HZ.default,EqMidQ:EQ_MID_Q.default,EqHighFreq:EQ_HIGH_HZ.default,EqHighQ:EQ_SHELF_Q.default});
+
+/** The help entry each tab of the pop-up opens. */
+const TAB_HELP=Object.freeze({bands:'fx-eq',fit:'fx-eq-fit'});
 
 /** The eq object's fields and the controls they are read from. */
 const EQ_FIELDS=Object.freeze({lowGain:'EqLowGain',lowFreq:'EqLowFreq',lowQ:'EqLowQ',midGain:'EqMidGain',midFreq:'EqMidFreq',midQ:'EqMidQ',highGain:'EqHighGain',highFreq:'EqHighFreq',highQ:'EqHighQ'});
@@ -440,7 +443,7 @@ export function createEqListen({$,doc=globalThis.document,win=globalThis.window}
  *           gain faders (`gains`) and the group names in the pop-up. Without it they stay text
  *   gains   {low, mid, high}: the mountFader() results of the three gain faders
  *   $       id → element
- *   onHelp  (helpKey) → void: with it the FIT tab has a help button
+ *   onHelp  (helpKey) → void: with it the pop-up has a help button beside Close, for the tab that shows
  *   keep    (skin) → skin: page-fx.js refreshes every kept skin after a preset load
  * @returns {{button, holder, body, faders, twins, curves: {mini, large}, listen: {section, popup}, fit, readonly popup}}
  *   `faders` are the pop-up's Hz and Q faders by control, `twins` its Gain faders by band.
@@ -535,12 +538,11 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  panel.hidden=true;
  const fitHead=el(doc,'div','ss-eq-fit__head');
  fitHead.append(el(doc,'p','ss-eq-fit__to',TEXT.fit.to(other.title)));
- if(onHelp){
-  const fitHelp=el(doc,'button','ss-eq-fit__btn ss-eq-fit__help','?');
-  fitHelp.type='button';
-  fitHelp.setAttribute('aria-label',TEXT.fit.helpName);
-  fitHelp.addEventListener('click',()=>onHelp('fx-eq-fit'));
-  fitHead.append(fitHelp);
+ const popupHelp=onHelp?el(doc,'button','ss-module__help','?'):null;
+ if(popupHelp){
+  popupHelp.type='button';
+  popupHelp.setAttribute('aria-label',TEXT.helpNames.bands);
+  popupHelp.addEventListener('click',()=>onHelp(TAB_HELP[popup?.tab()??'bands']));
  }
  const status=el(doc,'p','ss-eq-fit__status');
  status.setAttribute('role','status');
@@ -676,6 +678,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
   for(const hold of Object.values(names.popup))listen.stop(hold);
   bands.hidden=id!=='bands';
   panel.hidden=id!=='fit';
+  popupHelp?.setAttribute('aria-label',TEXT.helpNames[id]);
   if(id==='fit'){
    watchEdits();
    // Opening the tab listens (the plan's "FIT tab"); a suggestion left from before is replaced.
@@ -690,6 +693,7 @@ export function mountEqSection({chain,module,$,top=null,spectrum=null,listen=nul
  button.addEventListener('click',()=>{
   if(popup){popup.close();return}
   popup=openPopup({anchor:button,title:TEXT.title(chain.title),closeName:TEXT.closeName(chain.title),body,arrow:true,doc,win,
+   extras:popupHelp?[popupHelp]:[],
    tabs:[{id:'bands',label:TEXT.tabs.bands},{id:'fit',label:TEXT.tabs.fit}],
    onTab:showTab,
    onClose:()=>{

@@ -205,6 +205,23 @@ test('createPopup, outside scrim: a press on the scrim closes it and returns foc
  assert.equal(doc.activeElement,anchor);
 });
 
+test('a dialog open over the pop-up, such as Help: a press or Escape in it leaves the pop-up open',()=>{
+ const {doc,popup}=opened(),dialog=doc.createElement('dialog');
+ doc.body.append(dialog);
+ const send=(type,target,init={})=>{
+  const event=Object.assign(new Event(type,{cancelable:true}),init);
+  Object.defineProperty(event,'target',{value:target});
+  doc.dispatchEvent(event);
+ };
+ const above={closest:selector=>selector==='dialog'?dialog:null};
+ send('pointerdown',above);
+ assert.equal(popup.isOpen,true,'after the press');
+ send('keydown',above,{key:'Escape'});
+ assert.equal(popup.isOpen,true,'after Escape in the dialog');
+ send('keydown',popup.element,{key:'Escape'});
+ assert.equal(popup.isOpen,false);
+});
+
 test('createPopup, outside pass: a press in a list opened from the pop-up is not a press outside',()=>{
  const {doc,other,popup}=kept();
  popup.open();
