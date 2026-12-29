@@ -13,6 +13,7 @@ import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-tr
 import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS,SYNCED_DIVISION_OPTIONS,LFO_TARGETS} from "./lfo-modulation.js?v=__BUILD_ID__";
 import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,AFTERTOUCH_WORKLET_TARGETS,AFTERTOUCH_PITCH_TARGETS} from "./aftertouch.js?v=__BUILD_ID__";
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
+import {startRecordingSaveLog} from "./recording-save-log.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
 import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_START,presetLoadRequiresSilence,presetHasPart,keepUnheldParts,presetPartsFor,PRESET_PARTS,STARTUP_FACTORY_PRESET_ID,defaultPresetSettings,stripPresetParts,validateDrumLfos,validatePresetSettings} from "./preset-library.js?v=__BUILD_ID__";
@@ -2636,16 +2637,21 @@ async function stopAndSaveRecording(){
  recordBusy=true;
  $('recordToggle').disabled=true;
  if(recordTimer!==null){clearTimeout(recordTimer);recordTimer=null}
+ const saveLog=startRecordingSaveLog({trace:traceStudio}),saved={};
  try{
   $('recordStatus').textContent='Finalizing recording…';
   const {blob,extension}=await sidRecorder.stop();
+  saveLog.step('fileMs');Object.assign(saved,{format:extension,bytes:blob.size});
   if(recordDownloadUrl)URL.revokeObjectURL(recordDownloadUrl);
   const {url,filename}=prepareRecordingDownload(blob,extension,$('recordDownload'));
   recordDownloadUrl=url;
+  saveLog.step('downloadMs');
   $('recordStatus').textContent='Recording ready: '+filename;
  }catch(error){
-  $('recordStatus').textContent='Recording failed: '+(error.message||error);
+  saved.error=error.message||String(error);
+  $('recordStatus').textContent='Recording failed: '+saved.error;
  }finally{
+  saveLog.finish({...saved,hidden:document.hidden,threaded:sidAudio?.threadInfo?.transport??null});
   recordBusy=false;
   $('recordToggle').disabled=false;
   $('recordToggle').dataset.recording='false';

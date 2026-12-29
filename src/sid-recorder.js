@@ -1,4 +1,4 @@
-import {encodeWav} from './wav-encoder.js?v=__BUILD_ID__';
+import {wavParts} from './wav-encoder.js?v=__BUILD_ID__';
 
 // Safari typically records AAC in audio/mp4. MediaRecorder does not reliably
 // produce MP3, so never label a different codec as .mp3.
@@ -77,7 +77,7 @@ export function createSidRecorder(audio,{MediaRecorderClass=globalThis.MediaReco
     if(active.format==='wav'){
      await audio.stopWavCapture();
      if(!active.frames)throw new Error('No SID audio samples were captured');
-     return {blob:new Blob([encodeWav(active.chunks,audio.context.sampleRate)],{type:'audio/wav'}),extension:'wav'};
+     return {blob:new Blob(wavParts(active.chunks,audio.context.sampleRate),{type:'audio/wav'}),extension:'wav'};
     }
     const blob=await new Promise((resolve,reject)=>{
      const recorder=active.recorder;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeWav} from '../src/wav-encoder.js';
+import {encodeWav,wavParts} from '../src/wav-encoder.js';
 import {m4aMimeType,createSidRecorder} from '../src/sid-recorder.js';
 
 test('WAV contains real mono 16-bit SID samples with a valid RIFF header',()=>{
@@ -135,4 +135,13 @@ test('native M4A cleans up audio routing after recording fails',async()=>{
  await assert.rejects(()=>recorder.stop(),/Encoder stopped/);
  assert.equal(recorder.recording,false);
  assert.deepEqual(calls,['connect','monitor-start','monitor-stop','disconnect','track-stop']);
+});
+
+test('the parts of a WAV file are the recorded chunks themselves, and make the same file',async()=>{
+ const chunks=[new Int16Array([0,32767,-5]),new Int16Array([9,-32768,1,7]).subarray(1,3)];
+ const parts=wavParts(chunks,48000);
+ assert.ok(chunks.every(chunk=>parts.includes(chunk)),'not copied');
+ const whole=new Uint8Array(encodeWav(chunks,48000));
+ assert.deepEqual(new Uint8Array(await new Blob(parts).arrayBuffer()),whole);
+ assert.deepEqual([...new Int16Array(whole.buffer.slice(44))],[0,32767,-5,-32768,1]);
 });
