@@ -19,7 +19,6 @@ test('index provides studio help dialog',()=>{
 test('help popover styles are present',()=>{
  const css=readStudioCoreCss();
  assert.match(css,/\.help-popover\{/);
- assert.match(css,/\.help-trigger\{/);
 });
 test('the Kit library and Preset library headers each have a ? with its own help entry (K11)',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');

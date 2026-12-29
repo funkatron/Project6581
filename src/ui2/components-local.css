@@ -38,8 +38,17 @@
 /* Module header with the (?) help button; hatched body when an effect is off. */
 .ss-module__head{display:flex;align-items:center;gap:var(--space-2);min-height:calc(26 * var(--u));padding-top:0;padding-bottom:0}
 .ss-module__title{flex:1}
-.ss-module__help{width:calc(26 * var(--u));height:calc(26 * var(--u));margin-right:calc(-6 * var(--u));border:0;border-radius:50%;background:transparent;color:var(--block-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);cursor:pointer}
-.ss-module__help:focus-visible{outline:2px solid var(--block-ink);outline-offset:-2px}
+/* Help buttons (Edward, 2026-12-29): one look, a bordered ? with square corners, in two sizes.
+   - In a section's header band: as tall as ADV and Trim beside it. ::after makes the touch area 44 high.
+   - Where there is room (pop-up headers, the keyboard strip): 44 px, the Close button's twin.
+   In a pop-up Help sits right before Close. */
+.ss-module__help{position:relative;flex:none;box-sizing:border-box;width:calc(24 * var(--u));height:calc(20 * var(--u));margin-right:calc(-5 * var(--u));border:max(1px, calc(1 * var(--u))) solid currentColor;border-radius:calc(4 * var(--u));background:transparent;color:var(--block-ink);font:700 calc(13 * var(--u))/1 var(--font-sans);cursor:pointer}
+.ss-module__help::after{content:"";position:absolute;inset-inline:calc(-4 * var(--u)) calc(-8 * var(--u));top:50%;height:calc(44 * var(--u));transform:translateY(-50%)}
+.ss-module__help:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.help-trigger,:is(.ss-pitchsheet__head,.ss-dsheet__head,.ss-pop__head) .ss-module__help{position:relative;flex:none;box-sizing:border-box;width:calc(44 * var(--u));height:calc(44 * var(--u));min-width:0;min-height:0;margin:0;padding:0;border:max(1px, calc(1 * var(--u))) solid var(--control-edge);border-radius:var(--radius-3);background:transparent;color:inherit;box-shadow:none;font:700 calc(17 * var(--u))/1 var(--font-sans);cursor:pointer;touch-action:manipulation}
+:is(.ss-pitchsheet__head,.ss-dsheet__head,.ss-pop__head) .ss-module__help{border-color:currentColor}
+.help-trigger:active{background:var(--control);color:var(--control-ink)}
+.help-trigger:focus-visible{outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:max(1px, calc(2 * var(--u)))}
 .ss-module__body{display:flex;gap:var(--space-2);align-items:flex-start}
 .ss-module__body.is-hatched{background:repeating-linear-gradient(135deg,transparent 0 calc(7 * var(--u)),rgba(42,38,34,.16) calc(7 * var(--u)) calc(9 * var(--u)))}
 .ss-group{padding:0 var(--space-1) var(--space-1)}

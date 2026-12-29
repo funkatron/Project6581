@@ -712,11 +712,20 @@ test('Fit and Listen: a capture ends a held band, and frames during a new hold d
  assert.equal(eq.fit.suggestion,null);
 }));
 
-test('Fit: with onHelp the FIT tab has a help button for the Fit entry, and without it none',()=>{
+test('with onHelp the pop-up has a help button right before Close, for the tab that shows; without it none',()=>{
+ const isHelp=node=>node.classList.contains('ss-module__help');
  const asked=[],{eq}=mounted(chains[0],{onHelp:key=>asked.push(key)});
- const isHelp=node=>node.classList.contains('ss-eq-fit__help'),help=eq.fit.panel.find(isHelp);
+ fire(eq.button,'click');
+ const {head,closeButton}=eq.popup,help=head.find(isHelp);
+ assert.equal([...head.children].indexOf(help),[...head.children].indexOf(closeButton)-1);
  fire(help,'click');
- assert.deepEqual(asked,['fx-eq-fit']);
- assert.ok(help.getAttribute('aria-label'));
- assert.equal(mounted(chains[0]).eq.fit.panel.find(isHelp),null);
+ const bandsName=help.getAttribute('aria-label');
+ eq.popup.setTab('fit');
+ fire(help,'click');
+ assert.deepEqual(asked,['fx-eq','fx-eq-fit']);
+ assert.notEqual(help.getAttribute('aria-label'),bandsName);
+ eq.popup.close();
+ const without=mounted(chains[0]).eq;
+ fire(without.button,'click');
+ assert.equal(without.popup.head.find(isHelp),null);
 });
