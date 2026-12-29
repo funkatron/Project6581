@@ -73,6 +73,8 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] While one page is open, the hidden pages' scopes and meters are no longer updated: in Chrome about 1,150 hidden changes a second became 10 to 19. The old interface's meters, which nothing could show, are gone, and an LFO no longer costs a search for its old sliders on every frame.
 - [x] Noise when nothing plays, with effects on (owner, iPad, 2026-12-28). Distortion raised the resting SID's last-digit flicker by 50 dB and more; an LFO on volume or resonance added a buzz, near full scale with every effect on. Once every release has ended, the Synth and Drums outputs now follow their resting level slowly (`StemRest` in `src/residfp-worklet.js`).
   - [ ] Checked on the iPad.
+- [x] A Gate on the Distortion, Synth and Drums, as on guitar pedals (owner, 2026-12-28): GATE is its first fader, off at the bottom and by default. `src/fx-gate-worklet.js`; it is in the path only while it is on.
+  - [ ] Checked on the iPad.
 - [ ] Stopping a WAV recording on the iPad held the page for about 2 s, and threaded render over messages missed 72 blocks (owner's diagnostics, 2026-12-28).
 - [ ] Optional: zip the bundle that Send to support emails (owner's idea, 2026-12-26). A 162 KB bundle zips to 17 KB, but the mail Worker takes 4 MB, so size is no problem today. It needs a change in the Worker, and the attachment must be unzipped to be read.
 - [x] Diagnostics page layout: Log, Output test and Effects cost side by side, one large log below with Activity, Audio timing, Measurement and Effects cost views. Nothing scrolls on a landscape iPad. Lists and buttons at the design-system sizes.

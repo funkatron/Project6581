@@ -21,7 +21,7 @@ const FIELDS=Object.freeze([
  ['distortion','enabled','DistortionEnabled','check'],['distortion','voice','DistortionVoice','text'],
  ['distortion','drive','DistortionDrive','number'],['distortion','tone','DistortionTone','number'],
  ['distortion','presence','DistortionPresence','number'],['distortion','mix','DistortionMix','percent'],
- ['distortion','level','DistortionLevel','number'],
+ ['distortion','level','DistortionLevel','number'],['distortion','gate','DistortionGate','number'],
  ['phaser','enabled','PhaserEnabled','check'],['phaser','mode','PhaserMode','text'],['phaser','stereo','PhaserStereo','check'],
  ['phaser','rate','PhaserRate','number'],['phaser','depth','PhaserDepth','percent'],
  ['phaser','feedback','PhaserFeedback','percent'],['phaser','mix','PhaserMix','percent'],

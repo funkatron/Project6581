@@ -284,6 +284,7 @@ Every v2 page must adopt each control listed for it (see `agents/ui2-architectur
 | .ss-module__help ×6 | button | Help: Input · Help: Distortion · Help: Phaser |  |  |  |  |  |
 | .ss-led ×10 | button | Keys, SID 1 to 3, through the effects · Drums, SID 4 to 6, through the effects · Bypass all effects |  |  |  |  |  |
 | .ss-readout ×3 | button | Distortion voice, Metal · Phaser mode, Phaser · Delay note value, 1/8D |  |  |  |  |  |
+| #fxDistortionGate | range | Distortion gate (−80 is off) |  | −80–−20 |  |  | sid-studio.js, index.html |
 | #fxDistortionDrive | range | Distortion drive |  | 0–24 |  |  | sid-studio.js, index.html |
 | #fxDistortionTone | range | Distortion tone |  | 400–14000 step 100 |  |  | sid-studio.js, index.html |
 | #fxDistortionPresence | range | Distortion presence |  | 0–24 |  |  | sid-studio.js, index.html |

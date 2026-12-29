@@ -1,4 +1,4 @@
-import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
+import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionGateThreshold,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
 import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 import {EQ_SMOOTH_SECONDS,defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 import {shelfQBells} from './fx-eq-curve.js?v=__BUILD_ID__';
@@ -191,7 +191,7 @@ export function createEqProbe(context,synthBus,drumsBus,{smoothing=EQ_PROBE_SMOO
  * `delayOut`) and the DC blocker (`chainSum` → `chainOut`), each on its own. The bus wires them
  * in the chain's order; nothing here runs until the bus connects it.
  */
-function createInsert(context){
+function createInsert(context,createGate){
  const now0=context.currentTime||0;
  const distDry=stereoGain(context);
  const distWet=stereoGain(context);
@@ -340,8 +340,21 @@ function createInsert(context){
  presence.connect(tone);
  tone.connect(level);
  level.connect(distWet);
- distIn.connect(distDry);
- distIn.connect(drive);
+ // The Gate sits in front of both, only while it is in use: made the first time it is.
+ const feedDry=linkOutput(distIn,distDry),feedDrive=linkOutput(distIn,drive);
+ feedDry(true);feedDrive(true);
+ let gate=null,feedGate=null;
+ function applyGate(threshold,now){
+  const on=threshold!==null&&typeof createGate==='function';
+  if(on&&!gate){
+   gate=createGate();
+   gate.connect(distDry);gate.connect(drive);
+   feedGate=linkOutput(distIn,gate);
+  }
+  if(on)gate.parameters.get('threshold').setValueAtTime(threshold,now);
+  feedGate?.(on);
+  feedDry(!on);feedDrive(!on);
+ }
  distDry.connect(sum);
  distWet.connect(sum);
  modIn.connect(modDry);
@@ -396,6 +409,7 @@ function createInsert(context){
   const now=context.currentTime||0;
   const distortionNext=block.distortion.enabled===true,sweepNext=block.phaser.enabled===true,delayNext=block.delay.enabled===true;
   feedDistortion(distortionNext);
+  applyGate(distortionGateThreshold(block.distortion),now);
   feedSweepAudio(sweepNext);feedSweepEnvelope(sweepNext);
   feedDelay(delayNext);
   // Newly switched on, the oversampled shaper passes nothing for about 3 ms: the dry wire
@@ -597,8 +611,8 @@ export function fxInputRouting(input,stemsAvailable,only=null){
  * - Both off (Bypass): the mixed output goes straight to the output, bit for bit.
  * The caller connects `output` to the speakers and the stem inputs when they exist.
  */
-export function createMasterFxBus(context,source){
- const both=createInsert(context);
+export function createMasterFxBus(context,source,{createGate=null}={}){
+ const both=createInsert(context,createGate);
  const chainIn=stereoGain(context);
  const mixChain=stereoGain(context);
  const mixDry=stereoGain(context);
