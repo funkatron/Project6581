@@ -1,7 +1,7 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
 import {exportJsonFile} from './export-file.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
-import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,PRESET_PARTS,presetPartsFor,presetPartsOf,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
+import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,PRESET_PARTS,presetPartsFor,presetPartsOf,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile,mergeImportedPresets,newUserPresetId} from "./preset-library.js?v=__BUILD_ID__";
 
 /** Save as: the parts ticked the last time, as a JSON list. */
 export const PRESET_SAVE_PARTS_KEY='project6581.preset-save-parts';
@@ -246,13 +246,15 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   }catch(error){presetMessage('Could not load preset: '+(error.message||error))}
   finally{setPresetLoading(false)}
  }
- function newPresetId(){
-  return typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'
-   ?crypto.randomUUID():'local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
- }
  function savePresetList(next){
   if(presetStorageError)throw new Error('Local storage is unavailable. Export your sound as JSON instead.');
   userPresets=writeUserPresets(window.localStorage,next);
+ }
+ /** An import may have replaced the settings of the selected preset; the sound stays as it is. */
+ function syncDirtyAfterImport(){
+  const selected=currentPreset();
+  if(selectedPreset||!draftName)
+   presetDirty=Boolean(selected)&&differsFrom(selected);
  }
  function exportPresetFile(json,filename){
   exportJsonFile({text:json,filename,anchor:$('presetExportLink'),say:presetMessage});
@@ -372,13 +374,13 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
    if(savingDraft){
     const draft=savingDraft;
     const settings=stripPresetParts(withPresetParts(draft.data.settings,parts.filter(part=>presetHasPart(draft.data.settings,part))));
-    savePresetList([...userPresets,{id:newPresetId(),name,settings}]);
+    savePresetList([...userPresets,{id:newUserPresetId(),name,settings}]);
     try{drafts.remove(draft.id)}catch{/* saved; the draft row stays until storage works */}
     renderPresetLibrary(TEXT.draftSaved(name));
     closeSaveDialog();
     return;
    }
-   const preset={id:newPresetId(),name,settings:snapshotPresetSettings({parts})};
+   const preset={id:newUserPresetId(),name,settings:snapshotPresetSettings({parts})};
    savePresetList([...userPresets,preset]);
    rememberSaveParts(browserStorage(),parts);
    selectedPreset={kind:'user',id:preset.id};draftName=null;presetDirty=false;phraseKept=false;renderPresetLibrary('Saved '+name);
@@ -426,19 +428,13 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   try{
    if(file.size>2*1024*1024)throw new Error('Preset file is larger than 2 MB');
    const imported=importPresetFile(await file.text());
-   const existing=new Map(userPresets.map(preset=>[preset.name.toLowerCase(),preset]));
+   const existing=new Set(userPresets.map(preset=>preset.name.toLowerCase()));
    const conflicts=imported.filter(preset=>existing.has(preset.name.toLowerCase()));
    if(conflicts.length&&!window.confirm('Replace '+conflicts.length+' existing user preset(s) with matching names?')){
     presetMessage('Import canceled');return;
    }
-   for(const preset of imported){
-    const prior=existing.get(preset.name.toLowerCase());
-    existing.set(preset.name.toLowerCase(),{id:prior?.id??newPresetId(),...preset});
-   }
-   savePresetList([...existing.values()]);
-   const selected=currentPreset();
-   if(selectedPreset||!draftName)
-    presetDirty=Boolean(selected)&&differsFrom(selected);
+   savePresetList(mergeImportedPresets(userPresets,imported));
+   syncDirtyAfterImport();
    const importedMessage='Imported '+imported.length+' preset(s).'+
     (presetDirty?' Selected preset has unsaved changes; Save will replace the imported settings.':
      ' Choose one from My presets.');
@@ -483,7 +479,19 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   },
   selectFactoryPreset,
   selectedKind(){return selectedPreset?.kind??null},
-  userCount(){return userPresets.length}
+  userCount(){return userPresets.length},
+  /** The user presets; throws when they could not be read, so an export is never missing them silently. */
+  userPresets(){
+   if(presetStorageError)throw new Error('Presets could not be read: '+presetStorageError);
+   return userPresets;
+  },
+  /** Stores a whole new list of user presets (import of all sounds). The current sound stays. */
+  replaceUserPresets(next){
+   if(isLoading())throw new Error('Wait for the current patch to finish loading.');
+   savePresetList(next);
+   syncDirtyAfterImport();
+   renderPresetLibrary();
+  }
  };
 }
 
