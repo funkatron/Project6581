@@ -1,4 +1,5 @@
 import {announceStatus} from './status-messages.js?v=__BUILD_ID__';
+import {exportJsonFile} from './export-file.js?v=__BUILD_ID__';
 import {draftRowLabel} from './drafts.js?v=__BUILD_ID__';
 import {FACTORY_PRESETS,FACTORY_GROUPS,factoryGroup,PRESET_VERSION,cleanPresetName,keepPlayingPhrase,presetComparableSettings,presetHasPart,PRESET_PARTS,presetPartsFor,presetPartsOf,stripPresetParts,withPresetParts,readUserPresets,writeUserPresets,exportPreset,exportPresetBank,importPresetFile} from "./preset-library.js?v=__BUILD_ID__";
 
@@ -75,7 +76,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
  // Loaded over a playing synth phrase (drafts plan D1): the phrase isn't part of this preset,
  // as drums aren't part of a no-drums preset. Its own phrase counts for changes and Save.
  let phraseKept=false;
- let userPresets=[],selectedPreset=null,presetDirty=false,presetStorageError=null,presetDownloadUrl=null;
+ let userPresets=[],selectedPreset=null,presetDirty=false,presetStorageError=null;
  try{userPresets=readUserPresets(window.localStorage)}
  catch(error){presetStorageError=error.message||String(error)}
  function currentPreset(){
@@ -254,14 +255,7 @@ export function mountPresetLibrary({$,snapshotSettings,applySettings,setLoading,
   userPresets=writeUserPresets(window.localStorage,next);
  }
  function exportPresetFile(json,filename){
-  if(presetDownloadUrl)URL.revokeObjectURL(presetDownloadUrl);
-  const blob=new Blob([json],{type:'application/json'});
-  presetDownloadUrl=URL.createObjectURL(blob);
-  const anchor=$('presetExportLink');
-  anchor.href=presetDownloadUrl;anchor.download=filename;anchor.hidden=false;
-  anchor.textContent='Download JSON';
-  anchor.click();
-  presetMessage('File ready · tap Download JSON if it did not download');
+  exportJsonFile({text:json,filename,anchor:$('presetExportLink'),say:presetMessage});
  }
  function guardPresetAction(work){
   if(isLoading())return null;
