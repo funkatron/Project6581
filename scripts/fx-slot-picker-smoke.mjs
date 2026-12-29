@@ -195,7 +195,9 @@ try{
  await pick('Synth',5,'EQ');
  await pick('Synth',6,'EQ 2');
  const heard=await page.evaluate(async()=>{
-  const {eqEngine,setEqEngine}=await import('./src/fx-eq-engine.js?v='+new URL(performance.getEntriesByType('resource').find(entry=>entry.name.includes('/src/fx-eq-engine.js')).name).searchParams.get('v'));
+// The address the app loaded it by: another would give a second copy of the module.
+  const {name}=performance.getEntriesByType('resource').find(entry=>entry.name.includes('/src/fx-eq-engine.js'));
+  const {eqEngine,setEqEngine}=await import(name);
   const real=eqEngine();
   globalThis.__heard=[];
   setEqEngine({...real,setListen(...args){globalThis.__heard.push(args);real.setListen(...args)}});
