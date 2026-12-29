@@ -6,6 +6,7 @@ import {
 ,defaultFxMutes,validateFxMutes,fxOutputGains,FX_LEVEL_MIN_DB,FX_LEVEL_MAX_DB,fxSignalPath,placeFxEffect} from '../src/fx-chains.js';
 import {defaultMasterFx} from '../src/master-fx.js';
 import {defaultFxEq} from '../src/fx-eq.js';
+import {FX_COPIES,FX_SLOT_NAMES,fxEffectOf,fxSlotChoices,pickFxEffect,validateFxEffect} from '../src/fx-chains.js';
 import {FX_EFFECT_LATENCY_MS,bypassFxChains,validateDrumsFxChain,validateFxChains} from '../src/fx-chains.js';
 
 const withOn=(...names)=>{const fx=defaultMasterFx();for(const name of names)fx[name].enabled=true;return fx};
@@ -230,4 +231,104 @@ test('level retune: an old Drums trim comes down 18.5 dB, within the trim range;
  assert.equal(lowerOldDrumsTrim(undefined),undefined,'a missing trim stays missing');
  assert.equal(lowerOldDrumsTrim('3'),'3','a bad trim is left for the validator');
  assert.ok(Math.abs(PRE_FX_OFFSET_DB-18.57)<1e-9);
+});
+
+// Two of an effect in a chain (agents/fx-slot-picker-plan.md, P2).
+const WITH_DELAY_2=['distortion','delay2','delay','eq','compressor','limiter'];
+
+test('two of an effect: an order is any six different names out of the effects and their second copies',()=>{
+ assert.deepEqual(validateFxOrder(WITH_DELAY_2),WITH_DELAY_2);
+ assert.deepEqual(validateFxOrder([...FX_COPIES]),[...FX_COPIES],'copies alone');
+ assert.throws(()=>validateFxOrder(['distortion','delay','delay','eq','compressor','limiter']),RangeError);
+ assert.throws(()=>validateFxOrder(['delay2','delay2','delay','eq','compressor','limiter']),RangeError);
+ assert.throws(()=>validateFxOrder([...FX_EFFECTS,'delay2']),RangeError,'seven names');
+ assert.throws(()=>validateFxOrder(['distortion','delay3','delay','eq','compressor','limiter']),RangeError,'no third copy');
+ assert.deepEqual(FX_SLOT_NAMES.map(fxEffectOf),[...FX_EFFECTS,...FX_EFFECTS]);
+ assert.equal(new Set(FX_SLOT_NAMES).size,12);
+});
+
+test('two of an effect: a chain without copies is saved exactly as before',()=>{
+ // What 0.204.0 wrote for a new chain.
+ const before='{"order":["distortion","phaser","delay","eq","compressor","limiter"],"level":0,"trim":0,'
+  +'"distortion":{"enabled":false,"voice":"metal","drive":12,"tone":14000,"presence":14,"mix":1,"level":0,"gate":-80},'
+  +'"phaser":{"enabled":false,"mode":"phaser","stereo":false,"rate":0.4,"depth":0.65,"feedback":0.35,"mix":0.5},'
+  +'"delay":{"enabled":false,"sync":true,"division":0.75,"timeMs":375,"feedback":0.35,"mix":0.35},'
+  +'"compressor":{"enabled":false,"threshold":-18,"ratio":4,"makeup":0},"limiter":{"enabled":false,"input":0,"ceiling":-0.3,"release":120},'
+  +'"eq":{"enabled":false,"lowGain":0,"lowFreq":120,"lowQ":0.7,"midGain":0,"midFreq":1000,"midQ":1,"highGain":0,"highFreq":6000,"highQ":0.7}}';
+ assert.equal(JSON.stringify(validateFxChain(null)),before);
+ assert.equal(JSON.stringify(validateFxChain(JSON.parse(before))),before);
+});
+
+test('two of an effect: a copy is kept while it is in the order or its settings are not the defaults',()=>{
+ const placed=validateFxChain({order:WITH_DELAY_2});
+ assert.deepEqual(placed.delay2,validateFxEffect('delay'),'in the order without settings: the defaults, off');
+ assert.deepEqual(FX_COPIES.filter(name=>name in placed),['delay2']);
+ const unused=validateFxChain({delay2:validateFxEffect('delay'),eq2:{}});
+ assert.deepEqual(FX_COPIES.filter(name=>name in unused),[],'default settings and no slot: left out');
+ const kept=validateFxChain({delay2:{timeMs:500},eq2:{midGain:-6}});
+ assert.equal(kept.delay2.timeMs,500);assert.equal(kept.eq2.midGain,-6);
+ assert.deepEqual(kept.order,DEFAULT_FX_ORDER);
+ assert.deepEqual(validateFxChain(structuredClone(kept)),kept,'checked again, the same');
+ assert.throws(()=>validateFxChain({delay2:{timeMs:1e6}}),RangeError,'a copy is checked like its effect');
+ assert.throws(()=>validateFxChain({eq2:{midGain:99}}),RangeError);
+});
+
+test('two of an effect: a replaced effect keeps its settings, and one that is on neither delays nor counts as in use',()=>{
+ const chain=validateFxChain({order:['delay2','phaser','delay','eq','compressor','limiter'],
+  distortion:{enabled:true,drive:20},limiter2:{enabled:true}});
+ assert.equal(chain.distortion.drive,20);assert.equal(chain.distortion.enabled,true);
+ assert.equal(fxChainActive(chain),false);
+ assert.equal(fxChainLatencyMs(chain),0);
+ const both=validateFxChain({order:['compressor','compressor2','delay','eq','phaser','limiter'],compressor:{enabled:true},compressor2:{enabled:true}});
+ assert.equal(fxChainActive(both),true);
+ assert.equal(fxChainLatencyMs(both),2*FX_EFFECT_LATENCY_MS.compressor);
+ const off=bypassFxChains({synth:both});
+ assert.equal(off.synth.compressor2.enabled,false,'Bypass covers the copy');
+ assert.equal(fxChainActive(off.synth),false);
+});
+
+test('two of an effect: the DC blocker follows the last distortion, phaser or delay of either copy; with none it comes first',()=>{
+ assert.deepEqual(fxSignalPath(['delay','eq','delay2','compressor','limiter','eq2']),['delay','eq','delay2','dc','compressor','limiter','eq2']);
+ assert.deepEqual(fxSignalPath(['eq','compressor','limiter','eq2','compressor2','limiter2']),['dc','eq','compressor','limiter','eq2','compressor2','limiter2']);
+});
+
+const choicesFor=(chain,index)=>fxSlotChoices(validateFxChain(chain),index);
+const choice=(rows,name)=>rows.find(row=>row.name===name);
+
+test('slot list: one row for each effect, with the one in the slot marked',()=>{
+ const rows=choicesFor(null,1);
+ assert.deepEqual(rows.map(row=>fxEffectOf(row.name)),[...FX_EFFECTS]);
+ assert.deepEqual(rows.filter(row=>row.current).map(row=>row.name),['phaser']);
+ assert.ok(rows.every(row=>!row.disabled));
+});
+
+test('slot list: an effect that is in the chain is offered as its second copy, one that is out by its own name',()=>{
+ const rows=choicesFor({order:WITH_DELAY_2},0);
+ assert.ok(choice(rows,'distortion').current);
+ assert.ok(choice(rows,'phaser'),'the phaser is out');
+ assert.ok(choice(rows,'eq2')&&!choice(rows,'eq'));
+});
+
+test('slot list: with both copies in other slots an effect cannot be picked; in the slot of a copy that copy is the current one',()=>{
+ const other=choice(choicesFor({order:WITH_DELAY_2},0),'delay');
+ assert.equal(other.disabled,true);assert.equal(other.current,false);
+ const own=choicesFor({order:WITH_DELAY_2},1).filter(row=>fxEffectOf(row.name)==='delay');
+ assert.deepEqual(own,[{name:'delay2',current:true,disabled:false}]);
+});
+
+test('slot list: with both copies out, the second has a row of its own only when it holds settings',()=>{
+ const order=['distortion','eq2','phaser','eq','compressor','limiter'];
+ const delays=chain=>choicesFor(chain,0).filter(row=>fxEffectOf(row.name)==='delay').map(row=>row.name);
+ assert.deepEqual(delays({order}),['delay']);
+ assert.deepEqual(delays({order,delay2:{timeMs:500}}),['delay','delay2']);
+});
+
+test('picking an effect puts it in the slot and changes no other; a name from another slot is refused',()=>{
+ const order=[...DEFAULT_FX_ORDER];
+ assert.deepEqual(pickFxEffect(order,1,'delay2'),WITH_DELAY_2);
+ assert.deepEqual(order,DEFAULT_FX_ORDER,'the input is not changed');
+ assert.deepEqual(pickFxEffect(order,1,'phaser'),order,'the one that is there');
+ assert.throws(()=>pickFxEffect(order,1,'delay'),RangeError);
+ assert.throws(()=>pickFxEffect(order,1,'reverb'),RangeError);
+ for(const index of [-1,6,1.5])assert.throws(()=>pickFxEffect(order,index,'delay2'),RangeError);
 });

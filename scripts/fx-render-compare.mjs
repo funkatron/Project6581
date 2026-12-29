@@ -22,6 +22,8 @@ if(!baseUrl||!newUrl){
 }
 /** Chrome may add up a node's inputs in another order: that much, and no more, is not a change. */
 const MAX_DIFFERENCE=1e-6;
+/** A copy from before 0.205.0 fades a new order in at the start of the render: that much is left out (samples). */
+const FADE_IN=2400;
 const ALL=['distortion','phaser','delay','eq','compressor','limiter'];
 // late: the effects go on in the middle of the render. master: through the master stage, not a chain.
 const CASES=[
@@ -86,7 +88,7 @@ try{
   let peak=0,difference=0;
   for(const channel of [0,1]){
    const before=fromBase64(renders[0][index][channel]),after=fromBase64(renders[1][index][channel]);
-   for(let i=0;i<before.length;i++){
+   for(let i=item.order?FADE_IN:0;i<before.length;i++){
     peak=Math.max(peak,Math.abs(before[i]));
     // Not a number in either render counts as a difference.
     const gap=Math.abs(before[i]-after[i]);

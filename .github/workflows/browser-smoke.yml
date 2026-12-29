@@ -55,6 +55,9 @@ jobs:
         env:
           BROWSER: ${{ inputs.browser || 'webkit' }}
         run: node scripts/browser-smoke.mjs
+      - name: Two of an effect in a chain
+        run: |
+          for browser in ${{ (inputs.browser == 'both' || inputs.browser == '') && 'chromium webkit' || inputs.browser }}; do node scripts/fx-copies-smoke.mjs "$browser"; done
       - name: Upload diagnostic log on failure
         if: failure()
         uses: actions/upload-artifact@v4

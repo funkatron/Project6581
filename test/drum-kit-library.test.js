@@ -197,6 +197,16 @@ test('kitFromCurrent holds the Drums chain when given, and it survives storage a
   assert.equal('fx' in parseKitFileText(serializeKitFile(plain)).kits[0], false);
 });
 
+test('a kit keeps a second delay through storage and a file (agents/fx-slot-picker-plan.md, P2)', () => {
+  const fx = {...defaultFxChain(), order: ['distortion', 'delay2', 'delay', 'eq', 'compressor', 'limiter'], delay2: {enabled: true, sync: false, timeMs: 250}};
+  const kit = kitFromCurrent({id: newUserKitId(), name: 'Two delays', ...currentFrom(FACTORY_DRUM_KITS[0]), fx});
+  assert.equal(kit.fx.delay2.timeMs, 250);
+  const storage = memoryStorage();
+  writeUserKits(storage, [kit]);
+  assert.deepEqual(readUserKits(storage)[0].fx, kit.fx);
+  assert.deepEqual(parseKitFileText(serializeKitFile(kit)).kits[0].fx, kit.fx);
+});
+
 // Level retune (agents/level-retune-plan.md, L2.4): version 1 banks and files hold Drums trims
 // on the old scale, 18.5 dB higher.
 test('a version 1 bank reads with its Drums trims 18.5 dB lower and is stored as version 2', () => {

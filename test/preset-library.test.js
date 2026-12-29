@@ -493,6 +493,17 @@ test('a preset keeps its Synth EQ, and one saved before the EQ loads with it off
  assert.deepEqual(validatePresetSettings(older).sound.fx.synth.eq,{enabled:false,lowGain:0,lowFreq:120,lowQ:0.7,midGain:0,midFreq:1000,midQ:1,highGain:0,highFreq:6000,highQ:0.7});
 });
 
+test('a preset keeps a second delay through storage and a file (agents/fx-slot-picker-plan.md, P2)',()=>{
+ const settings=defaultPresetSettings();
+ settings.sound.fx.synth={...settings.sound.fx.synth,order:['distortion','delay2','delay','eq','compressor','limiter'],delay2:{enabled:true,sync:false,timeMs:250}};
+ const saved=validatePresetSettings(settings),preset={id:'two-delays',name:'Two delays',settings:saved};
+ assert.equal(saved.sound.fx.synth.delay2.timeMs,250);
+ const storage=makeStorage();
+ writeUserPresets(storage,[preset]);
+ assert.deepEqual(readUserPresets(storage)[0].settings.sound.fx,saved.sound.fx);
+ assert.deepEqual(importPresetFile(exportPreset(preset))[0].settings.sound.fx,saved.sound.fx);
+});
+
 // Level retune (agents/level-retune-plan.md, L2.4): banks and files before v9 hold Drums trims on
 // the old scale, 18.5 dB higher. A patch has no version of its own; its bank or file does.
 function drumsPreset(id,name,drumsTrim){

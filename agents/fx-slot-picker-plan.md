@@ -1,6 +1,6 @@
 # Pick the effect in a slot, with up to two of each
 
-Status: **approved by Edward, 2026-12-29.** P1 is built; P2 and P3 are not. Asked for by Edward, 2026-12-24. Choices and drawing approved 2026-12-28. Read against `main` at `ce2da20` (0.204.0).
+Status: **approved by Edward, 2026-12-29.** P1 and P2 are built; P3 is not. Changes made while building P2 are listed at its end. Asked for by Edward, 2026-12-24. Choices and drawing approved 2026-12-28. Read against `main` at `ce2da20` (0.204.0).
 
 Related: [fx-chains-plan.md](fx-chains-plan.md), [fx-eq-plan.md](fx-eq-plan.md).
 
@@ -195,7 +195,17 @@ export function ensureFxCopies(doc)
 | `test/preset-library.test.js`, `test/drum-kit-library.test.js`, `test/drum-groove-library.test.js` | A sound with `delay2` through save, export and import |
 | `test/fx-meters.test.js` | The hold keeps the deepest value for `compressor2` |
 
-**Done when** `npm test` and lint pass; `scripts/fx-render-compare.mjs` still gives 0 for chains without copies; and in Chrome a preset file with two delays (250 ms and 375 ms, mix 100 %, feedback 0) renders a click at 625 ms.
+**Done when** `npm test` and lint pass; `scripts/fx-render-compare.mjs` still gives 0 for chains without copies; and in Chrome a preset file with two delays (250 ms and 375 ms, mix 100 %, feedback 0) renders a click at 625 ms (`scripts/fx-copies-smoke.mjs`).
+
+### 2.6 Changed while building
+
+- `ensureFxCopies()` runs first thing in `startSidStudio()`, not before the first `publishFxFromDom()`: noting which kit is loaded reads the chains earlier than that. `mountFxPage()` runs later and does not call it yet; P3 can.
+- `ensureFxCopies()` also sets the copies to their defaults, since a browser can fill in the page's controls on a reload before the clones are made.
+- `probeSettings()` sets an order only when a copy is asked for. The older cases keep their wiring, so their figures still compare.
+- The bus gives the nodes of any effect with `nodesOf(name)`. `bus.delayIn` and the rest are undefined while the first copy is not in the chain.
+- The distortion stage has a `dispose()` too: it tells the GATE's worklet node to end. By the Web Audio spec that node would keep running. Chrome stops it either way.
+- While the audio is not running, the bus rewires a new order at once (`setOrder()`). Before, Effects cost rendered while a timer was still waiting to rewire, so its figures for a chain in another order than the default were wrong, also in 0.204.4.
+- Until P3 the FX page shows an empty place in the lane for a copy.
 
 ---
 

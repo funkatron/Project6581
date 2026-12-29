@@ -1,10 +1,10 @@
 import {setControlChecked,setControlValue} from './ui-control.js?v=__BUILD_ID__';
-import {validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_COPIES,FX_EFFECTS,fxEffectOf,validateFxChain,validateFxEffect,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 
 /**
  * The FX controls as the store of the chains (plan X4b). The native inputs in #fxNatives hold
  * the Synth chain (ids `fx…`), the Drums chain (`fxDrums…`) and the master stage (`fxMaster…`).
- * `$` is an id lookup.
+ * `$` is an id lookup. The controls of the second copies (`fxDelay2…`) are added by ensureFxCopies().
  */
 export const FX_DOM_PREFIX=Object.freeze({synth:'fx',drums:'fxDrums',master:'fxMaster'});
 export const FX_LEVEL_ID=Object.freeze({synth:'fxSynthLevel',drums:'fxDrumsLevel',master:'fxMasterLevel'});
@@ -17,7 +17,7 @@ export const FX_BYPASS_ID='fxBypass';
 const MASTER_EFFECTS=Object.freeze(['compressor','limiter']);
 
 // [effect, field, id after the prefix, kind]. percent: the control is 0–100, the setting 0–1.
-const FIELDS=Object.freeze([
+const EFFECT_FIELDS=Object.freeze([
  ['distortion','enabled','DistortionEnabled','check'],['distortion','voice','DistortionVoice','text'],
  ['distortion','drive','DistortionDrive','number'],['distortion','tone','DistortionTone','number'],
  ['distortion','presence','DistortionPresence','number'],['distortion','mix','DistortionMix','percent'],
@@ -35,7 +35,45 @@ const FIELDS=Object.freeze([
  ['eq','midGain','EqMidGain','number'],['eq','midFreq','EqMidFreq','number'],['eq','midQ','EqMidQ','number'],
  ['eq','highGain','EqHighGain','number'],['eq','highFreq','EqHighFreq','number'],['eq','highQ','EqHighQ','number']
 ]);
+const capital=effect=>effect[0].toUpperCase()+effect.slice(1);
+/** The id, after the prefix, of the same control for another copy: 'DelayTime' for 'delay2' → 'Delay2Time'. An effect's own name gives the id back. */
+export function fxCopyId(id,name){
+ const start=capital(fxEffectOf(name)).length;
+ return capital(name)+id.slice(start);
+}
+const FIELDS=Object.freeze([...EFFECT_FIELDS,...FX_COPIES.flatMap(name=>EFFECT_FIELDS
+ .filter(([effect])=>effect===fxEffectOf(name)).map(([,field,id,kind])=>[name,field,fxCopyId(id,name),kind]))]);
 const fieldsOf=part=>FIELDS.filter(([effect])=>part!=='master'||MASTER_EFFECTS.includes(effect));
+
+const CHAIN_PARTS=Object.freeze(['synth','drums']);
+/**
+ * Adds the controls of the second copies to #fxNatives, once: clones of the first ones, so their ranges
+ * cannot differ. They start at the defaults, whatever a browser filled in before the page's code ran.
+ */
+export function ensureFxCopies(doc){
+ const $=id=>doc.getElementById(id);
+ if($(FX_DOM_PREFIX.synth+fxCopyId('DelayEnabled','delay2')))return;
+ for(const part of CHAIN_PARTS){
+  for(const [effect,,id] of EFFECT_FIELDS){
+   const name=FX_COPIES[FX_EFFECTS.indexOf(effect)];
+   const base=$(FX_DOM_PREFIX[part]+id),copy=base.cloneNode(true);
+   copy.id=FX_DOM_PREFIX[part]+fxCopyId(id,name);
+   // "Synth delay time" → "Synth delay 2 time".
+   copy.setAttribute('aria-label',base.getAttribute('aria-label').replace(new RegExp(' '+effect+'\\b','i'),'$& 2'));
+   $('fxNatives').append(copy);
+  }
+  for(const name of FX_COPIES)writeEffect($,part,name,validateFxEffect(fxEffectOf(name)));
+ }
+}
+
+function writeEffect($,part,name,settings){
+ for(const [effect,field,id,kind] of FIELDS){
+  if(effect!==name)continue;
+  const node=$(FX_DOM_PREFIX[part]+id),value=settings[field];
+  if(kind==='check')setControlChecked(node,value,{emitChange:false});
+  else setControlValue(node,kind==='percent'?Math.round(value*100):value,{emitChange:false});
+ }
+}
 
 function readPart($,part){
  const out={};
@@ -46,20 +84,22 @@ function readPart($,part){
  }
  out.level=Number($(FX_LEVEL_ID[part]).value);
  if(FX_TRIM_ID[part])out.trim=Number($(FX_TRIM_ID[part]).value);
- if(FX_ORDER_ID[part])out.order=readFxOrderDom($,part);
- return out;
+ if(!FX_ORDER_ID[part])return out;
+ out.order=readFxOrderDom($,part);
+ // Leaves out the copies that are not used.
+ return validateFxChain(out);
 }
 /** A chain's effect order from its control. */
 export function readFxOrderDom($,part){
  return validateFxOrder($(FX_ORDER_ID[part]).value.split(','));
 }
-/** Writes one validated part ('synth', 'drums' or 'master') to its controls, without events. */
+/**
+ * Writes one validated part ('synth', 'drums' or 'master') to its controls, without events. A copy that
+ * the chain does not hold gets its defaults, so nothing stays behind from the last sound.
+ */
 export function writeFxPartDom($,part,settings){
- for(const [effect,field,id,kind] of fieldsOf(part)){
-  const node=$(FX_DOM_PREFIX[part]+id),value=settings[effect][field];
-  if(kind==='check')setControlChecked(node,value,{emitChange:false});
-  else setControlValue(node,kind==='percent'?Math.round(value*100):value,{emitChange:false});
- }
+ for(const name of new Set(fieldsOf(part).map(([effect])=>effect)))
+  writeEffect($,part,name,settings[name]??validateFxEffect(fxEffectOf(name)));
  setControlValue($(FX_LEVEL_ID[part]),settings.level,{emitChange:false});
  if(FX_TRIM_ID[part])setControlValue($(FX_TRIM_ID[part]),settings.trim,{emitChange:false});
  if(FX_ORDER_ID[part])setControlValue($(FX_ORDER_ID[part]),settings.order.join(','),{emitChange:false});
@@ -83,5 +123,6 @@ export function fxControlIds(){
 }
 /** The distortion voice lists and the presence slider each one resets. */
 export function fxVoiceIds(){
- return ['synth','drums'].map(part=>({voice:FX_DOM_PREFIX[part]+'DistortionVoice',presence:FX_DOM_PREFIX[part]+'DistortionPresence'}));
+ return CHAIN_PARTS.flatMap(part=>['distortion','distortion2'].map(name=>({
+  voice:FX_DOM_PREFIX[part]+fxCopyId('DistortionVoice',name),presence:FX_DOM_PREFIX[part]+fxCopyId('DistortionPresence',name)})));
 }

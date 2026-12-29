@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle,fxHasMeter} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
-import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,fxControlIds,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
+import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,ensureFxCopies,fxControlIds,fxCopyId,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
-import {DEFAULT_FX_ORDER,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
+import {DEFAULT_FX_ORDER,FX_COPIES,FX_EFFECTS,FX_EFFECT_LATENCY_MS,bypassFxChains,defaultFxChains,validateFxChains} from '../src/fx-chains.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html');
@@ -14,13 +14,25 @@ const controls=[...fxPanel.matchAll(/<(input|select)\b[^>]*>/g)].map(([tag,kind]
  id:/\bid="([^"]+)"/.exec(tag)[1],kind,type:/\btype="([^"]+)"/.exec(tag)?.[1]??'select',
  value:/\bvalue="([^"]+)"/.exec(tag)?.[1],checked:/\bchecked\b/.test(tag),label:/aria-label="([^"]+)"/.exec(tag)?.[1]}));
 
-/** The #fxPanel controls as a fake id lookup, holding the page's starting values. */
-function fakeDom(){
- const nodes=new Map(controls.map(c=>[c.id,{id:c.id,value:c.value??'',checked:c.checked,dispatchEvent(){}}]));
+function fakeControl(fields){
+ const node={...fields,dispatchEvent(){},cloneNode:()=>fakeControl({...node}),
+  getAttribute:name=>name==='aria-label'?node.label:null,setAttribute(name,value){if(name==='aria-label')node.label=value}};
+ return node;
+}
+/** The #fxPanel controls as a fake document, holding the page's starting values and the second copies. */
+function fakeDocument(){
+ const nodes=new Map(controls.map(c=>[c.id,fakeControl({...c,value:c.value??''})]));
  for(const id of ['fxDistortionVoice','fxDrumsDistortionVoice'])nodes.get(id).value='metal';
  for(const id of ['fxPhaserMode','fxDrumsPhaserMode'])nodes.get(id).value='phaser';
  for(const id of ['fxDelayDivision','fxDrumsDelayDivision'])nodes.get(id).value='0.75';
- return id=>nodes.get(id);
+ nodes.set('fxNatives',{append(...added){for(const node of added)nodes.set(node.id,node)}});
+ return {getElementById:id=>nodes.get(id),ids:()=>[...nodes.keys()].filter(id=>id!=='fxNatives')};
+}
+/** Its id lookup, once the page has added the copies. */
+function fakeDom(){
+ const doc=fakeDocument();
+ ensureFxCopies(doc);
+ return doc.getElementById;
 }
 
 test('every #fxPanel control belongs to a chain, a lane or Bypass, and is named',()=>{
@@ -108,16 +120,17 @@ test('controls ⇄ chains: the page starts at the defaults, and a written chain 
 });
 
 test('mutes, and the ids the studio listens on',()=>{
- const $=fakeDom();
+ const doc=fakeDocument(),$=doc.getElementById;
+ ensureFxCopies(doc);
  assert.deepEqual(readFxMutesDom($),{synth:{mute:false,solo:false},drums:{mute:false,solo:false},master:{mute:false}});
  $('fxDrumsSolo').checked=true;$('fxMasterMute').checked=true;
  assert.deepEqual(readFxMutesDom($),{synth:{mute:false,solo:false},drums:{mute:false,solo:true},master:{mute:true}});
  const {change,input}=fxControlIds();
  const all=[...change,...input];
  assert.equal(new Set(all).size,all.length);
- assert.deepEqual([...all].sort(),controls.map(c=>c.id).sort(),'every control is listened to, once');
- for(const id of input)assert.equal(controls.find(c=>c.id===id).type,'range',id);
- for(const id of change)assert.notEqual(controls.find(c=>c.id===id).type,'range',id);
+ assert.deepEqual([...all].sort(),doc.ids().sort(),'every control is listened to, once');
+ for(const id of input)assert.equal($(id).type,'range',id);
+ for(const id of change)assert.notEqual($(id).type,'range',id);
  for(const {voice,presence} of fxVoiceIds())assert.ok(change.includes(voice)&&input.includes(presence));
 });
 
@@ -177,5 +190,52 @@ test('EQ controls: each range in index.html matches the EQ\'s own range, step an
  for(const prefix of ['fx','fxDrums'])for(const [id,range] of Object.entries(expected)){
   const tag=tagOf(prefix+id);
   assert.deepEqual({min:attr(tag,'min'),max:attr(tag,'max'),step:attr(tag,'step'),value:attr(tag,'value')},{min:range.min,max:range.max,step:range.step,value:range.default},prefix+id);
+ }
+});
+
+// Two of an effect in a chain (agents/fx-slot-picker-plan.md, P2).
+const COPY_PARTS=[['synth','fx'],['drums','fxDrums']];
+
+test('second copies: each control has one, for both chains, with a name and an id of its own',()=>{
+ const doc=fakeDocument();
+ ensureFxCopies(doc);
+ const chainControls=controls.filter(c=>/^fx(Drums)?(Distortion|Phaser|Delay|Eq|Compressor|Limiter)[A-Z]/.test(c.id));
+ assert.equal(doc.ids().length,controls.length+chainControls.length);
+ for(const control of chainControls){
+  const [,prefix,effect,rest]=/^(fx(?:Drums)?)(Distortion|Phaser|Delay|Eq|Compressor|Limiter)(.+)$/.exec(control.id);
+  const copy=doc.getElementById(prefix+effect+'2'+rest);
+  assert.ok(copy,control.id+' has a copy');
+  assert.equal(copy.type,control.type);
+ }
+ const labels=doc.ids().map(id=>doc.getElementById(id).label);
+ assert.equal(new Set(labels).size,labels.length,'no two controls share a name');
+ const count=doc.ids().length;
+ ensureFxCopies(doc);
+ assert.equal(doc.ids().length,count,'added once');
+ assert.equal(fxCopyId('DelayTime','delay2'),'Delay2Time');
+ assert.equal(fxCopyId('EqLowGain','eq2'),'Eq2LowGain');
+ assert.equal(fxCopyId('DelayTime','delay'),'DelayTime');
+});
+
+test('second copies: they start at the defaults, also when the browser filled in the page\'s controls before',()=>{
+ const doc=fakeDocument();
+ doc.getElementById('fxDelayTime').value='900';
+ doc.getElementById('fxDelayEnabled').checked=true;
+ ensureFxCopies(doc);
+ const {synth}=readFxChainsDom(doc.getElementById);
+ assert.equal(synth.delay.timeMs,900);
+ assert.deepEqual(FX_COPIES.filter(name=>name in synth),[]);
+});
+
+test('second copies: a chain with one is written and read back; a chain without resets it',()=>{
+ for(const [part,prefix] of COPY_PARTS){
+  const $=fakeDom(),next=validateFxChains({[part]:{order:['distortion','delay2','delay','eq','compressor','limiter'],
+   delay2:{enabled:true,sync:false,timeMs:250,mix:1,feedback:0},eq2:{enabled:true,midGain:-6}}});
+  writeFxPartDom($,part,next[part]);
+  assert.deepEqual(readFxChainsDom($)[part],next[part]);
+  assert.equal($(prefix+'DelayTime').value,String(next[part].delay.timeMs),'the first delay keeps its own');
+  writeFxPartDom($,part,defaultFxChains()[part]);
+  assert.deepEqual(readFxChainsDom($)[part],defaultFxChains()[part]);
+  assert.equal($(prefix+'Delay2Enabled').checked,false);
  }
 });

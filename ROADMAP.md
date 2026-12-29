@@ -72,15 +72,15 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [ ] Threaded render with shared memory: check it on the iPad at app.project6581.com (step 4 of the plan), then test the iPad app (step 5).
 - [x] While one page is open, the hidden pages' scopes and meters are no longer updated: in Chrome about 1,150 hidden changes a second became 10 to 19. The old interface's meters, which nothing could show, are gone, and an LFO no longer costs a search for its old sliders on every frame.
 - [x] Noise when nothing plays, with effects on (owner, iPad, 2026-12-28). Distortion raised the resting SID's last-digit flicker by 50 dB and more; an LFO on volume or resonance added a buzz, near full scale with every effect on. Once every release has ended, the Synth and Drums outputs now follow their resting level slowly (`StemRest` in `src/residfp-worklet.js`).
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-29).
 - [x] A Gate on the Distortion, Synth and Drums, as on guitar pedals (owner, 2026-12-28): GATE is its first fader, off at the bottom and by default. `src/fx-gate-worklet.js`; it is in the path only while it is on.
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-29).
 - [x] Exports on the iPad (owner, 2026-12-28): Export bank ended in "WebKitBlobResource", an error of Safari's. On an iPad or iPhone the JSON exports and the diagnostics download now open the share sheet, and the Download JSON link holds the file itself (`src/export-file.js`).
   - [ ] Checked on the iPad.
 - [x] All saved sounds in one file (owner, 2026-12-28): System preferences, Saved sounds, Export all and Import all take presets, kits, grooves, sequences and drafts to another address, browser or device. Device settings are not in the file (`src/all-sounds.js`).
   - [ ] Checked on the iPad, from the old address to app.project6581.com.
 - [x] The library pop-ups (presets, kits, sequences, grooves), Save as… and Send to support match the design system (owner, 2026-12-24 and 2026-12-28): sounds are lined rows, only real buttons look like buttons, and every button is at least 44 px high. Styles: `.ss-library` and `.ss-form-dialog` in `src/ui2/shell.css`; check: `scripts/library-popups-smoke.mjs`.
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-29).
 - [ ] Stopping a WAV recording on the iPad: no drawing for about 2 s, and threaded render over messages missed 72 blocks, 0.19 s (owner's diagnostics, 2026-12-28).
   - [x] The app's share: it copied the recording sample by sample. In WebKit the page was held 192 ms after 100 s of recording, now 58 ms (`wavParts` in `src/wav-encoder.js`).
   - [ ] The rest is probably Safari's download prompt. The trace now has a `recording-saved` line that tells held code from held drawing (`src/recording-save-log.js`): read it in Edward's next bundle.
@@ -579,7 +579,7 @@ Plan: [agents/drafts-plan.md](agents/drafts-plan.md) (slices D1–D7, #373–#37
 - [x] Align chains (X6): a preference, off by default (Edward, 2026-12-17).
 - [x] Chain EQ: a three-band EQ in the Synth and Drums chains, with curves, a spectrum of both chains, band Listen and Fit (Edward, 2026-12-20; built 2026-12-24 and 2026-12-25): [agents/fx-eq-plan.md](agents/fx-eq-plan.md). Open: tuning Fit by ear, and the device checks in [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md), FX.
 - [ ] Phase 2: per-SID insert effects. Planned, not scheduled: [agents/fx-sid-inserts-plan.md](agents/fx-sid-inserts-plan.md).
-- [ ] Pick the effect in a slot (Edward, 2026-12-24). Plan: [agents/fx-slot-picker-plan.md](agents/fx-slot-picker-plan.md), approved 2026-12-29, in three steps; the first (each effect its own audio stage) is built. At most two of each effect in a chain, and a picked effect is always on (Edward, 2026-12-28).
+- [ ] Pick the effect in a slot (Edward, 2026-12-24). Plan: [agents/fx-slot-picker-plan.md](agents/fx-slot-picker-plan.md), approved 2026-12-29, in three steps; the first two are built (each effect its own audio stage; a chain can hold two of an effect, from a file only until the list is there). At most two of each effect in a chain, and a picked effect is always on (Edward, 2026-12-28).
   - Tap and hold an effect button in a lane at the top of the FX page to open a list of effects, and pick a different one for that slot. A short tap still switches the effect on and off, and a drag still reorders.
   - A chevron on each effect button opens the same list, so it is visible that the slot can be changed and there is a way in that needs no tap and hold (keyboard, VoiceOver).
   - Duplicates are allowed: the same effect can sit in two slots of a chain, each with its own settings (two delays, say).

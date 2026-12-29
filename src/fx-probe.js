@@ -1,5 +1,5 @@
 import {createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
-import {FX_EFFECTS,FX_EFFECT_LATENCY_MS,defaultDrumsFxChain,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,fxChainLatencyMs,validateDrumsFxChain,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_COPIES,FX_EFFECTS,FX_EFFECT_LATENCY_MS,defaultDrumsFxChain,defaultFxChain,defaultMasterStage,fxAlignDelaysMs,fxChainLatencyMs,fxEffectOf,validateDrumsFxChain,validateFxChain,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from './master-fx.js?v=__BUILD_ID__';
 
 /**
@@ -17,10 +17,16 @@ import {defaultMasterFx,outputGuardCurve,OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB} from
 /** The EQ the probe measures: on, with all three bands doing work. */
 export const PROBE_EQ=Object.freeze({enabled:true,lowGain:-6,lowFreq:120,midGain:-6,midFreq:1000,midQ:1,highGain:3,highFreq:6000});
 
-/** Master FX settings with only the named effects on (phaser and flanger share one unit). */
+const FX_SLOTS=FX_EFFECTS.length;
+/**
+ * Master FX settings with only the named effects on (phaser and flanger share one unit). Second copies
+ * ('delay2') need an order: the effects named, then others, off, in the slots that are left.
+ */
 export function probeSettings(effects=[]){
  const fx=defaultMasterFx();
+ if(effects.some(name=>FX_COPIES.includes(name)))fx.order=[...effects,...FX_EFFECTS.filter(name=>!effects.includes(name))].slice(0,FX_SLOTS);
  for(const name of effects){
+  if(FX_COPIES.includes(name)){fx[name]=probeSettings([fxEffectOf(name)])[fxEffectOf(name)];continue}
   if(name==='eq'){fx.eq={...PROBE_EQ};continue}
   if(name==='flanger'){fx.phaser.enabled=true;fx.phaser.mode='flanger'}
   else fx[name].enabled=true;
@@ -43,6 +49,9 @@ export const FX_PROBE_CASES=Object.freeze([
  {id:'limiter',label:'Limiter',effects:['limiter']},
  {id:'eq',label:'EQ',effects:['eq']},
  {id:'all',label:'All on',effects:['distortion','phaser','delay','eq','compressor','limiter']},
+ {id:'delay-x2',label:'Delay, two',effects:['delay','delay2']},
+ {id:'distortion-x2',label:'Distortion, two',effects:['distortion','distortion2']},
+ {id:'heaviest',label:'Heaviest chain',effects:['distortion','distortion2','phaser','phaser2','compressor','compressor2']},
  {id:'guard',label:'Output guard',effects:[],guard:true},
  {id:'full',label:'All on + guard',effects:['distortion','phaser','delay','eq','compressor','limiter'],guard:true},
  // The real setup (create-residfp-audio.js): Synth chain on the keys, Drums chain on the drums,
@@ -56,10 +65,15 @@ export const FX_PROBE_CASES=Object.freeze([
 
 const EFFECT_LABELS=Object.freeze({distortion:'Distortion',phaser:'Phaser',delay:'Delay',eq:'EQ',compressor:'Compressor',limiter:'Limiter'});
 const MASTER_EFFECTS=Object.freeze(['compressor','limiter']);
-const effectLabel=(chain,name)=>name==='phaser'&&chain.phaser.mode==='flanger'?'Flanger':EFFECT_LABELS[name];
+const effectLabel=(chain,name)=>{
+ const effect=fxEffectOf(name),label=effect==='phaser'&&chain[name].mode==='flanger'?'Flanger':EFFECT_LABELS[effect];
+ return name===effect?label:label+' 2';
+};
+/** The effects of a chain, or of the master stage, that are on, in the order they run. */
+const effectsOn=chain=>(chain.order??MASTER_EFFECTS).filter(name=>chain[name].enabled);
 const keepOnly=(chain,names)=>{
  const copy=structuredClone(chain);
- for(const name of Object.keys(EFFECT_LABELS))if(copy[name]&&!names.includes(name))copy[name].enabled=false;
+ for(const name of effectsOn(chain))if(!names.includes(name))copy[name].enabled=false;
  return copy;
 };
 
@@ -74,13 +88,13 @@ export function partCases(current){
  const off=setupChains('off');
  const cases=[];
  for(const [key,title] of [['synth','Synth'],['drums','Drums']]){
-  const on=FX_EFFECTS.filter(name=>now[key][name].enabled);
+  const on=effectsOn(now[key]);
   if(!on.length)continue;
   cases.push({id:'part-'+key,label:title+' chain',setup:'current',chains:{...off,[key]:now[key]}});
   if(on.length>1)for(const name of on)
    cases.push({id:'part-'+key+'-'+name,label:title+': '+effectLabel(now[key],name),setup:'current',chains:{...off,[key]:keepOnly(now[key],[name])}});
  }
- const onMaster=MASTER_EFFECTS.filter(name=>now.master[name].enabled);
+ const onMaster=effectsOn(now.master);
  if(onMaster.length){
   cases.push({id:'part-master',label:'Master stage',setup:'current',chains:{...off,master:now.master}});
   if(onMaster.length>1)for(const name of onMaster)
@@ -96,9 +110,9 @@ export function setupLatencyMs(current){
  const align=fxAlignDelaysMs(now.synth,now.drums,now.align);
  const master=MASTER_EFFECTS.reduce((total,name)=>total+(now.master[name].enabled?FX_EFFECT_LATENCY_MS[name]:0),0);
  const synth=fxChainLatencyMs(now.synth)+align.synth,drums=fxChainLatencyMs(now.drums)+align.drums;
- const on=chain=>FX_EFFECTS.filter(name=>chain[name].enabled).map(name=>effectLabel(chain,name));
+ const on=chain=>effectsOn(chain).map(name=>effectLabel(chain,name));
  return {synth,drums,master,total:Math.max(synth,drums)+master,
-  on:{synth:on(now.synth),drums:on(now.drums),master:MASTER_EFFECTS.filter(name=>now.master[name].enabled).map(name=>EFFECT_LABELS[name])}};
+  on:{synth:on(now.synth),drums:on(now.drums),master:on(now.master)}};
 }
 
 /** Synth chain, Drums chain and master stage for a setup case; null for 'current' without one. */

@@ -55,6 +55,7 @@ function oscNode(){
  node.frequency={setValueAtTime(value){node.frequency.value=value}};
  node.connect=target=>node.connections.push(target);
  node.start=()=>{node.started=true};
+ node.stop=()=>{node.started=false};
  return node;
 }
 
@@ -524,4 +525,86 @@ test('distortion: its curve is made again for a new Drive or voice, and kept thr
  assert.notDeepEqual(bus.shaper.curve,driven);
  bus.apply(fx({}));
  assert.deepEqual(bus.shaper.curve,metal,'back to the first settings, back to the first curve');
+});
+
+// Two of an effect in a chain (agents/fx-slot-picker-plan.md, P2).
+const WITH_DELAY_2=['distortion','delay2','delay','eq','compressor','limiter'];
+const delayOf=(timeMs,extra={})=>({enabled:true,sync:false,timeMs,feedback:0,mix:1,...extra});
+
+test('two delays in a chain are wired in order, each with its own time',()=>{
+ const bus=createMasterFxBus(fakeContext(),{connect(){}}),follows=(from,to)=>from.connections.includes(to);
+ assert.equal(bus.nodesOf('delay2'),undefined,'nothing is built for a copy that is not used');
+ bus.apply({order:WITH_DELAY_2,delay2:delayOf(250),delay:delayOf(375)});
+ const first=bus.nodesOf('delay2'),second=bus.nodesOf('delay');
+ assert.notEqual(first,second);
+ assert.ok(follows(bus.sum,first.delayIn)&&follows(first.delayOut,second.delayIn)&&follows(second.delayOut,bus.chainSum));
+ assert.equal(first.echo.delayTime.value,0.25);assert.equal(second.echo.delayTime.value,0.375);
+});
+
+test('an effect that leaves the chain is dropped, and is a new one when it returns: no old echoes, no LFO left running',()=>{
+ const bus=createMasterFxBus(fakeContext(),{connect(){}});
+ const phaser=bus.nodesOf('phaser');
+ bus.apply({order:WITH_DELAY_2,delay2:delayOf(250)});
+ const delay2=bus.nodesOf('delay2');
+ assert.equal(bus.nodesOf('phaser'),undefined);
+ assert.equal(phaser.lfo.started,false);
+ bus.apply({});
+ assert.equal(bus.nodesOf('delay2'),undefined);
+ assert.notEqual(bus.nodesOf('phaser'),phaser);
+ assert.equal(bus.lfo,bus.nodesOf('phaser').lfo,'the bus gives the new one');
+ bus.apply({order:WITH_DELAY_2,delay2:delayOf(250)});
+ assert.notEqual(bus.nodesOf('delay2'),delay2);
+});
+
+test('an effect that is replaced keeps sounding as it did until the dip is silent, then goes; back and forth in one dip keeps it',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const context=fakeContext(),make=context.createGain;
+ context.createGain=()=>{const node=make();node.gain.linearRampToValueAtTime=value=>{node.gain.value=value};return node};
+ const bus=createMasterFxBus(context,{connect(){}}),phaser={enabled:true,rate:3};
+ bus.apply({phaser});
+ const nodes=bus.nodesOf('phaser');
+ bus.apply({order:WITH_DELAY_2,phaser:{enabled:false,rate:1},delay2:delayOf(250)});
+ assert.equal(nodes.lfo.frequency.value,3,'not touched');
+ assert.equal(bus.nodesOf('phaser'),nodes);
+ assert.ok(bus.sum.connections.includes(nodes.modIn),'still wired');
+ bus.apply({phaser});
+ t.mock.timers.runAll();
+ assert.equal(bus.nodesOf('phaser'),nodes,'picked again in the dip: it stays');
+ assert.equal(bus.nodesOf('delay2'),undefined);
+ assert.equal(nodes.lfo.started,true);
+ bus.apply({order:WITH_DELAY_2,phaser,delay2:delayOf(250)});
+ t.mock.timers.runAll();
+ assert.equal(bus.nodesOf('phaser'),undefined);
+ assert.ok(bus.sum.connections.includes(bus.nodesOf('delay2').delayIn));
+});
+
+test('Listen goes to the EQ it names, and ends on the other',()=>{
+ const bus=createMasterFxBus(fakeContext(),{connect(){}});
+ bus.apply({order:['distortion','phaser','eq2','eq','compressor','limiter']});
+ const listening=()=>['eq','eq2'].map(name=>bus.nodesOf(name)?.listening()??null);
+ bus.setEqListen('mid','eq2');
+ assert.deepEqual(listening(),[null,'mid']);
+ bus.setEqListen('low');
+ assert.deepEqual(listening(),['low',null]);
+ bus.setEqListen('high','eq2');bus.setEqListen(null);
+ assert.deepEqual(listening(),[null,null],'none ends both');
+ bus.apply({});
+ bus.setEqListen('mid','eq2');
+ assert.deepEqual(listening(),[null,null],'an EQ that is not in the chain');
+});
+
+test('while the audio is not running a new order is wired at once: a fade on a clock that stands still would never end',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const context=fakeContext(),make=context.createGain;
+ context.createGain=()=>{const node=make();node.gain.linearRampToValueAtTime=value=>{node.gain.value=value};return node};
+ const bus=createMasterFxBus(context,{connect(){}}),wired=()=>bus.sum.connections.includes(bus.nodesOf('delay2')?.delayIn);
+ context.state='suspended';
+ bus.apply({order:WITH_DELAY_2,delay2:delayOf(250)});
+ assert.ok(wired());
+ bus.apply({});
+ context.state='running';
+ bus.apply({order:WITH_DELAY_2,delay2:delayOf(250)});
+ assert.ok(!wired(),'running: after the dip');
+ t.mock.timers.runAll();
+ assert.ok(wired());
 });
