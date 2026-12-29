@@ -72,15 +72,15 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [ ] Threaded render with shared memory: check it on the iPad at app.project6581.com (step 4 of the plan), then test the iPad app (step 5).
 - [x] While one page is open, the hidden pages' scopes and meters are no longer updated: in Chrome about 1,150 hidden changes a second became 10 to 19. The old interface's meters, which nothing could show, are gone, and an LFO no longer costs a search for its old sliders on every frame.
 - [x] Noise when nothing plays, with effects on (owner, iPad, 2026-12-28). Distortion raised the resting SID's last-digit flicker by 50 dB and more; an LFO on volume or resonance added a buzz, near full scale with every effect on. Once every release has ended, the Synth and Drums outputs now follow their resting level slowly (`StemRest` in `src/residfp-worklet.js`).
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-29).
 - [x] A Gate on the Distortion, Synth and Drums, as on guitar pedals (owner, 2026-12-28): GATE is its first fader, off at the bottom and by default. `src/fx-gate-worklet.js`; it is in the path only while it is on.
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-29).
 - [x] Exports on the iPad (owner, 2026-12-28): Export bank ended in "WebKitBlobResource", an error of Safari's. On an iPad or iPhone the JSON exports and the diagnostics download now open the share sheet, and the Download JSON link holds the file itself (`src/export-file.js`).
   - [ ] Checked on the iPad.
 - [x] All saved sounds in one file (owner, 2026-12-28): System preferences, Saved sounds, Export all and Import all take presets, kits, grooves, sequences and drafts to another address, browser or device. Device settings are not in the file (`src/all-sounds.js`).
   - [ ] Checked on the iPad, from the old address to app.project6581.com.
 - [x] The library pop-ups (presets, kits, sequences, grooves), Save as… and Send to support match the design system (owner, 2026-12-24 and 2026-12-28): sounds are lined rows, only real buttons look like buttons, and every button is at least 44 px high. Styles: `.ss-library` and `.ss-form-dialog` in `src/ui2/shell.css`; check: `scripts/library-popups-smoke.mjs`.
-  - [ ] Checked on the iPad.
+  - [x] Checked on the iPad (owner, 2026-12-29).
 - [ ] Stopping a WAV recording on the iPad: no drawing for about 2 s, and threaded render over messages missed 72 blocks, 0.19 s (owner's diagnostics, 2026-12-28).
   - [x] The app's share: it copied the recording sample by sample. In WebKit the page was held 192 ms after 100 s of recording, now 58 ms (`wavParts` in `src/wav-encoder.js`).
   - [ ] The rest is probably Safari's download prompt. The trace now has a `recording-saved` line that tells held code from held drawing (`src/recording-save-log.js`): read it in Edward's next bundle.
