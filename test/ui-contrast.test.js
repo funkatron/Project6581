@@ -38,29 +38,16 @@ function ratio(foreground,background){
 const samples=[
  ['recording status','#recordStatus','.statusbar'],
  ['download recording','#recordDownload','.statusbar'],
- ['preset dialog title','#presetDialog h2,#presetDialog h3','#presetDialog'],
  ['preferences hint','#preferencesDialog .preferences-hint','#preferencesDialog'],
- ['preset dialog descriptions','#presetDialog small,#presetDialog .preset-empty,#presetDialog .preset-item-category','.preset-group'],
- ['preset status','#presetStatus','#presetDialog'],
- ['preset export link','#presetExportLink:not([hidden])','#presetDialog'],
- ['kit dialog title','#drumKitDialog h2,#drumKitDialog h3','#drumKitDialog'],
- ['kit dialog descriptions','#drumKitDialog small,#drumKitDialog .preset-empty','.preset-group'],
- ['kit status','#drumKitStatus','#drumKitDialog'],
- ['kit export link','#drumKitExportLink:not([hidden])','#drumKitDialog'],
- ['groove dialog title','#drumGrooveDialog h2,#drumGrooveDialog h3','#drumGrooveDialog'],
- ['groove dialog descriptions','#drumGrooveDialog small,#drumGrooveDialog .preset-empty','.preset-group'],
- ['groove status','#drumGrooveStatus','#drumGrooveDialog'],
- ['groove export link','#drumGrooveExportLink:not([hidden])','#drumGrooveDialog'],
  ['highlighted black piano keys (root arp)','.key.black.arp-playing-root:not(.down)','.key.black.arp-playing-root:not(.down)'],
  ['highlighted black piano keys (game arp)','.key.black.arp-playing-game:not(.down)','.key.black.arp-playing-game:not(.down)'],
  ['modulated slider readout','label>.modulated-value','.panel,.keyboard-panel'],
  ['LFO legends','.lfo-controls legend','.lfo-controls'],
- ['normal buttons','button,select,.master-tempo input','button,select,.master-tempo input'],
- ['selected preset','.preset-item[aria-current="true"]','.preset-item[aria-current="true"]']
+ ['normal buttons','button,select,.master-tempo input','button,select,.master-tempo input']
 ];
 for(const [label,foregroundSelector,backgroundSelector] of samples){
  test('normal-size text contrast: '+label,()=>{
-  const color=(label.startsWith('highlighted black piano keys')||label==='normal buttons'||label==='selected preset')
+  const color=(label.startsWith('highlighted black piano keys')||label==='normal buttons')
    ?'#ffffff':property(foregroundSelector,'color');
   const background=property(backgroundSelector,'background');
   const actual=ratio(color,background);

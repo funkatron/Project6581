@@ -153,87 +153,20 @@ button,select,.master-tempo input{font-family:inherit}
 #recordDownload[hidden]{display:none!important}
 @media(max-width:520px){#recordStatus{max-width:35%}.record-format select{min-height:36px}}
 #presetOpen{min-height:38px;padding:6px 10px;gap:6px}
-#presetCurrent{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:140px}#gameSequenceDialog,
-#presetDialog,#drumKitDialog,#drumGrooveDialog,#preferencesDialog{width:min(760px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto;overscroll-behavior:contain}#gameSequenceDialog:not([open]),
-#presetDialog:not([open]),#drumKitDialog:not([open]),#drumGrooveDialog:not([open]),#preferencesDialog:not([open]){display:none}
+#presetCurrent{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:140px}
+#preferencesDialog{width:min(760px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto;overscroll-behavior:contain}
+#preferencesDialog:not([open]){display:none}
 #presetDialog .preset-item,#presetDialog input[type=search],#presetDialog input[type=text]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-#presetDialog h2,#presetDialog h3{color:#f3f5fa}
-#drumKitDialog h2,#drumKitDialog h3{color:#f3f5fa}#gameSequenceDialog h2,#gameSequenceDialog h3,
-#drumGrooveDialog h2,#drumGrooveDialog h3{color:#f3f5fa}
-#presetDialog small,#presetDialog .preset-empty,#presetDialog .preset-item-category{color:#c8d6e5}
-#drumKitDialog small,#drumKitDialog .preset-empty{color:#c8d6e5}#gameSequenceDialog small,#gameSequenceDialog .preset-empty,
-#drumGrooveDialog small,#drumGrooveDialog .preset-empty{color:#c8d6e5}
+#presetSaveName,#diagnosticsSendMessage,#diagnosticsSendReplyTo{-webkit-user-select:text;user-select:text}
 #preferencesDialog .preferences-hint{color:#c8d6e5}
-#presetDialog{background:#1b2736}
-#drumKitDialog{background:#1b2736}#gameSequenceDialog,
-#drumGrooveDialog{background:#1b2736}#gameSequenceDialog::backdrop,
-#presetDialog::backdrop,#drumKitDialog::backdrop,#drumGrooveDialog::backdrop,#preferencesDialog::backdrop{background:#090f18c9}
+#preferencesDialog::backdrop{background:#090f18c9}
 .preferences-hint{margin:4px 0 12px;font-size:12px;line-height:1.35}
 .preferences-grid{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .preferences-grid label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
 .preset-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .preset-dialog-header h2{margin:0;font-size:16px}
 .preset-dialog-header .help-trigger{margin-right:auto}
-.preset-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:0}
-.preset-group{min-width:0;border:1px solid #34455a;background:#162232;border-radius:9px;padding:10px}
-.preset-group h3{font-size:13px;margin:0 0 4px}
-.preset-group small{display:block;font-size:11px;margin-bottom:8px}
-.preset-list{display:flex;flex-direction:column;gap:4px;max-height:min(39dvh,330px);min-height:70px;overflow-y:auto;overscroll-behavior:contain}
-.preset-item{width:100%;min-height:40px;padding:8px 10px;text-align:left;border-radius:7px;white-space:normal;overflow-wrap:anywhere;font-size:12px}
-.preset-item[aria-current="true"]{border-color:#f3bd78;background:#80522e}
-.preset-item-category{display:block;color:#b6c2d2;font-size:10px;margin-top:2px}
-#presetDialog .preset-item[aria-current="true"] .preset-item-category{color:#f1f5f9}
-.preset-category-heading{position:sticky;top:0;z-index:1;padding:7px 8px 5px;margin-top:6px;background:#162232;border-bottom:1px solid #34455a;color:#f3bd78;font-size:11px;font-weight:700;letter-spacing:.03em}
-.preset-empty{font-size:11px;padding:8px;color:#b6c2d2}
-.draft-group{margin-top:10px}
-.draft-group-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-.draft-group-header h3{margin:0}
-.draft-list{max-height:min(24dvh,200px);min-height:48px}
-.draft-row{display:flex;gap:6px;align-items:stretch}
-.draft-row .preset-item{flex:1 1 auto;min-width:0}
-.draft-row .draft-save{flex:none;min-height:40px}
-.preset-actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
-.preset-actions button{min-height:40px;padding:7px 9px;font-size:12px}
-.preset-actions button:disabled{opacity:.48}
-#presetStatus{font-size:11px;color:#b6c2d2;display:block;line-height:1.4;margin:7px 0}
-#drumKitStatus{font-size:11px;color:#b6c2d2;display:block;line-height:1.4;margin:7px 0}#gameSequenceStatus,
-#drumGrooveStatus{font-size:11px;color:#b6c2d2;display:block;line-height:1.4;margin:7px 0}
-#presetSaveDialog,#diagnosticsSendDialog{width:min(420px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);margin:auto;padding:clamp(12px,2vw,20px);color:#f3f5fa;background:#1b2736;border:1px solid #52647d;border-radius:13px;box-shadow:0 20px 65px #0009;overflow-y:auto}
-#presetSaveDialog:not([open]),#diagnosticsSendDialog:not([open]){display:none}
-#presetSaveDialog::backdrop,#diagnosticsSendDialog::backdrop{background:#090f18c9}
-#presetSaveDialog h2,#diagnosticsSendDialog h2{color:#f3f5fa}
-.preset-save-form{display:flex;flex-direction:column;gap:10px}
-.preset-save-name{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:13px;font-weight:700}
-#diagnosticsSendMessage,#diagnosticsSendReplyTo{box-sizing:border-box;width:100%;min-height:40px;padding:6px 10px;font-size:15px;-webkit-user-select:text;user-select:text}
-#diagnosticsSendMessage{resize:vertical}
-.diagnostics-send-note{margin:0;font-size:12px;line-height:1.4;color:#b6c2d2}
-#diagnosticsSendStatus{font-size:12px;min-height:1.2em}
-#diagnosticsSendDialog .preset-actions{margin:0;justify-content:flex-end}
-#diagnosticsSendDialog .preset-actions button{min-height:44px;min-width:88px;font-size:13px}
-#presetSaveName{box-sizing:border-box;width:100%;min-height:40px;padding:6px 10px;font-size:15px;-webkit-user-select:text;user-select:text}
-#presetSaveDialog{width:min(560px,calc(100vw - 24px))}
-.preset-save-quick{display:flex;align-items:center;gap:4px;min-height:44px}
-#presetSavePartsTitle{margin-right:auto;font-size:13px;font-weight:700}
-#presetSaveDialog .preset-save-quick button{min-height:44px;padding:0 8px;border:0;border-radius:0;box-shadow:none;background:none;color:#f3bd78;font-size:12px;font-weight:600;text-decoration:underline}
-.preset-save-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.preset-save-part{position:relative;box-sizing:border-box;min-height:56px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:6px 12px;border:2px solid #52647d;border-radius:7px;background:#243449;color:#c8d6e5;font-size:13px;font-weight:600;line-height:1.25;cursor:pointer}
-#presetSaveDialog .preset-save-part small{font-size:11px;font-weight:400;color:inherit}
-.preset-save-part input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.preset-save-part:has(input:checked){border-color:#f3bd78;background:#80522e;color:#fff}
-.preset-save-part:has(input:focus-visible){outline:3px solid #9ad1ff;outline-offset:2px}
-.preset-save-part:has(input:disabled){opacity:.48;cursor:default}
-.preset-save-fixed{border-style:dashed;color:#aebccd;cursor:default}
-.preset-parts{float:right;display:flex;gap:3px;margin:1px 0 0 8px}
-.preset-part{padding:0 4px;border-radius:3px;background:#1b2736;color:#f3f5fa;font:700 9px/15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
-.preset-part.is-off{background:none;color:#e3e9f0;font-weight:400;box-shadow:inset 0 0 0 1px #aab4c0}
-@media(max-width:480px){.preset-save-grid{grid-template-columns:minmax(0,1fr)}}
-#presetSaveError{display:block;min-height:1.4em;font-size:12px;line-height:1.4;color:#ffb4a8}
-#presetSaveDialog .preset-actions{margin:0;justify-content:flex-end}
-#presetSaveDialog .preset-actions button{min-height:44px;min-width:88px;font-size:13px}
-#presetExportLink:not([hidden]){display:inline-block;color:#b8edda;font-size:12px;margin:4px 0}
-#drumKitExportLink:not([hidden]){display:inline-block;color:#b8edda;font-size:12px;margin:4px 0}#gameSequenceExportLink:not([hidden]),
-#drumGrooveExportLink:not([hidden]){display:inline-block;color:#b8edda;font-size:12px;margin:4px 0}
-@media(max-width:560px){.preset-columns{grid-template-columns:minmax(0,1fr)}.preset-list{max-height:26dvh}#presetCurrent{max-width:98px}}
+@media(max-width:560px){#presetCurrent{max-width:98px}}
 label>.base-value{color:#424b43;font-size:10px;text-align:right}
 label>.modulated-value{color:#236b58;font-size:10px;font-weight:700;text-align:right}
 label:has(.slider-stack){gap:4px}

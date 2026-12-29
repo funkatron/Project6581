@@ -266,6 +266,77 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 .ss-map-banner__btn:disabled{opacity:.5;cursor:default}
 #midiMapToggle[aria-pressed="true"]{background:var(--midi-map);color:var(--midi-map-ink)}
 
+/* Library pop-ups (presets, kits, sequences, grooves: .ss-library) and the two small forms
+   (Save as, Send to support: .ss-form-dialog): design-system sheets, like System preferences.
+   Sounds are lined rows; only real buttons look like buttons. Text and targets have a floor in px,
+   whatever the scale (--u). */
+:is(.ss-library,.ss-form-dialog){--lib-text:max(13.5px, calc(14 * var(--u)));--lib-small:max(11px, calc(12 * var(--u)));--lib-target:max(44px, calc(44 * var(--u)));--lib-band:max(28px, calc(26 * var(--u)));--lib-gap:calc(12 * var(--u));--lib-line:max(1px, calc(1 * var(--u)));--lib-row-line:rgba(87,80,74,.25);box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:auto;padding:calc(16 * var(--u));border:0;border-radius:calc(12 * var(--u));background:var(--panel);color:var(--ink);font:400 var(--lib-text)/1.4 var(--font-sans);box-shadow:0 calc(20 * var(--u)) calc(48 * var(--u)) rgba(0,0,0,.4);overflow-y:auto;overscroll-behavior:contain}
+.ss-library{width:max(760px, calc(800 * var(--u)))}
+.ss-form-dialog{width:max(420px, calc(440 * var(--u)))}
+#presetSaveDialog{width:max(560px, calc(580 * var(--u)))}
+:is(.ss-library,.ss-form-dialog)::backdrop{background:rgba(28,22,18,.5)}
+.ss-library .preset-dialog-header{position:sticky;top:calc(-16 * var(--u));z-index:2;margin:calc(-16 * var(--u)) calc(-16 * var(--u)) 0;padding:calc(12 * var(--u)) calc(16 * var(--u));background:var(--panel)}
+.ss-form-dialog .preset-dialog-header{margin:0}
+.ss-library button.ss-close{width:var(--lib-target);height:var(--lib-target)}
+:is(.ss-library,.ss-form-dialog) h2{margin:0;color:var(--ink);font:700 max(14px, calc(15 * var(--u)))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+.ss-library .preset-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--lib-gap)}
+.ss-library .preset-group{position:relative;min-width:0;padding:0 var(--lib-gap) var(--lib-gap);border:var(--lib-line) solid var(--rule)}
+.ss-library .draft-group{margin-top:var(--lib-gap)}
+.ss-library h3{display:flex;align-items:center;min-height:var(--lib-band);margin:0 calc(-1 * var(--lib-gap));padding:0 var(--lib-gap);background:var(--block);color:var(--block-ink);font:700 max(12px, calc(11 * var(--u)))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+.ss-library .preset-group small{display:flex;align-items:center;min-height:calc(36 * var(--u));padding-block:calc(4 * var(--u));color:var(--ink-muted);font-size:var(--lib-small);line-height:1.35}
+.ss-library .draft-group small{min-height:calc(var(--lib-target) + 16 * var(--u));padding-block:calc(8 * var(--u));padding-inline-end:max(130px, calc(130 * var(--u)))}
+.ss-library .draft-group-header button{position:absolute;inset-inline-end:var(--lib-gap);top:calc(var(--lib-band) + 8 * var(--u))}
+.ss-library .preset-list{display:flex;flex-direction:column;min-height:70px;max-height:min(36dvh, calc(372 * var(--u)));overflow-y:auto;overscroll-behavior:contain}
+.ss-library .draft-list{min-height:48px;max-height:min(24dvh, max(100px, calc(100 * var(--u))))}
+/* A row: name over category (or a draft's time) on the left, the part marks on the right. */
+.ss-library .preset-item{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;column-gap:calc(8 * var(--u));width:100%;min-height:max(46px, calc(48 * var(--u)));padding:calc(4 * var(--u)) max(10px, calc(10 * var(--u)));border:0;border-bottom:var(--lib-line) solid var(--lib-row-line);border-radius:0;background:none;color:var(--ink);box-shadow:none;font:700 var(--lib-text)/1.25 var(--font-sans);letter-spacing:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.ss-library .preset-item-category{grid-column:1;margin-top:calc(2 * var(--u));color:var(--ink-muted);font:500 var(--lib-small)/1.2 var(--font-sans)}
+.ss-library .preset-parts{grid-column:2;grid-row:1 / span 2;display:flex;gap:calc(3 * var(--u))}
+.ss-library .preset-part{box-sizing:border-box;min-width:max(23px, calc(27 * var(--u)));padding:0 calc(3 * var(--u));border-radius:var(--radius-1);background:var(--control);color:var(--control-ink);font:700 max(9.5px, calc(10 * var(--u)))/1.7 var(--font-mono);text-align:center}
+.ss-library .preset-part.is-off{background:none;color:var(--ink-muted);font-weight:500;box-shadow:inset 0 0 0 1px var(--tick)}
+.ss-library .preset-item:active{background:var(--panel-raised);color:var(--ink)}
+.ss-library .preset-item[aria-current="true"]{background:var(--control);color:var(--control-ink);box-shadow:inset calc(5 * var(--u)) 0 0 var(--accent)}
+.ss-library .preset-item[aria-current="true"] :is(.preset-item-category,.preset-part.is-off){color:var(--control-ink)}
+.ss-library .preset-item[aria-current="true"] .preset-part:not(.is-off){background:var(--control-ink);color:var(--control)}
+.ss-library .preset-category-heading{position:sticky;top:0;z-index:1;flex:none;padding:calc(6 * var(--u)) calc(2 * var(--u));border-bottom:var(--lib-line) solid var(--rule);background:var(--panel);color:var(--ink);font:700 var(--lib-small)/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+.ss-library .preset-empty{padding:calc(8 * var(--u)) 0;color:var(--ink-muted);font-size:var(--lib-text)}
+.ss-library .draft-row{flex:none;display:flex;align-items:center;gap:calc(8 * var(--u));border-bottom:var(--lib-line) solid var(--lib-row-line)}
+.ss-library .draft-row .preset-item{flex:1 1 auto;width:auto;min-width:0;border-bottom:0}
+:is(.ss-library,.ss-form-dialog) :is(.preset-actions button,.draft-save,.draft-group-header button){flex:none;min-height:var(--lib-target);padding:0 calc(12 * var(--u));border:var(--lib-line) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.18);font:700 var(--lib-text)/1.1 var(--font-sans);letter-spacing:0}
+:is(.ss-library,.ss-form-dialog) :is(.preset-actions button,.draft-save,.draft-group-header button):active{background:var(--control);color:var(--control-ink)}
+:is(.ss-library,.ss-form-dialog) button:disabled{opacity:.48}
+.ss-library .preset-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(92px, calc(100 * var(--u))),1fr));gap:calc(8 * var(--u));margin:var(--lib-gap) 0}
+.ss-library .preset-actions button{padding:0 calc(4 * var(--u))}
+.ss-library output{display:block;min-height:1.4em;padding:calc(8 * var(--u)) calc(12 * var(--u));border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);font:500 var(--lib-text)/1.4 var(--font-sans)}
+.ss-library output+a:not([hidden]){display:inline-flex;align-items:center;min-height:var(--lib-target);color:var(--ink);font:700 var(--lib-text)/1 var(--font-sans)}
+:is(.ss-library,.ss-form-dialog) :is(button,a,input,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.ss-library .preset-item:focus-visible{outline-offset:-2px}
+.ss-form-dialog .preset-save-form{display:flex;flex-direction:column;gap:var(--lib-gap)}
+.ss-form-dialog .preset-save-name{display:flex;flex-direction:column;align-items:stretch;gap:calc(4 * var(--u));color:var(--ink);font:700 var(--lib-text)/1.3 var(--font-sans)}
+/* 16 px: Safari zooms the page when a smaller field gets the focus. */
+.ss-form-dialog :is(input[type=text],input[type=email],textarea){box-sizing:border-box;width:100%;min-height:var(--lib-target);padding:calc(8 * var(--u)) calc(10 * var(--u));border:var(--lib-line) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);box-shadow:none;font:400 max(16px, calc(15 * var(--u)))/1.4 var(--font-sans)}
+.ss-form-dialog textarea{resize:vertical}
+.ss-form-dialog .preset-save-quick{display:flex;align-items:center;gap:calc(4 * var(--u));min-height:var(--lib-target)}
+#presetSavePartsTitle{margin-inline-end:auto;font-weight:700}
+.ss-form-dialog .preset-save-quick button{min-height:var(--lib-target);padding:0 calc(8 * var(--u));border:0;background:none;color:var(--ink);box-shadow:none;font:700 var(--lib-text)/1 var(--font-sans);text-decoration:underline;text-underline-offset:2px}
+.ss-form-dialog .preset-save-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(8 * var(--u))}
+/* A part to save is an LED button, as the switches in System preferences are: lit when it is saved. */
+.ss-form-dialog .preset-save-part{position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:calc(3 * var(--u));min-height:max(56px, calc(56 * var(--u)));padding:calc(6 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)) max(36px, calc(38 * var(--u)));border:var(--lib-line) solid var(--control-edge);border-radius:calc(4 * var(--u));background:var(--panel-raised);color:var(--ink);font:700 var(--lib-text)/1.25 var(--font-sans);cursor:pointer}
+.ss-form-dialog .preset-save-part::before{content:"";position:absolute;inset-inline-start:calc(12 * var(--u));top:50%;width:max(12px, calc(14 * var(--u)));height:max(12px, calc(14 * var(--u)));border-radius:50%;background:var(--led-off);transform:translateY(-50%)}
+.ss-form-dialog .preset-save-part:is(.preset-save-fixed,:has(input:checked))::before{background:var(--led-on);box-shadow:0 0 calc(8 * var(--u)) var(--led-on)}
+.ss-form-dialog .preset-save-part small{color:var(--ink-muted);font:500 var(--lib-small)/1.25 var(--font-sans)}
+.ss-form-dialog .preset-save-part input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ss-form-dialog .preset-save-part:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:1px}
+.ss-form-dialog .preset-save-part:has(input:disabled){opacity:.48;cursor:default}
+.ss-form-dialog .preset-save-fixed{border-style:dashed;background:none;cursor:default}
+.ss-form-dialog .diagnostics-send-note{margin:0;color:var(--ink-muted);font-size:var(--lib-text);line-height:1.4}
+.ss-form-dialog output{display:block;min-height:1.4em;color:var(--sid1-ink);font:700 var(--lib-text)/1.4 var(--font-sans)}
+.ss-form-dialog #diagnosticsSendStatus{color:var(--ink)}
+.ss-form-dialog .preset-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:calc(8 * var(--u))}
+.ss-form-dialog .preset-actions button{min-width:max(88px, calc(100 * var(--u)))}
+@media(max-width:560px){.ss-library .preset-columns{grid-template-columns:minmax(0,1fr)}.ss-library .preset-list{max-height:26dvh}}
+@media(max-width:480px){.ss-form-dialog .preset-save-grid{grid-template-columns:minmax(0,1fr)}}
+
 /* Status footer (status-footer.js): under the keyboard drawer, one line, 28 px. Messages left, live status right. */
 .ss-status-footer{display:flex;align-items:center;gap:var(--space-3);height:calc(28 * var(--u));min-height:0;padding:0 var(--space-3);border-top:1px solid var(--rule);background:var(--bar);color:var(--bar-ink);font:600 calc(12 * var(--u))/1 var(--font-sans);overflow:hidden;white-space:nowrap}
 .ss-status-footer__message{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -273,4 +344,3 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 .ss-status-footer__status>:empty,.ss-status-footer__status>[hidden]{display:none}
 .ss-status-footer a{color:var(--readout-ink)}
 .ss-status-footer #recordStatus{max-width:none;font-size:inherit;color:inherit}
-dialog:not(#preferencesDialog) .preset-dialog-header button.ss-close{border-color:color-mix(in srgb,currentColor 45%,transparent)}
