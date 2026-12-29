@@ -1,5 +1,5 @@
 import {SWEEP_FLANGER_BASE,SWEEP_PHASER_CENTER,compressorAudioParams,delayAudioParams,distortionAudioParams,distortionGateThreshold,distortionCurve,fxBypassed,limiterAudioParams,limiterCeilingCurve,phaserAudioParams,sweepScreamCurve,validateMasterFx} from './master-fx.js?v=__BUILD_ID__';
-import {fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
+import {FX_EFFECTS,fxSignalPath,validateFxOrder} from './fx-chains.js?v=__BUILD_ID__';
 import {EQ_SMOOTH_SECONDS,defaultFxEq,validateFxEq} from './fx-eq.js?v=__BUILD_ID__';
 import {shelfQBells} from './fx-eq-curve.js?v=__BUILD_ID__';
 
@@ -186,13 +186,17 @@ export function createEqProbe(context,synthBus,drumsBus,{smoothing=EQ_PROBE_SMOO
  };
 }
 
-/**
- * The distortion (`distIn` → `sum`), the phaser (`modIn` → `post`), the delay (`delayIn` →
- * `delayOut`) and the DC blocker (`chainSum` → `chainOut`), each on its own. The bus wires them
- * in the chain's order; nothing here runs until the bus connects it.
+/*
+ * The effects, one function each. A stage is {in, out, nodes, apply(settings, bpm)}: the bus wires
+ * the stages in the chain's order, and nothing in one runs until the bus connects it. `apply` takes
+ * that effect's own settings. Inside, an effect is fed only while it is on, so an idle one costs
+ * no processor time.
  */
-function createInsert(context,createGate){
+
+/** Distortion: dry beside gate → drive → shaper → scoop → presence → tone. */
+function createDistortionStage(context,createGate){
  const now0=context.currentTime||0;
+ const distIn=stereoGain(context);
  const distDry=stereoGain(context);
  const distWet=stereoGain(context);
  const drive=stereoGain(context);
@@ -216,23 +220,66 @@ function createInsert(context,createGate){
  const tone=stereoProcessor(context.createBiquadFilter());
  tone.type='lowpass';
  tone.Q.setValueAtTime(0.707,now0);
- // Each effect has an input node of its own, so the bus can wire the effects in any order.
- const distIn=stereoGain(context);
+ pre.connect(shaper);
+ shaper.connect(scoop);
+ scoop.connect(presence);
+ presence.connect(tone);
+ tone.connect(level);
+ level.connect(distWet);
+ // The Gate sits in front of both, only while it is in use: made the first time it is.
+ const feedDry=linkOutput(distIn,distDry),feedDrive=linkOutput(distIn,drive);
+ feedDry(true);feedDrive(true);
+ let gate=null,feedGate=null;
+ function applyGate(threshold,now){
+  const on=threshold!==null&&typeof createGate==='function';
+  if(on&&!gate){
+   gate=createGate();
+   gate.connect(distDry);gate.connect(drive);
+   feedGate=linkOutput(distIn,gate);
+  }
+  if(on)gate.parameters.get('threshold').setValueAtTime(threshold,now);
+  feedGate?.(on);
+  feedDry(!on);feedDrive(!on);
+ }
+ distDry.connect(sum);
+ distWet.connect(sum);
+ const feedDistortion=linkOutput(drive,pre);
+ let distortionOn=false,shapedFor={driveDb:null,voice:null};
+ function apply(settings){
+  const shaped=distortionAudioParams(settings);
+  const now=context.currentTime||0;
+  const distortionNext=settings.enabled===true;
+  feedDistortion(distortionNext);
+  applyGate(distortionGateThreshold(settings),now);
+  // Newly switched on, the oversampled shaper passes nothing for about 3 ms: the dry wire
+  // stays as it was that long, so there is no gap.
+  const distortionAt=distortionNext&&!distortionOn?now+DISTORTION_LATENCY_SECONDS:now;
+  distortionOn=distortionNext;
+  setGainAt(distDry.gain,shaped.dry,distortionAt,now);
+  setGainAt(distWet.gain,shaped.wet,distortionAt,now);
+  drive.gain.setValueAtTime(shaped.drive,now);
+  pre.gain.setValueAtTime(shaped.edge,now);
+  scoop.gain.setValueAtTime(shaped.scoop,now);
+  presence.gain.setValueAtTime(shaped.presence,now);
+  // Every edit of any effect comes through here, and the curve is 8193 points: it is made again only when it changes.
+  const {drive:driveDb,voice}=settings;
+  if(driveDb!==shapedFor.driveDb||voice!==shapedFor.voice){
+   shaper.curve=distortionCurve(driveDb,8193,voice);
+   shapedFor={driveDb,voice};
+  }
+  level.gain.setValueAtTime(shaped.level,now);
+  tone.frequency.setValueAtTime(shaped.tone,now);
+ }
+ return {in:distIn,out:sum,apply,nodes:{distIn,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone}};
+}
+
+/** Phaser and flanger, one unit: dry beside a swept filter or delay per channel, with feedback. */
+function createPhaserStage(context){
+ const now0=context.currentTime||0;
  const modIn=stereoGain(context);
- const delayIn=stereoGain(context);
- const delayOut=stereoGain(context);
  const modDry=stereoGain(context);
  const modWet=stereoGain(context);
  const post=stereoGain(context);
- const delayDry=stereoGain(context);
- const delayWet=stereoGain(context);
- const delaySend=stereoGain(context);
- const feedback=stereoGain(context);
- const echo=stereoProcessor(context.createDelay(4));
- const delayTone=stereoProcessor(context.createBiquadFilter());
- delayTone.type='lowpass';
- delayTone.frequency.setValueAtTime(4000,now0);
- delayTone.Q.setValueAtTime(0.7,now0);
  const splitter=context.createChannelSplitter(2);
  const merger=context.createChannelMerger(2);
  const lfo=context.createOscillator();
@@ -318,45 +365,6 @@ function createInsert(context,createGate){
  }
  const left=sweepChannel(0,phaseDepthL,flangeDepthL);
  const right=sweepChannel(1,phaseDepthR,flangeDepthR);
- // Last stop for offset from the clipper. 20 Hz leaves kicks alone and lets a latch drain.
- // A preference can switch it off (setDcBlock): then the chain ends with a plain wire.
- const chainSum=stereoGain(context);
- const chainLowCut=stereoProcessor(context.createBiquadFilter());
- chainLowCut.type='highpass';
- chainLowCut.frequency.setValueAtTime(20,now0);
- chainLowCut.Q.setValueAtTime(0.707,now0);
- const dcOn=stereoGain(context);
- const dcOff=stereoGain(context);
- dcOff.gain.setValueAtTime(0,now0);
- const chainOut=stereoGain(context);
- chainSum.connect(chainLowCut);
- chainLowCut.connect(dcOn);
- dcOn.connect(chainOut);
- chainSum.connect(dcOff);
- dcOff.connect(chainOut);
- pre.connect(shaper);
- shaper.connect(scoop);
- scoop.connect(presence);
- presence.connect(tone);
- tone.connect(level);
- level.connect(distWet);
- // The Gate sits in front of both, only while it is in use: made the first time it is.
- const feedDry=linkOutput(distIn,distDry),feedDrive=linkOutput(distIn,drive);
- feedDry(true);feedDrive(true);
- let gate=null,feedGate=null;
- function applyGate(threshold,now){
-  const on=threshold!==null&&typeof createGate==='function';
-  if(on&&!gate){
-   gate=createGate();
-   gate.connect(distDry);gate.connect(drive);
-   feedGate=linkOutput(distIn,gate);
-  }
-  if(on)gate.parameters.get('threshold').setValueAtTime(threshold,now);
-  feedGate?.(on);
-  feedDry(!on);feedDrive(!on);
- }
- distDry.connect(sum);
- distWet.connect(sum);
  modIn.connect(modDry);
  // The scream follows the dry sound. When the notes stop, this envelope closes
  // the loop so the feedback cannot keep singing on its own.
@@ -389,47 +397,12 @@ function createInsert(context,createGate){
  modDry.connect(post);
  merger.connect(modWet);
  modWet.connect(post);
- delayIn.connect(delayDry);
- delaySend.connect(echo);
- echo.connect(delayWet);
- echo.connect(delayTone);
- delayTone.connect(feedback);
- feedback.connect(echo);
- delayDry.connect(delayOut);
- delayWet.connect(delayOut);
- // Each effect is fed only while it is enabled, so an idle one costs no processor time.
- const feedDistortion=linkOutput(drive,pre);
  const feedSweepAudio=linkOutput(modIn,splitter),feedSweepEnvelope=linkOutput(modIn,envTap);
- const feedDelay=linkOutput(delayIn,delaySend);
- let distortionOn=false,shapedFor={driveDb:null,voice:null};
- function apply(block,bpm){
-  const shaped=distortionAudioParams(block.distortion);
-  const swept=phaserAudioParams(block.phaser);
-  const echoed=delayAudioParams(block.delay,bpm);
+ function apply(settings){
+  const swept=phaserAudioParams(settings);
   const now=context.currentTime||0;
-  const distortionNext=block.distortion.enabled===true,sweepNext=block.phaser.enabled===true,delayNext=block.delay.enabled===true;
-  feedDistortion(distortionNext);
-  applyGate(distortionGateThreshold(block.distortion),now);
+  const sweepNext=settings.enabled===true;
   feedSweepAudio(sweepNext);feedSweepEnvelope(sweepNext);
-  feedDelay(delayNext);
-  // Newly switched on, the oversampled shaper passes nothing for about 3 ms: the dry wire
-  // stays as it was that long, so there is no gap.
-  const distortionAt=distortionNext&&!distortionOn?now+DISTORTION_LATENCY_SECONDS:now;
-  distortionOn=distortionNext;
-  setGainAt(distDry.gain,shaped.dry,distortionAt,now);
-  setGainAt(distWet.gain,shaped.wet,distortionAt,now);
-  drive.gain.setValueAtTime(shaped.drive,now);
-  pre.gain.setValueAtTime(shaped.edge,now);
-  scoop.gain.setValueAtTime(shaped.scoop,now);
-  presence.gain.setValueAtTime(shaped.presence,now);
-  // Every edit of any effect comes through here, and the curve is 8193 points: it is made again only when it changes.
-  const {drive:driveDb,voice}=block.distortion;
-  if(driveDb!==shapedFor.driveDb||voice!==shapedFor.voice){
-   shaper.curve=distortionCurve(driveDb,8193,voice);
-   shapedFor={driveDb,voice};
-  }
-  level.gain.setValueAtTime(shaped.level,now);
-  tone.frequency.setValueAtTime(shaped.tone,now);
   modDry.gain.setValueAtTime(swept.dry,now);
   modWet.gain.setValueAtTime(swept.wet,now);
   left.phaserSend.gain.setValueAtTime(swept.phaser,now);
@@ -446,18 +419,76 @@ function createInsert(context,createGate){
   flangeDepthL.gain.setValueAtTime(swept.flangeDepth,now);
   flangeDepthR.gain.setValueAtTime(swept.flangeDepth,now);
   rightSign.gain.setValueAtTime(swept.rightSign,now);
+ }
+ return {
+  in:modIn,out:post,apply,
+  /** The LFO runs from the start, connected or not, until it is stopped here. */
+  dispose(){lfo.stop()},
+  nodes:{
+   modIn,modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
+   phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserFollowL:left.phaserFollow,phaserDcL:left.phaserDc,phaserStagesL:left.stages,
+   flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerDcL:left.flangerDc,flangerL:left.delay
+  }
+ };
+}
+
+/** Delay: dry beside an echo that feeds back through a low-pass. */
+function createDelayStage(context){
+ const now0=context.currentTime||0;
+ const delayIn=stereoGain(context);
+ const delayOut=stereoGain(context);
+ const delayDry=stereoGain(context);
+ const delayWet=stereoGain(context);
+ const delaySend=stereoGain(context);
+ const feedback=stereoGain(context);
+ const echo=stereoProcessor(context.createDelay(4));
+ const delayTone=stereoProcessor(context.createBiquadFilter());
+ delayTone.type='lowpass';
+ delayTone.frequency.setValueAtTime(4000,now0);
+ delayTone.Q.setValueAtTime(0.7,now0);
+ delayIn.connect(delayDry);
+ delaySend.connect(echo);
+ echo.connect(delayWet);
+ echo.connect(delayTone);
+ delayTone.connect(feedback);
+ feedback.connect(echo);
+ delayDry.connect(delayOut);
+ delayWet.connect(delayOut);
+ const feedDelay=linkOutput(delayIn,delaySend);
+ function apply(settings,bpm){
+  const echoed=delayAudioParams(settings,bpm);
+  const now=context.currentTime||0;
+  feedDelay(settings.enabled===true);
   delayDry.gain.setValueAtTime(echoed.dry,now);
   delayWet.gain.setValueAtTime(echoed.wet,now);
   delaySend.gain.setValueAtTime(echoed.send,now);
   feedback.gain.setValueAtTime(echoed.feedback,now);
   echo.delayTime.setValueAtTime(echoed.time,now);
  }
+ return {in:delayIn,out:delayOut,apply,nodes:{delayIn,delayOut,delayDry,delayWet,delaySend,feedback,echo}};
+}
+
+/** The chain's DC blocker. Not an effect: it has no settings, only setDcBlock(). */
+function createDcStage(context){
+ const now0=context.currentTime||0;
+ // Last stop for offset from the clipper. 20 Hz leaves kicks alone and lets a latch drain.
+ // A preference can switch it off (setDcBlock): then the chain ends with a plain wire.
+ const chainSum=stereoGain(context);
+ const chainLowCut=stereoProcessor(context.createBiquadFilter());
+ chainLowCut.type='highpass';
+ chainLowCut.frequency.setValueAtTime(20,now0);
+ chainLowCut.Q.setValueAtTime(0.707,now0);
+ const dcOn=stereoGain(context);
+ const dcOff=stereoGain(context);
+ dcOff.gain.setValueAtTime(0,now0);
+ const chainOut=stereoGain(context);
+ chainSum.connect(chainLowCut);
+ chainLowCut.connect(dcOn);
+ dcOn.connect(chainOut);
+ chainSum.connect(dcOff);
+ dcOff.connect(chainOut);
  return {
-  apply,distIn,modIn,delayIn,delayOut,distDry,distWet,drive,level,sum,shaper,pre,scoop,presence,tone,
-  modDry,modWet,post,lfo,rightSign,phaseDepthL,flangeDepthL,
-  phaserSendL:left.phaserSend,phaserFbL:left.phaserFb,phaserFollowL:left.phaserFollow,phaserDcL:left.phaserDc,phaserStagesL:left.stages,
-  flangerSendL:left.flangerSend,flangerFbL:left.flangerFb,flangerDcL:left.flangerDc,flangerL:left.delay,
-  delayDry,delayWet,delaySend,feedback,echo,chainOut,chainSum,dcBlock:chainLowCut,dcOn,dcOff,
+  in:chainSum,out:chainOut,nodes:{chainSum,chainOut,dcBlock:chainLowCut,dcOn,dcOff},
   /** DC blocker (20 Hz low cut) at the end of the chain: on by default, a preference. */
   setDcBlock(enabled){
    const now=context.currentTime||0;
@@ -468,53 +499,35 @@ function createInsert(context,createGate){
 }
 
 /**
- * A compressor (`compIn` → `limitIn`) and a limiter (`limitFeed` → `limitOut`: input gain → fast
- * compressor → hard clip at the ceiling); the caller wires one to the other. Each
- * is fed only while enabled: a DynamicsCompressor costs processor time whenever it has input,
- * also behind a silent wet gain. With both off, `compIn` to `limitOut` is a plain wire.
+ * When a dynamics stage is switched on its compressor starts from silence and passes nothing for its
+ * look-ahead, so the dry wire stays open that long; switching off is immediate.
  */
-function createDynamics(context){
+const dynamicsSwitchTime=(now,wasOn,on)=>on&&!wasOn?now+DYNAMICS_LOOKAHEAD_SECONDS:now;
+
+/**
+ * Compressor. Like the limiter it is fed only while enabled: a DynamicsCompressor costs processor
+ * time whenever it has input, also behind a silent wet gain. Off, it is a plain wire.
+ */
+function createCompressorStage(context){
  const compIn=stereoGain(context);
  const dry=stereoGain(context);
  const wet=stereoGain(context);
  const makeup=stereoGain(context);
  const compressor=stereoProcessor(context.createDynamicsCompressor());
  const limitIn=stereoGain(context);
- // The limiter's own input: `limitIn` is where the compressor ends.
- const limitFeed=stereoGain(context);
- const limitDry=stereoGain(context);
- const limitGain=stereoGain(context);
- const limiter=stereoProcessor(context.createDynamicsCompressor());
- const limitClip=context.createWaveShaper();
- limitClip.oversample='none';
- const limitWet=stereoGain(context);
- const limitOut=stereoGain(context);
  compIn.connect(dry);
  compressor.connect(makeup);
  makeup.connect(wet);
  dry.connect(limitIn);
  wet.connect(limitIn);
- limitFeed.connect(limitDry);
- limitGain.connect(limiter);
- limiter.connect(limitClip);
- limitClip.connect(limitWet);
- limitDry.connect(limitOut);
- limitWet.connect(limitOut);
  const feedCompressor=linkOutput(compIn,compressor);
- const feedLimiter=linkOutput(limitFeed,limitGain);
- let compressorOn=false,limiterOn=false;
- /**
-  * When a stage is switched on its compressor starts from silence and passes nothing for its
-  * look-ahead, so the dry wire stays open that long; switching off is immediate.
-  */
- const switchTime=(now,wasOn,on)=>on&&!wasOn?now+DYNAMICS_LOOKAHEAD_SECONDS:now;
- let lastCeiling=null;
- function apply(fx){
-  const params=compressorAudioParams(fx.compressor);
+ let compressorOn=false;
+ function apply(settings){
+  const params=compressorAudioParams(settings);
   const now=context.currentTime||0;
   const compressorNext=params.wet>0;
   if(compressorNext)feedCompressor(true);
-  const compressorAt=switchTime(now,compressorOn,compressorNext);
+  const compressorAt=dynamicsSwitchTime(now,compressorOn,compressorNext);
   setGainAt(dry.gain,params.dry,compressorAt,now);
   setGainAt(wet.gain,params.wet,compressorAt,now);
   if(!compressorNext)feedCompressor(false);
@@ -525,10 +538,38 @@ function createDynamics(context){
   compressor.attack.setValueAtTime(params.attack,now);
   compressor.release.setValueAtTime(params.release,now);
   makeup.gain.setValueAtTime(params.makeup,now);
-  const limit=limiterAudioParams(fx.limiter);
+ }
+ return {
+  in:compIn,out:limitIn,apply,nodes:{compIn,dry,wet,makeup,compressor,limitIn},
+  /** Gain reduction in dB (≤ 0), read at UI rate. */
+  reduction:()=>compressorOn?Number(compressor.reduction)||0:0
+ };
+}
+
+/** Limiter: input gain → fast compressor → hard clip at the ceiling. Off, it is a plain wire. */
+function createLimiterStage(context){
+ const limitFeed=stereoGain(context);
+ const limitDry=stereoGain(context);
+ const limitGain=stereoGain(context);
+ const limiter=stereoProcessor(context.createDynamicsCompressor());
+ const limitClip=context.createWaveShaper();
+ limitClip.oversample='none';
+ const limitWet=stereoGain(context);
+ const limitOut=stereoGain(context);
+ limitFeed.connect(limitDry);
+ limitGain.connect(limiter);
+ limiter.connect(limitClip);
+ limitClip.connect(limitWet);
+ limitDry.connect(limitOut);
+ limitWet.connect(limitOut);
+ const feedLimiter=linkOutput(limitFeed,limitGain);
+ let limiterOn=false,lastCeiling=null;
+ function apply(settings){
+  const limit=limiterAudioParams(settings);
+  const now=context.currentTime||0;
   const limiterNext=limit.wet>0;
   if(limiterNext)feedLimiter(true);
-  const limiterAt=switchTime(now,limiterOn,limiterNext);
+  const limiterAt=dynamicsSwitchTime(now,limiterOn,limiterNext);
   setGainAt(limitDry.gain,limit.dry,limiterAt,now);
   setGainAt(limitWet.gain,limit.wet,limiterAt,now);
   if(!limiterNext)feedLimiter(false);
@@ -545,10 +586,16 @@ function createDynamics(context){
   }
  }
  return {
-  apply,compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,
-  /** Gain reduction in dB (≤ 0) for the compressor and the limiter, read at UI rate. */
-  reduction:()=>({compressor:compressorOn?Number(compressor.reduction)||0:0,limiter:limiterOn?Number(limiter.reduction)||0:0})
+  in:limitFeed,out:limitOut,apply,nodes:{limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut},
+  /** Gain reduction in dB (≤ 0), read at UI rate. */
+  reduction:()=>limiterOn?Number(limiter.reduction)||0:0
  };
+}
+
+/** The EQ in the shape of the other stages. Its `apply` checks the settings itself. */
+function createEqEffectStage(context){
+ const eq=createEqStage(context);
+ return {in:eq.input,out:eq.output,nodes:eq,apply:eq.apply};
 }
 
 /**
@@ -556,19 +603,21 @@ function createDynamics(context){
  * `apply({compressor, limiter})`; `setSkipped(true)` makes it a plain wire at gain 1 (split outputs).
  */
 export function createMasterStage(context){
- const dynamics=createDynamics(context);
+ const compressor=createCompressorStage(context),limiter=createLimiterStage(context);
  const off=validateMasterFx(null);
  let last=off,skipped=false;
  let gain=1;
- dynamics.limitIn.connect(dynamics.limitFeed);
+ compressor.out.connect(limiter.in);
  const run=()=>{
-  dynamics.apply(skipped?off:last);
-  dynamics.limitOut.gain.setValueAtTime(skipped?1:gain,context.currentTime||0);
+  const fx=skipped?off:last;
+  compressor.apply(fx.compressor);
+  limiter.apply(fx.limiter);
+  limiter.out.gain.setValueAtTime(skipped?1:gain,context.currentTime||0);
  };
  run();
  return {
-  input:dynamics.compIn,output:dynamics.limitOut,compressor:dynamics.compressor,limiter:dynamics.limiter,
-  limitIn:dynamics.limitIn,
+  input:compressor.in,output:limiter.out,compressor:compressor.nodes.compressor,limiter:limiter.nodes.limiter,
+  limitIn:compressor.out,
   apply(stage){
    const fx=validateMasterFx({compressor:stage?.compressor,limiter:stage?.limiter});
    last={compressor:fx.compressor,limiter:fx.limiter};
@@ -577,7 +626,7 @@ export function createMasterStage(context){
   setSkipped(next){skipped=next===true;run()},
   /** Output gain (level and mute); 1 while skipped. */
   setGain(next){gain=next;run()},
-  reduction:()=>dynamics.reduction()
+  reduction:()=>({compressor:compressor.reduction(),limiter:limiter.reduction()})
  };
 }
 
@@ -612,7 +661,6 @@ export function fxInputRouting(input,stemsAvailable,only=null){
  * The caller connects `output` to the speakers and the stem inputs when they exist.
  */
 export function createMasterFxBus(context,source,{createGate=null}={}){
- const both=createInsert(context,createGate);
  const chainIn=stereoGain(context);
  const mixChain=stereoGain(context);
  const mixDry=stereoGain(context);
@@ -623,14 +671,10 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
  const drumsChain=stereoGain(context);
  const drumsDry=stereoGain(context);
  const output=stereoGain(context);
- const dynamics=createDynamics(context);
- const eq=createEqStage(context);
- const {compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut}=dynamics;
- // Where each effect starts and ends. The DC blocker ('dc') follows the last of the distortion,
- // phaser and delay, wherever the order puts them.
+ // The DC blocker ('dc') follows the last of the distortion, phaser and delay, wherever the order puts them.
  const stages={
-  distortion:{in:both.distIn,out:both.sum},phaser:{in:both.modIn,out:both.post},delay:{in:both.delayIn,out:both.delayOut},
-  dc:{in:both.chainSum,out:both.chainOut},eq:{in:eq.input,out:eq.output},compressor:{in:compIn,out:limitIn},limiter:{in:limitFeed,out:limitOut}
+  distortion:createDistortionStage(context,createGate),phaser:createPhaserStage(context),delay:createDelayStage(context),
+  dc:createDcStage(context),eq:createEqEffectStage(context),compressor:createCompressorStage(context),limiter:createLimiterStage(context)
  };
  // The end of the chain: the last effect feeds it only while the chain is in use, so an unused
  // chain does not run. Its gain dips while the effects are rewired.
@@ -712,7 +756,7 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
   const now=context.currentTime||0;
   const route=fxInputRouting(fx.input,stemsAvailable,only);
   setOrder(validateFxOrder(settings?.order));
-  both.apply(fx,bpm);
+  for(const name of FX_EFFECTS)stages[name].apply(name==='eq'?settings?.eq:fx[name],bpm);
   joinChain(route.chain);
   mixChain.gain.setValueAtTime(route.mixChain,now);
   mixDry.gain.setValueAtTime(route.mixDry,now);
@@ -720,8 +764,6 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
   keysDry.gain.setValueAtTime(route.keysDry,now);
   drumsChain.gain.setValueAtTime(route.drumsChain,now);
   drumsDry.gain.setValueAtTime(route.drumsDry,now);
-  dynamics.apply(fx);
-  eq.apply(settings?.eq);
  }
  function setStemsAvailable(available){
   const next=available===true;
@@ -745,23 +787,15 @@ export function createMasterFxBus(context,source,{createGate=null}={}){
   else time.setValueAtTime(next,now);
  }
  return {
-  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,eq,setEqListen:band=>eq.listen(band),setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
+  output,end,toOutput,align,setAlignDelay,order:()=>[...order],apply,eq:stages.eq.nodes,setEqListen:band=>stages.eq.nodes.listen(band),setStemsAvailable,setOnly,keysInput,drumsInput,chainIn,mixChain,mixDry,keysChain,keysDry,drumsChain,drumsDry,
   bypassed:()=>fxBypassed(validateMasterFx(lastSettings)),
-  compIn,dry,wet,makeup,compressor,limitIn,limitFeed,limitDry,limitGain,limiter,limitClip,limitWet,limitOut,chainOut:both.chainOut,
-  distIn:both.distIn,modIn:both.modIn,delayIn:both.delayIn,delayOut:both.delayOut,
-  chainSum:both.chainSum,dcBlock:both.dcBlock,dcOn:both.dcOn,dcOff:both.dcOff,setDcBlock:enabled=>{
-   both.setDcBlock(enabled);
+  ...stages.distortion.nodes,...stages.phaser.nodes,...stages.delay.nodes,...stages.dc.nodes,...stages.compressor.nodes,...stages.limiter.nodes,
+  setDcBlock:enabled=>{
+   stages.dc.setDcBlock(enabled);
    const now=context.currentTime||0;
    dryDcOn.gain.setValueAtTime(enabled===false?0:1,now);
    dryDcOff.gain.setValueAtTime(enabled===false?1:0,now);
   },dryIn,dryLowCut,dryDcOn,dryDcOff,
-  reduction:()=>dynamics.reduction(),
-  distDry:both.distDry,distWet:both.distWet,drive:both.drive,level:both.level,sum:both.sum,
-  shaper:both.shaper,pre:both.pre,scoop:both.scoop,presence:both.presence,tone:both.tone,
-  modDry:both.modDry,modWet:both.modWet,post:both.post,lfo:both.lfo,rightSign:both.rightSign,
-  phaseDepthL:both.phaseDepthL,flangeDepthL:both.flangeDepthL,
-  phaserSendL:both.phaserSendL,phaserFbL:both.phaserFbL,phaserFollowL:both.phaserFollowL,phaserDcL:both.phaserDcL,phaserStagesL:both.phaserStagesL,
-  flangerSendL:both.flangerSendL,flangerFbL:both.flangerFbL,flangerDcL:both.flangerDcL,flangerL:both.flangerL,
-  delayDry:both.delayDry,delayWet:both.delayWet,delaySend:both.delaySend,feedback:both.feedback,echo:both.echo
+  reduction:()=>({compressor:stages.compressor.reduction(),limiter:stages.limiter.reduction()})
  };
 }
