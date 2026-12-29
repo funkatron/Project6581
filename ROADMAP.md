@@ -298,7 +298,7 @@ The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just b
 
 - [ ] **Introduce the app:** what SID Studio is, screenshots of SYNTH, SEQ, DRUMS and FX, what it runs on (iPad Safari, desktop Chrome), and a clear **Open the studio** link.
 - [ ] **Sounds and demos:** listening samples of factory sounds and drum kits, plus short demo clips of playing. Reuse the recordings in [docs/listening-samples](docs/listening-samples) and [factory-audition-recordings.md](docs/factory-audition-recordings.md) where they fit.
-- [x] Plan written: [agents/project6581-site-plan.md](agents/project6581-site-plan.md) (2026-12-20). It follows the shared [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md), with the product intake answered: the site uses the name Project6581, the web app is free, and paid apps are "coming soon" with no price.
+- [x] Plan written: [project6581-site-plan.md](https://github.com/meadestreet/project6581-site/blob/main/agents/project6581-site-plan.md) (2026-12-20), now kept in the site repository. It follows the shared [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md), with the product intake answered: the site uses the name Project6581, the web app is free, and paid apps are "coming soon" with no price.
 
 **Completion checks:** project6581.com is live on Cloudflare, links to the live app, and has working sound samples on iPad Safari and desktop browsers.
 
