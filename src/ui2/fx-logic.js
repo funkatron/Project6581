@@ -1,5 +1,6 @@
 // UI v2 FX page (plan X4b, option D): the chains, and the sections of an effect chain. No DOM.
-import {FX_EFFECT_LATENCY_MS} from '../fx-chains.js?v=__BUILD_ID__';
+import {FX_EFFECT_LATENCY_MS,FX_SLOT_NAMES,fxEffectOf} from '../fx-chains.js?v=__BUILD_ID__';
+import {fxCopyId} from '../fx-chains-dom.js?v=__BUILD_ID__';
 import {DISTORTION_GATE_OFF_DB} from '../master-fx.js?v=__BUILD_ID__';
 
 const led=(id,label,name)=>({kind:'led',id,label,name});
@@ -28,8 +29,8 @@ export const FX_EQ_SECTION=Object.freeze({key:'eq',title:'EQ',short:'EQ',spoken:
   {id:'EqHighQ',label:'High Q',band:'high',curve:'log'}]});
 
 /**
- * One section per effect. Control ids are what follows the chain's prefix; `format` names the
- * text function in master-fx-format.js. The compressor and the limiter have a Reduction value
+ * One section per effect; fxSectionFor() gives them, and those of the second copies. Control ids are
+ * what follows the chain's prefix. The compressor and the limiter have a Reduction value
  * (fx-levels.js). The faders are the same width in every section of a band.
  */
 export const FX_SECTIONS=Object.freeze([
@@ -55,14 +56,34 @@ export const FX_SECTIONS=Object.freeze([
 /** The page's one level meter: after the master limiter (Edward, 2026-12-26: the others cost too much to draw). */
 export const fxHasMeter=(chain,section)=>chain.key==='master'&&section.key==='limiter';
 
+const SECTIONS=Object.freeze(Object.fromEntries(FX_SLOT_NAMES.map(name=>[name,sectionOf(name)])));
+function sectionOf(name){
+ const effect=fxEffectOf(name),base=FX_SECTIONS.find(section=>section.key===effect),copy=name!==effect;
+ const second=text=>copy?text+' 2':text;
+ // The names of the controls start with the effect: "delay rate" → "delay 2 rate".
+ const itemOf=item=>({...item,...item.id&&{id:fxCopyId(item.id,name),format:item.id},...item.name&&{name:second(effect)+item.name.slice(effect.length)}});
+ return Object.freeze({...base,key:name,effect,title:second(base.title),short:second(base.short),spoken:second(fxSpokenTitle(base)),
+  ...base.heading&&{heading:second(base.heading)},enabledId:fxCopyId(base.enabledId,name),
+  top:base.top.map(itemOf),faders:base.faders.map(itemOf),...base.advanced&&{advanced:base.advanced.map(itemOf)}});
+}
+/**
+ * The section of a name in a chain's order: an effect's, or for a second copy ('delay2') the same with
+ * the copy's control ids and names. `effect` is the effect it is; `format` on each control is the
+ * first copy's id, which names its value text in master-fx-format.js.
+ */
+export function fxSectionFor(name){return SECTIONS[name]}
+
 /** The sections of one chain, in the order given (the chain's effect order). */
 export function fxChainSections(chain,order=chain.effects){
- return order.filter(key=>chain.effects.includes(key)).map(key=>FX_SECTIONS.find(section=>section.key===key));
+ return order.filter(key=>chain.effects.includes(fxEffectOf(key))).map(fxSectionFor);
 }
 
-/** The delay the switched-on effects add, as text: "0 ms", "8.8 ms". `enabled` maps effect → on. */
-export function fxDelayText(chain,enabled){
- const ms=chain.effects.reduce((total,key)=>total+(enabled[key]?FX_EFFECT_LATENCY_MS[key]:0),0);
+/**
+ * The delay the switched-on effects add, as text: "0 ms", "8.8 ms". `enabled` maps name → on; only the
+ * names in `order` count.
+ */
+export function fxDelayText(chain,enabled,order=chain.effects){
+ const ms=order.reduce((total,name)=>total+(enabled[name]?FX_EFFECT_LATENCY_MS[fxEffectOf(name)]:0),0);
  return (Math.round(ms*10)/10)+' ms';
 }
 

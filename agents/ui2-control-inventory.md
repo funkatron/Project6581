@@ -327,6 +327,8 @@ Every v2 page must adopt each control listed for it (see `agents/ui2-architectur
 | #fxEqHighFreq | range | Synth EQ high frequency (as above) |  | 1500–16000 step 100 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
 | #fxEqHighQ | range | Synth EQ high Q (as above; 2026-12-25) |  | 0.3–2 step 0.1 |  | fx-eq-view.test.js, ui2-fx.test.js | fx-chains-dom.js, index.html |
 
+Second copies of the effects (slot picker, 2026-12-29): every control of the six effects in the Synth and Drums chains has a second one, cloned at start by `ensureFxCopies()` (`src/fx-chains-dom.js`), with a 2 after the effect's name in its id: `#fxDelay2Time`, `#fxDrumsEq2MidFreq`. The chevrons in the two lanes (`button.ss-fx-chev`, named "Synth slot 2, Phaser: choose the effect") are made by `src/ui2/page-fx.js` and have no id. The boxes of effects that are out of their chain wait, with their controls, in `#fxParked`.
+
 The EQ rows were added by hand on 2026-12-24 (EQ plan E4) and 2026-12-25. The ADV button in each EQ header (EQ plan E6) is made by `src/ui2/fx-eq-view.js` and has no id. So are the six Listen buttons of each EQ (EQ plan E9): LOW, MID and HIGH above the gain faders, and the same three in the ADV pop-up (`button.ss-eq__band`, `data-band`, `aria-pressed`). So are the pop-up's three Gain faders (2026-12-25): twins of `#fxEqLowGain`, `#fxEqMidGain` and `#fxEqHighGain` without an id. The Drums chain has the same ten as `#fxDrumsEq…`. This file was generated before the two chains existed and needs a full rerun of the script.
 
 ## Keyboard drawer (#keyboardPanel)

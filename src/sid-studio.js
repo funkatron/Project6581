@@ -2531,7 +2531,7 @@ async function startSid({gesture=false}={}){
     syncWorkletMirror();
     sidKeys=0;modulation=lfoModule;updateSidLed();
     if(typeof audio.setFxChains==='function')sendFxToAudio(audio);
-    setEqEngine({createProbe:options=>audio.createEqProbe(options),setListen:(chain,band)=>audio.setEqListen?.(chain,band)});
+    setEqEngine({createProbe:options=>audio.createEqProbe(options),setListen:(chain,band,name)=>audio.setEqListen?.(chain,band,name)});
     audio.setDcBlock?.(fxDcBlock.enabled);
     outputLayout.apply();
     audio.setFxAlign?.(fxAlign.enabled);

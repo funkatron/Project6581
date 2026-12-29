@@ -86,6 +86,18 @@ test('a mapped slider follows with pickup; a mapped button clicks once per press
  assert.equal(clicks,3);
 });
 
+test('a control mapped to an effect that is out of the chain does nothing until the effect is back',()=>{
+ let parked=true;
+ const slider={id:'fxDelay2Time',type:'range',closest:selector=>selector==='#fxParked'&&parked?{}:null};
+ const doc={getElementById:id=>id===slider.id?slider:null},moves=[],last=new Map();
+ const turn=value=>applyMapping({channel:1,cc:20,key:'#fxDelay2Time',kind:'slider'},value,{doc,last,knobs:{moveSlider(key,control,to){moves.push(to);return 'moving'}}});
+ assert.equal(turn(40),'missing');
+ assert.deepEqual(moves,[]);
+ parked=false;
+ assert.equal(turn(50),'moving');
+ assert.deepEqual(moves,[50]);
+});
+
 test('mappings are saved per controller and bad entries are dropped',()=>{
  assert.deepEqual(normalizeMidiMappings([
   {channel:1,cc:74,key:'@A',kind:'slider',label:'A'},

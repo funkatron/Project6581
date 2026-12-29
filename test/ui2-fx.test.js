@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSpokenTitle,fxHasMeter} from '../src/ui2/fx-logic.js';
+import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSectionFor,fxSpokenTitle,fxHasMeter} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
 import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,ensureFxCopies,fxControlIds,fxCopyId,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
@@ -83,6 +83,29 @@ test('delay text: the sum of what the switched-on effects add',()=>{
  assert.equal(ms(fxDelayText(synth,{distortion:true,compressor:true})),FX_EFFECT_LATENCY_MS.distortion+FX_EFFECT_LATENCY_MS.compressor);
  assert.equal(ms(fxDelayText(master,{distortion:true,limiter:true})),FX_EFFECT_LATENCY_MS.limiter,'an effect the stage lacks adds nothing');
  assert.equal(ms(fxDelayText(synth,{eq:true})),0,'the EQ adds none');
+});
+
+test('delay text goes by the chain\'s order: a copy counts, a replaced effect does not',()=>{
+ const synth=FX_CHAINS[0],ms=FX_EFFECT_LATENCY_MS,order=['distortion','distortion2','delay','eq','compressor2','compressor'];
+ const on=Object.fromEntries([...FX_EFFECTS,...FX_COPIES].map(name=>[name,true]));
+ assert.equal(Number.parseFloat(fxDelayText(synth,on,order)),2*ms.distortion+2*ms.compressor);
+ assert.equal(Number.parseFloat(fxDelayText(synth,{...on,compressor2:false},order)),2*ms.distortion+ms.compressor);
+});
+
+test('fxSectionFor: a copy has the same controls under its own ids, names and the base\'s value text',()=>{
+ const $=fakeDom(),items=spec=>[...spec.top,...spec.faders,...spec.advanced??[]].filter(item=>item.id);
+ const keyless=({id,name,...item})=>item;
+ for(const [i,effect] of FX_EFFECTS.entries()){
+  const base=fxSectionFor(effect),copy=fxSectionFor(FX_COPIES[i]);
+  assert.deepEqual([base.key,base.effect,copy.key,copy.effect],[effect,effect,FX_COPIES[i],effect]);
+  assert.equal(copy.enabledId,fxCopyId(base.enabledId,copy.key));
+  assert.deepEqual(items(copy).map(item=>item.id),items(base).map(item=>fxCopyId(item.id,copy.key)));
+  assert.deepEqual(items(copy).map(keyless),items(base).map(keyless),effect+': label, range, curve and value text are the base\'s');
+  for(const chain of ['fx','fxDrums'])for(const id of [copy.enabledId,...items(copy).map(item=>item.id)])assert.ok($(chain+id),chain+id+' exists');
+  for(const f of copy.faders)assert.equal(typeof MASTER_FX_RANGE_FORMATS['fx'+f.format],'function',f.id+' has value text');
+  const said=spec=>[spec.title,spec.short,fxSpokenTitle(spec),...spec.top.map(item=>item.name)];
+  said(copy).forEach((text,at)=>assert.notEqual(text,said(base)[at],effect+': the two are told apart'));
+ }
 });
 
 test('compact value text is shorter and keeps the number',()=>{
