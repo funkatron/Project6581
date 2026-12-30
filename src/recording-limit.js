@@ -10,3 +10,12 @@ export function recordTimeLeft(elapsedMs,limitSeconds=RECORD_LIMIT_SECONDS){
  const left=Math.max(0,Math.ceil(limitSeconds-Math.max(0,elapsedMs)/1000));
  return Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
 }
+
+const CLOCK_MS=250;
+/** Calls `show` with the time left, at once and then as it runs down. Returns the function that stops it. */
+export function startRecordClock(show){
+ const startedAt=performance.now(),tick=()=>show(recordTimeLeft(performance.now()-startedAt));
+ tick();
+ const timer=setInterval(tick,CLOCK_MS);
+ return ()=>clearInterval(timer);
+}

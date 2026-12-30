@@ -13,7 +13,7 @@ import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-tr
 import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS,SYNCED_DIVISION_OPTIONS,LFO_TARGETS} from "./lfo-modulation.js?v=__BUILD_ID__";
 import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,AFTERTOUCH_WORKLET_TARGETS,AFTERTOUCH_PITCH_TARGETS} from "./aftertouch.js?v=__BUILD_ID__";
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
-import {RECORD_LIMIT_SECONDS,recordTimeLeft} from "./recording-limit.js?v=__BUILD_ID__";
+import {RECORD_LIMIT_SECONDS,startRecordClock} from "./recording-limit.js?v=__BUILD_ID__";
 import {startRecordingSaveLog} from "./recording-save-log.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
@@ -227,7 +227,7 @@ const PAGE_AFTERTOUCH_TARGETS=AFTERTOUCH_TARGETS.filter(target=>!AFTERTOUCH_WORK
 let midiPadSequencer=null;
 // Launchkey Drum-layout pads in DAW mode: lane colours, a white blink on every hit.
 let midiDrumPadLights=null;
-let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,recordClock=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
+let sidController=null,sidAudio=null,sidContext=null,sidStarting=false;let sidKeys=0;let modulation=null;let lfoStarted=performance.now();let sidRecorder=null,recordTimer=null,stopRecordClock=null,recordBusy=false,recordDownloadUrl=null,activeSidModel=null;
 const {updateAudioTimingReport,renderAudioTimingReport}=mountAudioTimingPanel({
  $,sidEventLog,audioTiming,sidStartupLog,
  getSidAudio:()=>sidAudio,getSidContext:()=>sidContext,
@@ -2635,16 +2635,12 @@ async function ensureSidModel(model){
   if(!sidAudio||activeSidModel!==model)
     throw new Error('Unable to start the '+model+' SID engine.');
 }
-/** The Rec button while recording: a stop sign and the time left. */
-function showRecordTimeLeft(startedAt){
- $('recordToggle').textContent='■ '+recordTimeLeft(performance.now()-startedAt);
-}
 async function stopAndSaveRecording({atLimit=false}={}){
  if(!sidRecorder?.recording||recordBusy)return;
  recordBusy=true;
  $('recordToggle').disabled=true;
  if(recordTimer!==null){clearTimeout(recordTimer);recordTimer=null}
- if(recordClock!==null){clearInterval(recordClock);recordClock=null}
+ stopRecordClock?.();stopRecordClock=null;
  const saveLog=startRecordingSaveLog({trace:traceStudio}),saved={};
  try{
   $('recordStatus').textContent='Finalizing recording…';
@@ -2680,9 +2676,7 @@ $('recordToggle').addEventListener('click',async()=>{
   $('recordStatus').textContent='Recording '+format.toUpperCase()+' · stops by itself after '+RECORD_LIMIT_SECONDS/60+' minutes';
   $('recordToggle').dataset.recording='true';
   $('recordToggle').setAttribute('aria-label','Stop and save recording');
-  const startedAt=performance.now();
-  showRecordTimeLeft(startedAt);
-  recordClock=setInterval(()=>showRecordTimeLeft(startedAt),250);
+  stopRecordClock=startRecordClock(left=>{$('recordToggle').textContent='■ '+left});
   // Bound memory on iPad. This timer is for ending capture, not musical events.
   recordTimer=setTimeout(()=>{void stopAndSaveRecording({atLimit:true})},RECORD_LIMIT_SECONDS*1000);
  }catch(error){
