@@ -353,7 +353,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         this.recordLength=0;
         this.recording=data.type==='record-start';
         this.monitorRecording=true;this.recordFrames=0;
-        this.recordMaxFrames=Math.floor(sampleRate*180);
+        this.recordMaxFrames=Math.floor(sampleRate*data.maxSeconds);
         this.port.postMessage({type:'record-started'});
       }else if(data?.type==='record-stop'||data?.type==='record-monitor-stop'){
         this.recording=false;this.monitorRecording=false;this.flushRecording();

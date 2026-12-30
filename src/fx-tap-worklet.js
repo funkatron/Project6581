@@ -9,13 +9,14 @@ class FxTapProcessor extends AudioWorkletProcessor{
   this.recordSamples=new Int16Array(4096);
   this.recordLength=0;
   this.recordFrames=0;
-  this.recordMaxFrames=Math.floor(sampleRate*180);
+  this.recordMaxFrames=0;
   this.port.onmessage=event=>{
    const type=event.data?.type;
    if(type==='record-start'){
     this.recording=true;
     this.recordFrames=0;
     this.recordLength=0;
+    this.recordMaxFrames=Math.floor(sampleRate*event.data.maxSeconds);
    }else if(type==='record-stop'){
     this.recording=false;
     this.flush();

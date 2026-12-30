@@ -5,6 +5,7 @@ import {createSidWriteBatcher} from './sid-write-batcher.js?v=__BUILD_ID__';
 import {createEqProbe,createMasterFxBus,createMasterStage} from './master-fx-bus.js?v=__BUILD_ID__';
 import {defaultDrumsFxChain,fxAlignDelaysMs,fxInputGains,fxOutputGains,migrateMasterFx,validateDrumsFxChain,validateFxChain,validateFxMutes,validateMasterStage} from './fx-chains.js?v=__BUILD_ID__';
 import {FX_METER_TAPS,fxLevelsEvent} from './fx-levels.js?v=__BUILD_ID__';
+import {RECORD_LIMIT_SECONDS} from './recording-limit.js?v=__BUILD_ID__';
 import {createOutputLayout} from './output-layout.js?v=__BUILD_ID__';
 import {OUTPUT_GUARD_RANGE,OUTPUT_TRIM_DB,outputGuardCurve} from './master-fx.js?v=__BUILD_ID__';
 /** How long a patch load keeps the Synth chain's input muted, and the time constant it mutes with. */
@@ -596,12 +597,12 @@ export async function createReSidFpAudio({model=6581,onStatus=()=>{},onContext=(
           wavUsesTap=true;
           try{recordGuarded.disconnect(sink)}catch{}
           recordGuarded.connect(sink);
-          sink.port.postMessage({type:'record-start'});
+          sink.port.postMessage({type:'record-start',maxSeconds:RECORD_LIMIT_SECONDS});
           return;
         }
-        node.port.postMessage({type:'record-start'});
+        node.port.postMessage({type:'record-start',maxSeconds:RECORD_LIMIT_SECONDS});
       },
-      startM4aMonitor(){node.port.postMessage({type:'record-monitor-start'})},
+      startM4aMonitor(){node.port.postMessage({type:'record-monitor-start',maxSeconds:RECORD_LIMIT_SECONDS})},
       stopM4aMonitor(){node.port.postMessage({type:'record-monitor-stop'})},
       stopWavCapture(){
         if(!capture)return Promise.reject(new Error('WAV capture was not started'));

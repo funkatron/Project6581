@@ -27,7 +27,7 @@ function harness(blockFrames){
 test('recording captures every frame when a block straddles a buffer flush',()=>{
  const blockFrames=100,blocks=50;
  const h=harness(blockFrames);
- h.send({type:'record-start'});
+ h.send({type:'record-start',maxSeconds:600});
  for(let b=0;b<blocks;b++)h.render();
  h.send({type:'record-stop'});
  const recorded=h.messages.filter(m=>m.type==='record-chunk').flatMap(m=>Array.from(m.samples));

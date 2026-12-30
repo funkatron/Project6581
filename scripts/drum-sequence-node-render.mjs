@@ -123,7 +123,7 @@ export async function renderDrumFixture({wasmBytes,fixture,bpm=120,bars=2,WebAss
  const outputs=[[new Float32Array(BLOCK),new Float32Array(BLOCK)],[new Float32Array(BLOCK),new Float32Array(BLOCK)],[new Float32Array(BLOCK),new Float32Array(BLOCK)]];
  const chunks=[];
  const collect=()=>{for(const m of sent.splice(0))if(m?.type==='record-chunk')chunks.push(new Int16Array(m.samples))};// copy: the vm context has its own Int16Array
- post({type:'record-start'});
+ post({type:'record-start',maxSeconds:600});
  // Worklet drums from step 0, first step one lead after the recording starts.
  post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:LEAD_FRAMES/sampleRate});
  for(let frame=0;frame<totalFrames;frame+=BLOCK){

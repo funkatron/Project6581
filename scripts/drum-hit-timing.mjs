@@ -59,7 +59,7 @@ export async function renderDrumPattern({wasmBytes,rows,bpm=120,rate=4,bars=2,se
  const outputs=[0,1,2].map(()=>[new Float32Array(BLOCK),new Float32Array(BLOCK)]);
  const chunks=[];
  const collect=()=>{for(const message of sent.splice(0))if(message?.type==='record-chunk')chunks.push(new Int16Array(message.samples))};
- post({type:'record-start'});
+ post({type:'record-start',maxSeconds:600});
  post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:lead/sampleRate});
  for(let frame=0;frame<total;frame+=BLOCK){scope.currentFrame=frame;node.process([],outputs);collect()}
  post({type:'record-stop'});collect();
