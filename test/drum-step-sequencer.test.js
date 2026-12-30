@@ -70,15 +70,20 @@ test('validateDrumSequence coalesces legacy six-row grids', () => {
   assert.equal(seq.grid[0][0], true);
 });
 
-test('factory drum kit matches the owner audition (2026-11-24; snare 2026-12-20)', () => {
+test('factory drum kit matches the owner audition (2026-11-24; snare 2026-12-20; kick 2026-12-30)', () => {
   const kit = validateDrumKit(defaultDrumKit());
   const off = {enabled: false, interpolation: 'linear', end: 'zero', points: [{ms: 0, semitones: 0}]};
   assert.equal(kit.name, 'Factory 6581');
   assert.deepEqual(
     Object.fromEntries(Object.entries(kit.lanes).map(([id, lane]) => [id, [lane.level, lane.pitchOffsetSemitones]])),
-    {kick: [100, 48], sn: [70, 48], ch: [20, 36], oh: [20, 36]},
+    {kick: [100, 0], sn: [70, 48], ch: [20, 36], oh: [20, 36]},
   );
-  assert.deepEqual(kit.lanes.kick.voice, {decay: 0, sustain: 0, pitchEnvelope: off});
+  // "Punch" kick: a noise tick, a falling square, then the triangle holds.
+  const {waveSteps: kickSteps, ...kick} = kit.lanes.kick.voice;
+  assert.deepEqual(kick, {attack: 0, decay: 0.2, sustain: 0, release: 0.05, pitchEnvelope: off});
+  assert.deepEqual([kickSteps.enabled, kickSteps.count, kickSteps.stepMs, kickSteps.then], [true, 6, 10, 'hold']);
+  assert.deepEqual(kickSteps.steps.slice(0, 6).map(({wave, semitones}) => [wave, semitones]),
+    [['noise', 40], ['square', 17], ['square', 12], ['square', 7], ['square', 3], ['triangle', 0]]);
   const {waveSteps, ...snare} = kit.lanes.sn.voice;
   assert.deepEqual(snare, {decay: 0.2, sustain: 0, pitchEnvelope: off});
   // "Fat" snare: one square frame (40% pulse, 30 semitones down), then noise.

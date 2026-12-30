@@ -12,13 +12,26 @@ const defaultFilter = (cutoff, resonance, volume, mode) => ({
   mode,
 });
 
+/** SID 4 volume of the Factory 6581 kick. The kick lane plays 1.1 × this (drumBusVolumeForLane). */
+const KICK_VOLUME = 20.6;
+
 export function defaultDrumBusEngines() {
   return [
-    {filter: defaultFilter(2583, 100, 100, 'lowpass')},
+    // "Punch" kick (Edward, 2026-12-30): the lane has a body now, so SID 4 plays it at KICK_VOLUME.
+    {filter: defaultFilter(4000, 15, KICK_VOLUME, 'lowpass')},
     // Low-pass for the "Fat" snare (Edward, 2026-12-20); was band-pass 1273 Hz, resonance 93, volume 73.
     {filter: defaultFilter(5000, 40, 90, 'lowpass')},
     {filter: defaultFilter(5958, 23, 100, 'highpass')},
   ];
+}
+
+/**
+ * The buses of a patch saved with its own kit but without buses: SID 4 as it was before the
+ * "Punch" kick, so the kick saved in that kit keeps its level.
+ */
+export function savedKitDrumBusEngines() {
+  const [, ...others] = defaultDrumBusEngines();
+  return [{filter: defaultFilter(2583, 100, 100, 'lowpass')}, ...others];
 }
 
 export function drumBusIndexForLane(laneId) {
@@ -41,8 +54,7 @@ function validateBusFilter(filter, fallback) {
   };
 }
 
-export function validateDrumBusEngines(value) {
-  const defaults = defaultDrumBusEngines();
+export function validateDrumBusEngines(value, defaults = defaultDrumBusEngines()) {
   if (!Array.isArray(value)) return defaults.map(bus => ({filter: {...bus.filter}}));
   const out = [];
   for (let i = 0; i < DRUM_BUS_COUNT; i++) {

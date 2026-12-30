@@ -7,9 +7,9 @@ import {
 import {FACTORY_PRESETS} from '../src/preset-library.js';
 import {createDefaultEngines, defaultDrumEngineSettings} from '../src/sid-engines.js';
 
-test('default drum buses match the owner factory kit audition (2026-11-24; snare bus 2026-12-20)', () => {
+test('default drum buses match the owner factory kit audition (2026-11-24; snare bus 2026-12-20; kick bus 2026-12-30)', () => {
   assert.deepEqual(defaultDrumBusEngines().map((bus) => bus.filter), [
-    {cutoff: 2583, resonance: 100, volume: 100, mode: 'lowpass'},
+    {cutoff: 4000, resonance: 15, volume: 20.6, mode: 'lowpass'},
     {cutoff: 5000, resonance: 40, volume: 90, mode: 'lowpass'},
     {cutoff: 5958, resonance: 23, volume: 100, mode: 'highpass'},
   ]);

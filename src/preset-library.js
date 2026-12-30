@@ -30,7 +30,7 @@ const DRUM_PITCH=Object.freeze({
  octaveFlip:validatePitchEnvelope({enabled:true,interpolation:'linear',end:'hold',points:octaveFlipPoints()})
 });
 import {createDefaultEngines,DEFAULT_ROUTING,ROUTE_OPTIONS,defaultDrumEngineSettings,defaultEngineSettings,DRUM_ENGINE_INDEX,SID_CHIP_COUNT,isDrumChip} from './sid-engines.js?v=__BUILD_ID__';
-import {defaultDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=__BUILD_ID__';
+import {defaultDrumBusEngines,savedKitDrumBusEngines,validateDrumBusEngines} from './drum-bus-engines.js?v=__BUILD_ID__';
 import {defaultDrumKit,defaultDrumSequence,validateDrumKit,validateDrumSequence} from './drum-step-sequencer.js?v=__BUILD_ID__';
 import {convertDrumBoosts,convertDrumRow,convertedDrumsTrim} from './drum-boost.js?v=__BUILD_ID__';
 import {normalizeChordSettings} from './keyboard-chords.js?v=__BUILD_ID__';
@@ -186,6 +186,12 @@ function busFiltersFromSound(sound){
  if(!Array.isArray(sound.drumBuses))return null;
  return validateDrumBusEngines(sound.drumBuses);
 }
+/** Buses for a patch saved without them: a kit with a kick other than today's default keeps the SID 4 bus it was made with. */
+function busDefaultsForKit(drumKit){
+ if(!drumKit)return defaultDrumBusEngines();
+ const kick=kit=>JSON.stringify(validateDrumKit(kit).lanes.kick);
+ return kick(drumKit)===kick(defaultDrumKit())?defaultDrumBusEngines():savedKitDrumBusEngines();
+}
 function expandToSixEngines(engines,buses){
  const defaults=defaultDrumBusEngines();
  while(engines.length<SID_CHIP_COUNT){
@@ -299,7 +305,7 @@ export function validatePresetSettings(value){
    drumLfos:validateDrumLfos(sound.drumLfos,sound.drumLfo),
    // Aftertouch routes (velocity plan V3); patches saved before them get the vibrato default.
    aftertouch:normalizeAftertouch(sound.aftertouch),
-   drumBuses:validateDrumBusEngines(sound.drumBuses),
+   drumBuses:validateDrumBusEngines(sound.drumBuses,busDefaultsForKit(perf.drumKit)),
    fx:presetFx(sound.fx,parts.includes('kit'),boostTop)
   },
   performance:{

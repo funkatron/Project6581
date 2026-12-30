@@ -40,7 +40,7 @@ test('a kit lane on Low Thud Kick keeps its older voice, though the patch has a 
 
 test('drumLaneTimbre applies lane level to legacy filter volume and noise decay', () => {
   const kick = FACTORY_PRESETS.find((p) => p.id === 'low-thud-kick');
-  const lane = defaultDrumKit().lanes.kick;
+  const lane = {presetId: 'low-thud-kick', midiNote: 36, level: 100, pitchOffsetSemitones: 48};
   const {voice, filter} = drumLaneTimbre(kick.settings, lane);
   assert.equal(voice.wave, 'triangle+noise');
   assert.equal(filter.volume, 92);
