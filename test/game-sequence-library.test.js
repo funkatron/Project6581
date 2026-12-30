@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {FACTORY_PRESETS} from '../src/preset-library.js';
 import {
  FACTORY_SEQUENCES,MAX_USER_SEQUENCES,USER_SEQUENCE_STORAGE_KEY,checkSequenceNames,mergeImportedSequences,newUserSequenceId,
  parseSequenceFileText,readUserSequences,serializeSequenceBank,serializeSequenceFile,suggestSequenceName,validateGameSequence,
@@ -38,14 +39,24 @@ test('bad sequences are refused',()=>{
 });
 
 test('the built-in phrases are factory sequences that match the Pattern picker',()=>{
- assert.deepEqual(FACTORY_SEQUENCES.map(sequence=>sequence.style),['action','adventure','arcade']);
- for(const factory of FACTORY_SEQUENCES){
+ assert.deepEqual(FACTORY_SEQUENCES.map(sequence=>sequence.style),['action','adventure','arcade','custom']);
+ for(const factory of FACTORY_SEQUENCES.filter(sequence=>sequence.style!=='custom')){
   const picker=sequenceForStyle(factory.style);
   assert.equal(factory.length,picker.length);
   assert.deepEqual(factory.steps,picker.steps);
   assert.ok(Object.isFrozen(factory));
  }
- assert.equal(new Set(FACTORY_SEQUENCES.map(sequence=>sequence.id)).size,3);
+ assert.equal(new Set(FACTORY_SEQUENCES.map(sequence=>sequence.id)).size,4);
+});
+
+test('the Sweep Riff is a read-only factory phrase with its own rate, and the PWM Sweep Lead patch holds it',()=>{
+ const riff=FACTORY_SEQUENCES.find(sequence=>sequence.id==='factory-sweep-riff');
+ assert.ok(Object.isFrozen(riff));
+ assert.deepEqual([riff.length,riff.rate],[16,2]);
+ assert.deepEqual(riff.steps.map(step=>step.offset),[0,0,12,7,10,0,7,12,-4,-4,8,3,7,-4,3,10]);
+ const {game}=FACTORY_PRESETS.find(preset=>preset.id==='pwm-sweep-lead').settings.performance;
+ assert.deepEqual([game.style,game.rate,game.enabled],['custom',2,false]);
+ assert.deepEqual(game.sequence,{length:riff.length,steps:riff.steps});
 });
 
 test('user sequences round-trip through storage',()=>{

@@ -1,6 +1,6 @@
 import {normalizePitchVibrato} from './pitch-vibrato.js?v=__BUILD_ID__';
 import {normalizeWaveSteps} from './drum-wave-steps.js?v=__BUILD_ID__';
-import {defaultSequence,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
+import {SWEEP_RIFF_RATE,defaultSequence,sweepRiffSequence,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
 import {DEFAULT_PITCH_ENVELOPE,validatePitchEnvelope} from './pitch-envelope.js?v=__BUILD_ID__';
 import {pitchEnvelopeTemplates} from './pitch-envelope-editor.js?v=__BUILD_ID__';
 const FACTORY_PITCH=pitchEnvelopeTemplates();
@@ -1310,6 +1310,16 @@ export const FACTORY_PRESETS=Object.freeze([
     filter:{cutoff:1800,resonance:10,volume:78,mode:'lowpass'}}
   ],
   performance:{routing:{keyboard:'layer',arp:'layer',game:'layer'},arp:{enabled:false},game:{enabled:false}}
+ }),
+ // PWM Sweep Lead (2026-12-30): one pulse per SID, 7 cents apart, each sweeping its pulse width almost
+ // edge to edge with the filter wide open. Game Arp holds the Sweep Riff, off until it is turned on.
+ factory('pwm-sweep-lead','PWM Sweep Lead','Lead',{
+  instrument:{voiceCount:3,unisonCount:3,mode:'mono',detune:7},
+  engines:[-20,0,20].map(pan=>({model:6581,pan,
+   voice:{wave:'square',attack:0,decay:0,sustain:1,release:.2,pulse:50,pwmDepth:36,pwmRate:2.13},
+   filter:{cutoff:10000,resonance:0,volume:80,mode:'lowpass'}})),
+  performance:{masterBpm:128,routing:{keyboard:'layer',arp:'layer',game:'layer'},arp:{enabled:false},
+   game:{enabled:false,style:'custom',rate:SWEEP_RIFF_RATE,sequence:sweepRiffSequence()}}
  }),
  // Step Arp Keys: each key plays a broken chord. SID 1 climbs root-third-fifth-octave on pulse,
  // SID 2 falls from the octave on saw, SID 3 adds a noise tick to a triangle body.

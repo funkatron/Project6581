@@ -1,5 +1,5 @@
 import {cleanPresetName} from './preset-library.js?v=__BUILD_ID__';
-import {sequenceForStyle,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
+import {SWEEP_RIFF_RATE,sequenceForStyle,sweepRiffSequence,validateSequence} from './game-step-sequencer.js?v=__BUILD_ID__';
 import {GAME_PATTERNS} from './arp-composition.js?v=__BUILD_ID__';
 import {SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
 
@@ -7,7 +7,7 @@ import {SYNCED_LFO_DIVISIONS} from './lfo-modulation.js?v=__BUILD_ID__';
  * Game Arp sequences of your own (agents/game-sequences-plan.md, G1): storage and files. No DOM.
  * Built like the groove library (drum-groove-library.js). A sequence is the phrase and its
  * speed: {name, length, steps[16], rate}. Presets keep their own copy of a sequence; nothing
- * here links to them. The three built-in phrases are read-only factory entries and their
+ * here links to them. The built-in phrases are read-only factory entries and their
  * names are kept for them.
  *
  * localStorage['project6581.user-sequences.v1'] = {version:1, sequences:[{id, ...sequence}]}.
@@ -42,10 +42,16 @@ export function validateGameSequence(value){
 
 const title=word=>word[0].toUpperCase()+word.slice(1);
 
-/** Action, Adventure and Arcade, as the Pattern picker plays them. Read-only. */
-export const FACTORY_SEQUENCES=Object.freeze(Object.keys(GAME_PATTERNS).map(style=>Object.freeze({
- id:'factory-'+style,style,...validateGameSequence({name:title(style),...sequenceForStyle(style),rate:DEFAULT_SEQUENCE_RATE})
-})));
+/**
+ * Action, Adventure and Arcade, as the Pattern picker plays them, then the phrases of their own, which
+ * the picker shows as Custom and which set their Rate too. Read-only.
+ */
+export const FACTORY_SEQUENCES=Object.freeze([
+ ...Object.keys(GAME_PATTERNS).map(style=>({
+  id:'factory-'+style,style,...validateGameSequence({name:title(style),...sequenceForStyle(style),rate:DEFAULT_SEQUENCE_RATE})
+ })),
+ {id:'factory-sweep-riff',style:'custom',...validateGameSequence({name:'Sweep Riff',...sweepRiffSequence(),rate:SWEEP_RIFF_RATE})}
+].map(Object.freeze));
 
 export function newUserSequenceId(){
  if(globalThis.crypto?.randomUUID)return 'sequence-'+globalThis.crypto.randomUUID();

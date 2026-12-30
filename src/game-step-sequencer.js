@@ -38,6 +38,13 @@ export function sequenceForStyle(style){
  }
  return sequence;
 }
+/** Sweep Riff: two bars of eighths in C minor (Edward liked it in the kick test, 2026-12-30). */
+const SWEEP_RIFF_OFFSETS=Object.freeze([0,0,12,7,10,0,7,12,-4,-4,8,3,7,-4,3,10]);
+/** Steps per beat the riff is written for. */
+export const SWEEP_RIFF_RATE=2;
+export function sweepRiffSequence(){
+ return {length:SWEEP_RIFF_OFFSETS.length,steps:SWEEP_RIFF_OFFSETS.map(offset=>({offset,gate:true,duration:100}))};
+}
 export function sequenceEvent(root,sequence,position){
  if(!Number.isFinite(root)||!Number.isInteger(position)||position<0)throw new RangeError('Invalid root or step');
  // Phrases are validated when loaded or saved. Avoid revalidating and
