@@ -129,6 +129,7 @@ Open `?ui=2`, SEQ.
 Open DRUMS.
 
 - [ ] Pattern: tap cells for hits and rests; Preview / Stop, Sync, Rate; with Sync off the BPM slider sets the drum tempo. Grooves… opens the Groove library.
+- [ ] Factory 6581 kick (2026-12-30): play a loud PWM lead over the Default Beat. The kick is easy to pick out, on headphones and on the iPad speakers, and the kit is as loud as the other kits.
 - [ ] Kit (right of Rate): the pop-up lists 12 factory kits (Factory 6581, Clean 8580, Electro, Percussion, Arcade Blaster, Boss Fight, Space March, Lo-Fi Noise, Factory Floor, Power Station, Scrapyard, Glitch Bot); the list scrolls. Each choice changes the drum sounds while Preview keeps playing in time, with no click on the switch.
 - [ ] Kit after an edit: drag a lane level bar or a drum SID fader → Kit shows the kit name with *. Choose the same kit → the * goes and the sound returns.
 - [ ] Kit after a preset load: load a saved user preset → Kit shows its kit, or the kit name with * if the preset's drums were edited.
@@ -228,7 +229,7 @@ Open DRUMS.
 
 ## Levels (level retune, 2026-12-25)
 
-- [ ] Fresh start: the TRIM button in the DRUM SIDS header on DRUMS reads +11.7 dB. Init and the default pattern sound balanced.
+- [ ] Fresh start: the TRIM button in the DRUM SIDS header on DRUMS reads +11.4 dB. Init and the default pattern sound balanced.
 - [ ] A kit and a patch with drums saved before the update load with the same balance to each other as before, 18.5 dB lower.
 - [ ] Each factory kit against three factory patches by ear.
 - [ ] With Preview running on DRUMS and a chord held, the output does not sound crushed.

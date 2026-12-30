@@ -46,7 +46,7 @@ export const DRUMS_TRIM_SHIFT_DB=18.5;
  */
 export const DEFAULT_DRUMS_TRIM_DB=5.5;
 /** The Drums trim of a fresh patch: the Factory 6581 kit's (src/drum-kits.js). Saved data without a trim gets the one above. */
-export const FACTORY_DRUMS_TRIM_DB=11.7;
+export const FACTORY_DRUMS_TRIM_DB=11.4;
 /**
  * The SID engine's stems reach the chains multiplied by this (BUS_OUTPUT_GAIN in
  * src/residfp-worklet.js, which must match).

@@ -123,3 +123,18 @@ for(const kit of FACTORY_DRUM_KITS){
   }
  });
 }
+
+test('rendered: the Factory 6581 kick has a body: it still sounds 60 to 100 ms after the hit',{skip},async()=>{
+ const {post,run}=await engine();
+ const {messages,engines,trim}=pageMirrorMessages({sequence:{rate:4,sync:true,localBpm:BPM,grid:ALL_LANES.map((row,i)=>row.map((_,step)=>i===0&&step===0))},bpm:BPM,kit:FACTORY_DRUM_KITS.find(kit=>kit.id==='factory-6581')});
+ for(let chip=0;chip<engines.length;chip++){
+  post({type:'set-chip-model',chip,model:engines[chip].model});
+  post({type:'set-pan',chip,pan:0});
+  post({type:'set-chip-gain',chip,gainDb:0});
+ }
+ for(const message of messages)post({type:'sequencer-mirror',...message});
+ run(SETTLE_MS,{measure:false});
+ post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:SETTLE_MS/1000});
+ const hit=run(60,{trim}),body=run(40,{trim});
+ assert.ok(dbfs(body.rms)>dbfs(hit.rms)-12,`hit ${outputDbfs(hit.rms).toFixed(1)}, body ${outputDbfs(body.rms).toFixed(1)} dBFS`);
+});

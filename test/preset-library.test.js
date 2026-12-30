@@ -547,3 +547,14 @@ test('patch files: v8 and older are lowered on import, v9 is not, v10 is refused
  assert.throws(()=>importPresetFile(file(10)),RangeError);
  assert.equal(JSON.parse(exportPreset({name:'File',settings:preset.settings})).version,9);
 });
+
+test('a patch saved without drum buses keeps the SID 4 level its own kick was made with',()=>{
+ const saved=structuredClone(defaultPresetSettings());
+ delete saved.sound.drumBuses;
+ const fresh=validatePresetSettings(structuredClone(saved));
+ assert.ok(fresh.sound.drumBuses[0].filter.volume<50,'the default kick plays on its own bus');
+ saved.performance.drumKit.lanes.kick={presetId:'low-thud-kick',midiNote:36,level:100,pitchOffsetSemitones:48,voice:{decay:0,sustain:0}};
+ const old=validatePresetSettings(saved);
+ assert.deepEqual(old.sound.drumBuses[0].filter,{cutoff:2583,resonance:100,volume:100,mode:'lowpass'});
+ assert.deepEqual(old.sound.drumBuses.slice(1),fresh.sound.drumBuses.slice(1));
+});
