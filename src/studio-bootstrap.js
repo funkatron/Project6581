@@ -8,6 +8,7 @@ import {createStudioTraceLog,formatStudioTraceReport} from './studio-trace-log.j
 import {createElementLookup,createStartupGuard,describeStartupError,mountInOrder,offerStartupDiagnostics,reportStartupFailures,watchUncaughtErrors} from './startup-guard.js?v=__BUILD_ID__';
 import {testHooksEnabled} from './studio-test-hooks.js?v=__BUILD_ID__';
 import {mountPreferencesDialog} from './studio-preferences-ui.js?v=__BUILD_ID__';
+import {mountLabPref} from './lab-pref.js?v=__BUILD_ID__';
 import {mountThemePref} from './ui-theme.js?v=__BUILD_ID__';
 import {installIpadSaving} from './platform/ipad-save.js?v=__BUILD_ID__';
 import {installIpadMidi} from './platform/ipad-midi.js?v=__BUILD_ID__';
@@ -48,6 +49,8 @@ function startStudio({studioTrace,loadingSheet}){
   // Before the studio, so that it can be changed even if the studio fails to start.
   mountThemePref($);
   startSidStudio({studioTrace,guard,$,loadingSheet});
+  // After the tabs: turning Lab off while it is open goes to SYNTH.
+  guard.part('Lab setting',()=>mountLabPref($));
  }
  catch(error){
   loadingSheet.finish({ok:false});
