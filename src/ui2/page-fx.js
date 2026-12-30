@@ -21,7 +21,7 @@ import {createReductionHold,onFxLevels,formatReduction} from '../fx-levels.js?v=
 import {createInputGroup} from './fx-input.js?v=__BUILD_ID__';
 import {createEqListen,mountEqSection} from './fx-eq-view.js?v=__BUILD_ID__';
 import {createEqSpectrum} from './fx-eq-spectrum.js?v=__BUILD_ID__';
-import {FX_CHAINS,compactValue,fxChainSections,fxDelayText,fxHasMeter,fxSectionFor,fxSpokenTitle} from './fx-logic.js?v=__BUILD_ID__';
+import {FX_CHAINS,compactValue,fxChainSections,fxDelayText,fxHasMeter,fxSectionFor,fxSpokenTitle,fxSwitchName} from './fx-logic.js?v=__BUILD_ID__';
 import {FX_EFFECTS,fxSlotChoices,pickFxEffect,placeFxEffect} from '../fx-chains.js?v=__BUILD_ID__';
 import {FX_ORDER_ID,FX_TRIM_ID,fxCopyId,readFxChainsDom,readFxOrderDom} from '../fx-chains-dom.js?v=__BUILD_ID__';
 import {setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
@@ -236,7 +236,7 @@ export function mountFxPage(doc=globalThis.document,{win=globalThis.window,onHel
   // A proxy for the effect's own switch in #fxNatives: it mirrors #box both ways.
   chip.type='checkbox';chip.checked=box.checked;
   holder.append(chip);
-  const skin=keep(mountLedToggle(chip,{label:section.short,name:chain.title+' '+fxSpokenTitle(section)+' on',className:'ss-led ss-fx-chip',doc}));
+  const skin=keep(mountLedToggle(chip,{label:section.short,name:fxSwitchName(chain,section),className:'ss-led ss-fx-chip',doc}));
   chip.addEventListener('change',()=>{
    if(box.checked===chip.checked)return;
    box.checked=chip.checked;

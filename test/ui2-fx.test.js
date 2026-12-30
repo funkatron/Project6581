@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSectionFor,fxSpokenTitle,fxHasMeter} from '../src/ui2/fx-logic.js';
+import {FX_CHAINS,FX_EQ_SECTION,FX_SECTIONS,compactValue,fxChainSections,fxDelayText,fxSectionFor,fxSpokenTitle,fxSwitchName,fxHasMeter} from '../src/ui2/fx-logic.js';
 import {MASTER_FX_RANGE_FORMATS} from '../src/master-fx-format.js';
 import {FX_BYPASS_ID,FX_LEVEL_ID,FX_MUTE_IDS,FX_ORDER_ID,FX_TRIM_ID,ensureFxCopies,fxControlIds,fxCopyId,fxVoiceIds,readFxChainsDom,readFxMutesDom,writeFxPartDom} from '../src/fx-chains-dom.js';
 import {EQ_GAIN_DB,EQ_HIGH_HZ,EQ_LOW_HZ,EQ_MID_HZ,EQ_MID_Q,EQ_SHELF_Q} from '../src/fx-eq.js';
@@ -106,6 +106,17 @@ test('fxSectionFor: a copy has the same controls under its own ids, names and th
   const said=spec=>[spec.title,spec.short,fxSpokenTitle(spec),...spec.top.map(item=>item.name)];
   said(copy).forEach((text,at)=>assert.notEqual(text,said(base)[at],effect+': the two are told apart'));
  }
+});
+
+test('an effect button is spoken with the text it shows, and each name is its own',()=>{
+ const words=text=>' '+text.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ',names=[];
+ for(const chain of FX_CHAINS)for(const effect of [...chain.effects,...chain.key==='master'?[]:FX_COPIES]){
+  const section=fxSectionFor(effect),name=fxSwitchName(chain,section);
+  assert.ok(words(name).includes(words(section.short)),name+' holds '+section.short);
+  assert.ok(words(name).includes(words(fxSpokenTitle(section))),name+' holds the effect in full');
+  names.push(name);
+ }
+ assert.equal(new Set(names).size,names.length);
 });
 
 test('compact value text is shorter and keeps the number',()=>{

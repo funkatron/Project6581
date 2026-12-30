@@ -73,7 +73,7 @@ test('EQ section: ADV is a button for a dialog, before the help button in the he
   assert.equal(eq.button.type,'button');
   assert.equal(eq.button.getAttribute('aria-haspopup'),'dialog');
   assert.equal(eq.button.getAttribute('aria-expanded'),'false');
-  assert.ok(eq.button.getAttribute('aria-label'),'it has a name of its own');
+  assert.ok(eq.button.getAttribute('aria-label').toLowerCase().split(/\W+/).includes(eq.button.textContent.toLowerCase()),'its name holds the text it shows');
   assert.equal(kids.indexOf(eq.button),kids.findIndex(node=>node.classList.contains('ss-module__help'))-1);
  }
 });

@@ -4,7 +4,7 @@
  *
  * The list by chevron and by tap and hold, what a choice does to the chain, that a replaced effect keeps its
  * settings and a MIDI map leaves them alone, saving and loading, EQ 2's own tools, the widest chain at two sizes,
- * and axe with the list open and closed.
+ * and axe on the whole page in both themes, with the list open and closed.
  *
  * Needs dist/residfp.wasm, a server (node scripts/serve-isolated.mjs 8765), playwright and axe-core in node_modules.
  *   node scripts/fx-slot-picker-smoke.mjs [chromium|webkit]     CHROME_PATH=… for an installed Chrome
@@ -208,7 +208,7 @@ try{
  check('the engine runs',heard);
  await press(page.getByRole('button',{name:'Mid band, Synth EQ 2: hold to listen'}),()=>page.waitForFunction(()=>globalThis.__heard.length>0));
  check('its Listen reaches the engine as eq2',(await page.evaluate(()=>JSON.stringify(globalThis.__heard)))==='[["synth","mid","eq2"],["synth",null]]',await page.evaluate(()=>JSON.stringify(globalThis.__heard)));
- await page.getByRole('button',{name:/^Synth EQ 2 advanced/}).click();
+ await page.getByRole('button',{name:/^Synth EQ 2 adv/i}).click();
  const popup=page.getByRole('dialog',{name:/^Synth EQ 2/});
  check('ADV opens its own pop-up',await popup.count()===1&&await popup.locator('#fxEq2MidFreq').count()===1);
  await shot('eq2');
@@ -219,17 +219,32 @@ try{
  });
  check('when EQ 2 leaves the chain its pop-up closes, and its controls stay in the page',await popup.count()===0&&await page.locator('#fxParked #fxEq2MidFreq').count()===1);
 
- // 10. axe, on what the picker adds. The rest of the page has findings from before it: the text of
- // switched-off effects is dimmed, and some short labels are not in the spoken name. The selected row of
- // every list in the app is white on orange, 12 px: left out here too.
+ // 10. axe on all of FX, in both themes: effects on and off in each chain, a chain muted and one soloed, then
+ // an open list. A list field's name and value are two boxes that axe reads as one word ("ModeMetal"), so
+ // those fields are left out of the label rule; their spoken names hold the name ("distortion mode, Metal").
  await page.addScriptTag({path:axePath});
- const axe=()=>page.evaluate(async()=>(await globalThis.axe.run({include:[['.ss-fx-chev'],...document.querySelector('.ss-popover[role=listbox]')?[['.ss-popover[role=listbox]']]:[]],exclude:[['.ss-popover__item[aria-selected=true]']]},{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}))
-  .violations.map(violation=>violation.id+': '+violation.nodes.map(node=>node.target.join(' ')).slice(0,4).join(', ')));
- const closed=await axe();
- check('axe finds nothing with the list closed',closed.length===0,closed.join(' | '));
- await chevron('Drums',4).click();
- const opened=await axe();
- check('nor with it open',opened.length===0,opened.join(' | '));
+ const axe=scope=>page.evaluate(async scope=>{
+  const wcag=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'],LABEL='label-content-name-mismatch';
+  const found=[
+   ...(await globalThis.axe.run(scope,{runOnly:wcag,rules:{[LABEL]:{enabled:false}}})).violations,
+   ...(await globalThis.axe.run({include:[[scope]],exclude:[['.ss-readout']]},{runOnly:{type:'rule',values:[LABEL]}})).violations
+  ];
+  return found.map(violation=>violation.id+' × '+violation.nodes.length+': '+violation.nodes.map(node=>node.target.join(' ')).slice(0,4).join(', '));
+ },scope);
+ for(const title of ['Synth','Drums'])if(await button(title,1).getAttribute('aria-pressed')==='true')await button(title,1).click();
+ for(const title of ['Synth','Drums'])if(await button(title,2).getAttribute('aria-pressed')==='false')await button(title,2).click();
+ await page.getByRole('button',{name:'Synth mute',exact:true}).click();
+ await page.getByRole('button',{name:'Drums solo',exact:true}).click();
+ for(const theme of ['light','dark']){
+  await page.evaluate(theme=>{document.documentElement.dataset.uiTheme=theme},theme);
+  const closed=await axe('.ss-fx');
+  check('axe finds nothing on FX, '+theme,closed.length===0,closed.join(' | '));
+  await shot('axe-'+theme);
+  await chevron('Drums',4).click();
+  const opened=await axe('.ss-popover[role=listbox]');
+  check('nor in an open list, '+theme,opened.length===0,opened.join(' | '));
+  await page.keyboard.press('Escape');
+ }
  check('no page errors',errors.length===0,errors.join(' | '));
 }finally{
  await browser.close();
