@@ -651,7 +651,7 @@
 .ss-eq-adv-btn{position:relative;flex:none}
 .ss-eq-adv-btn::before{content:"";position:absolute;inset:calc(-3 * var(--u)) calc(-3 * var(--u)) calc(-21 * var(--u))}
 .ss-eq-adv-btn:focus-visible{outline:2px solid var(--block-ink);outline-offset:calc(1 * var(--u))}
-.ss-eq-adv-btn[aria-expanded=true]{background:var(--block-ink);color:var(--fx-tint)}
+.ss-eq-adv-btn[aria-expanded=true]{background:var(--block-ink);color:var(--fx-head)}
 .ss-eq-adv-holder[hidden]{display:none}
 /* The pop-up's body: the large curve, then one group per band on the chain's colour. It is outside
    .ss-fx, so the Drums colour of the FX page is set here too. */

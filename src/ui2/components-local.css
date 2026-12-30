@@ -4,6 +4,8 @@
 /* Contrast (U9): the design's #fff6ec header text on the #c64a17 header bar is
    4.47:1, just under WCAG AA 4.5:1 for small text. White is 4.78:1 and looks the same. */
 :root,:root[data-ui-theme="dark"]{--block-ink:#ffffff}
+/* The browser's own parts too: scroll bars, open lists, the page behind the app. */
+:root[data-ui-theme="dark"]{color-scheme:dark;background:var(--case);color:var(--ink)}
 
 /* Native controls kept for ids, tests and events. A fader's range is laid
    invisibly over its slot so VoiceOver finds it where the fader is. */
