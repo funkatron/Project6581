@@ -8,7 +8,7 @@ import {needsAudioResume} from '../src/sid-note-gate.js';
 import {eqEngine,setEqEngine} from '../src/fx-eq-engine.js';
 
 const html=readFileSync(new URL('../src/sid-studio.js',import.meta.url),'utf8');
-const startup='const useAudioClockLfo=true;\n'+html.slice(html.indexOf('function updateSidLed(){'),html.indexOf('async function stopAndSaveRecording(){'))
+const startup='const useAudioClockLfo=true;\n'+html.slice(html.indexOf('function updateSidLed(){'),html.indexOf('async function stopAndSaveRecording('))
  .replaceAll('import(', 'loadModule(');
 const unlock=html.slice(html.indexOf('function armSidResume(){'),html.indexOf("document.addEventListener('pointerdown',unlockSidAudio"));
 const restartListener="outputDiagnosticRestart.addEventListener('click',";

@@ -211,7 +211,7 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 
 /* Classic values these three kept by id specificity before the base rules moved into a layer (cleanup C6). */
 #presetOpen.ss-shell-patch{min-height:38px;padding:6px 10px;gap:6px}
-#recordToggle.ss-shell-rec{min-height:38px;padding:6px 10px}
+#recordToggle.ss-shell-rec{min-height:38px;min-width:calc(84 * var(--u));padding:6px 10px;font-variant-numeric:tabular-nums}
 #recordDownload{color:#155649}
 /* Chord mode: an LED button (Slim style), a ▾ settings button (octave-button style) and a mono
    readout like the octave range. The readout reserves its width even while idle. */

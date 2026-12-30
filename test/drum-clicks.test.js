@@ -195,7 +195,7 @@ async function render(rows,{settleMs=1500,tailMs=700,levels=null}={}){
  const outputs=[0,1,2].map(()=>[new Float32Array(B),new Float32Array(B)]);
  const chunks=[];
  const collect=()=>{for(const m of sent.splice(0))if(m?.type==='record-chunk')chunks.push(new Int16Array(m.samples))};
- post({type:'record-start'});
+ post({type:'record-start',maxSeconds:600});
  post({type:'sequencer-shadow',source:'drum',action:'run',play:true,run:1,step:0,firstAt:lead/SR});
  for(let frame=0;frame<total;frame+=B){scope.currentFrame=frame;node.process([],outputs);collect()}
  post({type:'record-stop'});collect();
