@@ -5,7 +5,7 @@
   "description": "Project6581 as a desktop app (Electron). Builds take their version from the repository package.json. See docs/app-builds.md.",
   "license": "GPL-2.0-or-later",
   "author": "Ed Finkler",
-  "homepage": "https://funkatron.github.io/Project6581/",
+  "homepage": "https://app.project6581.com/",
   "desktopName": "project6581.desktop",
   "main": "main.cjs",
   "scripts": {
