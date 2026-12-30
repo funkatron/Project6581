@@ -274,11 +274,12 @@ test('expanded C64 factory bank retains legacy sounds and has six originals per 
  const pitchSounds={'dive-bass':'Bass','scoop-lead':'Leads','sweep-kick':'Drums','arcade-tom':'Drums'};
  // Wave steps on SID 1–3.
  const stepSounds={'tracker-steps-lead':'Leads','step-arp-keys':'Keys','noise-pluck-bass':'Bass','glitch-stutter':'FX'};
- const extra=kitDrums.length+Object.keys(pitchSounds).length+LAYER_FACTORY_IDS.length+Object.keys(stepSounds).length;
+ const plain=['pwm-sweep-lead'];
+ const extra=plain.length+kitDrums.length+Object.keys(pitchSounds).length+LAYER_FACTORY_IDS.length+Object.keys(stepSounds).length;
  const allNew=Object.values(newIds).flat();
  assert.equal(allNew.length,24);
  assert.equal(FACTORY_PRESETS.length,67+extra);
- assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...Object.keys(pitchSounds),...LAYER_FACTORY_IDS,...Object.keys(stepSounds)]));
+ assert.deepEqual(new Set(FACTORY_PRESETS.map(p=>p.id)),new Set([...SHOWCASE_FACTORY_IDS,...SFX_FACTORY_IDS,...legacy,...allNew,...kitDrums,...Object.keys(pitchSounds),...LAYER_FACTORY_IDS,...Object.keys(stepSounds),...plain]));
  assert.equal(new Set(FACTORY_PRESETS.map(p=>p.name.toLowerCase())).size,67+extra);
  for(const id of kitDrums)assert.equal(FACTORY_PRESETS.find(p=>p.id===id)?.category,'Drums',id);
  for(const [id,category] of Object.entries(pitchSounds)){

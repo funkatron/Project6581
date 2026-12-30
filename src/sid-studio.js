@@ -1647,10 +1647,16 @@ function currentSequence(name){
 const sequenceContent=()=>{const {length,steps,rate}=currentSequence();return JSON.stringify({length,steps,rate})};
 function markSequenceLoaded(id=null,sourceName=null){currentSequenceId=id;sequenceSourceName=sourceName;sequenceBaseline=sequenceContent()}
 function sequenceChanged(){return sequenceBaseline===null||sequenceContent()!==sequenceBaseline}
-/** A built-in phrase counts as current while the Pattern picker shows it. */
+/**
+ * A built-in phrase counts as current while the Pattern picker shows it; one the picker has no
+ * name for, while the steps and Rate are still its own.
+ */
 function currentSequenceLibraryId(){
  const style=$('gameArpStyle').value;
- return style==='custom'?currentSequenceId:'factory-'+style;
+ if(style!=='custom')return 'factory-'+style;
+ if(currentSequenceId!==null)return currentSequenceId;
+ const content=sequenceContent();
+ return FACTORY_SEQUENCES.find(({style:own,length,steps,rate})=>own==='custom'&&JSON.stringify({length,steps,rate})===content)?.id??null;
 }
 function saveUserSequences(next){
  if(userSequenceStorageError)throw new Error('Sequences can\'t be saved: local storage is unavailable ('+userSequenceStorageError+')');
@@ -1716,8 +1722,11 @@ function loadSequenceById(id){
  const factory=FACTORY_SEQUENCES.find(row=>row.id===id);
  if(factory){
   if(!keepSequenceDraft())return false;
-  $('gameArpStyle').value=factory.style;
-  $('gameArpStyle').dispatchEvent(new Event('change',{bubbles:true}));
+  if(factory.style==='custom')loadSequenceSteps(factory);
+  else{
+   $('gameArpStyle').value=factory.style;
+   $('gameArpStyle').dispatchEvent(new Event('change',{bubbles:true}));
+  }
   markSequenceLoaded(null,factory.name);
   traceStudio('game-sequence',{id});
   return true;

@@ -113,5 +113,6 @@ export const FACTORY_SYNTH_TRIM_DB=Object.freeze({
  'step-arp-keys':0.8,
  'noise-pluck-bass':4.1,
  'glitch-stutter':3,
- 'arcade-tom':2.5
+ 'arcade-tom':2.5,
+ 'pwm-sweep-lead':-3.7
 });
