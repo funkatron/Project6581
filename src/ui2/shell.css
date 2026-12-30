@@ -199,6 +199,10 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 #preferencesDialog .prefs-help ul{margin:0 0 calc(8 * var(--u));padding-inline-start:1.3em}
 #preferencesDialog .prefs-help li+li{margin-top:calc(4 * var(--u))}
 #preferencesDialog .prefs-engine-status{margin:0 0 calc(6 * var(--u))}
+:root[data-ui-theme="dark"] #preferencesDialog .statusbar{border-color:var(--control-edge);background:var(--panel-raised)}
+:root[data-ui-theme="dark"] #preferencesDialog .statusbar p{color:var(--ink)}
+:root[data-ui-theme="dark"] #preferencesDialog a{color:var(--focus)}
+:root[data-ui-theme="dark"] #audioTimingReport{border-color:var(--control-edge);background:var(--panel-raised);color:var(--ink)}
 #preferencesDialog .ss-close{width:var(--prefs-target);height:var(--prefs-target)}
 #preferencesDialog .prefs-about-diagnostics{margin-top:calc(8 * var(--u));padding-top:calc(10 * var(--u));border-top:1px solid rgba(87,80,74,.25)}
 #preferencesDialog footer{position:static;padding:0;margin:0;border:0;background:none;color:var(--ink)}

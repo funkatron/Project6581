@@ -61,6 +61,9 @@ jobs:
       - name: Pick the effect in a slot
         run: |
           for browser in ${{ (inputs.browser == 'both' || inputs.browser == '') && 'chromium webkit' || inputs.browser }}; do node scripts/fx-slot-picker-smoke.mjs "$browser"; done
+      - name: Theme setting
+        run: |
+          for browser in ${{ (inputs.browser == 'both' || inputs.browser == '') && 'chromium webkit' || inputs.browser }}; do node scripts/theme-smoke.mjs "$browser"; done
       - name: Upload diagnostic log on failure
         if: failure()
         uses: actions/upload-artifact@v4

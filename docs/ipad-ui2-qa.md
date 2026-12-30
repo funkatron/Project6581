@@ -285,3 +285,10 @@ Automated first: serve the repo on :8765 and run `node scripts/ui2-a11y-audit.mj
 - [ ] Normal start: the studio plays, the ☰ Studio button is not lit, and Prefs → Audio engine shows no "Some parts didn't start" line.
 - [ ] With `?testHooks=1&failStartupPart=help` added to the address: the studio still plays, Help does nothing, the ☰ Studio button and Preferences in its menu are lit, and Prefs names Help.
 - [ ] If the studio ever shows "SID failed to start": Prefs opens, the message is under Audio engine, and Copy diagnostics copies the report (or shows it selected, to copy by hand).
+
+## Theme (System preferences → Appearance)
+
+- [ ] Theme starts at **Follow system**. With the iPad set to Dark in Settings → Display & Brightness, reloading shows a dark loading sheet with no light flash, then the dark app.
+- [ ] With the app open, switching the iPad between Light and Dark changes the app too, without a break in the sound.
+- [ ] **Light** and **Dark** apply at once, whatever the iPad is set to, and are still there after a reload.
+- [ ] In Dark, look over SYNTH, SEQ, DRUMS, FX and a pop-up on each: all text is readable.

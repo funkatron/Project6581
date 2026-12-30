@@ -20,6 +20,13 @@
 .ss-loading[data-heat="2"] .ss-loading__number{stroke:var(--accent)}
 .ss-loading[data-heat="3"] .ss-loading__number{stroke:var(--control-ink)}
 .ss-loading[data-heat="4"] .ss-loading__number{stroke:var(--panel)}
+/* Dark theme: --ink is light there, so the chip takes a dark grey and its glow ends in white. */
+:root[data-ui-theme="dark"] .ss-loading__body{fill:var(--control)}
+:root[data-ui-theme="dark"] .ss-loading__number{stroke:var(--ink-muted)}
+:root[data-ui-theme="dark"] .ss-loading[data-heat="1"] .ss-loading__number{stroke:var(--rule)}
+:root[data-ui-theme="dark"] .ss-loading[data-heat="2"] .ss-loading__number{stroke:var(--accent)}
+:root[data-ui-theme="dark"] .ss-loading[data-heat="3"] .ss-loading__number{stroke:var(--control-ink)}
+:root[data-ui-theme="dark"] .ss-loading[data-heat="4"] .ss-loading__number{stroke:var(--block-ink)}
 .ss-loading[data-ready="true"] .ss-loading__lead--lit{stroke-dashoffset:0;transition:stroke-dashoffset .15s linear}
 .ss-loading[data-ready="true"] .ss-loading__out{fill:var(--accent);transition:fill 0s .15s}
 

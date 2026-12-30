@@ -57,6 +57,7 @@ Replaced the planned "control widths and dedicated LFO tab" refinement. The rede
 - [x] LFOs live on SYNTH; the dedicated LFOs tab was dropped (U11c).
 - [x] Drum sound editor, drum pads, FX page with meters, chord mode in the keyboard drawer.
 - [x] Accessibility pass (names, landmarks, contrast tests) and iPad landscape sign-off (U9–U10).
+- [x] Theme setting: Follow system (the default), Light or Dark, in System preferences, Appearance (Edward, 2026-12-30). Open: iPad check, [docs/ipad-ui2-qa.md](docs/ipad-ui2-qa.md).
 - [x] Classic layout removed (U11a–d); browser smoke runs on the new interface.
 - [x] Optional: move the controls still held in retired classic containers into the v2 modules, then drop the `:root[data-ui="2"]` scope. Plan: [agents/ui-v1-cleanup-plan.md](agents/ui-v1-cleanup-plan.md) (slices C1–C6, no visible change).
 - [x] Diagnostics page redesigned in the v2 look: Log and Output test modules on the left, one large log on the right with an Activity / Audio timing switch. Every action kept. iPad check still open.

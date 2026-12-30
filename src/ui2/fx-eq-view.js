@@ -19,6 +19,7 @@ import {mountFader} from './fader.js?v=__BUILD_ID__';
 import {openPopup} from './popup.js?v=__BUILD_ID__';
 import {FX_CHAINS,compactValue,fxSectionFor} from './fx-logic.js?v=__BUILD_ID__';
 import {fxCopyId} from '../fx-chains-dom.js?v=__BUILD_ID__';
+import {onThemeChange} from '../ui-theme.js?v=__BUILD_ID__';
 
 /** Every string a person reads or hears from this file. `eq` is an EQ's name with its chain: "Synth EQ", "Drums EQ 2". */
 const TEXT=Object.freeze({
@@ -292,6 +293,8 @@ export function mountEqCurve(canvas,{chain,name='eq',$,spectrum=null,win=globalT
  }
  const refresh=()=>{listen();draw()};
  if(observed)new win.ResizeObserver(refresh).observe(canvas);
+ // draw() reads the colours from the styles.
+ onThemeChange(refresh);
  const curve={element:canvas,refresh,paint,suggest(eq){if(!eq&&!overlay)return;overlay=eq?{eq,rate:0,curve:[]}:null;paint()}};
  spectrum?.add(curve);
  refresh();
