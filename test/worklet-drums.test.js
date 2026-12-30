@@ -28,7 +28,8 @@ function pageMirror(transportPatch={}){
  sender.syncTransport(transport.getState());
  // A one-write kick of this test's own, so a new factory kick does not move these frames.
  const kit=defaultDrumKit();
- kit.lanes.kick={presetId:'low-thud-kick',midiNote:36,level:100,pitchOffsetSemitones:48,voice:{decay:0,sustain:0}};
+ kit.lanes.kick={presetId:'low-thud-kick',midiNote:36,level:100,pitchOffsetSemitones:48,
+  voice:{decay:0,sustain:0,pitchEnvelope:{enabled:false,interpolation:'linear',end:'zero',points:[{ms:0,semitones:0}]}}};
  for(const [laneId,lane] of Object.entries(validateDrumKit(kit).lanes)){
   const factory=FACTORY_PRESETS.find(preset=>preset.id===lane.presetId);
   const {voice,filter}=drumLaneTimbre(factory.settings,lane);
