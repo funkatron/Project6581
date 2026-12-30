@@ -1,6 +1,6 @@
 # SID Audio Lab roadmap
 
-SID Audio Lab is the **Lab** tab after **FX** in Project6581. Its instrument workflow uses authentic C64 and SID emulation. Digital audio comparison is a separate milestone.
+SID Audio Lab is the **Lab** tab after **FX** in Project6581. It is alpha: off until **Lab (alpha)** is turned on in System preferences, Experimental (Edward, 2026-12-30). Its instrument workflow uses authentic C64 and SID emulation. Digital audio comparison is a separate milestone.
 
 ## Where we are
 
