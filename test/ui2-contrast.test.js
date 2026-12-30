@@ -45,6 +45,16 @@ for(const [name,tokens] of [['light',light],['dark',dark]]){
  });
 }
 
+test('white text is on --block, not on --accent, where it is 3.74:1',()=>{
+ const read=file=>readFileSync(new URL('../src/ui2/'+file,import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+ const rules=file=>[...read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([,selector,body])=>({selector:selector.trim(),body}));
+ const filled=file=>rules(file).filter(rule=>/background(-color)?:var\(--accent\)/.test(rule.body)&&!rule.selector.endsWith('::before')).flatMap(rule=>rule.selector.split(',').map(part=>part.trim()));
+ for(const file of ['components-local.css','shell.css','pages.css','loading-sheet.css'])assert.deepEqual(filled(file),[],file);
+ // components.css is generated from the design system's file: components-local.css puts it right.
+ const corrected=rules('components-local.css').filter(rule=>/background:var\(--block\)/.test(rule.body)).flatMap(rule=>rule.selector.split(',').map(part=>part.trim()));
+ for(const selector of filled('components.css'))assert.ok(corrected.includes(selector),selector+' is corrected');
+});
+
 test('SID card sliders have accessible names (U9 audit: drum SID Pan was unnamed)',()=>{
  const src=readFileSync(new URL('../src/sid-engine-panels-ui.js',import.meta.url),'utf8');
  assert.match(src,/input\.setAttribute\('aria-label','SID '\+\(index\+1\)\+' '\+labelText\);/);

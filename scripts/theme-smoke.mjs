@@ -70,13 +70,12 @@ try{
  await ready();
  check('and the list shows it',await page.inputValue('#uiTheme')==='dark'&&await theme()==='dark');
 
- // 4. Contrast in the dark theme. The PATCH badge and the selected page tab are white on
- // orange at 3.74:1 in both themes: known, left out.
+ // 4. Contrast in the dark theme.
  await page.addScriptTag({path:axePath});
  const contrast=async name=>{
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await shot(name);
-  const found=await page.evaluate(async()=>(await globalThis.axe.run({exclude:[['.ss-preset__bank'],['.ss-pages button[aria-selected=true]']]},{runOnly:['color-contrast']}))
+  const found=await page.evaluate(async()=>(await globalThis.axe.run(document,{runOnly:['color-contrast']}))
    .violations.flatMap(violation=>violation.nodes.map(node=>node.any[0].data.contrastRatio+' '+node.target.join(' '))));
   check('contrast in dark: '+name,found.length===0,found.length?found.length+': '+found.slice(0,4).join(' | '):'');
  };
@@ -93,6 +92,14 @@ try{
   }
   await closeDialogs();
  }
+ await page.locator('.ss-shell-bar button',{hasText:'KEY'}).click();
+ await contrast('Key pop-up');
+ await page.keyboard.press('Escape');
+ await page.locator('#tabVoice').click();
+ await page.locator('#voicePanel button[aria-haspopup=dialog]',{hasText:'PWM'}).last().click();
+ await contrast('LFO target');
+ await page.keyboard.press('Escape');
+ await page.locator('#tabFx').click();
  await page.getByRole('button',{name:/^Synth EQ Adv/}).click();
  await contrast('EQ pop-up');
  await page.keyboard.press('Escape');

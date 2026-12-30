@@ -74,6 +74,8 @@
 .ss-popover__item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 /* The selected row: the section headers' orange, because white on --accent is 3.74:1 (Edward, 2026-12-30). */
 .ss-popover__item[aria-selected=true]{background:var(--block);color:var(--block-ink)}
+/* So for the rest of what components.css fills with --accent: the page tab, the PATCH badge, a pressed icon button. */
+.ss-iconbtn[aria-pressed=true],.ss-iconbtn[aria-selected=true],.ss-preset__bank,.ss-pages button[aria-selected=true]{background:var(--block);color:var(--block-ink)}
 /* A row that cannot be chosen. One that is also selected (a changed kit's own row) stays readable. */
 .ss-popover__item[aria-disabled=true]:not([aria-selected=true]){opacity:.45;cursor:default}
 .ss-popover__group{padding:var(--space-2) var(--space-3) var(--space-1);font:700 calc(10 * var(--u))/1.2 var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
