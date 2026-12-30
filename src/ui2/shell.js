@@ -7,6 +7,8 @@ import {createStatusFooter} from './status-footer.js?v=__BUILD_ID__';
 import {setControlValue,setControlChecked} from '../ui-control.js?v=__BUILD_ID__';
 import {openHelp} from '../ui-help-dialog.js?v=__BUILD_ID__';
 import {onPresetState} from '../preset-library-ui.js?v=__BUILD_ID__';
+import {onFxLevels} from '../fx-levels.js?v=__BUILD_ID__';
+import {createGuardLight} from '../output-guard-light.js?v=__BUILD_ID__';
 import {onMasterLevel} from '../master-loudness-meter-ui.js?v=__BUILD_ID__';
 import {meterDisplayMasterFraction} from '../sid-meter-display.js?v=__BUILD_ID__';
 import {bindFullscreen} from './fullscreen.js?v=__BUILD_ID__';
@@ -312,6 +314,19 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const meterStrip=el(doc,'div','ss-shell-meter');
  const master=createMeter({cells:64,channels:1,orientation:'horizontal',label:'Master output level',doc});
  meterStrip.append(master.element);
+ // Output guard light at the meter's right end: on while the guard rounds off peaks. The meter itself
+ // shows the engine's level before the effects, so it cannot tell.
+ const guard=el(doc,'span','ss-led-indicator ss-shell-guard');
+ guard.id='ui2GuardLight';
+ guard.setAttribute('role','img');
+ const showGuard=lit=>{
+  guard.classList.toggle('is-lit',lit);
+  guard.setAttribute('aria-label',lit?'Output guard: rounding off peaks':'Output guard: idle');
+ };
+ showGuard(false);
+ meterStrip.append(guard);
+ const guardLight=createGuardLight(showGuard);
+ cleanups.push(onFxLevels(levels=>guardLight.push(levels)),()=>guardLight.stop());
  cleanups.push(onMasterLevel(peak=>master.set(meterDisplayMasterFraction(peak))));
 
  main.prepend(bar,meterStrip);

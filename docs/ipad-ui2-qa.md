@@ -60,6 +60,7 @@ Open `?ui=2`. Pages are still the current panels inside the new frame.
 - [ ] Drawer: Drum/Root/Game/Latch toggle as before; FX turns every effect off and back on to the same ones; Play picks the keyboard target; octave − +; Slim shortens the keys; Hide keyboard collapses the drawer.
 - [ ] While a sequence and held notes play: switch pages, open KEY/BPM, toggle Slim and hide/show the keyboard. No dropout, no stuck notes, no LFO restart, no `*`.
 - [ ] Master meter moves with the sound.
+- [ ] Output guard light, at the right end of that meter: off with a factory patch and kit. Turn the Master compressor's Makeup up on FX until the mix is very loud: it lights, on every page, and goes out about a second after the sound is lower.
 
 ## SYNTH: Voices, Oscillators, Envelopes (U3a)
 
