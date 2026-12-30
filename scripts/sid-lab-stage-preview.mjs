@@ -22,7 +22,7 @@ if (!index.includes(fxTab) || !index.includes('<section class="panel fx-panel"')
 }
 const page = index
   .replace('</head>', '<link rel="stylesheet" href="./lab/studio-lab.css?v=__BUILD_ID__"></head>')
-  .replace(fxTab, fxTab + '<button id="tabLab" type="button" role="tab" aria-selected="false" aria-controls="labPanel">Lab</button>')
+  .replace(fxTab, fxTab + '<button id="tabLab" type="button" role="tab" aria-selected="false" aria-controls="labPanel" hidden>Lab</button>')
   .replace('<section class="panel fx-panel"', () => panel + '<section class="panel fx-panel"')
   .replace(boot, boot + "\nimport('./lab/lab.js?v=__BUILD_ID__');");
 await writeFile(new URL('index.html', out), page);
@@ -33,7 +33,8 @@ await writeFile(new URL('README.txt', out), [
   '',
   'Unzip on a computer connected to the same trusted network as the iPad.',
   'From the extracted directory, run python3 -m http.server 8765.',
-  'In iPad Safari, open http://COMPUTER-LAN-IP:8765/ and tap Lab after FX.',
+  'In iPad Safari, open http://COMPUTER-LAN-IP:8765/.',
+  'Turn on Lab (alpha) in System preferences, Experimental, and tap Lab after FX.',
   'Choose Open demo or open a single-chip PAL PSID file.',
   'Try Find instruments, Audition on keyboard and Use on keyboard.',
   'This build auditions the first 20 seconds of a single-chip PAL PSID subtune.',

@@ -194,6 +194,16 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/preview/');
   await page.locator('#ui2TopBar').waitFor();
   assert.equal(await page.locator('#tabFx + #tabLab').count(), 1);
+  // Lab is alpha: off until it is turned on in System preferences, and still on after a reload.
+  assert.equal(await page.locator('#tabLab').isVisible(), false);
+  const setLab = on => page.locator('#labEnabled').evaluate((input, on) => { if (input.checked !== on) input.click(); }, on);
+  await page.evaluate(() => document.getElementById('preferencesDialog').showModal());
+  assert.equal(await page.locator('#labEnabled').isVisible(), true);
+  await page.evaluate(() => document.getElementById('preferencesDialog').close());
+  await setLab(true);
+  assert.equal(await page.locator('#tabLab').isVisible(), true);
+  await page.reload();
+  await page.locator('#tabLab').waitFor();
   const keyboardBefore = await page.locator('#keyboardPanel').boundingBox();
   await page.locator('#tabLab').click();
   await page.locator('#labDemo').click();
@@ -213,7 +223,11 @@ try {
   assert.deepEqual(await page.locator('#keyboardPanel').boundingBox(), keyboardBefore);
   await page.locator('#tabLab').click();
   assert.equal(await firstResult.getAttribute('aria-pressed'), 'true');
-  console.log('Integrated Lab preview passed demo analysis, keyboard audition toggle, unsaved patch handoff, and stable keyboard layout.');
+  await setLab(false);
+  assert.equal(await page.locator('#tabLab').isVisible(), false);
+  assert.equal(await page.locator('#labPanel').isVisible(), false);
+  assert.equal(await page.locator('#tabVoice').getAttribute('aria-selected'), 'true');
+  console.log('Integrated Lab preview passed the alpha switch, demo analysis, keyboard audition toggle, unsaved patch handoff, and stable keyboard layout.');
 
   console.log('Lab audition passed file validation, subtune selection, play, stop, voice switching, stable controls, instrument discovery and WAV/JSON export.');
 } finally {
