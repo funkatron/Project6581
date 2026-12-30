@@ -153,7 +153,7 @@ Start with a sustained Pulse note, moderate filter cutoff, LFO depth, and Cutoff
 - [ ] If an automatic download does not open on iPad, use the persistent Download WAV / Download M4A link.
 - [ ] Verify selecting a format, pressing Record, playing, and Stop & save do not interrupt normal playback.
 - [ ] Record a silence-to-note transition and check the audio does not rely on microphone permission.
-- [ ] Try three minutes of recording and verify automatic stop, export, reasonable memory consumption and responsive keyboard/controls.
+- [ ] Record ten minutes and verify the time left on the Rec button, the automatic stop and its message, export, reasonable memory consumption and responsive keyboard/controls.
 - [ ] Compare Pulse note WAV captures with PWM depth 0% and 40%, rates 1 Hz and 5 Hz, to assess the reported weak sound change.
 
 ## Stationary-center slider visuals (pending device verification)

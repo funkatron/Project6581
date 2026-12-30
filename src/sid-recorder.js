@@ -1,4 +1,5 @@
 import {wavParts} from './wav-encoder.js?v=__BUILD_ID__';
+import {RECORD_LIMIT_SECONDS} from './recording-limit.js?v=__BUILD_ID__';
 
 // Safari typically records AAC in audio/mp4. MediaRecorder does not reliably
 // produce MP3, so never label a different codec as .mp3.
@@ -33,9 +34,9 @@ export function createSidRecorder(audio,{MediaRecorderClass=globalThis.MediaReco
    if(format==='m4a'&&availableM4a){
     const destination=audio.context.createMediaStreamDestination();
     const chunks=[];
-    // AudioWorklet enforces a 180-second audio-frame limit. Cap encoded chunks
-    // independently in case Safari delays the main-thread stop message.
-    const maxEncodedBytes=16*1024*1024;
+    // The worklet ends a recording at RECORD_LIMIT_SECONDS. Cap encoded chunks independently in
+    // case Safari delays the main-thread stop message: room for the whole limit at 320 kbit/s, twice.
+    const maxEncodedBytes=RECORD_LIMIT_SECONDS*40_000*2;
     let encodedBytes=0,overflow=false;
     let recorder,monitorStarted=false;
     try{

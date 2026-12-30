@@ -320,7 +320,7 @@ The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just b
 - [x] Add Record / Stop & save with a persistent downloadable file link.
 - [x] Capture true reSIDfp PCM in bounded AudioWorklet chunks and encode 16-bit mono WAV using the actual AudioContext sample rate.
 - [x] Offer M4A (native browser AAC in an MP4 container) only where supported; do not mislabel WebM or AAC as MP3.
-- [x] Limit recording to three minutes and preserve playback and existing LFO/arp behavior.
+- [x] Limit recording to ten minutes (three until 2026-12-30), with the time left on the Rec button, and preserve playback and existing LFO/arp behavior.
 - [x] Confirm recording and downloading on iPad Safari, including alternate-app return and short captures (owner, verified on iPad 2026-12-04).
 - [ ] Consider optional MP3 conversion only after core WAV/M4A operation is validated. Avoid a large encoder dependency for the initial recording feature.
 - [ ] Export matched before/after PWM recordings and use their spectra and waveforms to diagnose [the reported weak PWM effect](https://github.com/funkatron/Project6581/issues/45).

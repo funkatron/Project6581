@@ -17,7 +17,6 @@ test('recording UI script compiles and exports a persistent link',()=>{
  assert.match(script,/createSidRecorder\(audio\)/);
  assert.match(script,/await sidRecorder\.stop\(\)/);
  assert.match(script,/prepareRecordingDownload\(blob,extension,\$\('recordDownload'\)\)/);
- assert.match(script,/3\*60\*1000/);
 });
 test('WAV capture transfers SID renderer PCM, not microphone or synthesis impostors',()=>{
  const syntax=spawnSync(process.execPath,['--check'],{input:worklet,encoding:'utf8'});
@@ -32,7 +31,7 @@ test('WAV capture transfers SID renderer PCM, not microphone or synthesis impost
 });
 
 test('audio frame counter bounds WAV and M4A capture even if browser timers are throttled',()=>{
- assert.match(worklet,/this\.recordMaxFrames=Math\.floor\(sampleRate\*180\)/);
+ assert.match(worklet,/this\.recordMaxFrames=Math\.floor\(sampleRate\*data\.maxSeconds\)/);
  assert.match(worklet,/const allowed=Math\.min\(frames,Math\.max\(0,this\.recordMaxFrames-this\.recordFrames\)\)/);
  assert.match(worklet,/if\(this\.recordFrames>=this\.recordMaxFrames\)/);
  assert.match(worklet,/type:'record-limit'/);

@@ -1,0 +1,12 @@
+/**
+ * The longest recording (Edward, 2026-12-30; it was 3 minutes). It bounds memory: a WAV holds
+ * about 6 MB a minute at 48 kHz until it is saved. The worklets count the frames, so the limit
+ * holds when the page's timers are held back.
+ */
+export const RECORD_LIMIT_SECONDS=600;
+
+/** Time left in a recording, as "9:59". It starts at the full limit and ends at "0:00". */
+export function recordTimeLeft(elapsedMs,limitSeconds=RECORD_LIMIT_SECONDS){
+ const left=Math.max(0,Math.ceil(limitSeconds-Math.max(0,elapsedMs)/1000));
+ return Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+}
