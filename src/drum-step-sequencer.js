@@ -27,8 +27,23 @@ const noPitchEnvelope = () => ({ enabled: false, interpolation: 'linear', end: '
 export function defaultDrumKit() {
   const lanes = {
     kick: {
-      presetId: 'low-thud-kick', midiNote: 36, level: DEFAULT_LEVELS.kick, pitchOffsetSemitones: 48,
-      voice: { decay: 0, sustain: 0, pitchEnvelope: noPitchEnvelope() },
+      // "Punch" kick (Edward, 2026-12-30, listening page): a noise tick, a falling pulse, then a
+      // low triangle body. It was a 4 ms click, hard to hear next to a loud lead.
+      presetId: 'clean-kick', midiNote: 33, level: DEFAULT_LEVELS.kick, pitchOffsetSemitones: 0,
+      voice: {
+        attack: 0, decay: 0.2, sustain: 0, release: 0.05, pitchEnvelope: noPitchEnvelope(),
+        waveSteps: normalizeWaveSteps({
+          enabled: true, count: 6, stepMs: 10, then: 'hold',
+          steps: [
+            {wave: 'noise', semitones: 40, pulse: 50, gate: true},
+            {wave: 'square', semitones: 17, pulse: 50, gate: true},
+            {wave: 'square', semitones: 12, pulse: 50, gate: true},
+            {wave: 'square', semitones: 7, pulse: 50, gate: true},
+            {wave: 'square', semitones: 3, pulse: 50, gate: true},
+            {wave: 'triangle', semitones: 0, pulse: 50, gate: true},
+          ],
+        }),
+      },
     },
     sn: {
       presetId: 'noise-snare', midiNote: 38, level: DEFAULT_LEVELS.sn, pitchOffsetSemitones: 48,

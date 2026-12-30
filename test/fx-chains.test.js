@@ -166,8 +166,8 @@ test('Align chains: off adds nothing; on, the chain with less effect delay waits
 test('trim: 0 dB by default (a fresh Drums chain has the Factory 6581 trim), −24 to +36 dB or refused, and kept by bypass',async()=>{
  const {fxInputGains,FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,bypassFxChains,DEFAULT_DRUMS_TRIM_DB,defaultDrumsFxChain,validateDrumsFxChain,defaultFxChains}=await import('../src/fx-chains.js');
  assert.deepEqual([FX_TRIM_MIN_DB,FX_TRIM_MAX_DB,DEFAULT_DRUMS_TRIM_DB],[-24,36,5.5]);
- assert.equal(defaultDrumsFxChain().trim,11.7);
- assert.equal(defaultFxChains().drums.trim,11.7);
+ assert.equal(defaultDrumsFxChain().trim,11.4);
+ assert.equal(defaultFxChains().drums.trim,11.4);
  assert.equal(defaultFxChains().synth.trim,0);
  assert.equal(validateDrumsFxChain({...defaultFxChain(),trim:undefined}).trim,5.5,'a Drums chain without a trim loads at the default');
  assert.equal(defaultFxChain().trim,0);
