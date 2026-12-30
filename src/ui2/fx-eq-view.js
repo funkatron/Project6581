@@ -23,7 +23,8 @@ import {fxCopyId} from '../fx-chains-dom.js?v=__BUILD_ID__';
 /** Every string a person reads or hears from this file. `eq` is an EQ's name with its chain: "Synth EQ", "Drums EQ 2". */
 const TEXT=Object.freeze({
  advanced:'Adv',
- buttonName:eq=>eq+' advanced: gain, frequency and Q',
+ // Holds the button's own text, so that voice control finds it by what is on the screen.
+ buttonName:eq=>eq+' Adv, advanced: gain, frequency and Q',
  gain:'Gain',
  title:eq=>eq+' · Advanced',
  closeName:eq=>'Close '+eq+' advanced',

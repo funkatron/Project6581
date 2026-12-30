@@ -95,6 +95,15 @@ export function compactValue(text){
  return String(text).replace(' dB','').replace(/(\.0)? kHz/,'k').replace(' ms','ms');
 }
 
+/**
+ * The accessible name of an effect's on/off button. It holds the button's text, so that voice control finds
+ * it by what is on the screen (WCAG 2.5.3): "Synth Dist, distortion on", "Synth phaser on".
+ */
+export function fxSwitchName(chain,section){
+ const spoken=fxSpokenTitle(section),{short}=section;
+ return chain.title+' '+(spoken.toLowerCase()===short.toLowerCase()?'':short+', ')+spoken+' on';
+}
+
 /** A section's name inside an accessible name: "distortion", "EQ". */
 export function fxSpokenTitle(section){
  return section.spoken??section.title.toLowerCase();
