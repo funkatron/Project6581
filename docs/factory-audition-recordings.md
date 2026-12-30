@@ -13,7 +13,7 @@ The app’s recorder (header **● Record** → **■ Stop & save**) is the same
 
 ## Batch script
 
-Prereqs: `dist/residfp.wasm` (build with `npm run build:wasm`, or download from [GitHub Pages](https://funkatron.github.io/Project6581/dist/residfp.wasm)), Chrome at `/usr/bin/google-chrome` or set `CHROME_PATH`.
+Prereqs: `dist/residfp.wasm` (build with `npm run build:wasm`, or download from [the live app](https://app.project6581.com/dist/residfp.wasm)), Chrome at `/usr/bin/google-chrome` or set `CHROME_PATH`.
 
 ```bash
 # WAV (recommended for CI / Linux)

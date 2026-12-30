@@ -14,7 +14,9 @@ if(!response.ok)throw Error('Chrome discovery failed: '+response.status);
 const targets=(await response.json()).filter(target=>{
  if(target.type!=='page'||!target.webSocketDebuggerUrl)return false;
  const url=new URL(target.url);
- return url.origin==='https://funkatron.github.io'&&url.pathname.startsWith('/Project6581/');
+ // The app, or a pull request preview or the old studio.html on GitHub Pages.
+ return url.origin==='https://app.project6581.com'
+  ||(url.origin==='https://funkatron.github.io'&&url.pathname.startsWith('/Project6581/'));
 });
 if(targets.length!==1)throw Error('Open exactly one Project6581 tab in the separate debug Chrome profile');
 const target=targets[0];
