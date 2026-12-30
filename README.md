@@ -37,7 +37,7 @@ Play the sound of the **Commodore 64** in your browser. Project6581 emulates bot
 
 - **Audio engine** uses [libresidfp](https://github.com/libsidplayfp/libresidfp) compiled to WebAssembly and rendered in an AudioWorklet. See the [engine and routing notes](docs/live-sid-engine.md).
 - **Tests** run with `npm test`. Run `npm run lint` for lint checks.
-- **WASM build** uses Emscripten. See the [build script](scripts/build-residfp.sh) and [GitHub Actions](https://github.com/funkatron/Project6581/actions) for toolchain and CI details.
+- **WASM build** uses Emscripten. See the [build script](scripts/build-residfp.sh) and [GitHub Actions](https://github.com/meadestreet/Project6581/actions) for toolchain and CI details.
 - **More about the project** in the [documentation index](docs/README.md), [roadmap](ROADMAP.md), and [software notices](docs/software-notices.md).
 
 ## License

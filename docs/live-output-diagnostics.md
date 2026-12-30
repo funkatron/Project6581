@@ -25,7 +25,7 @@ Measure identical chip count and sound with Pause meter and modulation visuals o
 Chrome 136+ requires a separate profile for the remote-debugging-port switch. Launch a disposable profile (do not expose port 9222 on the network):
 
 ```sh
-google-chrome --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --user-data-dir="$HOME/.cache/project6581-debug-chrome" https://funkatron.github.io/Project6581/pr-300/
+google-chrome --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --user-data-dir="$HOME/.cache/project6581-debug-chrome" https://meadestreet.github.io/Project6581/pr-300/
 ```
 
 In another terminal, from this branch, with Node 24:
