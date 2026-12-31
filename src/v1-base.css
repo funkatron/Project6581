@@ -147,7 +147,6 @@ button,select,.master-tempo input{font-family:inherit}
 .record-format{font-size:11px;gap:4px;white-space:nowrap}
 .record-format select{min-height:36px;padding:5px 7px;font-size:11px}
 #recordToggle{min-height:38px;white-space:nowrap;padding:6px 10px}
-#recordToggle[data-recording="true"]{background:#a74330;color:#fff;border-color:#9c392c}
 #recordStatus{font-size:11px;min-width:0;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3d453e}
 #recordDownload{font-size:11px;font-weight:700;color:#155649;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 #recordDownload[hidden]{display:none!important}
