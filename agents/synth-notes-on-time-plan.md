@@ -2,7 +2,7 @@
 
 Written 2026-12-31 · branch `docs/synth-notes-on-time-plan` · from `main` 0.215.1 (`8ce9abf`) · follows [drum-hits-on-time-plan.md](drum-hits-on-time-plan.md), which left SID 1 to 3 out.
 
-**Tier:** Standard. It changes how every synth note starts. No saved keys, presets or settings change. **No code before Edward approves this plan, no merge before he has listened.**
+**Tier:** Standard. It changes how every synth note starts. No saved keys, presets or settings change. **Approved by Edward, 2026-12-31. The arps (S3) are not merged before he has listened.**
 
 ## 1. Goal and scope
 
@@ -145,8 +145,8 @@ Each step is one pull request and leaves `main` working. S1 and S2 can be merged
 
 ## 7. Edward's decisions
 
-1. **Always on, or a setting?** Recommended: always on, as for the drums, where timing was a fix and not an option. Saved patches with an arp will sound tighter, and fast short phrases stronger.
-2. **After listening (S4):** whether the shorter tails are fine.
+1. **Always on**, no setting (Edward, 2026-12-31), as for the drums, where timing was a fix and not an option. Saved patches with an arp will sound tighter, and fast short phrases stronger.
+2. **Open, after listening (S4):** whether the shorter tails are fine.
 
 ## 8. Not established
 
