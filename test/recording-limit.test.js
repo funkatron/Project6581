@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {RECORD_LIMIT_SECONDS,recordTimeLeft} from '../src/recording-limit.js';
+import {RECORD_LIMIT_SECONDS,createRecordButtonFace,recordTimeLeft} from '../src/recording-limit.js';
 
 test('time left counts down from the limit and never goes under zero',()=>{
  assert.equal(recordTimeLeft(0),'10:00');
@@ -45,4 +45,17 @@ test('the stereo WAV tap writes a mono input to both sides',()=>{
  tap.process([[new Float32Array(3).fill(0.5)]]);
  tap.port.onmessage({data:{type:'record-stop'}});
  assert.deepEqual(recorded(),Array(6).fill(16384));
+});
+
+test('the Rec button gets its own dot and label back after every recording',()=>{
+ const button={childNodes:['dot','label'],replaceChildren(...nodes){this.childNodes=nodes}};
+ const face=createRecordButtonFace(button);
+ for(let recording=0;recording<2;recording++){
+  face.show('■ 10:00');face.show('■ 9:59');
+  assert.deepEqual(button.childNodes,['■ 9:59']);
+  face.rest();
+  assert.deepEqual(button.childNodes,['dot','label']);
+ }
+ face.rest();
+ assert.deepEqual(button.childNodes,['dot','label'],'also when nothing was shown');
 });

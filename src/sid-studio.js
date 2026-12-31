@@ -13,7 +13,7 @@ import {modulationTrack,formatControlValue,SLIDER_TARGETS} from "./modulation-tr
 import {lfosForEngine,LFO_TARGET_ORDER,LFO_TARGET_LABELS,SYNCED_DIVISION_OPTIONS,LFO_TARGETS} from "./lfo-modulation.js?v=__BUILD_ID__";
 import {normalizeAftertouch,pressureOffsets,routesMovePitch,AFTERTOUCH_TARGETS,AFTERTOUCH_WORKLET_TARGETS,AFTERTOUCH_PITCH_TARGETS} from "./aftertouch.js?v=__BUILD_ID__";
 import {createSidRecorder,prepareRecordingDownload} from "./sid-recorder.js?v=__BUILD_ID__";
-import {RECORD_LIMIT_SECONDS,startRecordClock} from "./recording-limit.js?v=__BUILD_ID__";
+import {RECORD_LIMIT_SECONDS,createRecordButtonFace,startRecordClock} from "./recording-limit.js?v=__BUILD_ID__";
 import {startRecordingSaveLog} from "./recording-save-log.js?v=__BUILD_ID__";
 import {validateSequence} from "./game-step-sequencer.js?v=__BUILD_ID__";
 import {mountPerformance} from "./performance-play.js?v=__BUILD_ID__";
@@ -2644,6 +2644,7 @@ async function ensureSidModel(model){
   if(!sidAudio||activeSidModel!==model)
     throw new Error('Unable to start the '+model+' SID engine.');
 }
+const recordButtonFace=createRecordButtonFace($('recordToggle'));
 async function stopAndSaveRecording({atLimit=false}={}){
  if(!sidRecorder?.recording||recordBusy)return;
  recordBusy=true;
@@ -2668,7 +2669,7 @@ async function stopAndSaveRecording({atLimit=false}={}){
   recordBusy=false;
   $('recordToggle').disabled=false;
   $('recordToggle').dataset.recording='false';
-  $('recordToggle').textContent='● Record';
+  recordButtonFace.rest();
   $('recordToggle').setAttribute('aria-label','Record');
   $('recordFormat').disabled=false;
  }
@@ -2685,7 +2686,7 @@ $('recordToggle').addEventListener('click',async()=>{
   $('recordStatus').textContent='Recording '+format.toUpperCase()+' · stops by itself after '+RECORD_LIMIT_SECONDS/60+' minutes';
   $('recordToggle').dataset.recording='true';
   $('recordToggle').setAttribute('aria-label','Stop and save recording');
-  stopRecordClock=startRecordClock(left=>{$('recordToggle').textContent='■ '+left});
+  stopRecordClock=startRecordClock(left=>recordButtonFace.show('■ '+left));
   // Bound memory on iPad. This timer is for ending capture, not musical events.
   recordTimer=setTimeout(()=>{void stopAndSaveRecording({atLimit:true})},RECORD_LIMIT_SECONDS*1000);
  }catch(error){
