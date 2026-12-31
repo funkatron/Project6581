@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Draws the design system's previews (SID Studio v2) from the running app, so that they cannot drift from it.
+ * Draws the design system's previews (Project6581) from the running app, so that they cannot drift from it.
  *
  * For each part it writes <folder>/<Component>/preview.html: the part's own markup with the app's own rules for
  * it, at --u = 1px, in the tokens' names. The parts around it are kept as empty shells, because rules name them.
