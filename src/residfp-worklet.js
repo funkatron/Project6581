@@ -401,7 +401,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       }
       // Release tracking wraps the active exports (threaded stand-in included),
       // so silencing writes reach whichever engine renders.
-      this.exports=this.scaleVolume(this.drumVolume(this.drumIdleGate(this.drumVoices(this.trackReleases(active)))));
+      this.exports=this.scaleVolume(this.drumVolume(this.drumIdleGate(this.drumVoices(this.synthVoices(this.trackReleases(active))))));
       this.drumPrimed.fill(false);this.drumPrimes=[];
       for(let bus=0;bus<this.drumPrimed.length;bus++)this.primeDrumBus(bus);
       this.applyChipGains();
@@ -1065,6 +1065,69 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
   runDrumVoiceDeferred(){
     if(this.drumVoiceDeferred?.length)this.flushDrumVoiceDeferred();
   }
+  /**
+   * SID 1–3: a note on a rested voice starts on time. Same cause as in drumVoices (the envelope's
+   * rate counter is never reset), but a patch can use all three voices, so they do not rotate:
+   * - Once a voice's release has ended it rests at AD and SR $00. Its counter then loops at the
+   *   shortest period, ready for an attack 33 ms later. Envelope changes are kept for its next note.
+   * - The gate is written with decay = attack and sustain 15, and the real AD and SR follow at the
+   *   start of the next block (runSynthVoices). Without this a rested voice is late one time in ten.
+   * A note on a voice that still sounds or releases can be late by up to 33 ms, as on the chip.
+   */
+  synthVoices(e){
+    const state=Array.from({length:DRUM_CHIP_START*3},()=>({}));
+    const forget=()=>{
+      // resting: the engine starts with AD and SR $00. gateFrame: the real AD and SR are still to come.
+      for(const voice of state)Object.assign(voice,{ad:0,sr:0,gate:false,resting:true,gateFrame:-1,gateOffFrame:0,restAt:Infinity});
+    };
+    forget();
+    const write=(index,offset,value)=>e.sid_write((index/3|0)*0x20+index%3*7+offset,value);
+    const sendEnvelope=index=>{
+      const voice=state[index];
+      voice.gateFrame=-1;
+      write(index,5,voice.ad);write(index,6,voice.sr);
+    };
+    const restFrame=index=>state[index].gateOffFrame+this.releaseSilencer.releaseFrames(state[index].sr,index);
+    this.runSynthVoices=()=>{
+      for(let index=0;index<state.length;index++){
+        const voice=state[index];
+        if(voice.gateFrame>=0&&voice.gateFrame<currentFrame)sendEnvelope(index);
+        if(voice.restAt<=currentFrame){
+          voice.restAt=Infinity;voice.resting=true;
+          write(index,6,0);write(index,5,0);
+        }
+      }
+    };
+    const overrides={
+      sid_write:{value:(register,value)=>{
+        const chip=register>>5,offset=register&0x1f;
+        if(chip>=DRUM_CHIP_START||offset>20){e.sid_write(register,value);return}
+        const index=chip*3+(offset/7|0),voice=state[index],voiceOffset=offset%7;
+        if(voiceOffset===5||voiceOffset===6){
+          voice[voiceOffset===5?'ad':'sr']=value;
+          if(voice.resting||voice.gateFrame>=0)return;
+          e.sid_write(register,value);
+          // As ReleaseSilencer: a new release during the release can only lengthen the wait.
+          if(voiceOffset===6&&voice.restAt!==Infinity)voice.restAt=Math.max(voice.restAt,restFrame(index));
+          return;
+        }
+        if(voiceOffset===4&&(value&1)!==(voice.gate?1:0)){
+          if(value&1){
+            const attack=voice.ad>>4,gateAd=attack<<4|attack,gateSr=0xf0|voice.sr&15;
+            write(index,5,gateAd);write(index,6,gateSr);
+            Object.assign(voice,{gate:true,resting:false,restAt:Infinity,gateFrame:gateAd===voice.ad&&gateSr===voice.sr?-1:currentFrame});
+          }else{
+            if(voice.gateFrame>=0)sendEnvelope(index);
+            voice.gate=false;voice.gateOffFrame=currentFrame;voice.restAt=restFrame(index);
+          }
+        }
+        e.sid_write(register,value);
+      }},
+      sid_init:{value:(model,rate)=>{forget();return e.sid_init(model,rate)}}
+    };
+    if(e.sid_reset)overrides.sid_reset={value:()=>{forget();return e.sid_reset()}};
+    return Object.create(e,overrides);
+  }
   /** A melodic SID's velocity level (0..1), from a note-on; the written volume ramps to it. */
   setChipLevel(chip,level){
     if(!Number.isInteger(chip)||chip<0||chip>=DRUM_CHIP_START||!this.chipLevel)return;
@@ -1123,6 +1186,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.rampChipLevels();
     this.runDrumPrimes();
     this.runDrumVoiceDeferred();
+    this.runSynthVoices?.();
     this.runDrumIdleGate?.();
     this.applyAudioClockModulation();
     const queuedWrites=this.queue.length;

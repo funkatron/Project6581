@@ -139,8 +139,8 @@ test('enabling later silences voices that are already droning; reset clears trac
 
 test('process checks release deadlines before rendering each block',()=>{
  assert.match(source,/this\.releaseSilencer\?\.due\(currentFrame\);\n\s*if\(e\.sid_render\(frames\)!==frames\)return true;/);
- // Release tracking wraps the engine (inside the velocity volume scaler).
- assert.match(source,/this\.exports=this\.scaleVolume\(this\.drumVolume\(this\.drumIdleGate\(this\.drumVoices\(this\.trackReleases\((e|active)\)\)\)\)\);/);
+ // Release tracking wraps the engine directly: it sees what every other layer writes.
+ assert.match(source,/this\.exports=(this\.\w+\()+this\.trackReleases\((e|active)\)+;/);
 });
 
 test('pref is on by default, persists per device, and reports its state',()=>{
