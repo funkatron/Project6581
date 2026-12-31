@@ -21,7 +21,7 @@ import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_STA
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {createDraftStore,draftsForLoad,readDrafts,writeDrafts} from "./drafts.js?v=__BUILD_ID__";
 import {mountAllSounds} from "./all-sounds-ui.js?v=__BUILD_ID__";
-import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,supportsInKey} from "./keyboard-chords.js?v=__BUILD_ID__";
+import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
 import {createLabAuditionKeyboard,createLabSamplePlayer} from './lab-audition-keyboard.js?v=__BUILD_ID__';
@@ -897,20 +897,18 @@ function chordRoute(){
 }
 function renderChord(){
  const paused=chordSettings.enabled&&gameEnabled();
- const inKeyUnavailable=chordSettings.shape==='in-key'&&!supportsInKey(transport.scale);
  const current=arpChord()??chordDisplay;
  const short=current.name&&current.notes.length<3&&current.notes.length>0;
  const status=paused?'Paused':current.name+(short?' · '+current.notes.length+'/3':'');
  let detail='Press a key to play a chord.';
  if(!chordSettings.enabled)detail='Turn on Chord to play a chord with one key.';
  else if(paused)detail='Chord paused while Game Arp is on.';
- else if(inKeyUnavailable)detail='Choose a seven-note scale in KEY to use In Key.';
  else if(arpEnabled())detail='Root Arp steps through the chord tones.';
  else if(short)detail='Fewer tones than the chord: see below.';
  else if(!chordRoute().chips.length)detail='Enable a SID on the keyboard play target.';
  const {chips,layer}=chordRoute();
  const checklist=chordChecklist({mode:$('voiceAssign').value,voices:Number($('voiceCount').value),unison:Number($('unisonCount').value),
-  chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scaleHasSeven:supportsInKey(transport.scale)});
+  chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scale:transport.scale});
  renderChordUi(chordSettings,{status:chordSettings.enabled?status:'',detail,gameOn:paused,checklist});
 }
 const renderChordUi=guard.part('Chord panel',()=>mountKeyboardChordUi($,{
