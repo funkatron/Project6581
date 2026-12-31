@@ -21,7 +21,7 @@ import {cleanPresetName,FACTORY_PRESETS,keepPlayingPhrase,PRESET_DRUM_ENGINE_STA
 import {mountPresetLibrary} from "./preset-library-ui.js?v=__BUILD_ID__";
 import {createDraftStore,draftsForLoad,readDrafts,writeDrafts} from "./drafts.js?v=__BUILD_ID__";
 import {mountAllSounds} from "./all-sounds-ui.js?v=__BUILD_ID__";
-import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings,hasSevenNotes} from "./keyboard-chords.js?v=__BUILD_ID__";
+import {chordChecklist,createBlockChord,keyboardChord,normalizeChordSettings} from "./keyboard-chords.js?v=__BUILD_ID__";
 import {mountKeyboardChordUi} from "./keyboard-chord-ui.js?v=__BUILD_ID__";
 import {mountKeyboard} from "./keyboard-input.js?v=__BUILD_ID__";
 import {createLabAuditionKeyboard,createLabSamplePlayer} from './lab-audition-keyboard.js?v=__BUILD_ID__';
@@ -908,7 +908,7 @@ function renderChord(){
  else if(!chordRoute().chips.length)detail='Enable a SID on the keyboard play target.';
  const {chips,layer}=chordRoute();
  const checklist=chordChecklist({mode:$('voiceAssign').value,voices:Number($('voiceCount').value),unison:Number($('unisonCount').value),
-  chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scaleHasSeven:hasSevenNotes(transport.scale)});
+  chips,layer,rootArp:arpEnabled(),gameArp:gameEnabled(),shape:chordSettings.shape,scale:transport.scale});
  renderChordUi(chordSettings,{status:chordSettings.enabled?status:'',detail,gameOn:paused,checklist});
 }
 const renderChordUi=guard.part('Chord panel',()=>mountKeyboardChordUi($,{
