@@ -1,4 +1,4 @@
-/* SID Lab page, following the SID Studio design system: orange-ruled modules,
+/* SID Lab page, following the Project6581 design system: orange-ruled modules,
    light 44 px buttons and picker fields, lengths scaled by --u. */
 .ss-shell-center{transform:translateX(calc(-50% + 38 * var(--u)))}
 #tabLab{width:calc(76 * var(--u))}
