@@ -55,6 +55,16 @@ test('white text is on --block, not on --accent, where it is 3.74:1',()=>{
  for(const selector of filled('components.css'))assert.ok(corrected.includes(selector),selector+' is corrected');
 });
 
+test('the Rec button is red while it records, and its countdown can be read',()=>{
+ const shell=readFileSync(new URL('../src/ui2/shell.css',import.meta.url),'utf8');
+ const rule=shell.match(/#recordToggle[^{}]*\[data-recording="?true"?\][^{}]*\{([^}]*)\}/)?.[1]??'';
+ const background=rule.match(/background:(#[0-9a-f]{6})/i)?.[1],color=rule.match(/(?:^|;)color:(#[0-9a-f]{6})/i)?.[1];
+ assert.ok(background&&color,'the top bar has a rule of its own for it, because its button style wins over v1-base.css');
+ const [red,green,blue]=[1,3,5].map(i=>parseInt(background.slice(i,i+2),16));
+ assert.ok(red>2*green&&red>2*blue,background+' is red');
+ assert.ok(ratio(color,background)>=4.5,color+' on '+background+' is '+ratio(color,background).toFixed(2)+':1');
+});
+
 test('SID card sliders have accessible names (U9 audit: drum SID Pan was unnamed)',()=>{
  const src=readFileSync(new URL('../src/sid-engine-panels-ui.js',import.meta.url),'utf8');
  assert.match(src,/input\.setAttribute\('aria-label','SID '\+\(index\+1\)\+' '\+labelText\);/);
