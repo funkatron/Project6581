@@ -4,6 +4,7 @@
  *
  * For each part it writes <folder>/<Component>/preview.html: the part's own markup with the app's own rules for
  * it, at --u = 1px, in the tokens' names. The parts around it are kept as empty shells, because rules name them.
+ * A part with a second state is drawn twice, one under the other.
  *
  * Needs dist/residfp.wasm, a server (node scripts/serve-isolated.mjs 8765) and playwright in node_modules.
  *   node scripts/design-system-previews.mjs <folder>     CHROME_PATH=… for an installed Chrome
@@ -15,9 +16,22 @@ import {chromium} from 'playwright';
 const folder=process.argv[2];
 if(!folder)throw new Error('Give the folder to write to');
 const LONG=120000;
-/** `tab` is the page's tab; `before` runs in the page first; `pick` finds the part. */
+/** Between the two states of a part, in px. */
+const STATE_GAP=16;
+/** Recording, with the output guard's light on: both by the app's own ways, a tap on Rec and a peak over full scale. */
+async function recordOverGuard(){
+ const {publishFxLevels}=await import('/src/fx-levels.js?v=__BUILD_ID__');
+ const rec=document.getElementById('recordToggle');
+ rec.click();
+ while(rec.dataset.recording!=='true')await new Promise(requestAnimationFrame);
+ publishFxLevels({output:[1,1]});
+}
+/**
+ * `tab` is the page's tab; `before` runs in the page first; `pick` finds the part. `second` puts the part in its
+ * second state, and `marks` are the selectors that tell the states apart: their rules are kept in both.
+ */
 const PARTS=[
- {name:'TopBar',group:'Navigation',subtitle:'The one bar, with the master meter under it',tab:'tabVoice',pick:()=>document.querySelector('.ss-shell-bar'),also:()=>document.querySelector('.ss-shell-meter')},
+ {name:'TopBar',group:'Navigation',subtitle:'The one bar with the master meter under it: at rest, then recording with the output guard light on',tab:'tabVoice',pick:()=>document.querySelector('.ss-shell-bar'),also:()=>document.querySelector('.ss-shell-meter'),second:recordOverGuard,marks:['.is-lit','[data-recording="true"]']},
  {name:'Module',group:'Containers',subtitle:'Header band with Help, SID groups in their tints',tab:'tabVoice',pick:()=>[...document.querySelectorAll('#voicePanel .ss-module')].find(node=>/envelope/i.test(node.querySelector('.ss-module__title')?.textContent??''))},
  {name:'DrumLanes',group:'Drums',subtitle:'The pattern grid: lane levels, M and S, 16 steps',tab:'tabDrum',pick:()=>[...document.querySelectorAll('#drumPanel .ss-module')].find(node=>/pattern/i.test(node.querySelector('.ss-module__title')?.textContent??''))},
  {name:'DrumSids',group:'Drums',subtitle:'SID 4 to 6, every control on the page',tab:'tabDrum',pick:()=>[...document.querySelectorAll('#drumPanel .ss-module')].find(node=>/drum sids/i.test(node.querySelector('.ss-module__title')?.textContent??''))},
@@ -27,7 +41,7 @@ const PARTS=[
 ];
 
 /** In the page: the part as markup and rules. */
-function capture([pickText,alsoText]){
+function capture([pickText,alsoText,marks]){
  const parts=[new Function('return ('+pickText+')()')(),alsoText?new Function('return ('+alsoText+')()')():null].filter(Boolean);
  if(!parts.length)return null;
  const css=text=>text
@@ -40,7 +54,7 @@ function capture([pickText,alsoText]){
  const all=parts.flatMap(part=>[part,...part.querySelectorAll('*')]).filter(node=>!node.closest('.ss-native-hidden'));
  const shells=[];
  for(let node=parts[0].parentElement;node&&node!==document.body;node=node.parentElement)shells.push(node);
- const plain=selector=>selector.replace(/::[\w-]+(\([^)]*\))?/g,'').replace(/:(hover|active|focus-visible|focus-within|focus)\b/g,'')||'*';
+ const plain=selector=>marks.reduce((text,mark)=>text.replaceAll(mark,''),selector).replace(/::[\w-]+(\([^)]*\))?/g,'').replace(/:(hover|active|focus-visible|focus-within|focus)\b/g,'')||'*';
  const matches=selector=>{try{const test=plain(selector);return all.some(node=>node.matches(test))}catch{return false}};
  const kept=[];
  const walk=(rules,kept)=>{for(const rule of rules){
@@ -103,10 +117,17 @@ try{
   await page.evaluate(id=>document.getElementById(id).click(),part.tab);
   if(part.before)await page.evaluate(part.before);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const got=await page.evaluate(capture,[String(part.pick),part.also?String(part.also):null]);
+  const draw=()=>page.evaluate(capture,[String(part.pick),part.also?String(part.also):null,part.marks??[]]);
+  const got=await draw();
   if(!got)throw new Error(part.name+' is not in the app');
+  if(part.second){
+   await page.evaluate(part.second);
+   const other=await draw();
+   got.html+='<div style="height:'+STATE_GAP+'px"></div>'+other.html;
+   got.height+=STATE_GAP+other.height;
+  }
   const text='<!-- @dsCard group="'+part.group+'" height='+got.height+' width='+got.width+' subtitle="'+part.subtitle+'" -->\n'
-   +'<!-- Drawn from the app by scripts/design-system-previews.mjs in funkatron/Project6581. Do not edit by hand. -->\n'
+   +'<!-- Drawn from the app by scripts/design-system-previews.mjs in meadestreet/Project6581. Do not edit by hand. -->\n'
    +'<style>body{margin:0;color:var(--ink);background:var(--panel);font-family:var(--font-sans)}\n'+got.css+'</style>\n'+got.html+'\n';
   await mkdir(join(folder,part.name),{recursive:true});
   await writeFile(join(folder,part.name,'preview.html'),text);
