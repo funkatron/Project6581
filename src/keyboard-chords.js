@@ -9,22 +9,27 @@ const SHAPES={
 export function normalizeChordSettings(raw){
  return {
   enabled:raw?.enabled===true,
-  shape:raw?.shape==='in-key'||Object.hasOwn(SHAPES,raw?.shape)?raw.shape:'major',
+  shape:raw?.shape==='in-key'||Object.hasOwn(SHAPES,raw?.shape)?raw.shape:'in-key',
   inversion:raw?.inversion===1||raw?.inversion===2?raw.inversion:0
  };
 }
 
-export function supportsInKey(scale){
- return scaleIntervals(normalizeScaleState(scale).id).length===7;
+/**
+ * The scale In Key builds its chords from. It needs seven notes: the scales with a minor third and fewer notes
+ * lend the key's natural minor, the others its major (Edward, 2026-12-31).
+ */
+function inKeyScaleId(id){
+ const steps=scaleIntervals(id);
+ if(steps.length===7)return id;
+ return steps.includes(3)&&!steps.includes(4)?'natural-minor':'major';
 }
 
 export function keyboardChord(note,settings,rawScale,capacity=3){
  const {shape,inversion}=normalizeChordSettings(settings);
- const scale=normalizeScaleState(rawScale);
- const diatonic=shape==='in-key'&&supportsInKey(scale);
+ const diatonic=shape==='in-key',chosen=normalizeScaleState(rawScale);
+ const scale=diatonic?{...chosen,id:inKeyScaleId(chosen.id)}:chosen;
  const root=resolvePerformanceNote(note,{...scale,lock:diatonic||scale.lock});
  if(!capacity)return {notes:[],name:''};
- if(shape==='in-key'&&!diatonic)return {notes:[root],name:TONIC_NAMES[root%12]};
 
  let [third,fifth,suffix]=SHAPES[shape]??[];
  if(diatonic){
@@ -89,7 +94,7 @@ const MODE_NAMES={mono:'Mono',legato:'Legato',duo:'Duo',poly:'Poly'};
  * The settings that decide what chord mode plays, for the popover checklist.
  * state: 'ok' | 'warn' (fewer tones / no chord) | 'info' (changes how it plays).
  */
-export function chordChecklist({mode,voices,unison,chips,layer,rootArp,gameArp,shape,scaleHasSeven}){
+export function chordChecklist({mode,voices,unison,chips,layer,rootArp,gameArp,shape,scale}){
  const fit=Math.min(3,chordCapacity({mode,voices,unison,chips,layer}));
  const items=[];
  if(!chips.length)items.push({state:'warn',text:'Play target: turn on a SID it plays.'});
@@ -104,6 +109,9 @@ export function chordChecklist({mode,voices,unison,chips,layer,rootArp,gameArp,s
  }
  items.push(gameArp?{state:'warn',text:'Game Arp is on: chord mode is paused.'}:{state:'ok',text:'Game Arp off.'});
  items.push(rootArp?{state:'info',text:'Root Arp is on: it plays the chord one tone at a time.'}:{state:'ok',text:'Root Arp off: the chord sounds together.'});
- if(shape==='in-key'&&!scaleHasSeven)items.push({state:'warn',text:'In Key needs a seven-note scale (KEY); it plays the root only.'});
+ const {id}=normalizeScaleState(scale);
+ if(shape==='in-key'&&inKeyScaleId(id)!==id)items.push({state:'info',text:inKeyScaleId(id)==='major'?
+  'In Key uses the major scale of the key: the scale in KEY does not have seven notes.':
+  'In Key uses the natural minor scale of the key: the scale in KEY does not have seven notes.'});
  return items;
 }

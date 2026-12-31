@@ -18,7 +18,30 @@ test('In Key derives quality from the scale and forces root snapping',()=>{
  assert.deepEqual(chord(63),{notes:[62,65,69],name:'Dm'});
  assert.deepEqual(chord(67),{notes:[67,71,74],name:'G'});
  assert.deepEqual(chord(71),{notes:[71,74,77],name:'Bdim'});
- assert.deepEqual(keyboardChord(60,{shape:'in-key'}),{notes:[60],name:'C'});
+});
+
+test('In Key uses the key\'s major or natural minor scale when the chosen scale does not have seven notes',()=>{
+ // Edward, 2026-12-31. It played the root only before.
+ for(const id of ['minor-pentatonic','blues']){
+  const chord=key=>keyboardChord(key,{shape:'in-key'},{tonic:0,id,lock:false});
+  assert.deepEqual(chord(60),{notes:[60,63,67],name:'Cm'},id);
+  assert.deepEqual(chord(65),{notes:[65,68,72],name:'Fm'},id);
+ }
+ for(const id of ['chromatic','major-pentatonic']){
+  const chord=key=>keyboardChord(key,{shape:'in-key'},{tonic:0,id,lock:false});
+  assert.deepEqual(chord(60),{notes:[60,64,67],name:'C'},id);
+  assert.deepEqual(chord(62),{notes:[62,65,69],name:'Dm'},id);
+  assert.deepEqual(chord(61),{notes:[60,64,67],name:'C'},id+': a key outside the scale moves to a note in it');
+ }
+ assert.deepEqual(keyboardChord(64,{shape:'in-key'},{tonic:2,id:'chromatic'}),{notes:[64,67,71],name:'Em'},'D: E minor');
+});
+
+test('In Key is the first shape and the one chosen when nothing else was',()=>{
+ assert.equal(normalizeChordSettings().shape,'in-key');
+ assert.equal(normalizeChordSettings({enabled:true,shape:'nonsense'}).shape,'in-key');
+ assert.equal(normalizeChordSettings({shape:'major'}).shape,'major','a saved choice stays');
+ const options=readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<select id="chordShape"[^>]*>(.*?)<\/select>/)[1];
+ assert.match(options,/^<option value="in-key"/);
 });
 
 test('reduced chords retain the defining interval and respect routed SID capacity',()=>{
@@ -81,7 +104,7 @@ test('chordCapacity matches the SID controller for every assign, voices, unison 
 });
 
 test('chord checklist: Poly, voices ÷ unison per route, Game Arp pauses, Root Arp arpeggiates',()=>{
- const base={mode:'poly',voices:9,unison:3,chips:[0,1,2],layer:false,rootArp:false,gameArp:false,shape:'major',scaleHasSeven:true};
+ const base={mode:'poly',voices:9,unison:3,chips:[0,1,2],layer:false,rootArp:false,gameArp:false,shape:'major',scale:major};
  const warns=opts=>chordChecklist({...base,...opts}).filter(item=>item.state==='warn').map(item=>item.text);
  assert.deepEqual(warns({}),[],'unison 3 across all three SIDs still fits a triad');
  // Layer: Unison counts across SID 1–3, so V9 U3 (one per SID) fits a triad; U6 or Voices 6 don't.
@@ -93,6 +116,9 @@ test('chord checklist: Poly, voices ÷ unison per route, Game Arp pauses, Root A
  assert.match(warns({mode:'duo'})[0],/Duo plays 2 tones/);
  assert.match(warns({gameArp:true})[0],/paused/);
  assert.equal(chordChecklist({...base,rootArp:true}).find(item=>/Root Arp/.test(item.text)).state,'info');
- assert.match(warns({shape:'in-key',scaleHasSeven:false})[0],/seven-note scale/);
+ // In Key plays full chords on any scale, so that is information, not a warning (Edward, 2026-12-31).
+ assert.deepEqual(warns({shape:'in-key',scale:{id:'chromatic'}}),[]);
+ const states=opts=>chordChecklist({...base,shape:'in-key',...opts}).map(item=>item.state);
+ assert.equal(states({scale:{id:'chromatic'}}).length,states({}).length+1,'the checklist says which scale it uses');
  assert.match(warns({chips:[]})[0],/Play target/);
 });
