@@ -49,6 +49,12 @@ test('drum audio fixtures validate and ch-only hits every step',()=>{
  assert.equal(hitsOnStep(seq,15)[0].lane,'ch');
 });
 
+test('a stereo recording is analysed as the average of its two channels',()=>{
+ const {samples,sampleRate}=decodeWavMonoPcm(encodeWav([new Int16Array([16384,0,-8192,8192])],48000,2));
+ assert.equal(sampleRate,48000);
+ assert.deepEqual([...samples],[0.25,0]);
+});
+
 test('decode and step windows split one bar at 120 BPM 1/16',()=>{
  const wav=synthBar({sampleRate:48000,bpm:120,rate:4,steps:16,stepTone:()=>'noise'});
  const {samples,sampleRate}=decodeWavMonoPcm(wav);

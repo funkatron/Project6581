@@ -1,19 +1,21 @@
 import {stepMilliseconds} from './arp-composition.js?v=__BUILD_ID__';
 
-/** Decode 16-bit PCM mono WAV produced by encodeWav (44-byte header). */
+/** Decode a 16-bit PCM WAV produced by encodeWav (44-byte header) to one channel: stereo is averaged. */
 export function decodeWavMonoPcm(wavBytes){
  const view=new DataView(wavBytes.buffer??wavBytes,wavBytes.byteOffset??0,wavBytes.byteLength??wavBytes.length);
  const tag=(offset,len)=>String.fromCharCode(...new Uint8Array(view.buffer,view.byteOffset+offset,len));
  if(tag(0,4)!=='RIFF'||tag(8,4)!=='WAVE')throw new TypeError('Not a PCM WAV');
  const sampleRate=view.getUint32(24,true);
  const channels=view.getUint16(22,true);
- if(channels!==1)throw new RangeError('Expected mono WAV');
+ if(channels!==1&&channels!==2)throw new RangeError('Expected a mono or stereo WAV');
  const dataOffset=44;
  const bytes=view.byteLength-dataOffset;
- if(bytes<=0||bytes%2!==0)throw new RangeError('Invalid WAV data chunk');
- const samples=new Float32Array(bytes/2);
+ if(bytes<=0||bytes%(channels*2)!==0)throw new RangeError('Invalid WAV data chunk');
+ const samples=new Float32Array(bytes/2/channels);
  for(let i=0;i<samples.length;i++){
-  samples[i]=view.getInt16(dataOffset+i*2,true)/32768;
+  let sum=0;
+  for(let channel=0;channel<channels;channel++)sum+=view.getInt16(dataOffset+(i*channels+channel)*2,true);
+  samples[i]=sum/channels/32768;
  }
  return {sampleRate,samples};
 }
