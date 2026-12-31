@@ -71,8 +71,15 @@ test('shell is UI only: it never imports audio, engine or transport modules',()=
  for(const path of imports)assert.doesNotMatch(path,/audio|worklet|sid-studio|engine|transport|sequencer|residfp/,path);
 });
 
+// The application's name, one word (Edward, 2026-12-31).
+const APP_NAME='Project6581';
+
+test('the page is titled with the application\'s name alone',()=>{
+ assert.equal(read('index.html').match(/<title>([^<]*)<\/title>/)[1],APP_NAME);
+});
+
 test('the Help button has an overview entry; meters use the design system colours',()=>{
- assert.equal(HELP_CONTENT.studio.title,'SID Studio');
+ assert.equal(HELP_CONTENT.studio.title,APP_NAME);
  assert.ok(HELP_CONTENT.studio.bullets.length>=4);
  assert.deepEqual(METER_COLORS,['#d8262e','#ef7d22','#f6c623','#3ea44a','#2a6fb8']);
 });

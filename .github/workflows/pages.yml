@@ -1,4 +1,4 @@
-name: Deploy SID Studio
+name: Deploy Project6581
 on:
   push:
     branches: [main]

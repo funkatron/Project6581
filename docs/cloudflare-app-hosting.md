@@ -34,7 +34,7 @@ The `cloudflare` job in `.github/workflows/pages.yml` runs after `build` on ever
 1. Cloudflare dashboard → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**; limit it to the account and to the zone `project6581.com`.
 2. GitHub → repository Settings → Secrets and variables → Actions → **Secrets**: add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
 3. Same page → **Variables**: add `CLOUDFLARE_APP_DEPLOY` with the value `on`. The job is skipped without it.
-4. Run the **Deploy SID Studio** workflow (or merge anything to `main`).
+4. Run the **Deploy Project6581** workflow (or merge anything to `main`).
 
 Done when:
 
