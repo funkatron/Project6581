@@ -293,11 +293,11 @@ The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just b
 
 **Completion checks:** Project6581 can be launched from a home screen or desktop as a focused standalone experience and used offline, while retaining consistent audio, user presets and the existing public web URL.
 
-## Planned: a website for SID Studio (not scheduled)
+## Planned: a website for Project6581 (not scheduled)
 
-**Goal:** A public website at **project6581.com** that introduces SID Studio and lets people hear it before they open it. It is a static site hosted on **Cloudflare**, kept in its own repository, and links to the app. The app stays at its current URL.
+**Goal:** A public website at **project6581.com** that introduces Project6581 and lets people hear it before they open it. It is a static site hosted on **Cloudflare**, kept in its own repository, and links to the app. The app stays at its current URL.
 
-- [ ] **Introduce the app:** what SID Studio is, screenshots of SYNTH, SEQ, DRUMS and FX, what it runs on (iPad Safari, desktop Chrome), and a clear **Open the studio** link.
+- [ ] **Introduce the app:** what Project6581 is, screenshots of SYNTH, SEQ, DRUMS and FX, what it runs on (iPad Safari, desktop Chrome), and a clear **Open the studio** link.
 - [ ] **Sounds and demos:** listening samples of factory sounds and drum kits, plus short demo clips of playing. Reuse the recordings in [docs/listening-samples](docs/listening-samples) and [factory-audition-recordings.md](docs/factory-audition-recordings.md) where they fit.
 - [x] Plan written: [project6581-site-plan.md](https://github.com/meadestreet/project6581-site/blob/main/agents/project6581-site-plan.md) (2026-12-20), now kept in the site repository. It follows the shared [Meade Street marketing sites guide](https://github.com/funkatron/meadestreet-handbook/blob/main/marketing-sites.md), with the product intake answered: the site uses the name Project6581, the web app is free, and paid apps are "coming soon" with no price.
 
