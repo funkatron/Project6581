@@ -2644,7 +2644,6 @@ async function ensureSidModel(model){
   if(!sidAudio||activeSidModel!==model)
     throw new Error('Unable to start the '+model+' SID engine.');
 }
-const recordButtonFace=createRecordButtonFace($('recordToggle'));
 async function stopAndSaveRecording({atLimit=false}={}){
  if(!sidRecorder?.recording||recordBusy)return;
  recordBusy=true;
@@ -2674,6 +2673,7 @@ async function stopAndSaveRecording({atLimit=false}={}){
   $('recordFormat').disabled=false;
  }
 }
+const recordButtonFace=createRecordButtonFace($('recordToggle'));
 $('recordToggle').addEventListener('click',async()=>{
  if(recordBusy||!sidRecorder)return;
  if(sidRecorder.recording){await stopAndSaveRecording();return}
