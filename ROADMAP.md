@@ -524,6 +524,7 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [x] **Clock offset** advice removed from the DAW routing guide.
 - [ ] **By ear on Raiden and iPad.** With every hit on time the envelopes run as set: closed and open hats are shorter and quieter than the late hits were (closed hat peak about −5 dB), the snare a little louder. Adjust the kit's levels and decays if wanted ("better drum sounds" below).
 - Limit: hits less than about 20 ms apart on one drum SID can still be late (a restarted voice needs 40 ms).
+- [ ] **Synth and arp notes on SID 1 to 3** have the same delay (measured 2026-12-31: most arp notes 31 to 34 ms late). Plan, waiting for Edward's approval: [agents/synth-notes-on-time-plan.md](agents/synth-notes-on-time-plan.md).
 
 ## Planned: better drum sounds and more drum kits
 
