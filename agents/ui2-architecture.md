@@ -106,7 +106,7 @@ Plan and design: [drums-page-plan.md](drums-page-plan.md), [drums-page-design.md
 | `src/ui-version.js` | Flag (A1): `uiVersion()`, `applyUiVersion()`, Prefs checkbox `#uiVersion2` |
 | `design/ui2/tokens.json`, `design/ui2/bundle.css` | Copies of the frozen design system export. Replace these, never the generated CSS |
 | `scripts/sync-ui2-tokens.mjs` | Writes `src/ui2/tokens.css` and `src/ui2/components.css` (scoped, px → `--u`); `--check` for CI-style use. A test fails if they are stale |
-| `scripts/design-system-previews.mjs <folder>` | Draws the previews of Top bar, Module, Drum lanes, Drum SIDs, Drum pads, Drawer and Chain EQ for the design system [SID Studio v2](https://claude.ai/artifact/DbRAoFSWtqdedg6W8QVsnL) from the running app. Run it after a change to one of them, and replace the preview there |
+| `scripts/design-system-previews.mjs <folder>` | Draws the previews of Top bar, Module, Drum lanes, Drum SIDs, Drum pads, Drawer and Chain EQ for the design system [Project6581](https://claude.ai/artifact/DbRAoFSWtqdedg6W8QVsnL) from the running app. Run it after a change to one of them, and replace the preview there |
 | `src/ui2/components-local.css` | Hand-written v2 rules the bundle lacks (native overlay, cap position, band, hatch, meters, popover, gallery) |
 | `src/ui2/fader-math.js`, `fader.js` | Fader math (linear, log, db; relative drag; fine ¼) and the skin |
 | `src/ui2/switch.js`, `led-toggle.js`, `readout.js` | Switch, LED toggle and indicator, picker field with popover |
