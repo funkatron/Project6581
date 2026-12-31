@@ -1,6 +1,9 @@
 // Side-chain tap after the master FX bus. numberOfOutputs is 0, so connecting
 // it does not add a second path to the speakers. WAV capture uses this tap so
-// the file matches the compressed mix.
+// the file matches the compressed mix. `channels` in record-start: 1 averages
+// the two sides, 2 writes left, right, left, right. Frames are counted, not samples.
+
+const toInt16=sample=>Math.round(Math.max(-1,Math.min(1,sample))*32767);
 
 class FxTapProcessor extends AudioWorkletProcessor{
  constructor(){
@@ -10,6 +13,7 @@ class FxTapProcessor extends AudioWorkletProcessor{
   this.recordLength=0;
   this.recordFrames=0;
   this.recordMaxFrames=0;
+  this.recordChannels=1;
   this.port.onmessage=event=>{
    const type=event.data?.type;
    if(type==='record-start'){
@@ -17,6 +21,7 @@ class FxTapProcessor extends AudioWorkletProcessor{
     this.recordFrames=0;
     this.recordLength=0;
     this.recordMaxFrames=Math.floor(sampleRate*event.data.maxSeconds);
+    this.recordChannels=event.data.channels===2?2:1;
    }else if(type==='record-stop'){
     this.recording=false;
     this.flush();
@@ -39,15 +44,15 @@ class FxTapProcessor extends AudioWorkletProcessor{
   const allowed=Math.min(frames,Math.max(0,this.recordMaxFrames-this.recordFrames));
   let consumed=0;
   while(consumed<allowed){
-   const room=this.recordSamples.length-this.recordLength;
+   const room=(this.recordSamples.length-this.recordLength)/this.recordChannels;
    const copy=Math.min(allowed-consumed,room);
    for(let i=0;i<copy;i++){
     const frame=consumed+i;
-    const mono=(left[frame]+right[frame])/2;
-    const clamped=Math.max(-1,Math.min(1,mono));
-    this.recordSamples[this.recordLength+i]=Math.round(clamped*32767);
+    if(this.recordChannels===2){
+     this.recordSamples[this.recordLength++]=toInt16(left[frame]);
+     this.recordSamples[this.recordLength++]=toInt16(right[frame]);
+    }else this.recordSamples[this.recordLength++]=toInt16((left[frame]+right[frame])/2);
    }
-   this.recordLength+=copy;
    consumed+=copy;
    if(this.recordLength===this.recordSamples.length)this.flush();
   }
