@@ -73,10 +73,10 @@ test('the pitch designer\'s tabs can be read, chosen or not, in both themes',()=
  }
 });
 
-test('a fader that is off dims its slot, never its name and value',()=>{
+test('what is off or unused dims its faders, never their names and values',()=>{
  for(const css of [local,pages])for(const [,selectors,body] of css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)){
   if(!/opacity:0?\.\d/.test(body))continue;
-  for(const selector of selectors.split(','))assert.doesNotMatch(selector.trim(),/(\.ss-fader\.is-disabled|\.is-idle \.ss-dsid__faders)$/);
+  for(const selector of selectors.split(','))assert.doesNotMatch(selector.trim(),/(\.ss-fader\.is-disabled|\.is-idle \.ss-dsid__faders|\.seq-step\.is-inactive)$/);
  }
 });
 
