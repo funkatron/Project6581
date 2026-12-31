@@ -3,7 +3,7 @@
  * Browser smoke test for the theme setting (System preferences, Appearance, Theme): the real app.
  *
  * The theme before the first paint, following the device, a choice that is saved, the EQ curve drawn again in
- * the new colours, and axe's contrast rule in the dark theme on every page, dialog and pop-up it opens.
+ * the new colours, and axe's contrast rule in both themes on every page, dialog and pop-up it opens.
  *
  * Needs dist/residfp.wasm, a server (node scripts/serve-isolated.mjs 8765), playwright and axe-core in node_modules.
  *   node scripts/theme-smoke.mjs [chromium|webkit]     CHROME_PATH=… for an installed Chrome
@@ -70,45 +70,56 @@ try{
  await ready();
  check('and the list shows it',await page.inputValue('#uiTheme')==='dark'&&await theme()==='dark');
 
- // 4. Contrast in the dark theme.
+ // 4. Contrast in both themes.
  await page.addScriptTag({path:axePath});
+ let look;
  const contrast=async name=>{
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  await shot(name);
+  await shot(look+'-'+name);
   const found=await page.evaluate(async()=>(await globalThis.axe.run(document,{runOnly:['color-contrast']}))
    .violations.flatMap(violation=>violation.nodes.map(node=>node.any[0].data.contrastRatio+' '+node.target.join(' '))));
-  check('contrast in dark: '+name,found.length===0,found.length?found.length+': '+found.slice(0,4).join(' | '):'');
+  check('contrast in '+look+': '+name,found.length===0,found.length?found.length+': '+found.slice(0,4).join(' | '):'');
  };
- for(const [name,tab] of [['SYNTH','#tabVoice'],['SEQ','#tabPlay'],['DRUMS','[role=tab][aria-controls=drumPanel]'],['FX','#tabFx']]){
-  await page.locator(tab).first().click();
-  await contrast(name);
- }
- for(const id of ['preferencesDialog','presetDialog','presetSaveDialog','diagnosticsSendDialog','drumKitDialog','gameSequenceDialog','drumGrooveDialog']){
-  await page.evaluate(id=>document.getElementById(id).showModal(),id);
-  await contrast(id);
-  if(id==='preferencesDialog'){
-   await page.evaluate(()=>{for(const more of document.querySelectorAll('#preferencesDialog details'))more.open=true;const dialog=document.getElementById('preferencesDialog');dialog.scrollTop=dialog.scrollHeight});
-   await contrast('preferencesDialog, the end');
-  }
+ for(look of ['dark','light']){
+  await openPrefs();
+  await choose(look);
   await closeDialogs();
+  for(const [name,tab] of [['SYNTH','#tabVoice'],['SEQ','#tabPlay'],['DRUMS','[role=tab][aria-controls=drumPanel]'],['FX','#tabFx']]){
+   await page.locator(tab).first().click();
+   await contrast(name);
+  }
+  for(const id of ['preferencesDialog','presetDialog','presetSaveDialog','diagnosticsSendDialog','drumKitDialog','gameSequenceDialog','drumGrooveDialog']){
+   await page.evaluate(id=>document.getElementById(id).showModal(),id);
+   await contrast(id);
+   if(id==='preferencesDialog'){
+    await page.evaluate(()=>{for(const more of document.querySelectorAll('#preferencesDialog details'))more.open=true;const dialog=document.getElementById('preferencesDialog');dialog.scrollTop=dialog.scrollHeight});
+    await contrast('preferencesDialog, the end');
+   }
+   await closeDialogs();
+  }
+  await page.locator('.ss-shell-bar button',{hasText:'KEY'}).click();
+  await contrast('Key pop-up');
+  await page.keyboard.press('Escape');
+  await page.locator('#tabVoice').click();
+  await page.locator('#voicePanel button[aria-haspopup=dialog]',{hasText:'PWM'}).last().click();
+  await contrast('LFO target');
+  await page.keyboard.press('Escape');
+  for(const sid of ['SID 1','SID 2','SID 3']){
+   await page.locator('#voicePanel').getByRole('button',{name:new RegExp('^'+sid+' pitch: ')}).click();
+   await contrast('Pitch designer, '+sid);
+   await page.keyboard.press('Escape');
+  }
+  await page.locator('#tabFx').click();
+  await page.getByRole('button',{name:/^Synth EQ Adv/}).click();
+  await contrast('EQ pop-up');
+  await page.keyboard.press('Escape');
+  await page.locator('.ss-fx-sec .ss-module__help').first().click();
+  await contrast('Help');
+  await page.keyboard.press('Escape');
+  await page.locator('#ui2StudioBtn, .ss-shell-bar button').first().click();
+  await contrast('Studio menu');
+  await page.keyboard.press('Escape');
  }
- await page.locator('.ss-shell-bar button',{hasText:'KEY'}).click();
- await contrast('Key pop-up');
- await page.keyboard.press('Escape');
- await page.locator('#tabVoice').click();
- await page.locator('#voicePanel button[aria-haspopup=dialog]',{hasText:'PWM'}).last().click();
- await contrast('LFO target');
- await page.keyboard.press('Escape');
- await page.locator('#tabFx').click();
- await page.getByRole('button',{name:/^Synth EQ Adv/}).click();
- await contrast('EQ pop-up');
- await page.keyboard.press('Escape');
- await page.locator('.ss-fx-sec .ss-module__help').first().click();
- await contrast('Help');
- await page.keyboard.press('Escape');
- await page.locator('#ui2StudioBtn, .ss-shell-bar button').first().click();
- await contrast('Studio menu');
- await page.keyboard.press('Escape');
  check('no page errors',errors.length===0,errors.join(' | '));
 }finally{
  await browser.close();
