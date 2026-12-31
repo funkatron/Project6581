@@ -90,6 +90,10 @@ Each step is one pull request and leaves `main` working. S1 and S2 can be merged
   - Prints one line for each case. Exits 1 when a note is outside `EARLIEST_MS` (-4) to `LATEST_MS` (5), both imported from `drum-hit-timing.mjs`. Options `--sample-rate HZ`, `--model 6581|8580`, `--report` (print only, exit 0).
 - `package.json`: script `synth-notes:timing`.
 - **Done when:** on `main` it reports about 33 ms late for the cases of section 2 and exits 1. If it does not, stop: the plan's cause does not hold on the real path. It is not in CI yet.
+- **Built 2026-12-31, and it holds** (*ran*, `npm run synth-notes:timing`): at 48 kHz 1,008 of 1,149 notes are off time, 1,018 at 44.1 kHz and 1,039 at 96 kHz, the same on both models; the late ones start 32 to 33 ms after the step (middle value; 99 in 100 between 30 and 34 ms). Every gate opens on its step (0 to 2.7 ms early, the block's start), so the delay is in the envelope. With a prototype of section 4 outside the repository, the same check finds 0 of 1,149 off time at all three rates on both models (-2.0 to 1.3 ms at 48 kHz).
+  - The run's first note, on a rested voice, is late at 48 kHz and on time at 44.1 and 96 kHz: probably the one-in-ten miss that decision 2 is for (*inferred*).
+  - "Without a clear start" is a note whose level rises by less than a fifth: a slow decay that is still loud, or a gate that closes before the late attack.
+  - For route All and Layer each SID is measured with the other two muted. Unison 3 on one SID shows only the first of its three voices.
 
 ### S2. The layer, and live notes (`src/residfp-worklet.js`)
 

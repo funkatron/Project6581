@@ -15,6 +15,7 @@
     "test:desktop": "npm test --prefix apps/desktop",
     "drum-audio:analyze": "node scripts/drum-sequence-audition-analyze.mjs",
     "drum-audio:timing": "node scripts/drum-hit-timing.mjs",
+    "synth-notes:timing": "node scripts/synth-note-timing.mjs",
     "drum-audio:offline-kick": "node scripts/offline-kick-wave-compare.mjs",
     "lint": "npx --yes eslint@10.1.0 ."
   }
