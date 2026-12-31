@@ -222,7 +222,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  const lockBtn=el(doc,'button','ss-led','Lock');
  lockBtn.type='button';lockBtn.setAttribute('aria-label','Scale lock');
  lockBtn.addEventListener('click',()=>setControlChecked(scaleLock,!scaleLock.checked));
- keyPop.append(keyRadios.element,scaleRadios.element,lockBtn);
+ keyPop.append(lockBtn,keyRadios.element,scaleRadios.element);
  const renderKey=()=>{
   const text=keyReadout({keyName:scaleKey.selectedOptions?.[0]?.textContent??scaleKey.value,
    scaleName:scaleId.selectedOptions?.[0]?.textContent??scaleId.value,lock:scaleLock.checked});

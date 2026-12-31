@@ -87,10 +87,12 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 .ss-shell-pop{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2)}
 .ss-shell-pop[hidden]{display:none}
 .ss-shell-keygrid{display:grid;grid-template-columns:repeat(6,calc(44 * var(--u)));gap:calc(4 * var(--u))}
-.ss-shell-scalelist{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(4 * var(--u));max-height:calc(300 * var(--u));overflow:auto}
+.ss-shell-scalelist{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(4 * var(--u));max-height:calc(304 * var(--u));overflow:auto}
 .ss-shell-pop [role=radio]{min-height:calc(40 * var(--u));padding:0 var(--space-2);border:0;border-radius:calc(5 * var(--u));background:var(--control);color:#fff;box-shadow:none;font:700 calc(12 * var(--u))/1.1 var(--font-sans);text-align:center}
 .ss-shell-pop [role=radio][aria-checked=true]{background:var(--block);color:#fff}
 .ss-shell-pop .ss-led{width:auto;padding:0 var(--space-3);flex-direction:row;align-self:flex-start}
+/* KEY: Lock is first and as wide as the pop-up (Edward, 2026-12-31). */
+.ss-shell-keypop>.ss-led{align-self:stretch}
 .ss-shell-bpmpop{align-items:center;padding:var(--space-2) var(--space-3)}
 
 /* Master meter strip under the bar. */

@@ -242,7 +242,10 @@
 .ss-seq .seq-step{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:calc(8 * var(--u));padding:calc(4 * var(--u)) 0 calc(2 * var(--u));margin:0;border:0;border-radius:calc(4 * var(--u));background:transparent;box-shadow:none;height:auto;min-height:0}
 /* Steps beyond the Steps length stay visible, dimmed and inactive (page-seq.js sets inert). */
 .ss-seq .seq-step[hidden]{display:flex !important}
-.ss-seq .seq-step.is-inactive{opacity:.35;filter:saturate(.3)}
+/* A step outside the phrase: its text stays readable, its faders and lamp are dimmed (Edward, 2026-12-31). */
+.ss-seq .seq-step.is-inactive :is(.seq-number,.ss-fader__lab,.ss-seq-gate){color:var(--ink-muted)}
+.ss-seq .seq-step.is-inactive .ss-fader__slot,.ss-seq .seq-step.is-inactive .ss-seq-gate::before{opacity:.35;filter:saturate(.3)}
+.ss-seq .seq-step.is-inactive .ss-seq-gate{background:transparent;border-style:dashed;box-shadow:none}
 .ss-seq .seq-step:nth-child(4n+1):not(:first-child){border-left:1px solid var(--tick);border-radius:0 calc(4 * var(--u)) calc(4 * var(--u)) 0}
 .ss-seq .seq-step.is-playing{background:var(--panel-raised)}
 .ss-seq .seq-number{font:800 calc(12 * var(--u))/1 var(--font-mono);color:var(--ink)}
