@@ -143,19 +143,16 @@
 .ss-pitchsheet__head{display:flex;align-items:center;gap:calc(12 * var(--u));height:calc(48 * var(--u));padding-top:0;padding-bottom:0;margin:0;border-radius:0}
 .ss-pitchsheet__title{margin:0;font:inherit;letter-spacing:inherit;color:inherit}
 .ss-pitchsheet__tabs{display:flex;gap:calc(4 * var(--u));background:var(--bar);padding:calc(3 * var(--u));border-radius:calc(7 * var(--u))}
-.ss-pitchsheet__tab{height:calc(34 * var(--u));min-height:0;margin:0;padding:0 calc(14 * var(--u));border:0;border-radius:calc(5 * var(--u));background:transparent;font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;cursor:pointer;touch-action:manipulation}
-.ss-pitchsheet__tab--sid1{color:#e85a43;box-shadow:inset 0 calc(-3 * var(--u)) 0 #e85a43}
-.ss-pitchsheet__tab--sid2{color:#f0b93a;box-shadow:inset 0 calc(-3 * var(--u)) 0 #f0b93a}
-.ss-pitchsheet__tab--sid3{color:#3fae96;box-shadow:inset 0 calc(-3 * var(--u)) 0 #3fae96}
-.ss-pitchsheet__tab--sid1[aria-selected=true]{background:var(--sid1);color:#fff}
-.ss-pitchsheet__tab--sid2[aria-selected=true]{background:var(--sid2);color:#fff}
-.ss-pitchsheet__tab--sid3[aria-selected=true]{background:var(--sid3);color:#fff}
-.ss-pitchsheet__tab--kick{color:#7fb7a5;box-shadow:inset 0 calc(-3 * var(--u)) 0 #7fb7a5}
-.ss-pitchsheet__tab--snare{color:#c99b84;box-shadow:inset 0 calc(-3 * var(--u)) 0 #c99b84}
-.ss-pitchsheet__tab--hat{color:#a99bc4;box-shadow:inset 0 calc(-3 * var(--u)) 0 #a99bc4}
-.ss-pitchsheet__tab--kick[aria-selected=true]{background:var(--drum-kick);color:#fff}
-.ss-pitchsheet__tab--snare[aria-selected=true]{background:var(--drum-snare);color:#fff}
-.ss-pitchsheet__tab--hat[aria-selected=true]{background:var(--drum-hat);color:#fff}
+.ss-pitchsheet__tab{height:calc(34 * var(--u));min-height:0;margin:0;padding:0 calc(14 * var(--u));border:0;border-radius:calc(5 * var(--u));background:transparent;color:var(--tab-tint);box-shadow:inset 0 calc(-3 * var(--u)) 0 var(--tab-tint);font:700 calc(12 * var(--u))/1 var(--font-sans);letter-spacing:.04em;cursor:pointer;touch-action:manipulation}
+/* A tab is in its SID's colour on the dark strip; the chosen one is filled with it, under dark text. The same in both
+   themes, because the strip is dark in both. */
+.ss-pitchsheet__tab--sid1{--tab-tint:#ee6c55}
+.ss-pitchsheet__tab--sid2{--tab-tint:#f0b93a}
+.ss-pitchsheet__tab--sid3{--tab-tint:#3fae96}
+.ss-pitchsheet__tab--kick{--tab-tint:#7fb7a5}
+.ss-pitchsheet__tab--snare{--tab-tint:#c99b84}
+.ss-pitchsheet__tab--hat{--tab-tint:#a99bc4}
+.ss-pitchsheet__tab[aria-selected=true]{background:var(--tab-tint);color:#15110d}
 .ss-pitchsheet__tab:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .ss-pitchsheet__spacer{flex:1}
 .ss-pitchsheet__summary{font:600 calc(12 * var(--u))/1 var(--font-mono);text-transform:none;letter-spacing:0}
@@ -432,7 +429,7 @@
 .ss-dsid__grp--filter{flex:2 1 0}
 .ss-dsid__grp--output{flex:2 1 0}
 .ss-dsid__grp+.ss-dsid__grp,.ss-dsid__vp+.ss-dsid__grp{border-left:max(1px, calc(1 * var(--u))) dashed var(--tick)}
-.ss-dsid__grp--pulse.is-idle .ss-dsid__faders{opacity:.4}
+.ss-dsid__grp--pulse.is-idle .ss-fader__slot{opacity:.4}
 .ss-dsid__grptitle{text-align:center}
 .ss-dsid__grp .ss-dsid__grptitle{flex:none;margin-bottom:calc(-6 * var(--u))}
 .ss-dsid__faders{flex:1;min-height:0;display:flex;align-items:stretch;justify-content:space-around}
@@ -702,7 +699,6 @@ button.ss-eq-fit__btn[hidden]{display:none}
 button.ss-eq-fit__btn:disabled{opacity:.45;cursor:default}
 button.ss-eq-fit__btn--go:not(:disabled){background:var(--block);border-color:var(--block);color:#fff}
 button.ss-eq-fit__btn:focus-visible{outline:max(1px, calc(2 * var(--u))) solid var(--focus);outline-offset:max(1px, calc(2 * var(--u)))}
-.ss-fx-sec.is-off .ss-fader.is-disabled{opacity:1}
 .ss-fx-post{flex:none;align-self:stretch;height:auto;min-height:0}
 .ss-fx-post .ss-meter__ch{height:100%;display:flex;flex-direction:column}
 .ss-fx-post .ss-meter__ch i{flex:1;height:auto;min-height:0}
