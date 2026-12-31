@@ -9,22 +9,22 @@ const SHAPES={
 export function normalizeChordSettings(raw){
  return {
   enabled:raw?.enabled===true,
-  shape:raw?.shape==='in-key'||Object.hasOwn(SHAPES,raw?.shape)?raw.shape:'major',
+  shape:raw?.shape==='in-key'||Object.hasOwn(SHAPES,raw?.shape)?raw.shape:'in-key',
   inversion:raw?.inversion===1||raw?.inversion===2?raw.inversion:0
  };
 }
 
-export function supportsInKey(scale){
+/** False for Chromatic, the pentatonics and Blues: there In Key uses the key's major scale (Edward, 2026-12-31). */
+export function hasSevenNotes(scale){
  return scaleIntervals(normalizeScaleState(scale).id).length===7;
 }
 
 export function keyboardChord(note,settings,rawScale,capacity=3){
  const {shape,inversion}=normalizeChordSettings(settings);
- const scale=normalizeScaleState(rawScale);
- const diatonic=shape==='in-key'&&supportsInKey(scale);
+ const diatonic=shape==='in-key',chosen=normalizeScaleState(rawScale);
+ const scale=diatonic&&!hasSevenNotes(chosen)?{...chosen,id:'major'}:chosen;
  const root=resolvePerformanceNote(note,{...scale,lock:diatonic||scale.lock});
  if(!capacity)return {notes:[],name:''};
- if(shape==='in-key'&&!diatonic)return {notes:[root],name:TONIC_NAMES[root%12]};
 
  let [third,fifth,suffix]=SHAPES[shape]??[];
  if(diatonic){
@@ -104,6 +104,6 @@ export function chordChecklist({mode,voices,unison,chips,layer,rootArp,gameArp,s
  }
  items.push(gameArp?{state:'warn',text:'Game Arp is on: chord mode is paused.'}:{state:'ok',text:'Game Arp off.'});
  items.push(rootArp?{state:'info',text:'Root Arp is on: it plays the chord one tone at a time.'}:{state:'ok',text:'Root Arp off: the chord sounds together.'});
- if(shape==='in-key'&&!scaleHasSeven)items.push({state:'warn',text:'In Key needs a seven-note scale (KEY); it plays the root only.'});
+ if(shape==='in-key'&&!scaleHasSeven)items.push({state:'info',text:'In Key uses the major scale of the key: the scale in KEY does not have seven notes.'});
  return items;
 }
