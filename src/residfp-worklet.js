@@ -207,7 +207,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.renderMsTotal=0;this.renderMsMax=0;this.timedRenderBlocks=0;
     this.recording=false;this.recordSamples=new Int16Array(4096);this.recordLength=0;
     // Audio-rendered frames, rather than throttled page timers, cap capture.
-    this.monitorRecording=false;this.recordFrames=0;this.recordMaxFrames=0;
+    this.monitorRecording=false;this.recordFrames=0;this.recordMaxFrames=0;this.recordChannels=1;
     this.modulationConfig=null;
     // MIDI mod wheel: extra vibrato depth (cents) on the listed melodic chips. Live, never saved.
     this.modWheel={depth:0,chips:[]};
@@ -354,6 +354,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         this.recording=data.type==='record-start';
         this.monitorRecording=true;this.recordFrames=0;
         this.recordMaxFrames=Math.floor(sampleRate*data.maxSeconds);
+        this.recordChannels=data.channels===2?2:1;
         this.port.postMessage({type:'record-started'});
       }else if(data?.type==='record-stop'||data?.type==='record-monitor-stop'){
         this.recording=false;this.monitorRecording=false;this.flushRecording();
@@ -1229,14 +1230,17 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         }
         let consumed=0;
         while(consumed<allowed){
-          const copy=Math.min(allowed-consumed,this.recordSamples.length-this.recordLength);
+          const copy=Math.min(allowed-consumed,(this.recordSamples.length-this.recordLength)/this.recordChannels);
           for(let i=0;i<copy;i++){
             // Offset by `consumed`: a block can straddle a buffer flush.
             const frame=consumed+i;
-            const mono=stereo?(pcm[frame*2]+pcm[frame*2+1])/2:pcm[frame];
-            this.recordSamples[this.recordLength+i]=mono;
+            const left=stereo?pcm[frame*2]:pcm[frame],right=stereo?pcm[frame*2+1]:left;
+            if(this.recordChannels===2){
+              this.recordSamples[this.recordLength++]=left;
+              this.recordSamples[this.recordLength++]=right;
+            }else this.recordSamples[this.recordLength++]=(left+right)/2;
           }
-          this.recordLength+=copy;consumed+=copy;
+          consumed+=copy;
           if(this.recordLength===this.recordSamples.length)this.flushRecording();
         }
       }
