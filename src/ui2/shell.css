@@ -22,7 +22,7 @@ main.ss-shell .workspace[data-tab="voice"] #voicePanel>#lfoPanel{display:block}
 .ss-shell-group{display:flex;align-items:center;gap:var(--space-2);min-width:0}
 .ss-shell-right{margin-left:auto}
 .ss-shell-version{font-family:var(--font-mono,ui-monospace,monospace);font-size:calc(11 * var(--u));color:var(--bar-ink);opacity:.55;white-space:nowrap;margin-right:var(--space-2)}
-.ss-shell-version--title{color:inherit;font-size:.7em;margin:0;text-transform:none;letter-spacing:0}
+.ss-shell-version--title{color:inherit;opacity:1;font-size:.7em;margin:0;text-transform:none;letter-spacing:0}
 .ss-shell-center{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);display:flex;align-items:center;gap:calc(14 * var(--u))}
 .ss-shell-sep{flex:none;width:1px;height:calc(28 * var(--u));background:var(--bar-ink);opacity:.3}
 

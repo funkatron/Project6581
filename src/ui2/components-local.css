@@ -24,7 +24,8 @@
 .ss-fader--snare{--stripe:var(--drum-snare)}
 .ss-fader--hat{--stripe:var(--drum-hat)}
 .ss-fader:has(.ss-fader__native:focus-visible) .ss-fader__slot{outline:2px solid var(--focus);outline-offset:2px}
-.ss-fader.is-disabled,.ss-switch:has(button:disabled),.ss-led:disabled,.ss-readout:disabled{opacity:.4;cursor:default}
+/* A fader that is off keeps its name and value readable: only the slot is dimmed (Edward, 2026-12-30). */
+.ss-fader.is-disabled .ss-fader__slot,.ss-switch:has(button:disabled),.ss-led:disabled,.ss-readout:disabled{opacity:.4;cursor:default}
 
 /* Switch on SYNTH: 36 px buttons centred in the 44 px pitch (tap area stays 44). */
 .ss-switch--inset .ss-switch__opts{width:calc(36 * var(--u))}

@@ -45,6 +45,41 @@ for(const [name,tokens] of [['light',light],['dark',dark]]){
  });
 }
 
+// The SID columns are tinted: 18 % of their colour in the panel's (SYNTH, DRUMS).
+const TINT=0.18;
+function tinted(colour,panel){
+ const part=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),under=part(panel);
+ return '#'+part(colour).map((value,i)=>Math.round(value*TINT+under[i]*(1-TINT)).toString(16).padStart(2,'0')).join('');
+}
+for(const [name,tokens] of [['light',light],['dark',dark]]){
+ test('v2 '+name+' theme labels can be read on the tinted SID columns',()=>{
+  const pairs=[...['sid1','sid2','sid3','drum-kick','drum-snare','drum-hat'].map(column=>['ink-muted',column]),...['sid1','sid2','sid3'].map(column=>[column+'-ink',column])];
+  for(const [fg,column] of pairs){
+   const value=ratio(tokens[fg],tinted(tokens[column],tokens.panel));
+   assert.ok(value>=4.5,name+': '+fg+' on the '+column+' column is '+value.toFixed(2)+':1');
+  }
+ });
+}
+
+const pages=readFileSync(new URL('../src/ui2/pages.css',import.meta.url),'utf8');
+test('the pitch designer\'s tabs can be read, chosen or not, in both themes',()=>{
+ const ink=pages.match(/\.ss-pitchsheet__tab\[aria-selected=true\]\{[^}]*?[^-]color:(#[0-9a-f]{6})/i)?.[1];
+ assert.ok(ink,'a chosen tab has one text colour');
+ const tints=[...pages.matchAll(/\.ss-pitchsheet__tab--(\w+)\{--tab-tint:(#[0-9a-f]{6})\}/gi)];
+ assert.deepEqual(tints.map(match=>match[1]),['sid1','sid2','sid3','kick','snare','hat']);
+ for(const [,tab,tint] of tints){
+  assert.ok(ratio(ink,tint)>=4.5,tab+' chosen: '+ratio(ink,tint).toFixed(2)+':1');
+  for(const tokens of [light,dark])assert.ok(ratio(tint,tokens.bar)>=4.5,tab+' not chosen: '+ratio(tint,tokens.bar).toFixed(2)+':1');
+ }
+});
+
+test('a fader that is off dims its slot, never its name and value',()=>{
+ for(const css of [local,pages])for(const [,selectors,body] of css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+  if(!/opacity:0?\.\d/.test(body))continue;
+  for(const selector of selectors.split(','))assert.doesNotMatch(selector.trim(),/(\.ss-fader\.is-disabled|\.is-idle \.ss-dsid__faders)$/);
+ }
+});
+
 test('white text is on --block, not on --accent, where it is 3.74:1',()=>{
  const read=file=>readFileSync(new URL('../src/ui2/'+file,import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
  const rules=file=>[...read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([,selector,body])=>({selector:selector.trim(),body}));
