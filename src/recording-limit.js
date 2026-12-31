@@ -22,3 +22,12 @@ export function startRecordClock(show){
  const timer=setInterval(tick,CLOCK_MS);
  return ()=>clearInterval(timer);
 }
+
+/** What the Rec button holds: `show(text)` puts a text in its place, `rest()` gives it its dot and label back. */
+export function createRecordButtonFace(button){
+ let own=null;
+ return {
+  show(text){own??=[...button.childNodes];button.replaceChildren(text)},
+  rest(){if(own)button.replaceChildren(...own);own=null}
+ };
+}
