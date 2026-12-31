@@ -20,6 +20,18 @@ test('WAV contains real mono 16-bit SID samples with a valid RIFF header',()=>{
  assert.equal(view.getUint32(40,true),8);
  assert.deepEqual([44,46,48,50].map(x=>view.getInt16(x,true)),[0,32767,-32768,1]);
 });
+test('a stereo WAV says 2 channels and keeps left before right',()=>{
+ const view=new DataView(encodeWav([new Int16Array([1,-1,2,-2]),new Int16Array([3,-3])],48000,2));
+ assert.equal(view.getUint16(22,true),2);
+ assert.equal(view.getUint32(28,true),48000*4,'bytes a second');
+ assert.equal(view.getUint16(32,true),4,'bytes a frame');
+ assert.equal(view.getUint32(40,true),12);
+ assert.deepEqual([44,46,48,50,52,54].map(at=>view.getInt16(at,true)),[1,-1,2,-2,3,-3]);
+});
+test('a WAV has 1 or 2 channels, and stereo needs whole pairs',()=>{
+ for(const channels of [0,3,1.5,'2'])assert.throws(()=>encodeWav([new Int16Array(6)],48000,channels),RangeError,String(channels));
+ assert.throws(()=>encodeWav([new Int16Array(2),new Int16Array(1)],48000,2),RangeError);
+});
 test('invalid WAV rates and chunk formats cannot create a misleading file',()=>{
  assert.throws(()=>encodeWav([new Int16Array(1)],NaN),RangeError);
  assert.throws(()=>encodeWav([new Float32Array(1)],48000),TypeError);
@@ -49,6 +61,7 @@ test('WAV recording consumes only the SID worklet PCM stream',async()=>{
  assert.equal(file.blob.size,48);
  assert.equal(stopCalls,1);
  assert.deepEqual([...new Int16Array(await file.blob.slice(44).arrayBuffer())],[100,-100]);
+ assert.equal(new DataView(await file.blob.arrayBuffer()).getUint16(22,true),2,'left 100, right -100');
 });
 test('starting a recording ends the EQ\'s band Listen on both chains first',async()=>{
  const calls=[];
@@ -57,7 +70,7 @@ test('starting a recording ends the EQ\'s band Listen on both chains first',asyn
   context:{sampleRate:48000,state:'running'},
   setEqListen(chain,band){calls.push([chain,band])},
   startWavCapture(callback){onChunk=callback;calls.push('capture')},
-  async stopWavCapture(){onChunk(new Int16Array([1]))}
+  async stopWavCapture(){onChunk(new Int16Array([1,1]))}
  };
  const recorder=createSidRecorder(fake,{MediaRecorderClass:null});
  await recorder.start('wav');

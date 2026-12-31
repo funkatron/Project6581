@@ -318,7 +318,7 @@ The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just b
 **Goal:** Let musicians record what they actually hear from the emulated SID and export a useful audio file without a microphone or external software.
 
 - [x] Add Record / Stop & save with a persistent downloadable file link.
-- [x] Capture true reSIDfp PCM in bounded AudioWorklet chunks and encode 16-bit mono WAV using the actual AudioContext sample rate.
+- [x] Capture true reSIDfp PCM in bounded AudioWorklet chunks and encode 16-bit WAV using the actual AudioContext sample rate. Stereo since 2026-12-31 (Edward): it was mono, from before pan and stereo effects.
 - [x] Offer M4A (native browser AAC in an MP4 container) only where supported; do not mislabel WebM or AAC as MP3.
 - [x] Limit recording to ten minutes (three until 2026-12-30), with the time left on the Rec button, and preserve playback and existing LFO/arp behavior.
 - [x] Confirm recording and downloading on iPad Safari, including alternate-app return and short captures (owner, verified on iPad 2026-12-04).

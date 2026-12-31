@@ -12,14 +12,37 @@ test('time left counts down from the limit and never goes under zero',()=>{
  assert.equal(recordTimeLeft(RECORD_LIMIT_SECONDS*1000+5000),'0:00');
 });
 
-test('the WAV tap records exactly the seconds it is asked for, then says it hit the limit',()=>{
+const sampleRate=8000;
+/** The WAV tap in a scope of its own: `sent` is what it posts, `recorded()` the samples so far. */
+function wavTap(){
  const sent=[];let Tap=null;
- const sampleRate=8000,seconds=2;
  vm.runInNewContext(readFileSync(new URL('../src/fx-tap-worklet.js',import.meta.url),'utf8'),{
   sampleRate,AudioWorkletProcessor:class{port={postMessage:m=>sent.push(m)}},registerProcessor:(_n,c)=>{Tap=c}});
- const tap=new Tap(),block=[[new Float32Array(128),new Float32Array(128)]];
- tap.port.onmessage({data:{type:'record-start',maxSeconds:seconds}});
+ return {tap:new Tap(),sent,recorded:()=>sent.filter(m=>m.type==='record-chunk').flatMap(m=>Array.from(m.samples))};
+}
+for(const [name,channels] of [['mono',undefined],['stereo',2]])test('the '+name+' WAV tap records exactly the seconds it is asked for, then says it hit the limit',()=>{
+ const seconds=2,{tap,sent,recorded}=wavTap(),block=[[new Float32Array(128),new Float32Array(128)]];
+ tap.port.onmessage({data:{type:'record-start',maxSeconds:seconds,channels}});
  for(let i=0;i<sampleRate*seconds/128+10;i++)tap.process(block);
- assert.equal(sent.filter(m=>m.type==='record-chunk').reduce((n,m)=>n+m.samples.length,0),sampleRate*seconds);
+ assert.equal(recorded().length,sampleRate*seconds*(channels??1));
  assert.equal(sent.filter(m=>m.type==='record-limit').length,1);
+});
+
+test('the stereo WAV tap writes left then right, also when a block straddles two chunks',()=>{
+ const {tap,sent,recorded}=wavTap(),frames=100,blocks=50;
+ tap.port.onmessage({data:{type:'record-start',maxSeconds:600,channels:2}});
+ for(let i=0;i<blocks;i++)tap.process([[new Float32Array(frames).fill(0.5),new Float32Array(frames).fill(-0.25)]]);
+ tap.port.onmessage({data:{type:'record-stop'}});
+ const samples=recorded();
+ assert.equal(samples.length,frames*blocks*2);
+ assert.ok(sent.filter(m=>m.type==='record-chunk').length>1,'more than one chunk');
+ assert.ok(samples.every((sample,i)=>sample===(i%2?-8192:16384)),'left 16384, right -8192');
+});
+
+test('the stereo WAV tap writes a mono input to both sides',()=>{
+ const {tap,recorded}=wavTap();
+ tap.port.onmessage({data:{type:'record-start',maxSeconds:600,channels:2}});
+ tap.process([[new Float32Array(3).fill(0.5)]]);
+ tap.port.onmessage({data:{type:'record-stop'}});
+ assert.deepEqual(recorded(),Array(6).fill(16384));
 });
