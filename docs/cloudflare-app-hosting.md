@@ -17,7 +17,9 @@ The studio is at **https://app.project6581.com**, served by a Cloudflare Worker 
 
 ## The old address
 
-https://funkatron.github.io/Project6581/ shows `pages/moved.html`, which sends the browser to app.project6581.com and keeps the query and hash. The same build stays beside it at https://funkatron.github.io/Project6581/studio.html, because sounds saved at the old address can only be read there. A browser that has saved sounds sees a page with both links instead, until it has opened the new address from there once (`project6581.moved-seen`). Other files, such as `dist/residfp.wasm` and the pull request previews in `pr-*/`, stay where they were.
+https://meadestreet.github.io/Project6581/ shows `pages/moved.html`, which sends the browser to app.project6581.com and keeps the query and hash. The same build stays beside it at https://meadestreet.github.io/Project6581/studio.html, because sounds saved at the old address can only be read there. A browser that has saved sounds sees a page with both links instead, until it has opened the new address from there once (`project6581.moved-seen`). Other files, such as `dist/residfp.wasm` and the pull request previews in `pr-*/`, stay where they were.
+
+**The repository moved on 30 December 2026**, from `funkatron/Project6581` to `meadestreet/Project6581`. GitHub Pages addresses are not forwarded, so everything in the paragraph above moved with it. https://funkatron.github.io/Project6581/ no longer works, and sounds saved in a browser at that address can no longer be reached. No `funkatron.github.io` repository was made to keep it alive (Edward, 30 December 2026). Links to the repository itself at `github.com/funkatron/Project6581` are forwarded by GitHub.
 
 To move the sounds: at the old address open System preferences, Saved sounds, **Export all…**; at the new address, **Import all…** and that file (`src/all-sounds.js`; checked by `scripts/all-sounds-smoke.mjs`).
 

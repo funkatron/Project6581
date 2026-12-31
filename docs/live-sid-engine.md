@@ -53,7 +53,7 @@ Presets and the UI store routing under `performance.routing`:
 - **`layer`:** calls `playOne` once per chip with owner keys `source@0`, `source@1`, `source@2` so release on one chip does not steal another.
 - **`playOne`:** passes `chipMask` and `layerChip` into `sidController.noteOn`; per-engine **voice enable** skips disabled cards.
 
-**Layer allocation** (`unison-sid-controller.js`, merged in [#94](https://github.com/funkatron/Project6581/pull/94)):
+**Layer allocation** (`unison-sid-controller.js`, merged in [#94](https://github.com/meadestreet/Project6581/pull/94)):
 
 - Each chip keeps its own `layerStacks[chip]` / `layerPoly` map instead of sharing the global poly map.
 - `noteOnLayer` allocates at most one stack per chip; `noteOff` targets the correct chip when `layerChip` is set.

@@ -1,12 +1,12 @@
 # Project6581 roadmap
 
-> **Doc sync (2026-11-16):** Triple SID engine cards, preset format **v5**, layer routing, pitch-envelope audio path, footer **Diagnostics** (studio trace + unified **Activity log** ([#120](https://github.com/funkatron/Project6581/pull/120))), and layered **Unison/voice-budget** hardening are on `main`. Remaining gaps below are verification, polish, and net-new milestones—not unshipped core engine work unless marked *planned*. See [docs/README.md](docs/README.md).
+> **Doc sync (2026-11-16):** Triple SID engine cards, preset format **v5**, layer routing, pitch-envelope audio path, footer **Diagnostics** (studio trace + unified **Activity log** ([#120](https://github.com/meadestreet/Project6581/pull/120))), and layered **Unison/voice-budget** hardening are on `main`. Remaining gaps below are verification, polish, and net-new milestones—not unshipped core engine work unless marked *planned*. See [docs/README.md](docs/README.md).
 
 ## Delivery priorities: musical features first
 
 Prioritize features that help people **make, retain, exchange, and perform music**. Keep regression tests proportionate to the feature being shipped; defer extended audio-clock research and large architecture changes unless an observed defect requires them. Work in small, separately reviewable PRs, inspect all Copilot review findings, and verify deployment independently.
 
-**Near-term order:** **1. Factory/user presets and import/export** (polish + iPad verification) → **2. Composable Arpeggiator + Game Arp** (device checks) **and Western scale lock** ([#130](https://github.com/funkatron/Project6581/pull/130)) → **3. MIDI input on iPad and desktop** → **4. App-like installation and offline access**. **Owner backlog (planned, not scheduled):** dedicated **FX** section (compressor, distortion, delay, phaser), a **drum sequencer**, and a **toggle-able drum level boost** so noise/drum hits sit with PWM-heavy sounds. WAV/M4A recording and stationary-thumb LFO display are **shipped**; iPad validation remains. Triple-SID **UI, routing, and layer per-chip voice ownership** are **shipped** on `main` ([#94](https://github.com/funkatron/Project6581/pull/94)); confirm layer mutes on iPad still open.
+**Near-term order:** **1. Factory/user presets and import/export** (polish + iPad verification) → **2. Composable Arpeggiator + Game Arp** (device checks) **and Western scale lock** ([#130](https://github.com/meadestreet/Project6581/pull/130)) → **3. MIDI input on iPad and desktop** → **4. App-like installation and offline access**. **Owner backlog (planned, not scheduled):** dedicated **FX** section (compressor, distortion, delay, phaser), a **drum sequencer**, and a **toggle-able drum level boost** so noise/drum hits sit with PWM-heavy sounds. WAV/M4A recording and stationary-thumb LFO display are **shipped**; iPad validation remains. Triple-SID **UI, routing, and layer per-chip voice ownership** are **shipped** on `main` ([#94](https://github.com/meadestreet/Project6581/pull/94)); confirm layer mutes on iPad still open.
 
 ### How we execute: one roadmap step at a time
 
@@ -21,9 +21,9 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 | **E** | **Web MIDI** note input on desktop HTTPS | [Priority 3](#priority-3-midi-input-on-ipad-and-desktop) |
 | **F** | **PWA** shell (install, offline WASM/JS pairs, version indicator) | [Priority 4](#priority-4-package-project6581-as-an-application) |
 | **G** | **iPad MIDI** route decision (MIDI browser vs native shell) | Priority 3 + Priority 4 |
-| *later* | Western scale lock ([#130](https://github.com/funkatron/Project6581/pull/130)), master **FX** bus, **drum sequencer**, drum level boost, `.sid` player, visualization, audio-clock LFO migration | Sections below |
+| *later* | Western scale lock ([#130](https://github.com/meadestreet/Project6581/pull/130)), master **FX** bus, **drum sequencer**, drum level boost, `.sid` player, visualization, audio-clock LFO migration | Sections below |
 
-**Closed (owner, 2026-11-29):** Steps **A**, **B**, **C**, and **D**. The Chromium baseline, the iPad preset workflow (code in [#122](https://github.com/funkatron/Project6581/pull/122)), four-mode arp verification ([#128](https://github.com/funkatron/Project6581/pull/128)), and the factory-bank listening pass are finished. Broader latency measurements and extra factory patch prototypes stay in their own sections.
+**Closed (owner, 2026-11-29):** Steps **A**, **B**, **C**, and **D**. The Chromium baseline, the iPad preset workflow (code in [#122](https://github.com/meadestreet/Project6581/pull/122)), four-mode arp verification ([#128](https://github.com/meadestreet/Project6581/pull/128)), and the factory-bank listening pass are finished. Broader latency measurements and extra factory patch prototypes stay in their own sections.
 
 **Active step:** *Owner choice.* **Step G** (iPad MIDI) and **Step F** (PWA) stay pinned (owner, 2026-11-17); resume in [agents/roadmap-step-g-midi.md](agents/roadmap-step-g-midi.md).
 
@@ -43,7 +43,7 @@ Finish the **active step** (code, doc, or device verification) in a single focus
 - [x] Characterize production and PR #56 startup in Work's remote Chrome; both reach ready while suspended. The intermittent iPad failure remains unconfirmed.
 - [x] Add startup-stage acknowledgments, explicit audio activation, bounded cleanup, serialized retry and stale-callback protection without changing note scheduling or native WASM.
 - [x] Add opt-in correlated input/register/render event logging, bounded local capture, and copyable diagnostic reports.
-- [x] Footer **Diagnostics** workspace: download bundle, unified **Activity log** (studio trace + note events), live refresh while open ([#118](https://github.com/funkatron/Project6581/pull/118)–[#120](https://github.com/funkatron/Project6581/pull/120)).
+- [x] Footer **Diagnostics** workspace: download bundle, unified **Activity log** (studio trace + note events), live refresh while open ([#118](https://github.com/meadestreet/Project6581/pull/118)–[#120](https://github.com/meadestreet/Project6581/pull/120)).
 - [x] Add behavioral lifecycle regression coverage; see [evidence and limits](docs/sid-startup-investigation.md).
 - [x] Verify iPad Safari startup/recovery, direct keys, sequencer, and perceived latency (owner, verified on iPad 2026-12-04).
 - [x] Merge startup recovery to `main`; factory preset work landed separately.
@@ -225,10 +225,10 @@ SID playback + highlighted keyboard keys
 
 **Delivery order (step-by-step):** **(1)** Desktop [Web MIDI](https://caniuse.com/midi) over HTTPS — Step **E** in the queue above. **(2)** Document and test iPad-capable browsers or a native shell — Step **G**. CC mapping, MIDI Learn, MIDI out, and clock are explicitly later slices.
 
-- [x] **Desktop first — implement** minimal `requestMIDIAccess()` adapter, port/channel UI, note on/off + velocity-zero off + CC64 sustain, routed through keyboard `keyDown`/`keyUp` (**Prefs** dialog). Shipped [#124](https://github.com/funkatron/Project6581/pull/124)–[#125](https://github.com/funkatron/Project6581/pull/125). **Verify** on desktop HTTPS with [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) (optional per owner).
+- [x] **Desktop first — implement** minimal `requestMIDIAccess()` adapter, port/channel UI, note on/off + velocity-zero off + CC64 sustain, routed through keyboard `keyDown`/`keyUp` (**Prefs** dialog). Shipped [#124](https://github.com/meadestreet/Project6581/pull/124)–[#125](https://github.com/meadestreet/Project6581/pull/125). **Verify** on desktop HTTPS with [desktop-chromium-qa.md](docs/desktop-chromium-qa.md) (optional per owner).
 - [ ] **Then verify iPad routes.** Stock Safari on iPad does not expose Web MIDI. Test a MIDI-enabled iPad browser such as [Web MIDI Browser](https://apps.apple.com/us/app/web-midi-browser/id953846217) for both MIDI input and AudioWorklet/WASM playback. Test USB and Bluetooth controllers and a same-iPad sequencer or DAW as separate cases. Record hardware, app and OS versions, routing steps, foreground/split-view behavior and audio recovery after switching apps.
 - [ ] **Prototype a native route if needed.** If a MIDI-enabled browser cannot cover both use cases reliably, try a minimal iPad shell hosting the existing synth. Use [Core MIDI](https://developer.apple.com/documentation/coremidi) for physical inputs and expose a [virtual destination](https://developer.apple.com/documentation/coremidi/mididestinationcreatewithprotocol(_:_:_:_:_:)) another app can select. Verify the complete path from MIDI event to audible SID output, including app switching. Record the chosen route and setup steps before committing to packaging.
-- [x] **Share the performance path.** On supported desktop browsers use Web MIDI over HTTPS. Route Web MIDI or native input through the same note and arp logic as the on-screen keyboard. Port/channel selector and status in **Prefs**; note-on/off, velocity-zero off, CC64 sustain, panic/unplug cleanup; note ownership across keyboard/MIDI ([#125](https://github.com/funkatron/Project6581/pull/125)).
+- [x] **Share the performance path.** On supported desktop browsers use Web MIDI over HTTPS. Route Web MIDI or native input through the same note and arp logic as the on-screen keyboard. Port/channel selector and status in **Prefs**; note-on/off, velocity-zero off, CC64 sustain, panic/unplug cleanup; note ownership across keyboard/MIDI ([#125](https://github.com/meadestreet/Project6581/pull/125)).
 - [ ] **Verify live playing.** Measure MIDI-to-audio onset alongside the existing keyboard latency baseline. Test channel filtering, repeated notes, simultaneous touch/MIDI, both arps, latch, hot unplug/reconnect and Stop All. Verify on a physical iPad with a connected controller and with another app sending notes to Project6581.
 - [ ] **Follow-up slices.** Add optional CC mapping and MIDI Learn. Scope MIDI output separately, distinguishing direct and generated notes and handling matching note-offs and feedback. Evaluate clock sync after live input is stable.
 
@@ -323,7 +323,7 @@ The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just b
 - [x] Limit recording to ten minutes (three until 2026-12-30), with the time left on the Rec button, and preserve playback and existing LFO/arp behavior.
 - [x] Confirm recording and downloading on iPad Safari, including alternate-app return and short captures (owner, verified on iPad 2026-12-04).
 - [ ] Consider optional MP3 conversion only after core WAV/M4A operation is validated. Avoid a large encoder dependency for the initial recording feature.
-- [ ] Export matched before/after PWM recordings and use their spectra and waveforms to diagnose [the reported weak PWM effect](https://github.com/funkatron/Project6581/issues/45).
+- [ ] Export matched before/after PWM recordings and use their spectra and waveforms to diagnose [the reported weak PWM effect](https://github.com/meadestreet/Project6581/issues/45).
 
 **Completion checks:** A user can record and download a valid WAV, and an M4A where native browser support exists. CI success alone is not an iPad audio verification.
 
@@ -331,11 +331,11 @@ The iPad app's launch screen (a photo of a 6581, chosen 2026-12-24) comes just b
 
 **Goal:** Real-time playback on older desktops, where six native chips need more than one audio thread can render. On Raiden (Mac Pro 2,1, Xeon X5365, Linux Mint, Chrome 157), six 6581 chips needed about 204% of the 2.67 ms block budget, so the audio clock ran at about 50% and live output was silent. See [live-output-diagnostics.md](docs/live-output-diagnostics.md).
 
-- [x] **Diagnostics:** chip-workload selector, clock and render measurement, visual-workload timing ([#300](https://github.com/funkatron/Project6581/pull/300)).
-- [x] **Opt-in threaded render** (Diagnostics, session-only): render workers each clock part of the six chips; the SID worklet stays the only clock. Render-ahead 21 ms (default) or 11 ms; 3 × 2 or 6 × 1 workers ([#300](https://github.com/funkatron/Project6581/pull/300)).
-- [x] **Prefs → Use threaded SID render**: saved on the device, so a slow computer starts threaded after every reload; Diagnostics controls share the setting ([#303](https://github.com/funkatron/Project6581/pull/303)).
-- [x] **Prefs → Play all SIDs as 8580** (off by default): about 26–31% less render time per chip ([#300](https://github.com/funkatron/Project6581/pull/300)).
-- [x] **Prefs → Silence voices after release** (on by default): clears a voice's waveform once its release ends, removing the leakage drone that effects amplify ([#301](https://github.com/funkatron/Project6581/pull/301)).
+- [x] **Diagnostics:** chip-workload selector, clock and render measurement, visual-workload timing ([#300](https://github.com/meadestreet/Project6581/pull/300)).
+- [x] **Opt-in threaded render** (Diagnostics, session-only): render workers each clock part of the six chips; the SID worklet stays the only clock. Render-ahead 21 ms (default) or 11 ms; 3 × 2 or 6 × 1 workers ([#300](https://github.com/meadestreet/Project6581/pull/300)).
+- [x] **Prefs → Use threaded SID render**: saved on the device, so a slow computer starts threaded after every reload; Diagnostics controls share the setting ([#303](https://github.com/meadestreet/Project6581/pull/303)).
+- [x] **Prefs → Play all SIDs as 8580** (off by default): about 26–31% less render time per chip ([#300](https://github.com/meadestreet/Project6581/pull/300)).
+- [x] **Prefs → Silence voices after release** (on by default): clears a voice's waveform once its release ends, removing the leakage drone that effects amplify ([#301](https://github.com/meadestreet/Project6581/pull/301)).
 - [x] **Suggest threaded render automatically.** When the dropout watch sees the audio clock under 90% for 4 seconds or more, a notice offers threaded render and names the added delay (21 ms, or 11 ms). Turn on switches it on; Not now hides it for the session. It is never turned on silently, it is not offered while threaded render is on or while recording, and the default single-thread path is unchanged. Each offer and answer is in the activity log (`threaded-suggest`).
 - [ ] **Reduce remaining dropouts.** On Raiden with drums and Game Arp, about 0.5% of blocks still miss at 21 ms (more at start-up). Measure 6 × 1 workers in the app, and a short fade-in or mute while workers start.
 - [ ] **Explain total silence.** Why an overloaded AudioWorklet produced silence rather than crackle in Chrome on Linux is not established.
@@ -454,7 +454,7 @@ Distinguish **in-app timing** (footer, Diagnostics Activity log, worklet metrics
 - [x] Route keyboard and arpeggiators per `performance.routing`; layer mode stacks chips (see layer factory presets).
 - [x] Independent per-engine 6581/8580 and filters without resetting siblings (live register path).
 - [x] Automated tests: engine panels, routing, presets, polyphony; CI deploy on `main`.
-- [x] **Layer voice ownership** ([#94](https://github.com/funkatron/Project6581/pull/94)): `layerStacks` / `noteOnLayer` per chip in Layer mode—muting or disabling one engine does not steal voices on siblings (regression tests in `test/unison-sid-controller.test.js`).
+- [x] **Layer voice ownership** ([#94](https://github.com/meadestreet/Project6581/pull/94)): `layerStacks` / `noteOnLayer` per chip in Layer mode—muting or disabling one engine does not steal voices on siblings (regression tests in `test/unison-sid-controller.test.js`).
 - [x] **iPad:** Layer mode, all routing modes, pan/clip, page switching with held notes (owner, verified on iPad 2026-12-04).
 - [ ] Future: optional “single focused SID” compact layout (roadmap UI refinement), not a return to one hidden engine.
 

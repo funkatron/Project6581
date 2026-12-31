@@ -11,7 +11,7 @@ SID Audio Lab is the **Lab** tab after **FX** in Project6581. It is alpha: off u
 | SID replay | Isolated WAV level correction and cycle-timed sinc replay verified in WASM | Listening checks on iPad |
 | Instrument tools | CLI metadata, register analysis, and note candidates. The Lab auditions single-chip PAL PSID files, exports WAVs and register sequences, and loads selected sounds into Synth as editable patches. | Physical iPad audition and patch handoff checks |
 
-The [replay measurements](sid-lab-replay-fidelity.md) separate output-level correction from write timing and resampling. The instrument foundation merged in [PR #186](https://github.com/funkatron/Project6581/pull/186).
+The [replay measurements](sid-lab-replay-fidelity.md) separate output-level correction from write timing and resampling. The instrument foundation merged in [PR #186](https://github.com/meadestreet/Project6581/pull/186).
 
 ## Shared architecture
 
