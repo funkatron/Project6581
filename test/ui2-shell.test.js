@@ -115,6 +115,11 @@ test('top bar: rare buttons live in the Studio menu; the patch name never reache
  // Diagnostics is the last row, after Full screen and above the version.
  assert.ok(shell.indexOf('menu.append(diagnostics)')>shell.indexOf('menu.append(fullscreen)'));
  assert.ok(shell.indexOf('menu.append(diagnostics)')<shell.indexOf('menu.append(tag)'));
+ // The website row is a real link that leaves the studio running, between Full screen and Diagnostics.
+ assert.ok(shell.indexOf('menu.append(website)')>shell.indexOf('menu.append(fullscreen)'));
+ assert.ok(shell.indexOf('menu.append(website)')<shell.indexOf('menu.append(diagnostics)'));
+ assert.match(shell,/const WEBSITE_URL='https:\/\/project6581\.com\/';/);
+ assert.match(shell,/website\.href=WEBSITE_URL;website\.target='_blank';website\.rel='noopener';/);
  // Diagnostics is a Studio menu row, no longer a link at the foot of Prefs.
  assert.match(shell,/const diagnostics=\$\('diagnosticsOpen'\);/);
  assert.doesNotMatch(shell,/\$\('diagnosticsOpen'\)\?\.addEventListener\('click',\(\)=>prefsDialog\.close\(\)\)/);

@@ -18,6 +18,7 @@ import {mountReadout} from './readout.js?v=__BUILD_ID__';
 import {PAGE_LABELS,keyReadout,portraitNote,engineAlert,buildVersion} from './shell-logic.js?v=__BUILD_ID__';
 
 export const SLIM_KEY='project6581.ui2-slim';
+const WEBSITE_URL='https://project6581.com/';
 
 function el(doc,tag,className='',text=''){
  const node=doc.createElement(tag);
@@ -40,7 +41,7 @@ function skinBarButton(doc,button,{glyph,label}){
  return button;
 }
 
-/** Studio menu row for an adopted or new button: glyph, then its name. */
+/** Studio menu row for an adopted or new button, or a link: glyph, then its name. */
 function skinMenuItem(doc,button,{glyph,label}){
  button.classList.add('ss-shell-menuitem');
  const g=el(doc,'span','ss-shell-menuitem__glyph',glyph);
@@ -62,6 +63,18 @@ function scopeIcon(doc){
  const svg=make('svg',{viewBox:'0 0 20 16','class':'ss-shell-scope-icon','aria-hidden':'true'});
  svg.append(make('rect',{x:'1',y:'1',width:'18',height:'14',rx:'2'}),
   make('path',{d:'M3.5 8 C5.5 2.5 7.5 2.5 9 8 S12.5 13.5 14.5 8 S16 5 16.5 6'}));
+ return svg;
+}
+
+/** Website glyph: an arrow out of the corner. Drawn, because iPad Safari shows the ↗ character as a blue emoji. */
+function websiteIcon(doc){
+ const NS='http://www.w3.org/2000/svg';
+ const make=tag=>doc.createElementNS?doc.createElementNS(NS,tag):doc.createElement(tag);
+ const svg=make('svg'),arrow=make('path');
+ svg.setAttribute('viewBox','0 0 18 15');
+ svg.setAttribute('class','ss-shell-scope-icon');
+ arrow.setAttribute('d','M4.5 12.5L13.5 3.5M7 3.5H13.5V10');
+ svg.append(arrow);
  return svg;
 }
 
@@ -195,7 +208,7 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
  menu.append(prefs,help,...(mapToggle?[mapToggle]:[]));
  const studioMenu=bindPopover(doc,win,menuBtn,menu);
  // A choice closes the menu; Prefs, Help and the map then take over.
- menu.addEventListener('click',event=>{if(event.target.closest('button'))studioMenu.close({focus:false})});
+ menu.addEventListener('click',event=>{if(event.target.closest('button,a'))studioMenu.close({focus:false})});
  left.append(menuBtn,save,patch,prev,next);
 
  // Centred page switch: the existing tablist and tab buttons.
@@ -283,6 +296,13 @@ export function mountUi2Shell(doc=globalThis.document,{win=globalThis.window,sto
   menu.append(fullscreen);
   cleanups.push(unbindFullscreen);
  }
+ // The website, in a new tab: following it in this one would stop the studio.
+ const website=skinMenuItem(doc,el(doc,'a'),{glyph:'',label:'Website'});
+ website.querySelector('.ss-shell-menuitem__glyph').append(websiteIcon(doc));
+ website.id='ui2Website';
+ website.href=WEBSITE_URL;website.target='_blank';website.rel='noopener';
+ website.setAttribute('aria-label','Website (opens in a new tab)');
+ menu.append(website);
  // Diagnostics: the v1 footer button (its listeners come along), now the last Studio menu row
  // instead of a link at the foot of Prefs (Edward, 2026-12-18). Its icon is a small
  // oscilloscope: something that takes measurements.
