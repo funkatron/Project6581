@@ -2,7 +2,7 @@
 
 Play the sound of the **Commodore 64** in your browser. Project6581 emulates both models of its SID sound chip, the **6581** and **8580**, and puts a keyboard, two sequencers, and effects under your fingertips.
 
-**[▶ Play Project6581](https://app.project6581.com/)** · [Quick start](#quick-start) · [Workspace](#workspace) · [Docs](docs/README.md)
+**[▶ Play Project6581](https://app.project6581.com/)** · [Website](https://project6581.com/) · [Quick start](#quick-start) · [Workspace](#workspace) · [Docs](docs/README.md)
 
 [![Project6581 Synth page with three SID channels, waveform displays, and the on-screen keyboard](docs/images/synth-page.webp)](https://app.project6581.com/)
 
