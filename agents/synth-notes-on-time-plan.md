@@ -131,11 +131,17 @@ Each step is one pull request and leaves `main` working. S1 and S2 can be merged
 - **Tests:** `test/unison-sid-controller.test.js`: `previewSlots` equals what `noteOn` then takes, for every mode, voice count, unison and route. `test/worklet-generators.test.js`: one prepare for each sounding step, 37 ms ahead; none before a rest, after the last key is let go, or after stop; a changed route prepares the new chips. The existing written-out note lists stay as they are.
 - `.github/workflows/drum-audio.yml`: run `synth-notes:timing` at the three rates after `drum-audio:timing`; add `scripts/synth-note-*.mjs` and `test/synth-voices.test.js` to `paths`.
 - **Done when:** S1's script passes at 44.1, 48 and 96 kHz on both models.
+- **Built 2026-12-31**, waiting for Edward's ears: 0 of 1,209 notes off time at the three rates on both models (*ran*; -2.0 to 1.3 ms at 48 kHz). What differs from the text above:
+  - **A slow attack is left as it was** (attack rate 4, 38 ms, or longer: `LAST_PREPARED_ATTACK`). The first build cut a pad's tail before each step, and its next attack then started from silence: Slow Glass Pad under an arp was 12 dB quieter. Such a note can still start up to 33 ms late, inside a swell that is longer than that. Of the 94 factory patches under a 1/16 arp at 75 %, seven were 1.5 to 6 dB quieter before this, none after.
+  - `unprepare()` beside `prepare()`: voices got ready go back to their own envelope when no note follows (last key let go, stop, changed route) or another voice took it. This is the remedy of the fifth risk in section 6.
+  - `nextGameGate` also takes the Root Arp's trigger, because that can restart the phrase on the next step.
+  - CI runs the timing check at the three rates on the 6581; the 8580 gives the same times.
 
 ### S4. Ears, before S3 is merged
 
 - One private listening page. Pairs from the same build with and without S2 and S3, order hidden, equal start, no level matching: Chiptune Pluck with Adventure and with the Electro Funk groove; Step Arp Keys; Tight Pulse Bass with Sweep Riff; a fast 1/32 phrase at 50 %; a patch with a long release at 75 %; a live phrase.
 - Then a preview for the iPad.
+- Page, 2026-12-31: seven pairs at https://claude.ai/artifact/EvwYL2zg6xCCLH5wqCT2Rq. One performance each, captured from the real app in Chrome and rendered with the worklet before S2 and after S3; before the effects.
 - **Done when:** Edward has picked for each pair and given his word.
 
 ### S5. Records
@@ -156,7 +162,8 @@ Each step is one pull request and leaves `main` working. S1 and S2 can be merged
 ## 7. Edward's decisions
 
 1. **Always on**, no setting (Edward, 2026-12-31), as for the drums, where timing was a fix and not an option. Saved patches with an arp will sound tighter, and fast short phrases stronger.
-2. **Open, after listening (S4):** whether the shorter tails are fine.
+2. **After the listening test** (Edward, 2026-12-31): "Merge", for S2 and S3, so the shorter tails and the louder fast notes stay. He did not give a pick for each pair.
+3. **Slow attacks** (38 ms or longer) keep their old timing (Edward, 2026-12-31).
 
 ## 8. Not established
 

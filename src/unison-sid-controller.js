@@ -251,6 +251,25 @@ export class UnisonSidController {
   poly.set(note,{token,index,slots,slotMap,spread,velocity,getter:this.trigger(slots,note,getter,velocity,spread)});
   return token;
  }
+ /**
+  * The voices `noteOn` with these options would take once the note `releasingToken` is gone; changes
+  * nothing. [] when other notes hold every place (the new note would cut one of them off).
+  */
+ previewSlots({chipMask=null,layerChip=null,layerGroup=null}={},releasingToken=null){
+  // A route to one SID is a layer too, as in noteOn.
+  const layer=Number.isInteger(layerChip),chip=layer?layerChip:chipMask?.length===1?chipMask[0]:null;
+  if(isDrumChip(chip))return [];
+  const plan=layer?this.layerPlan(chip,layerGroup):null;
+  const slotMap=plan?plan.slotMap:this.buildSlotMap(chip!==null&&!chipMask?.length?[chip]:chipMask);
+  const size=plan?plan.perSid:this.unisonCount;
+  if(this.mode==='mono'||this.mode==='legato')return this.stackSlots(0,slotMap,size);
+  const capacity=plan?plan.capacity:this.capacityFor(slotMap);
+  const others=[...(chip===null?this.polyNotes:this.layerPoly[chip]).values()].filter(entry=>entry.token!==releasingToken);
+  if(others.length>=capacity)return [];
+  const used=new Set(others.map(entry=>entry.index));
+  let index=0;while(used.has(index))index++;
+  return this.stackSlots(index,slotMap,size);
+ }
  noteOffLayer(chip,note,token){
   const stack=this.layerStacks[chip];
   if(stack&&stack.note===note&&(token===undefined||stack.token===token)){

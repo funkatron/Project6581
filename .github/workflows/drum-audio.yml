@@ -15,7 +15,9 @@ on:
       - 'src/wav-encoder.js'
       - 'scripts/drum-sequence-*.mjs'
       - 'scripts/drum-hit-*.mjs'
+      - 'scripts/synth-note-*.mjs'
       - 'test/drum-voices.test.js'
+      - 'test/synth-voices.test.js'
       - 'test/fixtures/drum-audio/**'
       - 'test/drum-audio-*.test.js'
       - '.github/workflows/drum-audio.yml'
@@ -65,6 +67,10 @@ jobs:
       # the SID's envelope delay; the worklet rotates each drum SID's three voices).
       - name: Drum hit timing at 48, 44.1 and 96 kHz
         run: npm run drum-audio:timing && npm run drum-audio:timing -- --sample-rate 44100 && npm run drum-audio:timing -- --sample-rate 96000
+      # Arp notes, and live notes on rested voices, start within the same limits (most were 33 ms late
+      # until 2026-12-31; the worklet gets a voice ready before an arp's step).
+      - name: Synth note timing at 48, 44.1 and 96 kHz
+        run: npm run synth-notes:timing && npm run synth-notes:timing -- --sample-rate 44100 && npm run synth-notes:timing -- --sample-rate 96000
       - name: Upload drum WAVs and manifest
         if: always()
         uses: actions/upload-artifact@v4

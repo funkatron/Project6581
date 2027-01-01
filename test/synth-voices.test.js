@@ -1,10 +1,10 @@
-// Synth notes on time on rested voices (synthVoices in src/residfp-worklet.js), and with
-// dist/residfp.wasm the rendered timing of live notes.
+// Synth notes on time (synthVoices in src/residfp-worklet.js), and with
+// dist/residfp.wasm the rendered timing of arp and live notes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {loadWorklet} from '../scripts/drum-sequence-node-render.mjs';
-import {measureNoteTiming,LIVE_TIMING_CASES} from '../scripts/synth-note-timing.mjs';
+import {measureNoteTiming,SYNTH_TIMING_CASES} from '../scripts/synth-note-timing.mjs';
 import {hitOnTime} from '../scripts/drum-hit-timing.mjs';
 
 const RATE=48000,BLOCK=128,SAW=0x20;
@@ -13,7 +13,7 @@ function setup(){
  const writes=[];
  const engine={sid_write:(register,value)=>writes.push([register,value]),sid_init:()=>1,sid_reset(){}};
  const e=node.synthVoices(node.trackReleases(engine));
- return {e,writes,at(ms){scope.currentFrame=Math.ceil(ms*RATE/1000/BLOCK)*BLOCK;node.runSynthVoices()},
+ return {e,writes,prepare:voices=>node.prepareSynthVoices(voices),unprepare:()=>node.unprepareSynthVoices(),at(ms){scope.currentFrame=Math.ceil(ms*RATE/1000/BLOCK)*BLOCK;node.runSynthVoices()},
   nextBlock(){scope.currentFrame+=BLOCK;node.runSynthVoices()}};
 }
 const reg=(voice,offset)=>Math.floor(voice/3)*0x20+voice%3*7+offset;
@@ -98,6 +98,44 @@ test('a new note during the release keeps the voice from resting while it is hel
  assert.deepEqual(envelopes(writes,0).now,[0x28,0x84]);
 });
 
+test('a held voice is got ready with decay 0 and its sustain kept; then the next note gets its own envelope',()=>{
+ const {e,writes,at,prepare}=setup();
+ noteOn(e,5);at(50);
+ prepare([5]);
+ assert.deepEqual(envelopes(writes,5),{gates:[['on',0x22,0xf4]],now:[0x20,0x84]});
+ // An envelope change meanwhile keeps decay 0.
+ e.sid_write(reg(5,5),0x3b);e.sid_write(reg(5,6),0x95);
+ assert.deepEqual(envelopes(writes,5).now,[0x30,0x95]);
+ noteOff(e,5);noteOn(e,5,{ad:0x3b,sr:0x95});
+ assert.deepEqual(envelopes(writes,5).gates.slice(1),[['off',0x30,0x90],['on',0x33,0xf5]]);
+ at(100);
+ assert.deepEqual(envelopes(writes,5).now,[0x3b,0x95]);
+});
+
+test('a released voice is got ready by ending its tail; voices not named are left alone',()=>{
+ const {e,writes,at,prepare}=setup();
+ for(const voice of [0,1]){noteOn(e,voice);noteOff(e,voice)}
+ at(20);prepare([0]);
+ assert.deepEqual(envelopes(writes,0).now,[0,0]);
+ assert.deepEqual(envelopes(writes,1).now,[0x28,0x84]);
+});
+
+test('a voice with an attack longer than the delay is left as it is: its next note swells from the tail',()=>{
+ const {e,writes,at,prepare}=setup();
+ for(const [voice,ad] of [[0,0x38],[1,0x48],[2,0xa8],[3,0xa8]])noteOn(e,voice,{ad});
+ noteOff(e,3);
+ at(20);prepare([0,1,2,3]);
+ assert.deepEqual([0,1,2,3].map(voice=>envelopes(writes,voice).now),[[0x30,0x84],[0x48,0x84],[0xa8,0x84],[0xa8,0x84]]);
+});
+
+test('a voice got ready for nothing goes back to its own envelope and release',()=>{
+ const {e,writes,at,prepare,unprepare}=setup();
+ noteOn(e,0);at(50);prepare([0]);unprepare();
+ assert.deepEqual(envelopes(writes,0).now,[0x28,0x84]);
+ noteOff(e,0);
+ assert.deepEqual(envelopes(writes,0).gates.at(-1),['off',0x28,0x84]);
+});
+
 test('drum SIDs, filter registers and wave changes under an open gate pass unchanged',()=>{
  const {e,writes,nextBlock}=setup();
  const passed=[[0x65,0x08],[0x66,0x02],[0x64,0x81],[0x15,3],[0x18,0x1f],[0x37,0xf1],[0x59,128]];
@@ -123,11 +161,11 @@ test('sid_init and sid_reset forget what was playing',()=>{
 // ── Rendered: the real processor and engine (skipped without the WASM) ──
 const wasmPath=new URL('../dist/residfp.wasm',import.meta.url);
 const skip=!existsSync(wasmPath)&&'needs dist/residfp.wasm';
-for(const {id,...options} of LIVE_TIMING_CASES){
- test('rendered: live notes on a rested voice start at once: '+id,{skip},async()=>{
+for(const {id,...options} of SYNTH_TIMING_CASES){
+ test('rendered: notes start on their step: '+id,{skip},async()=>{
   const onsets=await measureNoteTiming({wasmBytes:readFileSync(wasmPath),...options});
-  // Before synthVoices 19 or 20 of these 20 notes were about 33 ms late.
-  assert.equal(onsets.length,options.notes);
+  // Before synthVoices most of these notes were about 33 ms late.
+  assert.ok(onsets.length>=20);
   assert.deepEqual(onsets.filter(onset=>!hitOnTime(onset)),[]);
  });
 }

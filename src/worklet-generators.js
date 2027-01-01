@@ -1,6 +1,7 @@
 import {createWorkletGameArp} from './worklet-game-arp.js?v=__BUILD_ID__';
 import {arpNotes,activeNotes,resolveNote,arpStepMs,gameStepMs} from './transport-state.js?v=__BUILD_ID__';
 import {routeMask,dispatchUsesLayer} from './sid-engines.js?v=__BUILD_ID__';
+import {resolveGameRoot} from './arp-composition.js?v=__BUILD_ID__';
 import {keyboardChord} from './keyboard-chords.js?v=__BUILD_ID__';
 import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=__BUILD_ID__';
 
@@ -36,6 +37,10 @@ import {SYNC_THRESHOLD_MS,SYNC_CONFIRM} from './sequencer-shadow.js?v=__BUILD_ID
 // a Game step goes before it. Everything due inside a block is applied at the
 // block's start.
 //
+// The SID starts a note up to 33 ms late on a voice that has just played. So PREPARE_MS before
+// each step that will sound, its voices get ready (notes.prepare; synthVoices in
+// residfp-worklet.js says how). A step that comes sooner gets ready one block after the last.
+//
 // The worklet reports each step (index, highlight, status) so the page can
 // draw the step highlight, key highlight and status line, and each note-on/off
 // for the studio trace.
@@ -47,6 +52,8 @@ export const GENERATORS_STATUS='sequencer-generators-status';
 const MAX_STEPS_PER_BLOCK=8;
 const MAX_REPORTED=128;
 const CLOCKS=['root','game'];
+/** 33.3 ms for the SID's rate counter, and up to one block (2.9 ms at 44.1 kHz). */
+const PREPARE_MS=37;
 
 function createStepClock(sampleRate){
  let clock=null,pending=[];
@@ -61,6 +68,8 @@ function createStepClock(sampleRate){
  }
  return {
   get running(){return clock!==null},
+  /** The step not yet due, as {n, frame}; null when stopped. */
+  get next(){return clock?{n:clock.n,frame:frameOf(clock.n)}:null},
   start(anchor,stepFrames){clock={anchor,stepFrames,n:0};pending=[]},
   /** One step in frames; null when stopped. */
   get stepFrames(){return clock?clock.stepFrames:null},
@@ -107,7 +116,8 @@ function createStepClock(sampleRate){
 }
 
 /**
- * notes: the worklet note controller ({ready, play(note,{chipMask,layerChip,layerGroup}) → {token}, release(note, token)}).
+ * notes: the worklet note controller ({ready, play(note,{chipMask,layerChip,layerGroup}) → {token}, release(note, token)},
+ * and optionally prepare({chipMask,layerChip,layerGroup}, token) and unprepare()).
  * layerGroup goes with route Layer only (Unison counts across the layer); All's per-SID arp layers keep full Unison.
  */
 export function createWorkletGenerators({sampleRate,notes}){
@@ -116,30 +126,37 @@ export function createWorkletGenerators({sampleRate,notes}){
  const clocks={root:createStepClock(sampleRate),game:createStepClock(sampleRate)};
  const owners=new Map();
  let run=null,transport=null;
+ /** The step whose voices are ready, as 'clock:n', or null. */
+ let prepared=null;
  let steps=[],events=[],dropped=0,lead=null,error=null;
  const counts={steps:0,notes:0,skipped:{}};
  const skip=reason=>{counts.skipped[reason]=(counts.skipped[reason]??0)+1};
  const report=(list,entry)=>{list.push(entry);if(list.length>MAX_REPORTED){list.shift();dropped++}};
 
+ const routeOf=source=>source==='arp'?run.arpRoute:run.route;
+ /** What one note of an arp goes to: one owner for the route's SIDs, or one for each SID. */
+ function targets(source){
+  const route=routeOf(source),chips=routeMask(route);
+  return dispatchUsesLayer(route,source,chips)?chips.map(chip=>({key:source+'@'+chip,source,route,chipMask:[chip],layer:true})):
+   [{key:source,source,route,chipMask:chips,layer:false}];
+ }
+ function noteOptions({route,chipMask,layer}){
+  const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
+  return {chipMask,layerChip,layerGroup:layerChip!==null&&route==='layer'?routeMask('layer'):null};
+ }
+ const enabled=({chipMask})=>chipMask.some(chip=>run.voiceEnabled[chip]);
  // The page's playOne()/play()/stop(), on the worklet's controller. Notes arrive resolved to the scale.
  function playOne(note,{key,source,route,chipMask,layer,frame}){
-  if(!chipMask.some(chip=>run.voiceEnabled[chip])){skip('voice-disabled');return}
+  if(!enabled({chipMask})){skip('voice-disabled');return}
   const prior=owners.get(key);
   if(prior){notes.release(prior.note,prior.token);report(events,['off',prior.note,key,frame])}
-  const layerChip=layer&&chipMask.length===1?chipMask[0]:null;
-  const layerGroup=layerChip!==null&&route==='layer'?routeMask('layer'):null;
-  const {token}=notes.play(note,{chipMask,layerChip,layerGroup});
+  const {token}=notes.play(note,noteOptions({route,chipMask,layer}));
   owners.set(key,{note,token,source});
   counts.notes++;
   report(events,['on',note,key,frame]);
  }
  function play(source,note,frame){
-  const route=source==='arp'?run.arpRoute:run.route,chips=routeMask(route);
-  if(dispatchUsesLayer(route,source,chips)){
-   for(const chip of chips)playOne(note,{key:source+'@'+chip,source,route,chipMask:[chip],layer:true,frame});
-   return;
-  }
-  playOne(note,{key:source,source,route,chipMask:chips,layer:false,frame});
+  for(const target of targets(source))playOne(note,{...target,frame});
  }
  // By owner, not by the route now: the route may have changed since the note-on.
  function stop(source,note,frame){
@@ -163,7 +180,34 @@ export function createWorkletGenerators({sampleRate,notes}){
   const root=activeNotes(transport).at(-1);
   return root===undefined?[]:keyboardChord(root,run.chord,transport.scale).notes;
  }
+ /** Whether the next step of the clock that sounds will play a note, as far as is known now. */
+ function nextStepSounds(clock,frame){
+  if(clock==='root')return (chordNotes()??arpNotes(transport)).length>0;
+  const root=resolveGameRoot({arpEnabled:run.rootOn,arpRoot:arp.rootClock.root,heldNotes:activeNotes(transport),
+   seqPreview:run.seqPreview,previewRootMidi:run.previewRootMidi});
+  const rootStep=clocks.root.next;
+  return root!==null&&arp.nextGameGate(transport.game.sequence,{gameTrigger:transport.arp.gameTrigger,
+   rootStepFirst:rootStep!==null&&rootStep.frame<=frame&&arpNotes(transport).length>0});
+ }
+ function unprepare(){
+  if(prepared===null)return;
+  prepared=null;
+  notes.unprepare?.();
+ }
+ /** Once for each step that will sound: its voices get ready. Taken back when it will not sound after all. */
+ function prepareNext(blockEnd){
+  const clock=run.gameOn?'game':'root',next=clocks[clock].next;
+  const soon=next!==null&&next.frame-PREPARE_MS*sampleRate/1000<blockEnd&&nextStepSounds(clock,next.frame);
+  const step=soon?clock+':'+next.n:null;
+  if(step===prepared)return;
+  unprepare();
+  if(step===null)return;
+  prepared=step;
+  const source=clock==='game'?'game':'arp';
+  for(const target of targets(source))if(enabled(target))notes.prepare?.(noteOptions(target),owners.get(target.key)?.token??null);
+ }
  function stopAll(frame){
+  unprepare();
   for(const clock of CLOCKS)clocks[clock].stop();
   if(run)apply(arp.stop(frame));
   // Anything still owned (a step that played one note over another) is released too.
@@ -194,9 +238,12 @@ export function createWorkletGenerators({sampleRate,notes}){
    transport=mirroredTransport??transport;
    const action=message?.action;
    if(action==='stop'){if(run)stopAll(frame);run=null;return}
-   if(action==='config'){if(run)configure(message);return}
+   // The next block gets the voices of a changed route ready.
+   if(action==='config'){if(run){unprepare();configure(message)}return}
    if(action==='release-root'){
     if(!run?.rootOn||!transport||chordNotes()!==null)return;
+    // The last key: no step follows, so its note ends with its own release.
+    if(!arpNotes(transport).length)unprepare();
     const offs=arp.releaseRoot(message.note,{notes:arpNotes(transport),pattern:transport.arp.pattern,gameOn:run.gameOn,frame});
     if(!offs.length)return;
     apply(offs);
@@ -270,6 +317,9 @@ export function createWorkletGenerators({sampleRate,notes}){
      position:arp.gameClock.step,highlight:result.highlight,status:result.status});
    }
    if(run&&clocks.game.running)gateOffs(blockEnd-1);
+   // A step's own envelope is sent one block after it: no voice gets ready in the block of a step.
+   if(!due.length)prepareNext(blockEnd);
+   else if(due.some(step=>step.clock===(run.gameOn?'game':'root')))unprepare();
   },
   hasReport:()=>steps.length>0||events.length>0||lead!==null||error!==null,
   takeReport(){

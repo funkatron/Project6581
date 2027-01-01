@@ -308,3 +308,25 @@ test('other routes keep full Unison per note: one SID, and a per-SID layer witho
  for(const chip of LAYER)b.noteOn(60,sound,{chipMask:[chip],layerChip:chip});
  assert.equal(gateOns(perSid).length,9);
 });
+
+test('previewSlots names the voices that noteOn then takes, once the note before is gone',()=>{
+ const slotsOf=writes=>gateOns(writes).map(([r])=>Math.floor(r/32)*3+Math.floor(r%32/7));
+ const routes=[...[0,1,2].map(chip=>({chipMask:[chip]})),{chipMask:[0,1,2]},
+  ...[0,1,2].flatMap(chip=>[{chipMask:[chip],layerChip:chip},{chipMask:[chip],layerChip:chip,layerGroup:[0,1,2]}])];
+ let compared=0;
+ for(const mode of ['mono','legato','duo','poly'])for(let voiceCount=1;voiceCount<=9;voiceCount++)
+  for(const unisonCount of [1,2,3,voiceCount])for(const route of routes)for(const others of [0,1,2]){
+   if(unisonCount>voiceCount||others&&(mode==='mono'||mode==='legato'))continue;
+   const writes=[],sid=new UnisonSidController((r,v)=>writes.push([r,v]),{voiceCount,unisonCount,mode});
+   const before=sid.noteOn(72,sound,route);
+   const held=Array.from({length:others},(_,i)=>sid.noteOn(50+i,sound,route));
+   const preview=sid.previewSlots(route,before);
+   const label=JSON.stringify({mode,voiceCount,unisonCount,route,others});
+   sid.noteOff(72,before);writes.length=0;
+   sid.noteOn(74,sound,route);
+   const taken=slotsOf(writes);
+   if(preview.length){assert.deepEqual(preview,taken,label);compared++}
+   else assert.ok(held.length>0,label+': only other notes can leave no place');
+  }
+ assert.ok(compared>500);
+});
