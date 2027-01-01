@@ -307,6 +307,86 @@ test('Root Arp alone takes its step length from an outside tempo',()=>{
  assert.deepEqual(player.generators.takeReport().steps.slice(0,3).map(step=>step.frame),[0,4800,9600]);
 });
 
+// ---- Voices got ready ahead of a step (agents/synth-notes-on-time-plan.md, S3) ----
+
+/** A run that logs [what, chips, ms] for prepare, unprepare and play. */
+function startPrepared(patch,held,message,{firstAt=0.1}={}){
+ const transport=transportWith(patch,held)(),log=[];let frame=0,tokens=0;
+ const at=()=>frame*1000/RATE;
+ const notes={ready:true,play(note,options){log.push(['play',options.chipMask.join(),at()]);return {token:++tokens}},release(){log.push(['release','',at()])},
+  prepare(options,token){log.push(['prepare',options.chipMask.join(),at(),token])},unprepare(){log.push(['unprepare','',at()])}};
+ const generators=createWorkletGenerators({sampleRate:RATE,notes});
+ generators.control({action:'run',run:1,firstAt,...message},transport.getState(),0);
+ return {transport,generators,log,only:what=>log.filter(entry=>entry[0]===what),
+  runTo(ms){for(;at()<ms;frame+=BLOCK)generators.block(frame+BLOCK,transport.getState())},
+  control:message=>generators.control(message,transport.getState(),frame)};
+}
+const GAME_ONLY={gameOn:true,route:'sid1'};
+const phraseOf=(gates,duration=75)=>{const sequence=defaultSequence();sequence.length=4;
+ gates.forEach((gate,i)=>{sequence.steps[i]={offset:0,gate,duration}});return sequence};
+const BLOCK_MS=BLOCK*1000/RATE;
+/** Ready at least the SID's 33.3 ms ahead, and no more than 37 ms and a block. */
+const assertAhead=(prepared,stepMs)=>assert.ok(stepMs-prepared>=34&&stepMs-prepared<=37+2*BLOCK_MS,prepared+' ms for the step at '+stepMs);
+
+test('the voices of each step that sounds get ready once, about 37 ms ahead; none before a rest',()=>{
+ for(const message of [GAME_ONLY,ROOT_ONLY]){
+  const player=startPrepared({masterBpm:120,arp:{rate:4},game:{rate:4,sequence:phraseOf([true,true,false,true])}},[60],message);
+  player.runTo(590);// steps at 100, 225, 350 and 475 ms
+  const steps=message.gameOn?[100,225,475]:[100,225,350,475];
+  const ready=player.only('prepare').map(([,,ms])=>ms).filter(ms=>ms<540);
+  assert.equal(ready.length,steps.length);
+  steps.forEach((step,i)=>assertAhead(ready[i],step));
+ }
+});
+
+test('a step shorter than that gets ready one block after the last',()=>{
+ const player=startPrepared({masterBpm:240,game:{rate:8,sequence:phraseOf([true,true,true,true],100)}},[60],GAME_ONLY);
+ player.runTo(200);// 31.25 ms steps
+ const plays=player.only('play').map(([,,ms])=>ms),ready=player.only('prepare').map(([,,ms])=>ms);
+ assert.ok(plays.length>=3);
+ plays.slice(0,-1).forEach((ms,i)=>assert.ok(Math.abs(ready[i+1]-ms-BLOCK_MS)<0.01,'step '+i));
+});
+
+test('each SID of the route gets ready, without the disabled ones, for the note that will be released',()=>{
+ const player=startPrepared({masterBpm:120,game:{rate:4,sequence:phraseOf([true,true,true,true],100)}},[60],{gameOn:true,route:'all',voiceEnabled:[true,false,true]});
+ player.runTo(200);
+ assert.deepEqual(player.only('prepare').map(([,chips,,token])=>[chips,token]),[['0',null],['2',null],['0',1],['2',2]]);
+});
+
+test('a changed route gets the new SIDs ready',()=>{
+ const player=startPrepared({masterBpm:120,game:{rate:4}},[60],GAME_ONLY);
+ player.runTo(70);
+ player.control({action:'config',route:'sid3'});
+ player.runTo(80);
+ assert.deepEqual(player.only('prepare').map(([,chips])=>chips),['0','2']);
+ assert.equal(player.only('unprepare').length,1);
+});
+
+test('when the last key goes or the run stops, voices got ready are given back before the note is released',()=>{
+ const letGo=player=>player.transport.set({notes:{held:[]}});
+ for(const [message,end] of [
+  [GAME_ONLY,player=>letGo(player)],
+  [GAME_ONLY,player=>player.control({action:'stop'})],
+  [ROOT_ONLY,player=>{letGo(player);player.control({action:'release-root',note:60})}]]){
+  const player=startPrepared({masterBpm:120,arp:{rate:4},game:{rate:4,sequence:phraseOf([true,true,true,true],100)}},[60],message);
+  player.runTo(200);
+  assert.equal(player.log.at(-1)[0],'prepare');
+  const from=player.log.length;
+  end(player);player.runTo(300);
+  const after=player.log.slice(from).map(([what])=>what);
+  assert.deepEqual(after,['unprepare','release']);
+ }
+});
+
+test('a phrase the Root Arp restarts gets ready for its first step, not for the rest it replaces',()=>{
+ // 1/16 steps, a root every two: the phrase never reaches its third step, a rest.
+ const player=startPrepared({masterBpm:120,arp:{rate:2,gameTrigger:'every-step'},game:{rate:4,sequence:phraseOf([true,true,false,false])}},[60],{...GAME_ONLY,rootOn:true});
+ player.runTo(590);
+ const ready=player.only('prepare').map(([,,ms])=>ms).filter(ms=>ms<540);
+ assert.equal(ready.length,4);
+ [100,225,350,475].forEach((step,i)=>assertAhead(ready[i],step));
+});
+
 // ---- Page side: performance-play.js in worklet mode, Prefs, panel line, key release ----
 
 function mountArps({root=false,gameOn=true,drumGrid=()=>null}={}){
@@ -500,7 +580,7 @@ test('Audio timing line for the arps: who plays them, with the run\'s figures',(
 test('the worklet processor plays the Game Arp from a queued run, in order with note ops, and reports steps',async()=>{
  const source=readFileSync(new URL('../src/residfp-worklet.js',import.meta.url),'utf8');
  const {default:sequencer}=await import('../src/sequencer-worklet-modules.js');
- assert.equal(sequencer.version,11);
+ assert.equal(sequencer.version,12);
  const messages=[];let Processor;
  const scope=vm.createContext({AudioWorkletProcessor:class{port={postMessage:m=>messages.push(m)}},sampleRate:RATE,currentFrame:0,
   registerProcessor(_name,type){Processor=type}});

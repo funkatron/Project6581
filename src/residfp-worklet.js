@@ -494,7 +494,9 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
       retunePitchEnvelope:command=>this.retunePitchEnvelope(command),
       stopPitchEnvelope:command=>this.stopPitchEnvelope(command),
       // Velocity plan V2: the worklet's controller sets SID 1–3 levels directly.
-      setChipLevel:(chip,level)=>this.setChipLevel(chip,level)
+      setChipLevel:(chip,level)=>this.setChipLevel(chip,level),
+      prepareVoices:voices=>this.prepareSynthVoices?.(voices),
+      unprepareVoices:()=>this.unprepareSynthVoices?.()
     });
     return this.noteController;
   }
@@ -1072,30 +1074,51 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
    *   shortest period, ready for an attack 33 ms later. Envelope changes are kept for its next note.
    * - The gate is written with decay = attack and sustain 15, and the real AD and SR follow at the
    *   start of the next block (runSynthVoices). Without this a rested voice is late one time in ten.
-   * A note on a voice that still sounds or releases can be late by up to 33 ms, as on the chip.
+   * - Before an arp's step its voices get ready (prepareSynthVoices, from worklet-generators.js). On a
+   *   voice still held, decay 0 brings the counter to the shortest period, and its level stays at the
+   *   sustain level. On a released one AD and SR $00 end the tail.
+   * A live note on a voice that still sounds or releases can be late by up to 33 ms, as on the chip.
    */
   synthVoices(e){
     const state=Array.from({length:DRUM_CHIP_START*3},()=>({}));
     const forget=()=>{
       // resting: the engine starts with AD and SR $00. gateFrame: the real AD and SR are still to come.
-      for(const voice of state)Object.assign(voice,{ad:0,sr:0,gate:false,resting:true,gateFrame:-1,gateOffFrame:0,restAt:Infinity});
+      // prepared: held with decay 0 until the arp's next note.
+      for(const voice of state)Object.assign(voice,{ad:0,sr:0,gate:false,resting:true,prepared:false,gateFrame:-1,gateOffFrame:0,restAt:Infinity});
     };
     forget();
     const write=(index,offset,value)=>e.sid_write((index/3|0)*0x20+index%3*7+offset,value);
     const sendEnvelope=index=>{
       const voice=state[index];
       voice.gateFrame=-1;
-      write(index,5,voice.ad);write(index,6,voice.sr);
+      write(index,5,voice.prepared?voice.ad&0xf0:voice.ad);write(index,6,voice.sr);
+    };
+    const rest=index=>{
+      Object.assign(state[index],{restAt:Infinity,resting:true});
+      write(index,6,0);write(index,5,0);
+    };
+    this.prepareSynthVoices=voices=>{
+      for(const index of voices){
+        const voice=state[index];
+        if(!voice||voice.resting||voice.prepared)continue;
+        if(!voice.gate){rest(index);continue}
+        voice.prepared=true;
+        if(voice.gateFrame<0)write(index,5,voice.ad&0xf0);
+      }
+    };
+    this.unprepareSynthVoices=()=>{
+      state.forEach((voice,index)=>{
+        if(!voice.prepared)return;
+        voice.prepared=false;
+        if(voice.gateFrame<0)write(index,5,voice.ad);
+      });
     };
     const restFrame=index=>state[index].gateOffFrame+this.releaseSilencer.releaseFrames(state[index].sr,index);
     this.runSynthVoices=()=>{
       for(let index=0;index<state.length;index++){
         const voice=state[index];
         if(voice.gateFrame>=0&&voice.gateFrame<currentFrame)sendEnvelope(index);
-        if(voice.restAt<=currentFrame){
-          voice.restAt=Infinity;voice.resting=true;
-          write(index,6,0);write(index,5,0);
-        }
+        if(voice.restAt<=currentFrame)rest(index);
       }
     };
     const overrides={
@@ -1106,7 +1129,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
         if(voiceOffset===5||voiceOffset===6){
           voice[voiceOffset===5?'ad':'sr']=value;
           if(voice.resting||voice.gateFrame>=0)return;
-          e.sid_write(register,value);
+          e.sid_write(register,voice.prepared&&voiceOffset===5?value&0xf0:value);
           // As ReleaseSilencer: a new release during the release can only lengthen the wait.
           if(voiceOffset===6&&voice.restAt!==Infinity)voice.restAt=Math.max(voice.restAt,restFrame(index));
           return;
@@ -1115,10 +1138,15 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
           if(value&1){
             const attack=voice.ad>>4,gateAd=attack<<4|attack,gateSr=0xf0|voice.sr&15;
             write(index,5,gateAd);write(index,6,gateSr);
-            Object.assign(voice,{gate:true,resting:false,restAt:Infinity,gateFrame:gateAd===voice.ad&&gateSr===voice.sr?-1:currentFrame});
+            Object.assign(voice,{gate:true,resting:false,prepared:false,restAt:Infinity,gateFrame:gateAd===voice.ad&&gateSr===voice.sr?-1:currentFrame});
           }else{
             if(voice.gateFrame>=0)sendEnvelope(index);
-            voice.gate=false;voice.gateOffFrame=currentFrame;voice.restAt=restFrame(index);
+            voice.gate=false;
+            if(voice.prepared){
+              // The next note is less than PREPARE_MS away: release 0, and no envelope until then.
+              write(index,6,voice.sr&0xf0);
+              voice.prepared=false;voice.resting=true;
+            }else{voice.gateOffFrame=currentFrame;voice.restAt=restFrame(index)}
           }
         }
         e.sid_write(register,value);

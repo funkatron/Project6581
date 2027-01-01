@@ -86,6 +86,15 @@ export function createWorkletGameArp({sampleRate}){
    }
    return {stop:false,events,stepIndex:result.stepIndex,highlight:result.highlight,status:result.status,gateAt};
   },
+  /**
+   * Whether the next Game Arp step has its gate on. rootStepFirst: a Root Arp step comes before it or
+   * with it, and may restart the phrase (gameTrigger, as arpStep); if that is open, either step counts.
+   */
+  nextGameGate(sequence,{rootStepFirst=false,gameTrigger='phrase-start'}={}){
+   const first=sequence.steps[0].gate,next=sequence.steps[game.step%sequence.length].gate;
+   if(!rootStepFirst||gameTrigger==='phrase-start')return next;
+   return gameTrigger==='every-step'?first:first||next;
+  },
   /** The gate-off due at or before `frame`, if any. */
   releaseDue(frame){
    if(!gate||gate.at>frame)return [];

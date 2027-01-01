@@ -108,7 +108,9 @@ export const WORKLET_TOKEN_BASE=1e9;
 
 export function createWorkletNoteController({write,startPitchEnvelope=()=>{},retunePitchEnvelope=()=>{},stopPitchEnvelope=()=>{},
  // Velocity plan V2: SID 1–3 levels from note-ons (the worklet's volume scaler).
- setChipLevel=()=>{}}){
+ setChipLevel=()=>{},
+ // Voices (0–8) the arps are about to play, and the end of that (synthVoices in residfp-worklet.js).
+ prepareVoices=()=>{},unprepareVoices=()=>{}}){
  let writes=0,controller=null,localTokens=0;
  const live=Array.from({length:LIVE_CHIPS},()=>null);
  const stats={ops:0,writes:0,errors:0,lastError:null};
@@ -195,6 +197,10 @@ export function createWorkletNoteController({write,startPitchEnvelope=()=>{},ret
    counted(()=>controller.noteOff(note,token));
    return writes;
   },
+  /** The voices of a coming play() get ready; `token`: the note that will be released before it. */
+  prepare(options,token=null){if(controller)prepareVoices(controller.previewSlots(options,token))},
+  /** Voices got ready that no note has taken go back to their own envelope. */
+  unprepare(){unprepareVoices()},
   /** {ops, writes, errors, lastError} since the last call. */
   takeStats(){
    const out={...stats};
