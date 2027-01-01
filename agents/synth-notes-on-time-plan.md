@@ -109,6 +109,12 @@ Each step is one pull request and leaves `main` working. S1 and S2 can be merged
 - **Tests, new `test/synth-voices.test.js`** (fake engine as in `test/drum-voices.test.js`): order and values at the gate; the real values one block later and not before; a note-off in the gate's own block sends the real values first; an envelope change while held; rest after the release and not before; the next note gets its own `AD` and `SR`; SID 4 to 6 and registers `$15` to `$19` pass unchanged; `sid_init` forgets.
 - Rendered, skipped without the engine file: live notes with a rested voice between them start within -4 to +5 ms. A held note's level 50 ms after its start and its release are within 3 % of `main`.
 - **Done when:** these pass, `npm run drum-audio:timing` passes at 44.1, 48 and 96 kHz, and `npm test` and `npm run lint` pass.
+- **Built 2026-12-31.** Live notes with a pause between them: 0 of 60 off time at each of the three rates on both models (*ran*; before, 54 to 59 of 60). Three things differ from the text above:
+  - `prepared` is left to S3, where its first caller is.
+  - The state of a waiting envelope is kept with its voice (`gateFrame`), not in a list.
+  - A voice that has not played yet counts as resting, so loading a patch does not wake its counter.
+- The pause a voice needs: its release time and a quarter, 30 ms, and then up to 33 ms.
+- Until S3, a phrase's first note after a pause is on time while the notes after it are late.
 
 ### S3. The arps
 
