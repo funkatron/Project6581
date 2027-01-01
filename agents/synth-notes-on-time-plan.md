@@ -162,7 +162,8 @@ Each step is one pull request and leaves `main` working. S1 and S2 can be merged
 ## 7. Edward's decisions
 
 1. **Always on**, no setting (Edward, 2026-12-31), as for the drums, where timing was a fix and not an option. Saved patches with an arp will sound tighter, and fast short phrases stronger.
-2. **Open, after listening (S4):** whether the shorter tails are fine.
+2. **After the listening test** (Edward, 2026-12-31): "Merge", for S2 and S3, so the shorter tails and the louder fast notes stay. He did not give a pick for each pair.
+3. **Slow attacks** (38 ms or longer) keep their old timing (Edward, 2026-12-31).
 
 ## 8. Not established
 

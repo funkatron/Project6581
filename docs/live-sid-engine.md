@@ -27,7 +27,11 @@ SID 1–3 provide nine keyboard oscillators. SID 4–6 handle kick, snare, and h
 
 Each drum SID plays one hit at a time, and each hit uses the next of that SID's three voices. A SID voice that has just played starts its next note up to 33 ms late (the chip never resets its envelope's rate counter); a rested voice starts at once. The audio worklet does this at register level (`drumVoices` in `src/residfp-worklet.js`): the page and the drum player always write voice 1.
 
+<<<<<<< HEAD
 On SID 1 to 3 a patch can use all three voices, so they do not rotate. A voice rests once its release has ended (`AD` and `SR` `$00`, `synthVoices` in `src/residfp-worklet.js`), and its next note starts at once. Before each step of an arp, the worklet gets the voices of the coming note ready (`prepareSynthVoices`), except for patches with a slow attack. A live note on a voice that still sounds or releases can be up to 33 ms late, as on the chip.
+=======
+On SID 1 to 3 a patch can use all three voices, so they do not rotate. A voice rests once its release has ended (`AD` and `SR` `$00`, `synthVoices` in `src/residfp-worklet.js`), and its next note starts at once. A note on a voice that still sounds or releases can be up to 33 ms late, as on the chip.
+>>>>>>> origin/main
 
 ```text
 Chip 0 (SID 1)  voices 0,1,2  ─┐
