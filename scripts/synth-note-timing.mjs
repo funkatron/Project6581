@@ -6,14 +6,8 @@
  *
  *   node scripts/synth-note-timing.mjs [--sample-rate HZ] [--model 6581|8580] [--report]
  *
-<<<<<<< HEAD
  * Until 2026-12-31 most notes started about 33 ms late (the SID's envelope delay). The worklet now gets
  * an arp's voices ready before each step, and rests the others (synthVoices in src/residfp-worklet.js).
-=======
- * Live notes on a rested voice start on time (synthVoices in src/residfp-worklet.js). Most arp notes
- * start about 33 ms late (the SID's envelope delay) until step S3 of
- * agents/synth-notes-on-time-plan.md is built. It is not in CI before then.
->>>>>>> origin/main
  */
 import {readFileSync,existsSync} from 'node:fs';
 import path from 'node:path';

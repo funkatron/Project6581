@@ -1,11 +1,7 @@
 {
   "name": "project6581",
   "private": true,
-<<<<<<< HEAD
   "version": "0.218.0",
-=======
-  "version": "0.217.0",
->>>>>>> origin/main
   "type": "module",
   "scripts": {
     "test": "node --test",
