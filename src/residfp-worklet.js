@@ -110,6 +110,9 @@ class StemRest{
 // render mode. State is tracked while off, so enabling it also silences voices
 // that are already droning.
 const RELEASE_MS=[6,24,48,72,114,168,204,240,300,750,1500,2400,3000,9000,15000,24000];
+// Attack rates 0 to 3 take 2 to 24 ms. From rate 4 (38 ms) an attack is longer than the 33 ms it can
+// start late, and it starts from the level the voice has: see prepareSynthVoices.
+const LAST_PREPARED_ATTACK=3;
 const RELEASE_SILENCE_MARGIN=1.25,RELEASE_SILENCE_PAD_MS=30;
 // Drum SIDs (4–6): a noise drum is always parked once its release has ended, with the setting
 // on or off: noise | test, which stops the 8580's hiss through the snare band-pass and hat
@@ -1076,7 +1079,8 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
    *   start of the next block (runSynthVoices). Without this a rested voice is late one time in ten.
    * - Before an arp's step its voices get ready (prepareSynthVoices, from worklet-generators.js). On a
    *   voice still held, decay 0 brings the counter to the shortest period, and its level stays at the
-   *   sustain level. On a released one AD and SR $00 end the tail.
+   *   sustain level. On a released one AD and SR $00 end the tail. Not with a slow attack: it swells
+   *   from the tail before it, and from silence each note of a pad would stay 12 dB quieter.
    * A live note on a voice that still sounds or releases can be late by up to 33 ms, as on the chip.
    */
   synthVoices(e){
@@ -1100,7 +1104,7 @@ class ReSidFpProcessor extends AudioWorkletProcessor {
     this.prepareSynthVoices=voices=>{
       for(const index of voices){
         const voice=state[index];
-        if(!voice||voice.resting||voice.prepared)continue;
+        if(!voice||voice.resting||voice.prepared||voice.ad>>4>LAST_PREPARED_ATTACK)continue;
         if(!voice.gate){rest(index);continue}
         voice.prepared=true;
         if(voice.gateFrame<0)write(index,5,voice.ad&0xf0);

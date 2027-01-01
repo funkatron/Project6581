@@ -120,6 +120,14 @@ test('a released voice is got ready by ending its tail; voices not named are lef
  assert.deepEqual(envelopes(writes,1).now,[0x28,0x84]);
 });
 
+test('a voice with an attack longer than the delay is left as it is: its next note swells from the tail',()=>{
+ const {e,writes,at,prepare}=setup();
+ for(const [voice,ad] of [[0,0x38],[1,0x48],[2,0xa8],[3,0xa8]])noteOn(e,voice,{ad});
+ noteOff(e,3);
+ at(20);prepare([0,1,2,3]);
+ assert.deepEqual([0,1,2,3].map(voice=>envelopes(writes,voice).now),[[0x30,0x84],[0x48,0x84],[0xa8,0x84],[0xa8,0x84]]);
+});
+
 test('a voice got ready for nothing goes back to its own envelope and release',()=>{
  const {e,writes,at,prepare,unprepare}=setup();
  noteOn(e,0);at(50);prepare([0]);unprepare();
