@@ -526,6 +526,7 @@ C64 music drivers avoid it with a **hard restart**: gate off and ADSR `$0000` tw
 - [ ] **By ear on Raiden and iPad.** With every hit on time the envelopes run as set: closed and open hats are shorter and quieter than the late hits were (closed hat peak about −5 dB), the snare a little louder. Adjust the kit's levels and decays if wanted ("better drum sounds" below).
 - Limit: hits less than about 20 ms apart on one drum SID can still be late (a restarted voice needs 40 ms).
 - [x] **Synth and arp notes on SID 1 to 3** had the same delay (measured 2026-12-31: most arp notes 31 to 34 ms late). The worklet gets an arp's voices ready 37 ms before each step, and rests a voice once its release has ended, so arp notes and live notes after a pause start on time (`npm run synth-notes:timing`, in CI: 1,209 notes, none late). Patches with an attack of 38 ms or more are left as they were. Plan: [agents/synth-notes-on-time-plan.md](agents/synth-notes-on-time-plan.md).
+- [ ] **Played notes that follow each other quickly** are still about 33 ms late on patches with one voice (measured 2027-01-01). The plan: the SID's three voices take turns, as the drums do. Waiting for Edward's OK: [agents/played-notes-take-turns-plan.md](agents/played-notes-take-turns-plan.md).
 
 ## Planned: better drum sounds and more drum kits
 
