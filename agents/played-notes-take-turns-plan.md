@@ -115,7 +115,7 @@ One pull request, `feat:` (minor version). Tests first: cases 1 to 5 below must 
   - `previewSlots` with `takeTurns` equals what `noteOn` with `sameVoice` then takes.
 - `test/worklet-note-controller.test.js`: an arp note after played notes stays on the last voice. The existing comparisons between page and worklet stay as they are, with the option off.
 - `test/synth-voices.test.js` renders every case of `SYNTH_TIMING_CASES` (line 164), so it takes in the new ones by itself.
-- `.github/workflows/drum-audio.yml` runs the script at three rates already. Add `src/worklet-note-controller.js` to its `paths`: it is not there.
+- `.github/workflows/drum-audio.yml` runs the script at three rates already. Its `paths` already cover every file changed here (`src/worklet-*.js`, `src/unison-sid-controller.js`, `src/residfp-worklet.js`). No change.
 - **Done when:** `npm run synth-notes:timing` passes at 44.1, 48 and 96 kHz and on the 8580; `npm run drum-audio:timing`, `npm test` and `npm run lint` pass.
 
 ### T5. In the browser, then ears, before the merge
