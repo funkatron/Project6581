@@ -12,7 +12,7 @@ Written 2027-01-01 · from `main` 0.218.0 (`ba7c40d`) · follows [synth-notes-on
 
 | In scope | Out of scope |
 | --- | --- |
-| Mono and Legato notes that use one voice, with the SID's other two free: 17 of 61 factory patches with the arp off (Tight Pulse Bass, Chiptune Pluck, Soft Flute ...), and two with an arp | Poly and Duo (a later plan: take the place that has rested longest; tails must ring on) |
+| Mono and Legato notes that use one voice, with the SID's other two free: 18 of the 61 factory patches outside Drums and SFX with the arp off (17 Mono, such as Tight Pulse Bass, Chiptune Pluck and Soft Flute, and Smooth Legato Lead), and two with an arp | Poly and Duo (a later plan: take the place that has rested longest; tails must ring on) |
 | Route Layer, when each SID plays one voice and its budget is one | Mono and Legato with Unison 2 or 3 on one SID: no free voices |
 | | Arp notes: on time already, and they must come out exactly as now |
 | | Attacks of 38 ms or longer: they keep their timing (Edward, 2026-12-31) |
@@ -102,7 +102,7 @@ One pull request, `feat:` (minor version). Tests first: cases 1 to 5 below must 
 
 - `src/worklet-note-controller.js`, `createWorkletNoteController`: option `takeTurns=false`; pass `takeTurns` and `onVoiceLeft: slot => prepareVoices([slot])` to the controller. `play()` adds `sameVoice:true`. The proxy does not change.
 - `src/residfp-worklet.js`, `noteControllerApi()`: `takeTurns:true`. Correct the comment above `synthVoices`.
-- `src/sequencer-worklet-modules.js`: version 12 to 13, because the page checks the modules it gets. Look for tests that name the number.
+- `src/sequencer-worklet-modules.js`: version 12 to 13, because the page checks the modules it gets. Two tests name the number: `test/sid-startup.test.js` line 220 and `test/worklet-note-controller.test.js` line 199.
 
 ### T4. Tests
 
@@ -114,14 +114,14 @@ One pull request, `feat:` (minor version). Tests first: cases 1 to 5 below must 
   - Unison 2, Duo and Poly: the same writes as with the option off;
   - `previewSlots` with `takeTurns` equals what `noteOn` with `sameVoice` then takes.
 - `test/worklet-note-controller.test.js`: an arp note after played notes stays on the last voice. The existing comparisons between page and worklet stay as they are, with the option off.
-- `test/synth-voices.test.js` already renders `SYNTH_TIMING_CASES`; check that it takes in the new ones.
-- `.github/workflows/drum-audio.yml` runs the script at three rates already. Check that its `paths` name `src/worklet-note-controller.js`.
+- `test/synth-voices.test.js` renders every case of `SYNTH_TIMING_CASES` (line 164), so it takes in the new ones by itself.
+- `.github/workflows/drum-audio.yml` runs the script at three rates already. Add `src/worklet-note-controller.js` to its `paths`: it is not there.
 - **Done when:** `npm run synth-notes:timing` passes at 44.1, 48 and 96 kHz and on the 8580; `npm run drum-audio:timing`, `npm test` and `npm run lint` pass.
 
 ### T5. In the browser, then ears, before the merge
 
 - Chrome, with the website's recorder (`tools/samples` in `project6581-site`): 16 takes of `bass-2`. **Done when** no note is more than 5 ms from its usual place in 15 of 16 takes. On 0.218.0 that was 0 of the first 16.
-- Peaks: play each of the 17 patches with the bass or lead line at velocity 127 and read the peak before the output guard, on `main` and on the branch. **Done when** none goes over full scale that did not before. If one does, lower its trim in `src/factory-patch-trims.js` in a step of its own, with Edward's OK.
+- Peaks: play each of the 18 patches with the bass or lead line at velocity 127 and read the peak before the output guard, on `main` and on the branch. **Done when** none goes over full scale that did not before. If one does, lower its trim in `src/factory-patch-trims.js` in a step of its own, with Edward's OK.
 - A private listening page, today and new, order hidden: Tight Pulse Bass, Chiptune Pluck, Soft Flute, Smooth Legato Lead (played with gaps), a patch with glide, a fast trill.
 - A preview for the iPad: play with both hands on a Mono patch, with an arp on and then off, with threaded render, with MIDI.
 - **Done when:** Edward has given his word.
